@@ -70,7 +70,7 @@ public class when_rendering_clock_validations : Specification
         var context = new SemanticApplicationContext(request, options);
         var command = context.Commands.Values.Single();
         var builder = new CSharpCodeBuilder();
-        SemanticCommandClockValidationRendering.Render(builder, command.Validations.Single(), command.Properties.Single(property => property.Name == "at"), context);
+        SemanticCommandClockValidationRendering.Render(builder, command.Validations.Single(), command, context);
         return builder.ToString();
     }
 }

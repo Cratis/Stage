@@ -21,15 +21,16 @@ internal static class SemanticCommandClockValidationRendering
         [SemanticValidationRuleKind.LessThanOrEqual] = "<="
     };
 
-    internal static void Render(CSharpCodeBuilder builder, SemanticValidationRule rule, SemanticProperty property, SemanticApplicationContext context)
+    internal static void Render(CSharpCodeBuilder builder, SemanticValidationRule rule, SemanticCommand command, SemanticApplicationContext context)
     {
+        var property = command.Properties.Single(property => property.Id == rule.Property);
         var type = new SemanticTypeSystem(context).Type(property.Type);
         var scalar = property.Type.Kind == SemanticTypeReferenceKind.Concept || property.Type.IsOptional ? "value.Value" : "value";
         var absent = property.Type.IsOptional ? "value is null || " : string.Empty;
-        var clock = SemanticCommandClockRendering.Operand(rule.ClockOperand!, SemanticCommandClockRendering.ValidationInstant(context));
+        var clock = SemanticCommandClockRendering.Operand(rule.ClockOperand!, SemanticCommandClockRendering.ValidationInstant(context), SemanticCommandClockRendering.Zone(context, command));
         builder.OpenBlock($"RuleFor<{type}>(_ => _.{context.MemberNames.Property(property)}).Must((command, value, validation) =>")
             .Line($"var operand = {clock};")
-            .Line("validation.MessageFormatter.AppendArgument(\"ClockOperand\", operand.UtcDateTime.ToString(\"O\", global::System.Globalization.CultureInfo.InvariantCulture));")
+            .Line($"validation.MessageFormatter.AppendArgument(\"ClockOperand\", {Format(rule.ClockOperand!)});")
             .Line($"return {absent}{scalar}.CompareTo(operand) {_operators[rule.Kind]} 0;")
             .EndBlock();
         var message = rule.Message ?? SemanticValidationRendering.DefaultMessage(rule with { Operand = SemanticValue.Text("{ClockOperand}") }, SemanticPrimitiveType.DateTime, false);
@@ -40,6 +41,10 @@ internal static class SemanticCommandClockValidationRendering
         var state = localized ? $".WithState({CSharpCodeBuilder.StringLiteral(message)})" : string.Empty;
         builder.Line($").WithMessage({renderedMessage}){state}{Severity(rule.Severity)};");
     }
+
+    static string Format(SemanticClockOperand clock) => clock is { Kind: SemanticClockKind.Today } or { DateOf: true }
+        ? "operand.ToString(\"yyyy-MM-dd\", global::System.Globalization.CultureInfo.InvariantCulture)"
+        : "operand.UtcDateTime.ToString(\"O\", global::System.Globalization.CultureInfo.InvariantCulture)";
 
     static string Severity(SemanticValidationSeverity severity) => severity switch
     {

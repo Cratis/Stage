@@ -354,7 +354,7 @@ internal static class SemanticStateChangeArtifactRenderer
             .OpenBlock($"public {commandName}Validator({(SemanticCommandClockSupport.Uses(command) ? "global::Cratis.Arc.IOperationContextAccessor operation" : string.Empty)})");
         if (SemanticCommandClockSupport.Uses(command))
         {
-            SemanticCommandClockRendering.RenderValidationReceipt(builder, context);
+            SemanticCommandClockRendering.RenderValidationReceipt(builder, context, command);
         }
         if (context.DeniedOperations.TryGetValue(command.Id, out var denial))
         {
@@ -399,7 +399,7 @@ internal static class SemanticStateChangeArtifactRenderer
         }
         if (rule.ClockOperand is not null)
         {
-            SemanticCommandClockValidationRendering.Render(builder, rule, property, context);
+            SemanticCommandClockValidationRendering.Render(builder, rule, command, context);
             return false;
         }
         var primitive = SemanticValidationRendering.UnderlyingPrimitive(property.Type, context);

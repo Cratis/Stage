@@ -28,7 +28,7 @@ internal sealed class SemanticRunReads(SemanticRuntimeTypes types)
             if (Resolve(context) is { } missing) return [missing];
         }
 
-        return rules.Concat(SemanticRuleEvaluation.RequirementFailures(command, context.Specification, _values, SemanticDateComparisons.Participants(application, command)));
+        return rules.Concat(SemanticRuleEvaluation.RequirementFailures(command, context.Specification, _values, application));
     }
 
     static bool IsRefused(SemanticValue key) => key switch

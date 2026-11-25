@@ -26,8 +26,9 @@ internal static class SemanticProductionSelection
         if (SemanticDateComparisons.CheckInputs(application, command, supplied) is not null) return command.Produces;
         var inputs = supplied.ToDictionary(value => value.TargetProperty, value => value.Value);
         var dateTypes = SemanticDateComparisons.Participants(application, command);
+        var zone = command.Calendar?.TimeZone ?? application.TimeZone?.Id ?? "UTC";
 
-        return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, inputs, (dateTypes, clock)))];
+        return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, inputs, (dateTypes, clock, zone)))];
     }
 
     // A condition over a protected read is refused by admission, which reports it; selection must not fail before that.
@@ -55,7 +56,7 @@ internal static class SemanticProductionSelection
         Conditions(command).Any(SemanticCommandClockSupport.Uses) &&
         (clock is null || !SemanticCommandClockSupport.Supports(application, command));
 
-    static bool Holds(SemanticCondition condition, IReadOnlyDictionary<SemanticId, SemanticValue> values, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> Dates, DateTimeOffset? Clock) inputs) => condition switch
+    static bool Holds(SemanticCondition condition, IReadOnlyDictionary<SemanticId, SemanticValue> values, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> Dates, DateTimeOffset? Clock, string Zone) inputs) => condition switch
     {
         SemanticLogicalCondition { Operator: SemanticLogicalOperator.And } logical => Holds(logical.Left, values, inputs) && Holds(logical.Right, values, inputs),
         SemanticLogicalCondition { Operator: SemanticLogicalOperator.Or } logical => Holds(logical.Left, values, inputs) || Holds(logical.Right, values, inputs),
@@ -64,7 +65,7 @@ internal static class SemanticProductionSelection
     };
 
     // A view is not an input of the command specification; admission refuses the condition, so selection takes the production.
-    static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> Dates, DateTimeOffset? Clock) inputs) =>
+    static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> Dates, DateTimeOffset? Clock, string Zone) inputs) =>
         comparison.Left.Read is not null || comparison.Right.Read is not null || SemanticProductionComparison.Compare(
             comparison,
             values,

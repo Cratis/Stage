@@ -35,7 +35,11 @@ public class when_admitting_clock_validations : Specification
     [InlineData(ClockCase.MinuteAhead)]
     [InlineData(ClockCase.HourBefore)]
     [InlineData(ClockCase.DayBefore)]
-    public void should_admit_only_the_indexed_datetime_command_rule(ClockCase scenario)
+    [InlineData(ClockCase.Today)]
+    [InlineData(ClockCase.DateOfNow)]
+    [InlineData(ClockCase.Calendar)]
+    [InlineData(ClockCase.NonUtc)]
+    public void should_admit_only_the_indexed_fixed_calendar_command_rule(ClockCase scenario)
     {
         foreach (var kind in new[] { SemanticValidationRuleKind.Equal, SemanticValidationRuleKind.NotEqual, SemanticValidationRuleKind.GreaterThan, SemanticValidationRuleKind.GreaterThanOrEqual, SemanticValidationRuleKind.LessThan, SemanticValidationRuleKind.LessThanOrEqual })
         {
@@ -46,10 +50,6 @@ public class when_admitting_clock_validations : Specification
     }
 
     [Theory]
-    [InlineData(ClockCase.Today)]
-    [InlineData(ClockCase.DateOfNow)]
-    [InlineData(ClockCase.Calendar)]
-    [InlineData(ClockCase.NonUtc)]
     [InlineData(ClockCase.Configurable)]
     [InlineData(ClockCase.ContextMember)]
     public void should_keep_unsupported_clock_scopes_refused(ClockCase scenario)

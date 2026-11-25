@@ -1,6 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
+using System.Globalization;
 using Cratis.Screenplay.Semantics;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
@@ -19,14 +21,33 @@ internal static class SemanticProductionComparison
             [SemanticComparisonOperator.LessThanOrEqual] = (left, right) => left <= right
         };
 
+    internal static ImmutableArray<SemanticProducedEvent> Taken(SemanticApplication application, SemanticCommand command, SemanticSpecification specification)
+    {
+        if (specification.When is not { } when) return command.Produces;
+        if (!SemanticCommandClockSupport.Supports(application, command)) return command.Produces;
+        if (SemanticCommandClockSupport.Uses(command) && !SemanticSpecificationClock.TryGetOccurrence(specification, out _)) return command.Produces;
+        var grouped = when.Values.Concat(when.GeneratedValues).GroupBy(value => value.TargetProperty).ToArray();
+        if (grouped.Any(group => group.Count() != 1)) return command.Produces;
+        SemanticSpecificationClock.TryGetOccurrence(specification, out var instant);
+        var values = grouped.ToDictionary(group => group.Key, group => group.Single().Value);
+        var dates = SemanticDateComparisons.Participants(application, command);
+        var zone = command.Calendar?.TimeZone ?? application.TimeZone?.Id ?? "UTC";
+        return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, values, (dates, instant, zone)))];
+    }
+
     internal static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (Func<Exception> Nonnumeric, Func<Exception> Unknown) errors, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes = null) =>
         Compare(comparison, values, errors, (dateTypes, null));
 
     internal static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (Func<Exception> Nonnumeric, Func<Exception> Unknown) errors, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? Dates, DateTimeOffset? Clock) inputs)
+        => Compare(comparison, values, errors, (inputs.Dates, inputs.Clock, "UTC"));
+
+    internal static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (Func<Exception> Nonnumeric, Func<Exception> Unknown) errors, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? Dates, DateTimeOffset? Clock, string Zone) inputs)
     {
-        if (comparison.Left.Clock is not null || comparison.Right.Clock is not null)
+        if (SemanticCommandClockSupport.Uses(comparison))
         {
-            return CompareValues(comparison.Operator, ClockValue(comparison.Left, values, inputs.Clock, errors.Unknown), ClockValue(comparison.Right, values, inputs.Clock, errors.Unknown), errors);
+            var calendar = new Calendar(inputs.Clock, inputs.Zone, errors.Unknown);
+            var date = DateComparison(comparison);
+            return CompareValues(comparison.Operator, calendar.Value(comparison.Left, values, date), calendar.Value(comparison.Right, values, date), errors);
         }
         if (inputs.Dates?.ContainsKey(comparison.Left.Property) == true)
         {
@@ -47,27 +68,25 @@ internal static class SemanticProductionComparison
             _ => CompareNumbers(operation, left, right, errors)
         };
 
-    static SemanticValue ClockValue(SemanticConditionOperand operand, IReadOnlyDictionary<SemanticId, SemanticValue> values, DateTimeOffset? occurrence, Func<Exception> error)
-    {
-        if (operand.Read is not null || operand.DateOf) throw error();
-        var instant = operand.Clock is { } clock ? ClockInstant(clock, occurrence ?? throw error(), error) : ParseInstant(Operand(operand, values), error);
-        return SemanticValue.Number(instant.UtcTicks);
-    }
+    static bool DateComparison(SemanticComparison comparison) => comparison.Left.DateOf || comparison.Right.DateOf ||
+        IsDate(comparison.Left.Clock) || IsDate(comparison.Right.Clock);
 
-    static DateTimeOffset ClockInstant(SemanticClockOperand clock, DateTimeOffset occurrence, Func<Exception> error)
-    {
-        if (clock.Kind != SemanticClockKind.Now || clock.DateOf) throw error();
-        return clock.Unit switch
-        {
-            SemanticClockUnit.Day => occurrence.AddHours(24d * clock.Amount),
-            SemanticClockUnit.Hour => occurrence.AddHours(clock.Amount),
-            SemanticClockUnit.Minute => occurrence.AddMinutes(clock.Amount),
-            _ => throw error()
-        };
-    }
+    static bool IsDate(SemanticClockOperand? clock) => clock is { Kind: SemanticClockKind.Today } or { DateOf: true };
 
-    static DateTimeOffset ParseInstant(SemanticValue? value, Func<Exception> error) =>
-        value is SemanticTextValue text && SemanticDateComparisons.TryParseInstant(text.Value, out var instant) ? instant : throw error();
+    static bool Holds(SemanticCondition condition, IReadOnlyDictionary<SemanticId, SemanticValue> values, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> Dates, DateTimeOffset? Clock, string Zone) inputs) => condition switch
+    {
+        SemanticLogicalCondition { Operator: SemanticLogicalOperator.And } logical => Holds(logical.Left, values, inputs) && Holds(logical.Right, values, inputs),
+        SemanticLogicalCondition { Operator: SemanticLogicalOperator.Or } logical => Holds(logical.Left, values, inputs) || Holds(logical.Right, values, inputs),
+        SemanticComparison comparison => TakenComparison(comparison, values, inputs),
+        _ => true
+    };
+
+    static bool TakenComparison(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> Dates, DateTimeOffset? Clock, string Zone) inputs) =>
+        comparison.Left.Read is not null || comparison.Right.Read is not null || Compare(
+            comparison,
+            values,
+            (static () => new InvalidSemanticContract("A numeric comparison requires two numbers."), static () => new InvalidSemanticContract("Unknown comparison operator.")),
+            inputs);
 
     static SemanticValue? Operand(SemanticConditionOperand operand, IReadOnlyDictionary<SemanticId, SemanticValue> values) =>
         operand.Property.IsSet ? values[operand.Property] : operand.Value;
@@ -78,5 +97,54 @@ internal static class SemanticProductionComparison
         if (!_ordering.TryGetValue(comparison, out var compare)) throw errors.Unknown();
 
         return compare(a.Value, b.Value);
+    }
+
+    sealed class Calendar
+    {
+        readonly DateTimeOffset? _instant;
+        readonly TimeZoneInfo _zone;
+        readonly Func<Exception> _error;
+
+        internal Calendar(DateTimeOffset? instant, string zone, Func<Exception> error)
+        {
+            _instant = instant;
+            _error = error;
+            if (!SemanticCommandClockSupport.Iana(zone)) throw error();
+            _zone = TimeZoneInfo.FindSystemTimeZoneById(zone);
+        }
+
+        internal SemanticValue Value(SemanticConditionOperand operand, IReadOnlyDictionary<SemanticId, SemanticValue> values, bool date)
+        {
+            if (operand.Read is not null) throw _error();
+            if (operand.Clock is { } clock) return Clock(clock);
+            var value = Operand(operand, values);
+            if (operand.DateOf) return SemanticValue.Number(Date(Instant(value)).DayNumber);
+            return SemanticValue.Number(date ? ParseDate(value).DayNumber : Instant(value).UtcTicks);
+        }
+
+        SemanticValue Clock(SemanticClockOperand clock)
+        {
+            var instant = _instant ?? throw _error();
+            if (clock.Kind == SemanticClockKind.Today) return SemanticValue.Number(Date(instant).AddDays(clock.Amount).DayNumber);
+            if (clock.Kind != SemanticClockKind.Now) throw _error();
+            var offset = Offset(clock, instant);
+            return SemanticValue.Number(clock.DateOf ? Date(offset).DayNumber : offset.UtcTicks);
+        }
+
+        DateTimeOffset Offset(SemanticClockOperand clock, DateTimeOffset instant) => clock.Unit switch
+        {
+            SemanticClockUnit.Day => instant.AddHours(24d * clock.Amount),
+            SemanticClockUnit.Hour => instant.AddHours(clock.Amount),
+            SemanticClockUnit.Minute => instant.AddMinutes(clock.Amount),
+            _ => throw _error()
+        };
+
+        DateTimeOffset Instant(SemanticValue? value) =>
+            value is SemanticTextValue text && SemanticDateComparisons.TryParseInstant(text.Value, out var instant) ? instant : throw _error();
+
+        DateOnly ParseDate(SemanticValue? value) =>
+            value is SemanticTextValue text && DateOnly.TryParseExact(text.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : throw _error();
+
+        DateOnly Date(DateTimeOffset instant) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, _zone).DateTime);
     }
 }

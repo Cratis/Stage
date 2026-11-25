@@ -38,8 +38,8 @@ public class when_admitting_a_specification_without_a_command
         var plan = SemanticExecutionPlan.Compile(compilation.Value.Model).Plan!;
         var specification = plan.Specifications.Values.Single() with { When = null };
         plan.SliceOf(specification.Id).ShouldNotBeNull();
-        SemanticRunAdmission.RunStanding(plan.Model, new HashSet<SemanticId>()).UnknownMembers.ShouldNotBeEmpty();
-        SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single()).ShouldNotBeNull();
+        SemanticRunAdmission.RunStanding(plan.Model, new HashSet<SemanticId>()).UnknownMembers.ShouldBeEmpty();
+        SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single()).ShouldBeNull();
         SemanticRunAdmission.Check(plan, specification).ShouldBeNull();
     }
 }

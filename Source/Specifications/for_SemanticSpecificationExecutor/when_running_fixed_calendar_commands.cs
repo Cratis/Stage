@@ -3,6 +3,7 @@
 
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Specifications.Semantic;
 using Cratis.Stage.Specifications.Commands;
 
 namespace Cratis.Stage.Specifications.for_SemanticSpecificationExecutor;
@@ -18,10 +19,11 @@ public class when_running_fixed_calendar_commands : Specification
     [InlineData("Date", "today", "2026-03-29", "UTC", "Europe/Berlin")]
     [InlineData("Date optional", "today", "2026-03-29", "Europe/Berlin", "")]
     [InlineData("BusinessDate optional", "today", "2026-03-29", "Europe/Berlin", "")]
-    public void should_match_reference_rules_at_midnight(string type, string clock, string value, string zone, string calendar)
+    public async Task should_match_reference_rules_at_midnight(string type, string clock, string value, string zone, string calendar)
     {
         var plan = Compile(type, $"at == {clock}", value, zone, calendar);
         AssertRulesAgree(plan);
+        await AssertExecutorAgrees(plan);
     }
 
     [Theory]
@@ -29,7 +31,7 @@ public class when_running_fixed_calendar_commands : Specification
     [InlineData("require today == date of at", "DateTime", "2026-03-28T23:30:00Z")]
     [InlineData("require at >= today and at < today + 1 day", "Date", "2026-03-29")]
     [InlineData("require at < today or at == today", "BusinessDate", "2026-03-29")]
-    public void should_match_reference_requirements_and_conditional_productions(string rule, string type, string value)
+    public async Task should_match_reference_requirements_and_conditional_productions(string rule, string type, string value)
     {
         var plan = Compile(type, rule, value, "Europe/Berlin");
         AssertRulesAgree(plan);
@@ -37,6 +39,7 @@ public class when_running_fixed_calendar_commands : Specification
         var specification = plan.Specifications.Values.Single();
         var clock = SemanticCommandClock.For(plan.Model.Application, command, specification);
         SemanticRuleEvaluation.Condition(command.Requirements.Single().Condition, specification.When!.Values.ToDictionary(value => value.TargetProperty, value => value.Value), clock: clock).ShouldBeTrue();
+        await AssertExecutorAgrees(plan);
     }
 
     [Theory]
@@ -62,6 +65,17 @@ public class when_running_fixed_calendar_commands : Specification
         SemanticRuleEvaluation.Failures(plan.Commands.Values.Single(), absent, plan.Model.Application).ShouldBeEmpty();
         var result = new SemanticEvaluator().Execute(plan, SemanticWorld.Empty, Request(plan, absent));
         result.ShouldBeOfExactType<SemanticAccepted>();
+    }
+
+    static async Task AssertExecutorAgrees(SemanticExecutionPlan plan)
+    {
+        var specification = plan.Specifications.Values.Single();
+        var reference = new SemanticSpecificationRunner().Run(plan, specification.Id);
+        Assert.True(reference.Passed, string.Join(';', reference.Failures));
+        var report = await new SemanticSpecificationExecutor().Run(plan, new([specification.Id]), new() { Clock = new UnexpectedClock() });
+        var result = report.Results.Single();
+        Assert.True(result.Outcome == SemanticSpecificationOutcome.Passed, $"{result.Outcome}: {result.Unsupported?.Details} {string.Join(';', result.Failures)}");
+        result.ExecutionKind.ShouldEqual(reference.Execution.Kind.ToString());
     }
 
     static void AssertRulesAgree(SemanticExecutionPlan plan)
@@ -120,5 +134,10 @@ public class when_running_fixed_calendar_commands : Specification
         var plan = SemanticExecutionPlan.Compile(compilation.Value.Model);
         Assert.True(plan.Success, string.Join(';', plan.Issues));
         return plan.Plan!;
+    }
+
+    sealed class UnexpectedClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => throw new InvalidOperationException("A fixed calendar must use the authored command instant.");
     }
 }

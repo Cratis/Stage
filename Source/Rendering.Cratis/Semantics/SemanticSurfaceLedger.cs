@@ -100,9 +100,9 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticApplication", rendered, "Concepts Id Modules Name Types Policies EventSources");
 
         // Screenplay 5.3.1 exposes clock operands and calendar/time-zone metadata in newer ESM pairs.
-        // Keep these members gated: SemanticCommandClockAdmission removes only audited default-UTC now condition shapes
-        // per owning command, including scalar DateTime property validations. Calendars, today/date-of,
-        // concept rules, reaction-where clocks and unknown positions still refuse (Cratis/Stage#957).
+        // Keep these members gated: SemanticCommandClockAdmission removes only audited fixed-calendar command shapes,
+        // including now, today/date-of and scalar Date/DateTime property validations. Configurable/context calendars,
+        // concept rules, reaction-where clocks and unknown positions still refuse (Cratis/Stage#1043).
         var clock = rejected("STAGE-ESM-016");
         Add(entries, "SemanticApplication", clock, "TimeZone ContextMembers");
 

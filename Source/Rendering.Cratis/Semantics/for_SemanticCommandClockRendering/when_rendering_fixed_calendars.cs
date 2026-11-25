@@ -1,6 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
+using System.Globalization;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Specifications;
@@ -61,6 +63,57 @@ public class when_rendering_fixed_calendars : Specification
         code.ShouldContain("command.At.Value");
         code.ShouldContain("DateOnly.FromDateTime");
         code.ShouldContain("TimeZoneInfo.ConvertTime");
+    }
+
+    [Theory]
+    [InlineData("at == today", "Date", "2026-03-29", "2026-03-28T23:30:00Z", true)]
+    [InlineData("today > at", "Date", "2026-03-29", "2026-03-28T23:30:00Z", false)]
+    [InlineData("date of at == today", "Moment", "2026-03-28T18:30:00-05:00", "2026-03-28T23:30:00Z", true)]
+    [InlineData("at == today + 1 day", "Date", "2026-03-29", "2026-03-28T22:30:00Z", true)]
+    [InlineData("at == date of now + 1 day", "Date", "2026-03-30", "2026-03-28T22:30:00Z", true)]
+    [InlineData("at == today + 1 day", "Date", "2026-10-26", "2026-10-24T22:30:00Z", true)]
+    [InlineData("at == date of now + 1 day", "Date", "2026-10-25", "2026-10-24T22:30:00Z", true)]
+    public void should_select_calendar_branches_before_rendering(string condition, string type, string at, string instant, bool taken)
+    {
+        var context = Context(type, $"require {condition}");
+        var located = context.SelectedSlices().Single();
+        var original = located.Slice.Commands.Single();
+        var command = original with { Requirements = [], Produces = [original.Produces[0] with { When = original.Requirements[0].Condition }] };
+        var values = command.Properties.Select(property => new SemanticPropertyValue(property.Id, SemanticValue.Text(property.Name == "id" ? "window" : at))).ToImmutableArray();
+        var specification = new SemanticSpecification(default, "Calendar", [], [], new(command.Id, values), [], [], [], []) { GivenClock = DateTimeOffset.Parse(instant, CultureInfo.InvariantCulture).UtcDateTime.ToString("O", CultureInfo.InvariantCulture) };
+        SemanticProductionSelection.Taken(context.Application, command, specification).Length.ShouldEqual(taken ? 1 : 0);
+        var slice = located with { Slice = located.Slice with { Commands = [command] } };
+        var code = SemanticStateChangeArtifactRenderer.Render(slice, context).Content;
+        code.ShouldContain("TimeZoneInfo.FindSystemTimeZoneById(\"Europe/Berlin\")");
+        code.ShouldContain("DateOnly.FromDateTime");
+        code.ShouldNotContain("UtcNow");
+        code.ShouldNotContain("TimeProvider");
+    }
+
+    [Theory]
+    [InlineData("Date", "at >= today", "Europe/Berlin", "")]
+    [InlineData("BusinessDate optional", "at < date of now + 1 day", "UTC", "\"Europe/Berlin\"")]
+    [InlineData("Moment", "require date of at == today", "Europe/Berlin", "\"UTC\"")]
+    public void should_admit_only_audited_fixed_calendar_paths(string type, string rule, string applicationZone, string calendar)
+    {
+        var context = Context(type, rule, applicationZone, calendar);
+        var plan = invoice_model.Plan(context.Request.Model);
+        Assert.True(plan.Success, string.Join(';', plan.Diagnostics));
+    }
+
+    [Theory]
+    [InlineData("SemanticClockOperand.Future", "Right.Clock.Future")]
+    [InlineData("SemanticClockKind.Future", "Right.Clock.Kind")]
+    [InlineData("SemanticClockKind.Now", "Right.Clock.Kind")]
+    [InlineData("SemanticConditionOperand.DateOf", "Left.DateOf")]
+    [InlineData("SemanticClockKind.Today", "Right.Clock.Kind.Extra")]
+    public void should_not_admit_unaudited_or_mismatched_calendar_findings(string member, string suffix)
+    {
+        var context = Context("Date", "require at == today");
+        var command = context.Commands.Values.Single();
+        var path = $"Application.Modules[0].Features[0].Slices[0].Commands[0].Requirements[0].Condition.{suffix}";
+        var finding = new SemanticUnknownMember(command.Id, "command", member, path, true);
+        SemanticCommandClockAdmission.Known(new(EsmVersionStanding.Audited, [finding]), context.Request.Model).UnknownMembers.Single().ShouldEqual(finding);
     }
 
     static SemanticClockOperand Clock(string expression) => Context("Date", $"at >= {expression}").Commands.Values.Single().Validations.Single().ClockOperand!;

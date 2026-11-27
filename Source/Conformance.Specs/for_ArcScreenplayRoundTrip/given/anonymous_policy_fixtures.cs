@@ -5,16 +5,28 @@
 using System.Reflection;
 using System.Text;
 using System.Xml.Linq;
+using Cratis.Arc.Chronicle.Testing.Commands;
+using Cratis.Arc.Commands;
 using Cratis.Arc.Screenplay;
+using Cratis.Arc.Testing.Commands;
+using Cratis.Chronicle;
+using Cratis.Chronicle.Events;
+using Cratis.Chronicle.EventSequences;
+using Cratis.Chronicle.Testing;
+using Cratis.Chronicle.Transactions;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Conformance.Specs.for_CanonicalCorpusConformance.given;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.for_CratisRenderer;
+using Cratis.Types;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 using Xunit;
+using ChronicleDefaults = Cratis.Chronicle.Testing.Defaults;
+using ModelBoundCommandHandlerProvider = Cratis.Arc.Commands.ModelBound.CommandHandlerProvider;
 
 namespace Cratis.Stage.Rendering.Cratis.for_ArcScreenplayRoundTrip.given;
 
@@ -38,6 +50,29 @@ internal static class anonymous_policy_fixtures
     public static void Register(Assembly assembly, IServiceCollection services) =>
         assembly.GetTypes().Single(type => type.Name == "Registration" && type.Namespace!.EndsWith(".GeneratedPolicies", StringComparison.Ordinal))
             .GetMethod("Register")!.Invoke(null, [services]);
+
+    public static ChronicleDefaults DefaultsFor(Assembly assembly) => new(new InMemoryClientArtifactsProvider
+    {
+        EventTypes = [Assert.Single(assembly.GetTypes(), type => type.Name == "InterestRegistered")]
+    });
+
+    public static IDisposable Configure<TCommand>(CommandScenario<TCommand> scenario, Assembly assembly, ChronicleDefaults defaults)
+        where TCommand : class
+    {
+        var types = Substitute.For<ITypes>();
+        types.All.Returns(assembly.GetTypes());
+        scenario.Services.AddSingleton<IInstancesOf<ICommandHandlerProvider>>(new KnownInstancesOf<ICommandHandlerProvider>([new ModelBoundCommandHandlerProvider(types)]));
+        var store = defaults.EventStore;
+        var log = store.EventLog;
+        scenario.Services.AddSingleton<IEventStore>(store);
+        scenario.Services.AddSingleton<IUnitOfWorkManager>(store.UnitOfWorkManager);
+        scenario.Services.AddSingleton<IEventTypes>(defaults.EventTypes);
+        scenario.Services.AddSingleton<IEventSerializer>(defaults.EventSerializer);
+        scenario.Services.AddSingleton<IEventLog>(log);
+        scenario.Services.AddSingleton<IEventSequence>(log);
+        var appended = (List<AppendedEventWithResult>)scenario.Context[ChronicleCommandScenarioExtender.AppendedEventsKey];
+        return log.AppendOperations.Subscribe(appended.AddRange);
+    }
 
     public static ExecutableSemanticModel Recompile(string applicationName, string source)
     {
@@ -67,7 +102,7 @@ internal static class anonymous_policy_fixtures
     public static RenderedFile[] Control(IEnumerable<RenderedFile> files, string control)
     {
         var sources = files.ToArray();
-        var policy = sources.Single(file => file.RelativePath.EndsWith("/AnyonePolicy.cs", StringComparison.Ordinal));
+        var policy = Assert.Single(sources, file => file.RelativePath.EndsWith("/AnyonePolicy.cs", StringComparison.Ordinal));
         var name = PolicyName(sources);
         if (control == "missing") return [.. sources.Where(file => file != policy)];
 

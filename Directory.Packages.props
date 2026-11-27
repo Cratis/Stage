@@ -87,7 +87,7 @@
     <PackageVersion Include="Scalar.AspNetCore" Version="2.18.7" />
     <!-- Reverse proxy for the Chronicle Workbench, which the bundled kernel serves on its own unpublished port. -->
     <PackageVersion Include="Yarp.ReverseProxy" Version="2.3.0" />
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
     <!-- Sign-in for the rendered application host; the emitted host pins the same version. -->
     <PackageVersion Include="Microsoft.Identity.Web" Version="4.17.0" />
     <!-- Direct references activate these patched versions above the vulnerable Identity.Web transitive minimums. -->
@@ -116,5 +116,8 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(StageUseRepositoryScaffoldPins)' == 'true' and '$(MSBuildProjectName)' == 'Rendering.Cratis'">
+    <_StageRepositoryScaffoldPin Include="@(PackageVersion)" />
   </ItemGroup>
 </Project>

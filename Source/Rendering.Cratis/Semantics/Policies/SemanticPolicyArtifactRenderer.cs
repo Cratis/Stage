@@ -9,7 +9,7 @@ using Cratis.Stage.Rendering.Cratis.Naming;
 namespace Cratis.Stage.Rendering.Cratis.Semantics.Policies;
 
 /// <summary>
-/// Renders one scoped Arc policy for each protected operation and its exact effective authorization expression.
+/// Renders one scoped Arc policy for each explicitly authorized operation and its exact effective authorization expression.
 /// </summary>
 internal static class SemanticPolicyArtifactRenderer
 {
@@ -164,6 +164,7 @@ internal static class SemanticPolicyArtifactRenderer
 
     internal static string Condition(SemanticPolicyCondition condition, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties, bool command, string argument, string subject, SemanticReadScope? reads = null) => condition switch
     {
+        SemanticAnonymousCondition => "true",
         SemanticAuthenticatedCondition => "context.Principal.Identity?.IsAuthenticated == true",
         SemanticRoleCondition role => $"context.Principal.IsInRole({Literal(role.Role)})",
         SemanticClaimCondition claim => Claim(claim, context, properties, command, argument, subject),
@@ -175,6 +176,7 @@ internal static class SemanticPolicyArtifactRenderer
 
     internal static bool? GuestTruth(SemanticPolicyCondition condition, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties, string subject) => condition switch
     {
+        SemanticAnonymousCondition => true,
         SemanticAuthenticatedCondition or SemanticRoleCondition => false,
         SemanticClaimCondition claim => GuestClaimTruth(claim, context, properties, subject),
         SemanticStatePolicyCondition => null,
@@ -209,6 +211,7 @@ internal static class SemanticPolicyArtifactRenderer
     // never through Boolean negation or short-circuit operators.
     internal static string Truth(SemanticPolicyCondition condition, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties, bool command, string argument, string subject, SemanticReadScope? reads = null) => condition switch
     {
+        SemanticAnonymousCondition => "true",
         SemanticAuthenticatedCondition => "context.Principal.Identity?.IsAuthenticated == true",
         SemanticRoleCondition role => $"context.Principal.IsInRole({Literal(role.Role)})",
         SemanticClaimCondition claim => Claim(claim, context, properties, command, argument, subject, truth: true),

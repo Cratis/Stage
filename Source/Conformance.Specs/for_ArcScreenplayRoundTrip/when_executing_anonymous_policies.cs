@@ -8,6 +8,7 @@ using Cratis.Arc.Authorization;
 using Cratis.Arc.Chronicle.Testing.Commands;
 using Cratis.Arc.Http;
 using Cratis.Arc.Testing.Commands;
+using Cratis.Chronicle.Testing.Events;
 using Cratis.Specifications;
 using Cratis.Stage.Rendering.Cratis.for_ArcScreenplayRoundTrip.given;
 using Cratis.Stage.Rendering.Cratis.for_CratisRenderer;
@@ -65,7 +66,10 @@ public class when_executing_anonymous_policies
             ? new ClaimsIdentity(role == "Staff" ? [new Claim(ClaimTypes.Role, role)] : [], "spec")
             : new ClaimsIdentity();
         using var scope = accessor.BeginScope(new ClaimsPrincipal(identity));
+        var defaults = anonymous_policy_fixtures.DefaultsFor(assembly);
+        using var store = (EventStoreForTesting)defaults.EventStore;
         await using var scenario = new CommandScenario<TCommand>();
+        using var appendSubscription = anonymous_policy_fixtures.Configure(scenario, assembly, defaults);
         anonymous_policy_fixtures.Register(assembly, scenario.Services);
         scenario.Services.AddSingleton<ICurrentPrincipalAccessor>(accessor);
         var result = await scenario.Execute((TCommand)Create(typeof(TCommand), product, email));

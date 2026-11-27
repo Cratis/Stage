@@ -14,6 +14,7 @@ public class when_creating_invalid_contracts : Specification
     Exception _rootNamespace = null!;
     Exception _wildcardVersion = null!;
     Exception _rangeVersion = null!;
+    Exception _prereleaseVersion = null!;
     Exception _latestImage = null!;
     Exception _invalidTargetFramework = null!;
     Exception _invalidProfileVersion = null!;
@@ -26,6 +27,7 @@ public class when_creating_invalid_contracts : Specification
         _rootNamespace = Catch.Exception(() => CratisBackendApplicationScaffoldRequest.Create("MyApp", "MyApp", "MyApp-backend"));
         _wildcardVersion = Catch.Exception(() => Profile(cratisPackageVersion: "*"));
         _rangeVersion = Catch.Exception(() => Profile(cratisPackageVersion: "[22.0.0,23.0.0)"));
+        _prereleaseVersion = Catch.Exception(() => Profile(cratisPackageVersion: "24.8.0-local.1"));
         _latestImage = Catch.Exception(() => Profile(chronicleImageVersion: "latest"));
         _invalidTargetFramework = Catch.Exception(() => Profile(targetFramework: "net10"));
         _invalidProfileVersion = Catch.Exception(() => Profile(version: "0"));
@@ -37,6 +39,7 @@ public class when_creating_invalid_contracts : Specification
     [Fact] void should_reject_the_root_namespace_with_the_project_exception() => _rootNamespace.ShouldBeOfExactType<InvalidCratisBackendApplicationScaffold>();
     [Fact] void should_reject_a_wildcard_package_version() => _wildcardVersion.ShouldBeOfExactType<InvalidCratisBackendApplicationScaffold>();
     [Fact] void should_reject_a_package_version_range() => _rangeVersion.ShouldBeOfExactType<InvalidCratisBackendApplicationScaffold>();
+    [Fact] void should_reject_a_prerelease_package_version() => _prereleaseVersion.ShouldBeOfExactType<InvalidCratisBackendApplicationScaffold>();
     [Fact] void should_reject_a_latest_image_tag() => _latestImage.ShouldBeOfExactType<InvalidCratisBackendApplicationScaffold>();
     [Fact] void should_reject_a_non_exact_target_framework() => _invalidTargetFramework.ShouldBeOfExactType<InvalidCratisBackendApplicationScaffold>();
     [Fact] void should_reject_a_non_positive_profile_version() => _invalidProfileVersion.ShouldBeOfExactType<InvalidCratisBackendApplicationScaffold>();

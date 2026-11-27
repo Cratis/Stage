@@ -30,7 +30,7 @@ internal static class SemanticPolicyNames
     static readonly ConditionalWeakTable<SemanticApplicationContext, IReadOnlyDictionary<SemanticId, PolicyName>> _cache = [];
 
     /// <summary>
-    /// Gets the generated name of every protected operation of the application.
+    /// Gets the generated name of every explicitly authorized operation of the application.
     /// </summary>
     /// <param name="context">The semantic application.</param>
     /// <returns>The policy names by operation identity.</returns>
@@ -53,22 +53,22 @@ internal static class SemanticPolicyNames
     /// Gets the policy name Arc knows an operation's policy by, including the domain placement.
     /// </summary>
     /// <param name="context">The semantic application.</param>
-    /// <param name="operation">The protected operation.</param>
+    /// <param name="operation">The explicitly authorized operation.</param>
     /// <returns>The policy name used in the authorize attribute and the registration.</returns>
     public static string PolicyNameOf(SemanticApplicationContext context, SemanticId operation) =>
         string.Join('.', context.Domain.Append(For(context)[operation].Name));
 
     /// <summary>
-    /// Gets the protected operations of the slices.
+    /// Gets the explicitly authorized operations of the slices.
     /// </summary>
     /// <param name="slices">The slices.</param>
     /// <param name="policies">The application's policies.</param>
-    /// <returns>The protected operations, in operation identity order.</returns>
+    /// <returns>The explicitly authorized operations, in operation identity order.</returns>
     public static IReadOnlyList<PolicyOperation> Operations(IEnumerable<LocatedSemanticSlice> slices, IEnumerable<SemanticPolicy> policies) =>
     [
-        .. slices.SelectMany(located => located.Slice.Commands.Where(command => SemanticAnonymousAccess.RequiresCaller(command.Authorization, policies))
+        .. slices.SelectMany(located => located.Slice.Commands.Where(command => command.Authorization is not null)
                 .Select(command => new PolicyOperation(command.Id, command.Name, command.Authorization!, located, command, null)))
-            .Concat(slices.SelectMany(located => located.Slice.Queries.Where(query => SemanticAnonymousAccess.RequiresCaller(query.Authorization, policies))
+            .Concat(slices.SelectMany(located => located.Slice.Queries.Where(query => query.Authorization is not null)
                 .Select(query => new PolicyOperation(query.Id, query.Name, query.Authorization!, located, null, query))))
             .OrderBy(operation => operation.Id.ToString(), StringComparer.Ordinal)
     ];
@@ -194,7 +194,7 @@ internal static class SemanticPolicyNames
 internal sealed record PolicyName(string ClassName, string Name, IReadOnlyList<SemanticId> Sources);
 
 /// <summary>
-/// A protected command or query and what its policy is rendered from.
+/// An explicitly authorized command or query and what its policy is rendered from.
 /// </summary>
 /// <param name="Id">The operation identity.</param>
 /// <param name="Name">The modeled operation name.</param>

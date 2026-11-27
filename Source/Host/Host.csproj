@@ -25,6 +25,8 @@
 
     <ItemGroup>
         <PackageReference Include="Cratis" />
+        <!-- Keep Availability aligned with the renderer instead of inheriting Choreography's transitive version. -->
+        <PackageReference Include="Cratis.Arc.Availability" />
         <PackageReference Include="Cratis.Arc.MongoDB" />
         <PackageReference Include="Cratis.Arc.Neo4j" />
         <!--

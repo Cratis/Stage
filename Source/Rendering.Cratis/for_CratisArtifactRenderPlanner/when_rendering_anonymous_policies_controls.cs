@@ -88,14 +88,11 @@ public class when_rendering_anonymous_policies_controls
     [Fact]
     void should_refuse_colliding_generated_anonymous_policy_class_names()
     {
-        var source = Source.Replace("module Billing", "policy Other\n  require anonymous\nmodule Billing", StringComparison.Ordinal)
-            .Replace("by invoiceId InvoiceId\n        authorize Anyone", "by invoiceId InvoiceId\n        authorize Other", StringComparison.Ordinal);
-        var model = invoice_model.Compile(source);
-        var other = model.Application.Policies.Single(policy => policy.Name == "Other");
-        var query = model.Application.Modules.Single().Features.Single().Slices.SelectMany(slice => slice.Queries).Single();
-        Assert.Equal(other.Name, Assert.IsType<SemanticPolicyReference>(query.Authorization).Name);
-        typeof(SemanticPolicy).GetProperty(nameof(SemanticPolicy.Name))!.SetValue(other, "anyone");
-        typeof(SemanticPolicyReference).GetProperty(nameof(SemanticPolicyReference.Name))!.SetValue(query.Authorization, "anyone");
+        var model = invoice_model.Compile(Source);
+        var module = model.Application.Modules.Single();
+        var feature = module.Features.Single();
+        typeof(SemanticModule).GetProperty(nameof(SemanticModule.Name))!.SetValue(module, "GeneratedPolicies");
+        typeof(SemanticFeature).GetProperty(nameof(SemanticFeature.Name))!.SetValue(feature, "AnyonePolicy");
         var plan = invoice_model.Plan(model);
         plan.Success.ShouldBeFalse();
         plan.CanPublishArtifacts.ShouldBeFalse();
@@ -151,8 +148,14 @@ public class when_rendering_anonymous_policies_controls
         Register(assembly, scenario.Services);
         scenario.Services.AddSingleton<ICurrentPrincipalAccessor>(accessor);
         var id = Activator.CreateInstance(assembly.GetTypes().Single(type => type.Name == "InvoiceId"), "invoice-one")!;
-        var fact = Activator.CreateInstance(assembly.GetTypes().Single(type => type.Name == "InvoiceIssued"), id, "North")!;
-        scenario.Given.ForEventSource((global::Cratis.Chronicle.Events.EventSourceId)"invoice-one").Events(fact);
+        var constructor = typeof(TReadModel).GetConstructors().Single();
+        var row = (TReadModel)constructor.Invoke([.. constructor.GetParameters().Select(parameter => parameter.Name?.ToUpperInvariant() switch
+        {
+            "INVOICEID" => id,
+            "DESCRIPTION" => "North",
+            _ => throw new InvalidOperationException($"Unexpected read model member {parameter.Name} on {typeof(TReadModel).Name}.")
+        })]);
+        scenario.Given.ForEventSource((global::Cratis.Chronicle.Events.EventSourceId)"invoice-one").ReadModel(row);
         var result = await scenario.Perform("InvoiceById", new QueryArguments { ["invoiceId"] = id });
         Assert.False(result.HasExceptions, string.Join("; ", result.ExceptionMessages));
         result.IsAuthorized.ShouldBeTrue();

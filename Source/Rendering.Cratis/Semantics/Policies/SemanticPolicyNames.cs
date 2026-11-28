@@ -173,7 +173,7 @@ internal static class SemanticPolicyNames
     {
         try
         {
-            var (properties, isCommand, argument, subject) = operation.Inputs();
+            var (properties, isCommand, argument, subject) = operation.Inputs(context);
             var expression = SemanticPolicyArtifactRenderer.Authorization(operation.Authorization, context, properties, isCommand, argument, subject, operation.Id, naming: true);
             var guest = SemanticPolicyArtifactRenderer.AllowsGuest(operation.Authorization, context, properties, subject);
             return $"{expression}|{guest}";
@@ -213,12 +213,16 @@ internal sealed record PolicyOperation(
     /// <summary>
     /// Gets what the authorization expression reads from the operation.
     /// </summary>
+    /// <param name="context">The application declaring the policy.</param>
     /// <returns>The properties, whether it is a command, the query argument variable and the subject name.</returns>
-    public (IReadOnlyList<SemanticProperty> Properties, bool IsCommand, string Argument, string Subject) Inputs()
+    public (IReadOnlyList<SemanticProperty> Properties, bool IsCommand, string Argument, string Subject) Inputs(SemanticApplicationContext context)
     {
         if (Command is not null)
         {
-            return (Command.Properties, true, string.Empty, Command.Properties.Single(property => property.IsIdentifier).Name);
+            var subject = SemanticAnonymousAccess.IsAnonymous(Authorization, context.Application.Policies)
+                ? string.Empty
+                : Command.Properties.Single(property => property.IsIdentifier).Name;
+            return (Command.Properties, true, string.Empty, subject);
         }
 
         var argument = Query!.Argument;

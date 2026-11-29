@@ -805,6 +805,11 @@ workers during the initial handshake, before sending a request.
 | `Stage__BodyWorker__MemoryLimitMegabytes` | `256` | 32–4096 MB managed heap; working-set watchdog at twice this value. |
 | `Stage__BodyWorker__CacheDirectory` | `Cratis/Stage/Bodies` beneath your local application-data directory | Relative overrides resolve against the working directory. The cache must be owned by the current user and protected from other users. |
 
+For inline validations and reducer transitions, the sandbox can report compiler errors as
+`model-relative/file.play:line`. The worker uses the paths recorded when the model was loaded; it does not
+reopen the files. If those paths do not match the compilation documents exactly, or cannot
+be represented in a directive, the whole compilation uses its usual unmapped locations. No source files or debug symbols are cached.
+
 The cache holds executable assemblies, so do not share it between operating-system users. On Unix,
 Stage creates new cache directories with mode `0700` and uses `/usr/bin/stat` (or `/bin/stat`) to check
 ownership. It refuses foreign-owned or group/world-writable caches, symbolic-link cache roots and
@@ -842,6 +847,10 @@ The managed heap limit plus working-set watchdog is not an OS memory cap or a ho
 `GET /stage/semantic/admission` marks
 specifications admitted by that executor as `supported`, and reports the missing capability and details for
 those it refuses, without blocking the live model. The legacy EventModel engine does not expose this route.
+For a body refusal with a mapped source, its admission entry also includes
+`"location": { "path": "model/Billing.play", "line": 17 }`. `path` is the loader display path,
+relative to the loaded model root; `line` is one-based. Unmapped entries omit `location`.
+Clients should use this field rather than parsing `details`.
 The `/stage/status`, `/stage/scene` and runner `results.json` schemas are unchanged.
 
 ### Replay recorded journeys

@@ -28,6 +28,26 @@ public class when_running_a_model_root : Specification
         finally { Directory.Delete(root, true); }
     }
 
+    [Fact]
+    async Task should_map_a_refusal_when_the_persisted_model_ignores_a_discovered_file()
+    {
+        var root = ResolveDirectory(Directory.CreateTempSubdirectory("stage-skipped-folder-"));
+        try
+        {
+            var source = validation_body_model.Command("return MissingValue;");
+            await File.WriteAllTextAsync(Path.Combine(root, "Model.play"), source);
+            var catalog = PersistCatalog(root, source);
+            Directory.CreateDirectory(Path.Combine(root, "bin"));
+            await File.WriteAllTextAsync(Path.Combine(root, "bin", "extra.play"), "concept Extra : String");
+            var loaded = await SemanticModelLoader.LoadFromPathAsync(root, catalog);
+            var refusal = Assert.Single(BodyUnitCompiler.CompileMounted(loaded, Path.Combine(root, "cache")).Entries);
+            var line = Array.FindIndex(source.Split('\n'), text => text.Contains("MissingValue", StringComparison.Ordinal)) + 1;
+            Assert.Contains($"Model.play:{line}: ", refusal.DiagnosticMessage);
+            Assert.Contains("CS0103", refusal.DiagnosticMessage);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
     static string ResolveDirectory(DirectoryInfo directory)
     {
         if (directory.ResolveLinkTarget(true) is DirectoryInfo target) return ResolveDirectory(target);

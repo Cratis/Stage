@@ -58,7 +58,7 @@ internal static partial class SemanticCratisAdmission
             return;
         }
         var verdict = PureValidationAdmission.Analyze(body!, context, descriptors[0], requirement);
-        if (!verdict.Accepted) diagnostics.Add(Error(verdict.Code!, verdict.Reason!, owner));
+        if (!verdict.Accepted) diagnostics.Add(Error(verdict.Code!, verdict.Reason!, owner) with { WorkerDiagnostic = verdict.WorkerDiagnostic });
     }
 
     static bool MatchesRuleMembers(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor, SemanticId owner, SemanticProperty? property)

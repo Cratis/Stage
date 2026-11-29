@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Cratis.Screenplay.Semantics;
 
@@ -18,6 +19,9 @@ public static partial class BodyDiagnostics
     /// <summary>The worker failed or is unavailable.</summary>
     public const string WorkerFailed = "STAGE-IMPL-009";
 
+    const int MaxDiagnosticLength = 240;
+    const int MaxLocationLength = 120;
+
     static readonly Dictionary<SemanticImplementationRole, string> _slices = new()
     {
         [SemanticImplementationRole.RulePredicate] = "S1",
@@ -30,7 +34,8 @@ public static partial class BodyDiagnostics
         [SemanticImplementationRole.QueryPerformer] = "S7"
     };
 
-    [GeneratedRegex(@"(?:[A-Za-z]:[\\/]|/)[^\s]+", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
+    // Unquoted paths can contain spaces: once a path starts, the remainder has no reliable boundary.
+    [GeneratedRegex(@"(?<boundary>^|[\s'""(=\[{:])(?:[A-Za-z]:[\\/]|\\\\|/).*", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
     private static partial Regex Paths { get; }
 
     /// <summary>Names the unexecuted body kind and its planned delivery slice.</summary>
@@ -41,12 +46,40 @@ public static partial class BodyDiagnostics
     /// <summary>Formats one sanitized line without file paths or stack frames.</summary>
     /// <param name="code">The stable diagnostic code.</param>
     /// <param name="message">The raw message, from which paths and stack frames are removed.</param>
-    public static string Format(string code, string message)
+    public static string Format(string code, string message) => Bound($"{code}: {Sanitize(message)}");
+
+    internal static string Format(string code, BodyCompilerDiagnostic diagnostic)
     {
-        var text = Paths.Replace(message.Replace('\r', ' ').Replace('\n', ' '), "[path]");
+        var prefix = diagnostic.Location is { } source ? $"{source.Path}:{source.Line}" : string.Empty;
+        var mapped = prefix.Length is > 0 and <= MaxLocationLength ? $"{prefix}: " : string.Empty;
+        var header = $"{code}: {mapped}";
+        if (diagnostic.Description.Length > 0 && header.Length + diagnostic.Description.Length + 2 + diagnostic.Id.Length <= MaxDiagnosticLength)
+            header += $"{diagnostic.Description}: ";
+        header += diagnostic.Id;
+        return header.Length + 2 >= MaxDiagnosticLength ? header : Bound($"{header}: {Sanitize(diagnostic.Message)}");
+    }
+
+    internal static (string Path, int Line)? ReadLocation(BodyUnitEntry entry, IReadOnlySet<string> documents)
+    {
+        if (entry is not { Admitted: false, DiagnosticCode: { } code, DiagnosticMessage: { } message }) return null;
+        var start = $"{code}: ";
+        if (!message.StartsWith(start, StringComparison.Ordinal)) return null;
+        var rest = message.AsSpan(start.Length);
+        var end = rest.IndexOf(": ", StringComparison.Ordinal);
+        if (end is <= 0 or > MaxLocationLength) return null;
+        var prefix = rest[..end];
+        var split = prefix.IndexOf(':');
+        if (split < 1 || !int.TryParse(prefix[(split + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var line) || line < 1) return null;
+        var path = prefix[..split].ToString();
+        return documents.Contains(path) ? (path, line) : null;
+    }
+
+    static string Bound(string line) => line.Length > MaxDiagnosticLength ? line[..MaxDiagnosticLength] : line;
+
+    static string Sanitize(string message)
+    {
+        var text = Paths.Replace(message.Replace('\r', ' ').Replace('\n', ' '), "${boundary}[path]");
         var stack = text.IndexOf(" at ", StringComparison.Ordinal);
-        if (stack >= 0) text = text[..stack];
-        var line = $"{code}: {text}";
-        return line.Length > 240 ? line[..240] : line;
+        return stack >= 0 ? text[..stack] : text;
     }
 }

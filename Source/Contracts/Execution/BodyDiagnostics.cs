@@ -34,7 +34,7 @@ public static partial class BodyDiagnostics
     };
 
     // Unquoted paths can contain spaces: once a path starts, the remainder has no reliable boundary.
-    [GeneratedRegex(@"(^|[\s'""(=\[{:])(?:[A-Za-z]:[\\/]|\\\\|/)[\s\S]*", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
+    [GeneratedRegex(@"(?<boundary>^|[\s'""(=\[{:])(?:[A-Za-z]:[\\/]|\\\\|/)[\s\S]*", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
     private static partial Regex Paths { get; }
 
     /// <summary>Names the unexecuted body kind and its planned delivery slice.</summary>
@@ -49,7 +49,7 @@ public static partial class BodyDiagnostics
 
     internal static string Format(string code, string message, (string Path, int Line)? location)
     {
-        var text = Paths.Replace(message.Replace('\r', ' ').Replace('\n', ' '), "$1[path]");
+        var text = Paths.Replace(message.Replace('\r', ' ').Replace('\n', ' '), "${boundary}[path]");
         var stack = text.IndexOf(" at ", StringComparison.Ordinal);
         if (stack >= 0) text = text[..stack];
         var prefix = location is { } source ? $"{source.Path}:{source.Line}" : string.Empty;

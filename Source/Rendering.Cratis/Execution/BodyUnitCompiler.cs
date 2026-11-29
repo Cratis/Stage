@@ -112,7 +112,7 @@ public static partial class BodyUnitCompiler
         if (!emitted.Success)
         {
             var error = emitted.Diagnostics.First(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
-            return BodyUnitAdmission.Refuse(scope.Requirement, "STAGE-ESM-021", "Rendered declaration compilation failed: " + error.GetMessage(System.Globalization.CultureInfo.InvariantCulture), scope.Context.WorkerSources?.Resolve(error));
+            return BodyUnitAdmission.Refuse(scope.Requirement, "STAGE-ESM-021", "Rendered declaration compilation failed", scope.Context.CompilerDiagnostic(error, "Rendered declaration compilation failed"));
         }
         var pe = stream.ToArray();
         var entry = build.Entry(hash, Convert.ToHexString(SHA256.HashData(pe)));

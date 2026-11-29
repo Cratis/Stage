@@ -34,7 +34,7 @@ public static partial class BodyDiagnostics
     };
 
     // Unquoted paths can contain spaces: once a path starts, the remainder has no reliable boundary.
-    [GeneratedRegex(@"(?<boundary>^|[\s'""(=\[{:])(?:[A-Za-z]:[\\/]|\\\\|/)[\s\S]*", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
+    [GeneratedRegex(@"(?<boundary>^|[\s'""(=\[{:])(?:[A-Za-z]:[\\/]|\\\\|/).*", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
     private static partial Regex Paths { get; }
 
     /// <summary>Names the unexecuted body kind and its planned delivery slice.</summary>
@@ -45,16 +45,14 @@ public static partial class BodyDiagnostics
     /// <summary>Formats one sanitized line without file paths or stack frames.</summary>
     /// <param name="code">The stable diagnostic code.</param>
     /// <param name="message">The raw message, from which paths and stack frames are removed.</param>
-    public static string Format(string code, string message) => Format(code, message, null);
+    public static string Format(string code, string message) => Bound($"{code}: {Sanitize(message)}");
 
-    internal static string Format(string code, string message, (string Path, int Line)? location)
+    internal static string Format(string code, BodyCompilerDiagnostic diagnostic)
     {
-        var text = Paths.Replace(message.Replace('\r', ' ').Replace('\n', ' '), "${boundary}[path]");
-        var stack = text.IndexOf(" at ", StringComparison.Ordinal);
-        if (stack >= 0) text = text[..stack];
-        var prefix = location is { } source ? $"{source.Path}:{source.Line}" : string.Empty;
-        var line = prefix.Length is > 0 and <= MaxLocationLength ? $"{code}: {prefix}: {text}" : $"{code}: {text}";
-        return line.Length > 240 ? line[..240] : line;
+        var prefix = diagnostic.Location is { } source ? $"{source.Path}:{source.Line}" : string.Empty;
+        var mapped = prefix.Length is > 0 and <= MaxLocationLength ? $"{prefix}: " : string.Empty;
+        var description = diagnostic.Description.Length is > 0 and <= MaxLocationLength ? $"{diagnostic.Description}: " : string.Empty;
+        return Bound($"{code}: {mapped}{description}{diagnostic.Id}: {Sanitize(diagnostic.Message)}");
     }
 
     internal static (string Path, int Line)? ReadLocation(BodyUnitEntry entry, IReadOnlySet<string> documents)
@@ -70,5 +68,14 @@ public static partial class BodyDiagnostics
         if (split < 1 || !int.TryParse(prefix[(split + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var line) || line < 1) return null;
         var path = prefix[..split].ToString();
         return documents.Contains(path) ? (path, line) : null;
+    }
+
+    static string Bound(string line) => line.Length > 240 ? line[..240] : line;
+
+    static string Sanitize(string message)
+    {
+        var text = Paths.Replace(message.Replace('\r', ' ').Replace('\n', ' '), "${boundary}[path]");
+        var stack = text.IndexOf(" at ", StringComparison.Ordinal);
+        return stack >= 0 ? text[..stack] : text;
     }
 }

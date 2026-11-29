@@ -92,6 +92,20 @@ public class when_compiling_mounted_bodies : Specification
     }
 
     [Fact]
+    async Task should_keep_the_verified_attachment_identity_and_the_compiler_error()
+    {
+        Directory.CreateDirectory(Path.Combine(Root, "Rules="));
+        var source = validation_body_model.Command("return true;").Replace("```csharp\n            return true;\n            ```", "file Rules=/Reason.cs", StringComparison.Ordinal);
+        await File.WriteAllTextAsync(Path.Combine(Root, "Billing.play"), source);
+        await File.WriteAllTextAsync(Path.Combine(Root, "Rules=", "Reason.cs"), "return MissingValue;");
+        var loaded = await SemanticModelLoader.LoadFromPathAsync(Root, null, "Projects");
+        var entry = Assert.Single(BodyUnitCompiler.CompileMounted(loaded, Cache).Entries);
+        Assert.Equal("STAGE-ESM-019", entry.DiagnosticCode);
+        Assert.Contains("Rules=/Reason.cs:1:8: CS0103:", entry.DiagnosticMessage);
+        Assert.Contains("MissingValue", entry.DiagnosticMessage);
+    }
+
+    [Fact]
     async Task should_keep_the_load_time_location_after_the_mount_is_removed()
     {
         Directory.CreateDirectory(Root);

@@ -60,7 +60,7 @@ public static partial class BodyUnitCompiler
         var hash = ReducerHash(scope.Context, scope.Descriptor, unit, build.References);
         var compilation = ReducerCompilation(scope.Context, unit, build.References, hash);
         var verdict = PureTransitionAdmission.AnalyzeRendered(compilation, scope.Context.WorkerTree(0, unit.Path), scope.Descriptor, scope.Context);
-        if (!verdict.Accepted) return BodyUnitAdmission.Refuse(scope.Requirement, verdict.Code!, verdict.Reason!, verdict.WorkerLocation);
+        if (!verdict.Accepted) return BodyUnitAdmission.Refuse(scope.Requirement, verdict.Code!, verdict.Reason!, verdict.WorkerDiagnostic);
         return BodyUnitCache.Read(scope.CacheDirectory, hash) ?? EmitUnit(scope, build, hash, compilation);
     }
 

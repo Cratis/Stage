@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Rendering.Model;
 
 namespace Cratis.Stage.Contracts.Rendering;
@@ -69,7 +70,7 @@ public sealed record ArtifactRenderDiagnostic(
     string Message,
     SemanticId Artifact)
 {
-    internal (string Path, int Line)? WorkerLocation { get; init; }
+    internal BodyCompilerDiagnostic? WorkerDiagnostic { get; init; }
 }
 
 /// <summary>

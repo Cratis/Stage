@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Scaffolding;
@@ -360,12 +361,12 @@ internal static partial class PureTransitionAdmission
             if (location is null || !error.Location.IsInSource || error.Location.SourceTree != tree || error.Location.SourceSpan.Start < location.Start ||
                 error.Location.SourceSpan.Start > location.Start + location.Length)
             {
-                return Reject("STAGE-ESM-021", $"Internal reducer analysis compilation error: {detail}");
+                return Reject("STAGE-ESM-021", $"Internal reducer analysis compilation error: {detail}") with { WorkerDiagnostic = context.CompilerDiagnostic(error, "Internal reducer analysis compilation error") };
             }
 
             var offset = location.ToBody(error.Location.SourceSpan.Start - location.Start);
             var sourceLocation = SourceLocation(requirement, body, offset);
-            return Reject("STAGE-ESM-019", $"Reducer body {sourceLocation}: {detail}") with { WorkerLocation = context.WorkerSources?.Resolve(error) };
+            return Reject("STAGE-ESM-019", $"Reducer body {sourceLocation}: {detail}") with { WorkerDiagnostic = context.CompilerDiagnostic(error, $"Reducer body {sourceLocation}") };
         }
 
         var method = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single(method => IsTransitionMethod(method, $"{helperName}"));
@@ -418,7 +419,7 @@ internal static partial class PureTransitionAdmission
         var method = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single(method => IsTransitionMethod(method, methodName));
         if (compilation.GetDiagnostics().FirstOrDefault(_ => _.Severity == DiagnosticSeverity.Error) is { } error)
         {
-            return Reject("STAGE-ESM-019", "The rendered application does not compile.") with { WorkerLocation = context.WorkerSources?.Resolve(error) };
+            return Reject("STAGE-ESM-019", "The rendered application does not compile.") with { WorkerDiagnostic = context.CompilerDiagnostic(error, "Rendered application") };
         }
 
         var model = compilation.GetSemanticModel(tree);
@@ -881,7 +882,7 @@ internal static partial class PureTransitionAdmission
         ImmutableHashSet<string> UsedAllowlistEntries, ImmutableArray<string> BoundSymbols = default,
         ImmutableArray<string> AuditedSymbols = default)
     {
-        internal (string Path, int Line)? WorkerLocation { get; init; }
+        internal BodyCompilerDiagnostic? WorkerDiagnostic { get; init; }
 
         internal bool Accepted => Code is null;
     }

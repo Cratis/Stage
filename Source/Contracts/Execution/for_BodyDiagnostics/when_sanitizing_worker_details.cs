@@ -34,7 +34,8 @@ public class when_sanitizing_worker_details : Specification
     void should_round_trip_only_a_known_worker_location()
     {
         const string path = "model/Billing.play";
-        var message = BodyDiagnostics.Format("CODE", "compiler error", (path, 17));
+        var message = BodyDiagnostics.Format("CODE", new BodyCompilerDiagnostic((path, 17), "Validation body Rules=/Reason.cs:1:8", "CS0103", "Failed /private/model.cs"));
+        Assert.Equal("CODE: model/Billing.play:17: Validation body Rules=/Reason.cs:1:8: CS0103: Failed [path]", message);
         var entry = new BodyUnitEntry("body", "CommandValidation", false, "CODE", message);
         Assert.Equal((path, 17), BodyDiagnostics.ReadLocation(entry, new HashSet<string> { path }));
         Assert.Null(BodyDiagnostics.ReadLocation(entry, new HashSet<string>()));

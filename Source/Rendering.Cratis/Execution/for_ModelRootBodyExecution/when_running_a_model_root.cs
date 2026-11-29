@@ -31,7 +31,7 @@ public class when_running_a_model_root : Specification
     [Fact]
     async Task should_map_a_refusal_when_the_persisted_model_ignores_a_discovered_file()
     {
-        var root = Directory.CreateTempSubdirectory("stage-skipped-folder-").FullName;
+        var root = ResolveDirectory(Directory.CreateTempSubdirectory("stage-skipped-folder-"));
         try
         {
             var source = validation_body_model.Command("return MissingValue;");

@@ -131,7 +131,6 @@ public static partial class BodyUnitCompiler
         Add(typeof(SemanticApplication).Assembly.FullName!);
         Add(typeof(CSharpCompilation).Assembly.FullName!);
         Add($"{BodyWorkerMessages.ProtocolVersion}:{PureTransitionAdmission.ReferencePackVersionFor(context.TargetFramework)}:{context.TargetFramework}:{language}:Release:NullableEnable:Deterministic");
-        if (context.WorkerSources is { } mapping) Add(mapping.Cache);
         foreach (var source in sources) Add(source);
         foreach (var reference in references.Where(reference => File.Exists(reference.Display))) hash.AppendData(SHA256.HashData(File.ReadAllBytes(reference.Display!)));
         return Convert.ToHexString(hash.GetHashAndReset());

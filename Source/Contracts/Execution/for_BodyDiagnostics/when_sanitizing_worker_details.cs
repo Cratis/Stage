@@ -15,6 +15,21 @@ public class when_sanitizing_worker_details : Specification
     void should_not_disclose_any_part_of_an_absolute_path(string path) =>
         Assert.Equal("CODE: Failed [path]", BodyDiagnostics.Format("CODE", $"Failed {path}"));
 
+    [Theory]
+    [InlineData("", "/private/source.cs")]
+    [InlineData("file=", @"C:\private model\source.cs")]
+    [InlineData("in (", @"\\server\private\source.cs")]
+    [InlineData("file \"", "/private/source.cs")]
+    void should_mask_absolute_paths_at_a_boundary(string boundary, string path) =>
+        Assert.Equal($"CODE: {boundary}[path]", BodyDiagnostics.Format("CODE", boundary + path));
+
+    [Fact]
+    void should_keep_the_relative_attachment_and_its_compiler_diagnostic()
+    {
+        const string diagnostic = "Validations/Reason.cs(3,5): error CS0103: Unknown name";
+        Assert.Equal($"CODE: {diagnostic}", BodyDiagnostics.Format("CODE", diagnostic));
+    }
+
     [Fact]
     void should_round_trip_only_a_known_worker_location()
     {

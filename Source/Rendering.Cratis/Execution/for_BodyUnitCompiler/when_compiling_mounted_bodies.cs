@@ -83,10 +83,10 @@ public class when_compiling_mounted_bodies : Specification
     [InlineData("\"")]
     async Task should_fall_back_for_an_unrepresentable_directive_root(string separator)
     {
-        var root = Root + separator;
-        Directory.CreateDirectory(root);
-        await File.WriteAllTextAsync(Path.Combine(root, "Billing.play"), validation_body_model.Command("return context.Value > 0;"));
-        var loaded = await SemanticModelLoader.LoadFromPathAsync(root, null, "Projects");
+        Directory.CreateDirectory(Root);
+        await File.WriteAllTextAsync(Path.Combine(Root, "Billing.play"), validation_body_model.Command("return context.Value > 0;"));
+        var loaded = await SemanticModelLoader.LoadFromPathAsync(Root, null, "Projects");
+        loaded = loaded with { SourceOrigin = (Root + separator, loaded.SourceOrigin!.Value.Documents) };
         Assert.Null(BodyUnitCompiler.CreateContext(loaded, cacheDirectory: Cache).SourceLines);
         Assert.True(Assert.Single(BodyUnitCompiler.CompileMounted(loaded, Cache).Entries).Admitted);
     }

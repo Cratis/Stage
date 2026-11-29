@@ -39,7 +39,7 @@ public static partial class SemanticModelLoader
             return OpenModelRoot(path, root, files, isFolder, applicationName ?? state.ApplicationName, allowRefusedSpecifications);
         }
         var documents = await ReadDocuments(root, files, state, catalog);
-        return RequireCompilation(Compile(root, name, catalog, documents, default, allowRefusedSpecifications));
+        return RequireCompilation(Compile(new(root, files), name, catalog, documents, default, allowRefusedSpecifications));
     }
 
     static LoadedSemanticModel OpenModelRoot(string path, string root, string[] files, bool isFolder, string name, bool allowRefusedSpecifications)

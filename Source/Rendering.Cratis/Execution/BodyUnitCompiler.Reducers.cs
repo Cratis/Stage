@@ -46,16 +46,21 @@ public static partial class BodyUnitCompiler
         return Hash(context, descriptor, new([.. unit.Sources, identity], references, nameof(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Latest)));
     }
 
+    internal static CSharpCompilation ReducerCompilation(SemanticApplicationContext context, BodyUnitSources.ReducerSources unit, MetadataReference[] references, string hash)
+    {
+        var trees = unit.Sources.Select((source, index) => CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Latest), context.WorkerTree(index, index == 0 ? unit.Path : $"worker/declarations/{index}.cs")));
+        return CSharpCompilation.Create($"BodyUnit_{hash}", trees, references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release, generalDiagnosticOption: ReportDiagnostic.Error, deterministic: true, nullableContextOptions: NullableContextOptions.Enable));
+    }
+
     static BodyUnitEntry CompileReducer(SemanticApplicationContext context, SemanticImplementationRequirement requirement, string cacheDirectory, Action emitting) =>
         CompileReducer(context, requirement, cacheDirectory, (emitting, BodyUnitSources.RenderReducer));
 
     static BodyUnitEntry BuildReducer(UnitScope scope, BodyUnitSources.ReducerSources unit, UnitBuild build)
     {
         var hash = ReducerHash(scope.Context, scope.Descriptor, unit, build.References);
-        var trees = build.Sources.Select((source, index) => CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(build.Language), index == 0 ? unit.Path : $"worker/declarations/{index}.cs"));
-        var compilation = CSharpCompilation.Create($"BodyUnit_{hash}", trees, build.References, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release, generalDiagnosticOption: ReportDiagnostic.Error, deterministic: true, nullableContextOptions: NullableContextOptions.Enable));
-        var verdict = PureTransitionAdmission.AnalyzeRendered(compilation, unit.Path, scope.Descriptor, scope.Context);
-        if (!verdict.Accepted) return BodyUnitAdmission.Refuse(scope.Requirement, verdict.Code!, verdict.Reason!);
+        var compilation = ReducerCompilation(scope.Context, unit, build.References, hash);
+        var verdict = PureTransitionAdmission.AnalyzeRendered(compilation, scope.Context.WorkerTree(0, unit.Path), scope.Descriptor, scope.Context);
+        if (!verdict.Accepted) return BodyUnitAdmission.Refuse(scope.Requirement, verdict.Code!, verdict.Reason!, verdict.WorkerDiagnostic);
         return BodyUnitCache.Read(scope.CacheDirectory, hash) ?? EmitUnit(scope, build, hash, compilation);
     }
 

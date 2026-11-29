@@ -133,7 +133,7 @@ internal static class SemanticValidationContextRuntime
     internal static RenderedFile RenderBodies(SemanticApplicationContext context, IReadOnlyList<(SemanticTypedContextDescriptor Descriptor, string Body)> bodies, bool analysis = false)
     {
         var owner = bodies[0].Descriptor.OperationId!.Value;
-        var builder = (analysis ? new CSharpCodeBuilder() : context.CodeBuilder()).Namespace(OwnerNamespace(context, owner));
+        var builder = (analysis ? context.WorkerAnalysisBuilder() : context.CodeBuilder()).Namespace(OwnerNamespace(context, owner));
         RenderRules(builder, context, bodies, analysis);
         return new("ValidationRules.cs", builder.ToString());
     }
@@ -312,7 +312,7 @@ internal static class SemanticValidationContextRuntime
         builder.OpenBlock($"public static {result} {Method(context, descriptor)}(global::{context.TypedContextsNamespace}.{Wrapper(context, descriptor)} context)");
         if (analysis)
         {
-            builder.RawVerbatim(code).EndBlock().BlankLine();
+            builder.RawVerbatim(code, descriptor.RequirementId).EndBlock().BlankLine();
             return;
         }
         var implementation = iterator ? $"return global::System.Linq.Enumerable.ToArray({context.ContextNames.ContextCore(descriptor)}(context));" : code;

@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Rendering.Model;
 
 namespace Cratis.Stage.Contracts.Rendering;
@@ -67,7 +68,10 @@ public sealed record ArtifactRenderDiagnostic(
     string Code,
     ArtifactRenderDiagnosticSeverity Severity,
     string Message,
-    SemanticId Artifact);
+    SemanticId Artifact)
+{
+    internal BodyCompilerDiagnostic? WorkerDiagnostic { get; init; }
+}
 
 /// <summary>
 /// Represents one immutable normalized target artifact.

@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Scaffolding;
@@ -298,7 +299,7 @@ internal static partial class PureTransitionAdmission
             "namespace Cratis.Chronicle.ReadModels { public interface IReadModels {} } " +
             "namespace System.Reactive.Subjects { public interface ISubject<T> : global::System.IObservable<T>, global::System.IObserver<T> {} } namespace System.Reactive.Linq {} " +
             string.Join('\n', definitions) + "\n" + tenant + "\n" + wrapper;
-        var builder = new CSharpCodeBuilder().Namespace(ns);
+        var builder = context.WorkerAnalysisBuilder().Namespace(ns);
         environment.Configure(builder);
 
         var helperName = context.InlineNames.ReducerTransition(descriptor.RequirementId);
@@ -313,7 +314,7 @@ internal static partial class PureTransitionAdmission
         }
 
         var code = builder.OpenBlock($"static {modelType}? {helperName}({wrapperType} context)")
-            .RawVerbatim(body)
+            .RawVerbatim(body, descriptor.RequirementId)
             .EndBlock()
             .EndBlock()
             .ToString();
@@ -322,7 +323,7 @@ internal static partial class PureTransitionAdmission
             code = SelfAnalysisCode(context, located, context.ReadModels[readModel.Id], reducer, descriptor, body);
         }
         var options = new CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Latest);
-        var tree = CSharpSyntaxTree.ParseText(code, options);
+        var tree = CSharpSyntaxTree.ParseText(code, options, context.WorkerTree(0));
         var declarationTree = CSharpSyntaxTree.ParseText(declarations, options);
         var compilation = CSharpCompilation.Create(
             "PureTransitionAnalysis",
@@ -360,11 +361,12 @@ internal static partial class PureTransitionAdmission
             if (location is null || !error.Location.IsInSource || error.Location.SourceTree != tree || error.Location.SourceSpan.Start < location.Start ||
                 error.Location.SourceSpan.Start > location.Start + location.Length)
             {
-                return Reject("STAGE-ESM-021", $"Internal reducer analysis compilation error: {detail}");
+                return Reject("STAGE-ESM-021", $"Internal reducer analysis compilation error: {detail}") with { WorkerDiagnostic = context.CompilerDiagnostic(error, "Internal reducer analysis compilation error") };
             }
 
-            var sourceLocation = SourceLocation(requirement, body, location.ToBody(error.Location.SourceSpan.Start - location.Start));
-            return Reject("STAGE-ESM-019", $"Reducer body {sourceLocation}: {detail}");
+            var offset = location.ToBody(error.Location.SourceSpan.Start - location.Start);
+            var sourceLocation = SourceLocation(requirement, body, offset);
+            return Reject("STAGE-ESM-019", $"Reducer body {sourceLocation}: {detail}") with { WorkerDiagnostic = context.CompilerDiagnostic(error, $"Reducer body {sourceLocation}") };
         }
 
         var method = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single(method => IsTransitionMethod(method, $"{helperName}"));
@@ -415,9 +417,9 @@ internal static partial class PureTransitionAdmission
         var tree = compilation.SyntaxTrees.Single(_ => _.FilePath == reducerPath);
         var methodName = context.InlineNames.ReducerTransition(descriptor.RequirementId);
         var method = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single(method => IsTransitionMethod(method, methodName));
-        if (compilation.GetDiagnostics().Any(_ => _.Severity == DiagnosticSeverity.Error))
+        if (compilation.GetDiagnostics().FirstOrDefault(_ => _.Severity == DiagnosticSeverity.Error) is { } error)
         {
-            return Reject("STAGE-ESM-019", "The rendered application does not compile.");
+            return Reject("STAGE-ESM-019", "The rendered application does not compile.") with { WorkerDiagnostic = context.CompilerDiagnostic(error, "Rendered application") };
         }
 
         var model = compilation.GetSemanticModel(tree);
@@ -880,6 +882,8 @@ internal static partial class PureTransitionAdmission
         ImmutableHashSet<string> UsedAllowlistEntries, ImmutableArray<string> BoundSymbols = default,
         ImmutableArray<string> AuditedSymbols = default)
     {
+        internal BodyCompilerDiagnostic? WorkerDiagnostic { get; init; }
+
         internal bool Accepted => Code is null;
     }
 }

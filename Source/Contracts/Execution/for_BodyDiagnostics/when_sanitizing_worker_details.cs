@@ -30,6 +30,18 @@ public class when_sanitizing_worker_details : Specification
         Assert.Equal($"CODE: {diagnostic}", BodyDiagnostics.Format("CODE", diagnostic));
     }
 
+    [Theory]
+    [InlineData(225)]
+    [InlineData(226)]
+    [InlineData(227)]
+    void should_keep_the_location_whole_or_omit_it_when_the_codes_cannot_fit(int length)
+    {
+        var location = new string('a', length);
+        var result = BodyDiagnostics.Format("CODE", new BodyCompilerDiagnostic(null, location, "CS0103", "compiler message"));
+        var expected = length <= 226 ? $"CODE: {location}: CS0103" : "CODE: CS0103: compiler message";
+        Assert.Equal(expected, result);
+    }
+
     [Fact]
     void should_round_trip_only_a_known_worker_location()
     {

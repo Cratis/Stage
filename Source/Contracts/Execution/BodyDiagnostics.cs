@@ -19,6 +19,7 @@ public static partial class BodyDiagnostics
     /// <summary>The worker failed or is unavailable.</summary>
     public const string WorkerFailed = "STAGE-IMPL-009";
 
+    const int MaxDiagnosticLength = 240;
     const int MaxLocationLength = 120;
 
     static readonly Dictionary<SemanticImplementationRole, string> _slices = new()
@@ -51,8 +52,11 @@ public static partial class BodyDiagnostics
     {
         var prefix = diagnostic.Location is { } source ? $"{source.Path}:{source.Line}" : string.Empty;
         var mapped = prefix.Length is > 0 and <= MaxLocationLength ? $"{prefix}: " : string.Empty;
-        var description = diagnostic.Description.Length is > 0 and <= MaxLocationLength ? $"{diagnostic.Description}: " : string.Empty;
-        return Bound($"{code}: {mapped}{description}{diagnostic.Id}: {Sanitize(diagnostic.Message)}");
+        var header = $"{code}: {mapped}";
+        if (diagnostic.Description.Length > 0 && header.Length + diagnostic.Description.Length + 2 + diagnostic.Id.Length <= MaxDiagnosticLength)
+            header += $"{diagnostic.Description}: ";
+        header += diagnostic.Id;
+        return header.Length + 2 >= MaxDiagnosticLength ? header : Bound($"{header}: {Sanitize(diagnostic.Message)}");
     }
 
     internal static (string Path, int Line)? ReadLocation(BodyUnitEntry entry, IReadOnlySet<string> documents)
@@ -70,7 +74,7 @@ public static partial class BodyDiagnostics
         return documents.Contains(path) ? (path, line) : null;
     }
 
-    static string Bound(string line) => line.Length > 240 ? line[..240] : line;
+    static string Bound(string line) => line.Length > MaxDiagnosticLength ? line[..MaxDiagnosticLength] : line;
 
     static string Sanitize(string message)
     {

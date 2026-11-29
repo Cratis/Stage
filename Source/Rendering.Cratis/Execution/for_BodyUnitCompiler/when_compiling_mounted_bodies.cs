@@ -91,17 +91,20 @@ public class when_compiling_mounted_bodies : Specification
         Assert.True(Assert.Single(BodyUnitCompiler.CompileMounted(loaded, Cache).Entries).Admitted);
     }
 
-    [Fact]
-    async Task should_keep_the_verified_attachment_identity_and_the_compiler_error()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(96)]
+    async Task should_keep_the_verified_attachment_identity_and_the_compiler_error(int padding)
     {
-        Directory.CreateDirectory(Path.Combine(Root, "Rules="));
-        var source = validation_body_model.Command("return true;").Replace("```csharp\n            return true;\n            ```", "file Rules=/Reason.cs", StringComparison.Ordinal);
+        var folder = "Rules=" + new string('a', padding);
+        Directory.CreateDirectory(Path.Combine(Root, folder));
+        var source = validation_body_model.Command("return true;").Replace("```csharp\n            return true;\n            ```", $"file {folder}/Reason.cs", StringComparison.Ordinal);
         await File.WriteAllTextAsync(Path.Combine(Root, "Billing.play"), source);
-        await File.WriteAllTextAsync(Path.Combine(Root, "Rules=", "Reason.cs"), "return MissingValue;");
+        await File.WriteAllTextAsync(Path.Combine(Root, folder, "Reason.cs"), "return MissingValue;");
         var loaded = await SemanticModelLoader.LoadFromPathAsync(Root, null, "Projects");
         var entry = Assert.Single(BodyUnitCompiler.CompileMounted(loaded, Cache).Entries);
         Assert.Equal("STAGE-ESM-019", entry.DiagnosticCode);
-        Assert.Contains("Rules=/Reason.cs:1:8: CS0103:", entry.DiagnosticMessage);
+        Assert.Contains($"{folder}/Reason.cs:1:8: CS0103:", entry.DiagnosticMessage);
         Assert.Contains("MissingValue", entry.DiagnosticMessage);
     }
 

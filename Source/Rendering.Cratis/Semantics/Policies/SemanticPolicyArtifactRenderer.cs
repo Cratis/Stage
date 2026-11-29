@@ -9,7 +9,7 @@ using Cratis.Stage.Rendering.Cratis.Naming;
 namespace Cratis.Stage.Rendering.Cratis.Semantics.Policies;
 
 /// <summary>
-/// Renders one scoped Arc policy for each protected operation and its exact effective authorization expression.
+/// Renders one scoped Arc policy for each explicitly authorized operation and its exact effective authorization expression.
 /// </summary>
 internal static class SemanticPolicyArtifactRenderer
 {
@@ -164,6 +164,7 @@ internal static class SemanticPolicyArtifactRenderer
 
     internal static string Condition(SemanticPolicyCondition condition, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties, bool command, string argument, string subject, SemanticReadScope? reads = null) => condition switch
     {
+        SemanticAnonymousCondition => "true",
         SemanticAuthenticatedCondition => "context.Principal.Identity?.IsAuthenticated == true",
         SemanticRoleCondition role => $"context.Principal.IsInRole({Literal(role.Role)})",
         SemanticClaimCondition claim => Claim(claim, context, properties, command, argument, subject),
@@ -175,6 +176,7 @@ internal static class SemanticPolicyArtifactRenderer
 
     internal static bool? GuestTruth(SemanticPolicyCondition condition, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties, string subject) => condition switch
     {
+        SemanticAnonymousCondition => true,
         SemanticAuthenticatedCondition or SemanticRoleCondition => false,
         SemanticClaimCondition claim => GuestClaimTruth(claim, context, properties, subject),
         SemanticStatePolicyCondition => null,
@@ -209,19 +211,16 @@ internal static class SemanticPolicyArtifactRenderer
     // never through Boolean negation or short-circuit operators.
     internal static string Truth(SemanticPolicyCondition condition, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties, bool command, string argument, string subject, SemanticReadScope? reads = null) => condition switch
     {
-        SemanticAuthenticatedCondition => "context.Principal.Identity?.IsAuthenticated == true",
-        SemanticRoleCondition role => $"context.Principal.IsInRole({Literal(role.Role)})",
         SemanticClaimCondition claim => Claim(claim, context, properties, command, argument, subject, truth: true),
-        SemanticStatePolicyCondition state when reads is not null => SemanticStatePolicyRendering.Leaf(state, context, reads),
         SemanticNotPolicyCondition not => $"{Values(context)}.Not({Truth(not.Operand, context, properties, command, argument, subject, reads)})",
         SemanticLogicalPolicyCondition { Operator: SemanticLogicalOperator.And } logical => $"{Values(context)}.And({Truth(logical.Left, context, properties, command, argument, subject, reads)}, {Truth(logical.Right, context, properties, command, argument, subject, reads)})",
         SemanticLogicalPolicyCondition { Operator: SemanticLogicalOperator.Or } logical => $"{Values(context)}.Or({Truth(logical.Left, context, properties, command, argument, subject, reads)}, {Truth(logical.Right, context, properties, command, argument, subject, reads)})",
-        _ => throw UnsupportedSemanticRendering.For(nameof(SemanticPolicyCondition), condition.GetType().Name)
+        _ => Condition(condition, context, properties, command, argument, subject, reads)
     };
 
     static RenderedFile RenderPolicy(SemanticApplicationContext context, PolicyOperation operation, PolicyName name)
     {
-        var (properties, isCommand, argument, subject) = operation.Inputs();
+        var (properties, isCommand, argument, subject) = operation.Inputs(context);
         var builder = context.CodeBuilder()
             .Namespace(context.PoliciesNamespace)
             .Using("Cratis.Arc.Authorization");
@@ -248,7 +247,7 @@ internal static class SemanticPolicyArtifactRenderer
     // Each state policy reads its models first and is unavailable, so denies, when a key, an instance or the read is missing.
     static void AppendStateAuthorization(CSharpCodeBuilder builder, PolicyOperation operation, SemanticApplicationContext context, string expression, IReadOnlyList<(SemanticPolicy Policy, SemanticPolicyReference Reference)> statePolicies)
     {
-        var (properties, isCommand, argument, _) = operation.Inputs();
+        var (properties, isCommand, argument, _) = operation.Inputs(context);
         builder.OpenBlock(AuthorizeSignature.Replace("public global", "public async global", StringComparison.Ordinal))
             .Line("#pragma warning disable CA1031 // A failing read denies the policy: it fails closed.");
         foreach (var (policy, reference) in statePolicies)
@@ -291,7 +290,7 @@ internal static class SemanticPolicyArtifactRenderer
     // Arc strips guest roles and claims. Preserve this policy's exact anonymous opt-in.
     static void AppendModuleInitializer(CSharpCodeBuilder builder, PolicyOperation operation, SemanticApplicationContext context, PolicyName name)
     {
-        var (properties, _, _, subject) = operation.Inputs();
+        var (properties, _, _, subject) = operation.Inputs(context);
         var anonymous = AllowsGuest(operation.Authorization, context, properties, subject) ? ", evaluatesAnonymous: true" : string.Empty;
         var registration = context.Domain.Count == 0 ? "Registration" : $"global::{context.RootNamespace}.GeneratedPolicies.Registration";
         var policyName = CSharpCodeBuilder.StringLiteral(PolicyName(context, operation.Id));

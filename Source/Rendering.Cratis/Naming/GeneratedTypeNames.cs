@@ -94,7 +94,7 @@ internal static class GeneratedTypeNames
     /// <param name="eventSourcesNamespace">The namespace, relative to the root, of event sources.</param>
     /// <param name="policiesNamespace">The namespace, relative to the root, of generated policies.</param>
     /// <param name="selfReduces">Decides, per read model, whether reducer members are emitted on the model rather than as a separate type.</param>
-    /// <param name="policyClassName">Gives the policy class of a protected operation; operations that share a policy share the class.</param>
+    /// <param name="policyClassName">Gives the policy class of an explicitly authorized operation; operations that share a policy share the class.</param>
     /// <param name="commandReceiptTime">Whether selected artifacts require the receipt-time helper; null derives it from command mappings.</param>
     /// <returns>The generated declarations.</returns>
     internal static IEnumerable<GeneratedTypeDeclaration> Declarations(
@@ -202,13 +202,13 @@ internal static class GeneratedTypeNames
             foreach (var name in Names("GeneratedAuthentication", type, application.Id, "Generated")) yield return name;
         }
 
-        if (selectedSlices.Any(located => located.Slice.Commands.Any(command => SemanticAnonymousAccess.RequiresCaller(command.Authorization, application.Policies)) ||
-            located.Slice.Queries.Any(query => SemanticAnonymousAccess.RequiresCaller(query.Authorization, application.Policies))))
+        if (selectedSlices.Any(located => located.Slice.Commands.Any(command => command.Authorization is not null) ||
+            located.Slice.Queries.Any(query => query.Authorization is not null)))
         {
             foreach (var name in Names("GeneratedPolicies", "PolicyValues", application.Id, "Generated")) yield return name;
             var declared = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var operation in selectedSlices.SelectMany(located => located.Slice.Commands.Where(command => SemanticAnonymousAccess.RequiresCaller(command.Authorization, application.Policies)).Select(command => command.Id)
-                .Concat(located.Slice.Queries.Where(query => SemanticAnonymousAccess.RequiresCaller(query.Authorization, application.Policies)).Select(query => query.Id))))
+            foreach (var operation in selectedSlices.SelectMany(located => located.Slice.Commands.Where(command => command.Authorization is not null).Select(command => command.Id)
+                .Concat(located.Slice.Queries.Where(query => query.Authorization is not null).Select(query => query.Id))))
             {
                 if (policyClassName is null || !declared.Add(policyClassName(operation))) continue;
                 foreach (var name in Names(policiesNamespace, policyClassName(operation), operation, "Generated", generated: true)) yield return name;

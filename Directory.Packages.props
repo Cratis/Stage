@@ -25,7 +25,7 @@
     <PackageVersion Include="Cratis.Arc.Neo4j.Chronicle" Version="24.8.0" />
     <!-- Held at 24.7.0: from 24.8.0 a generated proxy imports PartIdentity from @cratis/arc/reflection, which the Arc 22 frontend packages do not export (Cratis/Stage#1135). -->
     <PackageVersion Include="Cratis.Arc.ProxyGenerator.Build" Version="24.7.0" />
-    <PackageVersion Include="Cratis.Arc.Screenplay" Version="24.8.1" />
+    <PackageVersion Include="Cratis.Arc.Screenplay" Version="25.3.4" />
     <PackageVersion Include="Cratis.Arc.Swagger" Version="24.8.0" />
     <PackageVersion Include="Cratis.Arc.Testing" Version="24.8.0" />
     <PackageVersion Include="Cratis.Showrunner.Notes" Version="1.14.0" />
@@ -124,5 +124,8 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(StageUseRepositoryScaffoldPins)' == 'true' and '$(MSBuildProjectName)' == 'Rendering.Cratis'">
+    <_StageRepositoryScaffoldPin Include="@(PackageVersion)" />
   </ItemGroup>
 </Project>

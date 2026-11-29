@@ -181,43 +181,105 @@
         <Compile Remove="for_CodeProvidedReadModels/Fixtures/**/*.cs" />
         <Content Include="for_CodeProvidedReadModels/Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" Pack="false" Condition="'$(Configuration)' == 'Debug'" />
     </ItemGroup>
-    <!-- The emitted NuGet pins come from the same evaluated CPM items as Stage's build, in both configurations. -->
+    <!-- Normally emit the evaluated CPM pins. A local proof can instead emit the repository snapshot without changing restore. -->
     <Target Name="GenerateScaffoldPackageVersions" BeforeTargets="CoreCompile">
         <ItemGroup>
-            <_ScaffoldPackage Include="Cratis.Screenplay" Constant="Screenplay" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Screenplay')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Screenplay.Matching" Constant="ScreenplayMatching" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Screenplay.Matching')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis" Constant="Cratis" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Arc.MongoDB" Constant="ArcMongoDB" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Arc.MongoDB')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Arc.Neo4j" Constant="ArcNeo4j" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Arc.Neo4j')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Arc.Chronicle.Testing" Constant="ArcChronicleTesting" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Arc.Chronicle.Testing')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Specifications" Constant="Specifications" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Specifications')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Specifications.XUnit" Constant="SpecificationsXUnit" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Specifications.XUnit')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="System.Security.Cryptography.Pkcs" Constant="CryptographyPkcs" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'System.Security.Cryptography.Pkcs')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Arc.ProxyGenerator.Build" Constant="ProxyGenerator" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Arc.ProxyGenerator.Build')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="System.Diagnostics.DiagnosticSource" Constant="DiagnosticSource" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'System.Diagnostics.DiagnosticSource')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Microsoft.Orleans.Streaming" Constant="OrleansStreaming" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Orleans.Streaming')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Microsoft.Identity.Web" Constant="IdentityWeb" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Identity.Web')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Microsoft.Extensions.Telemetry.Abstractions/net10.0" Constant="TelemetryAbstractionsNet10" PinVersion="$(TelemetryAbstractionsVersionNet10)" />
-            <_ScaffoldPackage Include="Microsoft.Extensions.Telemetry.Abstractions/net11.0" Constant="TelemetryAbstractionsNet11" PinVersion="$(TelemetryAbstractionsVersionNet11)" />
-            <_ScaffoldPackage Include="Microsoft.NET.Test.Sdk" Constant="TestSdk" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.NET.Test.Sdk')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="NSubstitute" Constant="NSubstitute" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'NSubstitute')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="xunit" Constant="Xunit" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'xunit')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="xunit.runner.visualstudio" Constant="XunitRunner" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'xunit.runner.visualstudio')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="@cratis/stage.runtime" Constant="StageRuntime" PinVersion="$(Version)" />
-            <_ScaffoldPackage Include="Aspire.Hosting.AppHost" Constant="AspireAppHost" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Aspire.Hosting.AppHost')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Ante.Contracts" Constant="AnteContracts" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Ante.Contracts')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Showrunner.Herald" Constant="Herald" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Showrunner.Herald')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Showrunner.BoxOffice" Constant="BoxOffice" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Showrunner.BoxOffice')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Chronicle.ForAnte" Constant="AnteChronicle" PinVersion="$(AnteContractsChronicleVersion)" />
-            <_ScaffoldPackage Include="Cratis.Choreography" Constant="Choreography" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Choreography')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Choreography.Chronicle" Constant="ChoreographyChronicle" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Choreography.Chronicle')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Arc.Availability" Constant="ArcAvailability" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Arc.Availability')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Showrunner.GuestList" Constant="GuestList" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Showrunner.GuestList')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Showrunner.GuestList.Availability" Constant="GuestListAvailability" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Showrunner.GuestList.Availability')->Metadata('Version'))" />
-            <_ScaffoldPackage Include="Cratis.Chronicle" Constant="Chronicle" PinVersion="@(PackageVersion->WithMetadataValue('Identity', 'Cratis.Chronicle')->Metadata('Version'))" />
+            <_ScaffoldPin Include="@(_StageRepositoryScaffoldPin)" Condition="'$(StageUseRepositoryScaffoldPins)' == 'true'" />
+            <_ScaffoldPin Include="@(PackageVersion)" Condition="'$(StageUseRepositoryScaffoldPins)' != 'true'" />
+            <_ScaffoldPackage Include="Cratis.Screenplay" Constant="Screenplay"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Screenplay')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Screenplay')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Screenplay.Matching" Constant="ScreenplayMatching"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Screenplay.Matching')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Screenplay.Matching')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis" Constant="Cratis"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Arc.MongoDB" Constant="ArcMongoDB"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.MongoDB')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.MongoDB')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Arc.Neo4j" Constant="ArcNeo4j"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.Neo4j')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.Neo4j')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Arc.Chronicle.Testing" Constant="ArcChronicleTesting"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.Chronicle.Testing')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.Chronicle.Testing')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Specifications" Constant="Specifications"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Specifications')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Specifications')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Specifications.XUnit" Constant="SpecificationsXUnit"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Specifications.XUnit')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Specifications.XUnit')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="System.Security.Cryptography.Pkcs" Constant="CryptographyPkcs"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'System.Security.Cryptography.Pkcs')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'System.Security.Cryptography.Pkcs')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Arc.ProxyGenerator.Build" Constant="ProxyGenerator"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.ProxyGenerator.Build')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.ProxyGenerator.Build')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="System.Diagnostics.DiagnosticSource" Constant="DiagnosticSource"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'System.Diagnostics.DiagnosticSource')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'System.Diagnostics.DiagnosticSource')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Microsoft.Orleans.Streaming" Constant="OrleansStreaming"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Microsoft.Orleans.Streaming')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Microsoft.Orleans.Streaming')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Microsoft.Identity.Web" Constant="IdentityWeb"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Microsoft.Identity.Web')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Microsoft.Identity.Web')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Microsoft.Extensions.Telemetry.Abstractions/net10.0" Constant="TelemetryAbstractionsNet10" PinVersion="$(TelemetryAbstractionsVersionNet10)" PropertyPin="true" />
+            <_ScaffoldPackage Include="Microsoft.Extensions.Telemetry.Abstractions/net11.0" Constant="TelemetryAbstractionsNet11" PinVersion="$(TelemetryAbstractionsVersionNet11)" PropertyPin="true" />
+            <_ScaffoldPackage Include="Microsoft.NET.Test.Sdk" Constant="TestSdk"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Microsoft.NET.Test.Sdk')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Microsoft.NET.Test.Sdk')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="NSubstitute" Constant="NSubstitute"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'NSubstitute')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'NSubstitute')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="xunit" Constant="Xunit"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'xunit')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'xunit')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="xunit.runner.visualstudio" Constant="XunitRunner"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'xunit.runner.visualstudio')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'xunit.runner.visualstudio')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="@cratis/stage.runtime" Constant="StageRuntime" PinVersion="$(Version)" PropertyPin="true" />
+            <_ScaffoldPackage Include="Aspire.Hosting.AppHost" Constant="AspireAppHost"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Aspire.Hosting.AppHost')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Aspire.Hosting.AppHost')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Ante.Contracts" Constant="AnteContracts"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Ante.Contracts')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Ante.Contracts')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Showrunner.Herald" Constant="Herald"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Showrunner.Herald')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Showrunner.Herald')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Showrunner.BoxOffice" Constant="BoxOffice"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Showrunner.BoxOffice')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Showrunner.BoxOffice')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Chronicle.ForAnte" Constant="AnteChronicle" PinVersion="$(AnteContractsChronicleVersion)" PropertyPin="true" />
+            <_ScaffoldPackage Include="Cratis.Choreography" Constant="Choreography"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Choreography')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Choreography')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Choreography.Chronicle" Constant="ChoreographyChronicle"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Choreography.Chronicle')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Choreography.Chronicle')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Arc.Availability" Constant="ArcAvailability"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.Availability')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.Availability')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Showrunner.GuestList" Constant="GuestList"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Showrunner.GuestList')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Showrunner.GuestList')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Showrunner.GuestList.Availability" Constant="GuestListAvailability"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Showrunner.GuestList.Availability')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Showrunner.GuestList.Availability')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Cratis.Chronicle" Constant="Chronicle"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Chronicle')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Chronicle')->Metadata('Version'))" />
         </ItemGroup>
+        <Error Code="STAGE-DUPLICATE-SCAFFOLD-PIN"
+               Condition="'$(StageUseRepositoryScaffoldPins)' == 'true' and '%(_ScaffoldPackage.PropertyPin)' != 'true' and '%(_ScaffoldPackage.PinCount)' &gt; '1'"
+               Text="Required scaffold pin '%(_ScaffoldPackage.Identity)' has duplicate entries in Directory.Packages.props." />
         <Error Code="STAGE-MISSING-SCAFFOLD-PIN" Condition="'%(_ScaffoldPackage.PinVersion)' == ''"
                Text="Required scaffold pin '%(_ScaffoldPackage.Identity)' is missing. Check Directory.Packages.props, or the Stage Version property for @cratis/stage.runtime." />
+        <Error Code="STAGE-INVALID-SCAFFOLD-PIN"
+               Condition="'$(StageUseRepositoryScaffoldPins)' == 'true' and !$([System.Text.RegularExpressions.Regex]::IsMatch('%(_ScaffoldPackage.PinVersion)', '\A(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}\z'))"
+               Text="Required scaffold pin '%(_ScaffoldPackage.Identity)' has invalid version '%(_ScaffoldPackage.PinVersion)'. Use an exact stable major.minor.patch version." />
         <WriteLinesToFile File="$(IntermediateOutputPath)ScaffoldPackageVersions.g.cs" Overwrite="true" WriteOnlyWhenDifferent="true"
                           Lines="// &lt;auto-generated /&gt;;namespace Cratis.Stage.Rendering.Cratis.Scaffolding%3B;internal static class ScaffoldPackageVersions {;@(_ScaffoldPackage->'internal const string %(Constant) = &quot;%(PinVersion)&quot;%3B');}" />
         <ItemGroup>

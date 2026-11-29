@@ -36,9 +36,9 @@ public class when_lowering_anonymous_operations : Specification
         var plan = invoice_model.Plan(model);
         Assert.True(plan.Success, string.Join(" | ", plan.Diagnostics.Select(diagnostic => diagnostic.Message)));
         var source = Encoding.UTF8.GetString(plan.Artifacts.Single(artifact => artifact.RelativePath.EndsWith("/S.cs", StringComparison.Ordinal)).Bytes.AsSpan());
-        source.ShouldContain("[AllowAnonymous]");
+        source.ShouldContain("[Authorize(Policy = \"Public\")]");
         plan.Diagnostics.Count(diagnostic => diagnostic.Code == "STAGE-ESM-060").ShouldEqual(1);
-        plan.Artifacts.ShouldNotContain(artifact => artifact.RelativePath.Contains("PublicPolicy", StringComparison.Ordinal));
+        plan.Artifacts.ShouldContain(artifact => artifact.RelativePath.Contains("PublicPolicy", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -18,8 +18,10 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics.Policies;
 /// </remarks>
 internal static class SemanticStatePolicyRendering
 {
+    // A whole anonymous policy grants access before any declared reads, as in Screenplay.
     internal static SemanticPolicy? Find(SemanticApplicationContext context, SemanticPolicyReference reference) =>
-        context.Application.Policies.SingleOrDefault(policy => policy.Name == reference.Name) is { } found && !found.Reads.IsDefaultOrEmpty ? found : null;
+        context.Application.Policies.SingleOrDefault(policy => policy.Name == reference.Name) is { Condition: not SemanticAnonymousCondition } found &&
+        !found.Reads.IsDefaultOrEmpty ? found : null;
 
     internal static IReadOnlyList<(SemanticPolicy Policy, SemanticPolicyReference Reference)> Referenced(SemanticAuthorization? authorization, SemanticApplicationContext context)
     {

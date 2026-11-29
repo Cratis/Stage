@@ -44,7 +44,7 @@ public class when_rendering_anonymous_policies_controls
                 description String
             slice StateView Lookup
               readmodel InvoiceSummary
-                invoiceId InvoiceId
+                invoiceId InvoiceId key
                 description String
               query InvoiceById => InvoiceSummary?
                 by invoiceId InvoiceId
@@ -55,16 +55,23 @@ public class when_rendering_anonymous_policies_controls
                   description = description
         """;
 
-    [Fact]
-    void should_deduplicate_command_and_query_uses_without_erasing_the_named_policy()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void should_share_the_stateless_named_policy_between_command_and_query(bool declaresReads)
     {
-        var files = Files(invoice_model.Plan(invoice_model.Compile(Source)));
+        var source = declaresReads
+            ? Source.Replace("  require anonymous", "  reads InvoiceSummary as summary by invoiceId\n  require anonymous", StringComparison.Ordinal)
+            : Source;
+        var files = Files(invoice_model.Plan(invoice_model.Compile(source)));
         var policy = files.Single(file => file.RelativePath.EndsWith("/AnyonePolicy.cs", StringComparison.Ordinal));
         policy.Content.ShouldContain("ValueTask.FromResult(true)");
         policy.Content.ShouldContain("evaluatesAnonymous: true");
         var assembly = RenderedOutput.Load(files);
         var registration = Registrations(assembly).Single();
         registration.EvaluatesAnonymous.ShouldBeTrue();
+        using var services = new ServiceCollection().BuildServiceProvider();
+        Assert.IsType<IAuthorizationPolicy>(ActivatorUtilities.CreateInstance(services, registration.PolicyType), exactMatch: false);
         CommandPolicyName(assembly, "IssueInvoice").ShouldEqual(registration.Name);
         var query = assembly.GetTypes().Single(type => type.Name == "InvoiceSummary").GetMethod("InvoiceById")!;
         query.GetCustomAttributes<AllowAnonymousAttribute>().ShouldBeEmpty();

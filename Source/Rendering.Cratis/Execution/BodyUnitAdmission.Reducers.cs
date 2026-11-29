@@ -32,9 +32,9 @@ internal static partial class BodyUnitAdmission
 
         // The renderer's own reducer admission decides first, so the worker never runs what the renderer refuses.
         var error = RendererError(context, reducer.ReadModel);
-        if (error is not null) return (null, null, Refuse(requirement, error.Code, error.Message));
+        if (error is not null) return (null, null, Refuse(requirement, error.Code, error.Message, error.WorkerLocation));
         var verdict = PureTransitionAdmission.Analyze(body!, context, model, @event, descriptors[0], requirement);
-        if (!verdict.Accepted) return (null, null, Refuse(requirement, verdict.Code!, verdict.Reason!));
+        if (!verdict.Accepted) return (null, null, Refuse(requirement, verdict.Code!, verdict.Reason!, verdict.WorkerLocation));
         return (descriptors[0], body, null);
     }
 

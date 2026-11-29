@@ -81,6 +81,8 @@ public sealed record LoadedSemanticModel(ExecutableSemanticModel Model, Semantic
     /// </summary>
     public ImmutableArray<RefusedSpecification> RefusedSpecifications { get; init; } = [];
 
+    internal (string Root, ImmutableDictionary<DocumentId, string> Documents)? SourceOrigin { get; init; }
+
     /// <summary>
     /// Selects the refused specifications that fall inside the given scopes.
     /// </summary>

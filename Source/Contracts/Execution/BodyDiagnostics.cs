@@ -41,12 +41,15 @@ public static partial class BodyDiagnostics
     /// <summary>Formats one sanitized line without file paths or stack frames.</summary>
     /// <param name="code">The stable diagnostic code.</param>
     /// <param name="message">The raw message, from which paths and stack frames are removed.</param>
-    public static string Format(string code, string message)
+    public static string Format(string code, string message) => Format(code, message, null);
+
+    internal static string Format(string code, string message, (string Path, int Line)? location)
     {
         var text = Paths.Replace(message.Replace('\r', ' ').Replace('\n', ' '), "[path]");
         var stack = text.IndexOf(" at ", StringComparison.Ordinal);
         if (stack >= 0) text = text[..stack];
-        var line = $"{code}: {text}";
+        var prefix = location is { } source ? $"{source.Path}:{source.Line}" : string.Empty;
+        var line = prefix.Length is > 0 and <= 120 ? $"{code}: {prefix}: {text}" : $"{code}: {text}";
         return line.Length > 240 ? line[..240] : line;
     }
 }

@@ -29,20 +29,26 @@ public static partial class BodyUnitCompiler
     /// <returns>The admission and compilation manifest.</returns>
     public static BodyUnitManifest Compile(LoadedSemanticModel loaded, string cacheDirectory, string? profileVersion = null) => Compile(loaded, cacheDirectory, static () => { }, profileVersion);
 
-    internal static BodyUnitManifest Compile(LoadedSemanticModel loaded, string cacheDirectory, Action emitting, string? profileVersion = null)
+    internal static BodyUnitManifest CompileMounted(LoadedSemanticModel loaded, string cacheDirectory, string? profileVersion = null, Action? emitting = null)
     {
-        cacheDirectory = BodyWorkerCacheDirectory.Prepare(cacheDirectory);
-        var context = CreateContext(loaded, profileVersion);
-        return new(loaded.Model.Revision.ToString(), [.. loaded.ImplementationRequirements.Select(requirement => CompileUnit(context, requirement, cacheDirectory, emitting))]);
+        var cache = BodyWorkerCacheDirectory.Prepare(cacheDirectory);
+        return Compile(CreateContext(loaded, profileVersion, cache), loaded, cache, emitting ?? (static () => { }));
     }
 
-    internal static SemanticApplicationContext CreateContext(LoadedSemanticModel loaded, string? profileVersion = null)
+    internal static BodyUnitManifest Compile(LoadedSemanticModel loaded, string cacheDirectory, Action emitting, string? profileVersion = null)
+    {
+        var cache = BodyWorkerCacheDirectory.Prepare(cacheDirectory);
+        return Compile(CreateContext(loaded, profileVersion), loaded, cache, emitting);
+    }
+
+    internal static SemanticApplicationContext CreateContext(LoadedSemanticModel loaded, string? profileVersion = null, string? cacheDirectory = null)
     {
         var name = Identifiers.ToPascalCase(loaded.Model.Application.Name);
         var options = new CratisRenderingOptions(name, name);
         var profile = CratisRendering.WithReducerConvention(
             CratisRenderProfileVersions.CreateProfile(name, options, profileVersion),
             ReducerConventionInput.Create(loaded.Model.Application.Name, ReducerConvention.Classic with { SelfDefault = true, ModelBoundProjections = true }));
+        var sources = WorkerSourceMapping.TryCreate(loaded, cacheDirectory, ref profile);
         var request = new ArtifactRenderRequest(loaded.Model, loaded.Plan, profile, new(ArtifactRenderScopeKind.Application, loaded.Model.Application.Id))
         {
             ImplementationRequirements = loaded.ImplementationRequirements,
@@ -50,8 +56,11 @@ public static partial class BodyUnitCompiler
             ImplementationContents = loaded.ImplementationContents,
             AttachmentDiagnostics = loaded.AttachmentDiagnostics
         };
-        return new(request, options);
+        return new(request, options) { WorkerSources = sources };
     }
+
+    static BodyUnitManifest Compile(SemanticApplicationContext context, LoadedSemanticModel loaded, string cache, Action emitting) =>
+        new(loaded.Model.Revision.ToString(), [.. loaded.ImplementationRequirements.Select(requirement => CompileUnit(context, requirement, cache, emitting))]);
 
     static BodyUnitEntry CompileUnit(SemanticApplicationContext context, SemanticImplementationRequirement requirement, string cacheDirectory, Action emitting)
     {
@@ -89,7 +98,7 @@ public static partial class BodyUnitCompiler
         if (cached is not null) return cached;
         var compilation = CSharpCompilation.Create(
             $"BodyUnit_{hash}",
-            build.Sources.Select(source => CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(build.Language))),
+            build.Sources.Select((source, index) => CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(build.Language), scope.Context.WorkerTree(index))),
             build.References,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release, deterministic: true, nullableContextOptions: NullableContextOptions.Enable));
         return EmitUnit(scope, build, hash, compilation);
@@ -100,7 +109,11 @@ public static partial class BodyUnitCompiler
         using var stream = new MemoryStream();
         scope.Emitting();
         var emitted = compilation.Emit(stream);
-        if (!emitted.Success) return BodyUnitAdmission.Refuse(scope.Requirement, "STAGE-ESM-021", "Rendered declaration compilation failed: " + emitted.Diagnostics.First(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+        if (!emitted.Success)
+        {
+            var error = emitted.Diagnostics.First(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+            return BodyUnitAdmission.Refuse(scope.Requirement, "STAGE-ESM-021", "Rendered declaration compilation failed: " + error.GetMessage(System.Globalization.CultureInfo.InvariantCulture), scope.Context.WorkerSources?.Resolve(error));
+        }
         var pe = stream.ToArray();
         var entry = build.Entry(hash, Convert.ToHexString(SHA256.HashData(pe)));
         BodyUnitCache.Write(scope.CacheDirectory, entry, pe);
@@ -118,6 +131,7 @@ public static partial class BodyUnitCompiler
         Add(typeof(SemanticApplication).Assembly.FullName!);
         Add(typeof(CSharpCompilation).Assembly.FullName!);
         Add($"{BodyWorkerMessages.ProtocolVersion}:{PureTransitionAdmission.ReferencePackVersionFor(context.TargetFramework)}:{context.TargetFramework}:{language}:Release:NullableEnable:Deterministic");
+        if (context.WorkerSources is { } mapping) Add(mapping.Cache);
         foreach (var source in sources) Add(source);
         foreach (var reference in references.Where(reference => File.Exists(reference.Display))) hash.AppendData(SHA256.HashData(File.ReadAllBytes(reference.Display!)));
         return Convert.ToHexString(hash.GetHashAndReset());

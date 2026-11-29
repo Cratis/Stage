@@ -67,7 +67,10 @@ public sealed record ArtifactRenderDiagnostic(
     string Code,
     ArtifactRenderDiagnosticSeverity Severity,
     string Message,
-    SemanticId Artifact);
+    SemanticId Artifact)
+{
+    internal (string Path, int Line)? WorkerLocation { get; init; }
+}
 
 /// <summary>
 /// Represents one immutable normalized target artifact.

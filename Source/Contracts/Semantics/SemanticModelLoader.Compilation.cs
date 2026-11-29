@@ -52,6 +52,7 @@ public static partial class SemanticModelLoader
         diagnostics = [.. diagnostics, .. LocalPlanDiagnostics(plan), .. modelAssets.Diagnostics];
         var loaded = new LoadedSemanticModel(model, plan.Plan!)
         {
+            SourceOrigin = root is null ? null : (Path.GetFullPath(root), executable.Documents.Documents.ToImmutableDictionary(document => document.Id, document => document.DisplayPath)),
             SpecificationOrigins = executable.SpecificationOrigins,
             RefusedSpecifications = executable.RefusedSpecifications,
             SemanticIdentities = executable.Documents.IdentityCatalog.Semantics,

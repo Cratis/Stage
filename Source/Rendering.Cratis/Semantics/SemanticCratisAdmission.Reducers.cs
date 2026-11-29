@@ -154,7 +154,7 @@ internal static partial class SemanticCratisAdmission
                     context.ReducerContextReads[transition.RequirementId] = verdict.ContextReads;
                     if (!verdict.Accepted)
                     {
-                        diagnostics.Add(Error(verdict.Code!, $"Reducer '{reducer.Name}' transition '{transition.RequirementId}': {verdict.Reason}", reducer.ReadModel));
+                        diagnostics.Add(Error(verdict.Code!, $"Reducer '{reducer.Name}' transition '{transition.RequirementId}': {verdict.Reason}", reducer.ReadModel) with { WorkerLocation = verdict.WorkerLocation });
                     }
                 }
                 catch (Exception exception)

@@ -16,7 +16,7 @@ internal static partial class PureTransitionAdmission
     // implementations and attributes are stubbed; query/helper names still participate in C# binding.
     static string SelfAnalysisCode(SemanticApplicationContext context, LocatedSemanticSlice located, SemanticReadModel model, SemanticReducer reducer, SemanticTypedContextDescriptor descriptor, string body)
     {
-        var builder = new CSharpCodeBuilder().Namespace(SliceNaming.Namespace(context.RootNamespace, located.Path));
+        var builder = context.WorkerAnalysisBuilder().Namespace(SliceNaming.Namespace(context.RootNamespace, located.Path));
         context.ReducerBindings(located, reducer).Configure(builder);
         var queries = located.Slice.Queries.Where(query => query.ReadModel == model.Id).ToArray();
         var types = new SemanticTypeSystem(context);

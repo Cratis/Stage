@@ -806,8 +806,9 @@ workers during the initial handshake, before sending a request.
 | `Stage__BodyWorker__CacheDirectory` | `Cratis/Stage/Bodies` beneath your local application-data directory | Relative overrides resolve against the working directory. The cache must be owned by the current user and protected from other users. |
 
 For inline validations and reducer transitions, the sandbox can report compiler errors as
-`model-relative/file.play:line`. If any compilation document cannot be safely opened, the
-whole compilation uses its usual unmapped locations. No source files or debug symbols are cached.
+`model-relative/file.play:line`. The worker uses the paths recorded when the model was loaded; it does not
+reopen the files. If those paths do not match the compilation documents exactly, or cannot
+be represented in a directive, the whole compilation uses its usual unmapped locations. No source files or debug symbols are cached.
 
 The cache holds executable assemblies, so do not share it between operating-system users. On Unix,
 Stage creates new cache directories with mode `0700` and uses `/usr/bin/stat` (or `/bin/stat`) to check

@@ -8,6 +8,13 @@ namespace Cratis.Stage.Contracts.Execution.for_BodyDiagnostics;
 
 public class when_sanitizing_worker_details : Specification
 {
+    [Theory]
+    [InlineData(@"\\server\share\private model\source.play")]
+    [InlineData(@"C:\private model\source.play")]
+    [InlineData("/private model/source.play")]
+    void should_not_disclose_any_part_of_an_absolute_path(string path) =>
+        Assert.Equal("CODE: Failed [path]", BodyDiagnostics.Format("CODE", $"Failed {path}"));
+
     [Fact]
     void should_strip_paths_stack_frames_and_multiline_details()
     {

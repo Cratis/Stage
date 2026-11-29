@@ -30,7 +30,8 @@ public static partial class BodyDiagnostics
         [SemanticImplementationRole.QueryPerformer] = "S7"
     };
 
-    [GeneratedRegex(@"(?:[A-Za-z]:[\\/]|/)[^\s]+", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
+    // Unquoted paths can contain spaces: once a path starts, the remainder has no reliable boundary.
+    [GeneratedRegex(@"(?:[A-Za-z]:[\\/]|\\\\|/)[\s\S]*", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
     private static partial Regex Paths { get; }
 
     /// <summary>Names the unexecuted body kind and its planned delivery slice.</summary>

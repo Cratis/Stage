@@ -15,13 +15,10 @@ internal sealed record WorkerSourceMapping(string Cache, string Root, IReadOnlyD
         try
         {
             var relative = Path.GetRelativePath(cache, origin.Root).Replace(Path.DirectorySeparatorChar, '/');
-            var mapped = CratisRendering.WithSourceLineMapping(profile, relative == "." ? string.Empty : relative, origin.Documents);
+            if (relative.Any(character => character is '\u2028' or '\u2029') || origin.Documents.Values.Any(path => path.Any(char.IsWhiteSpace))) return null;
+            profile = CratisRendering.WithSourceLineMapping(profile, relative == "." ? string.Empty : relative, origin.Documents);
 
-            // Validate every spelling before attempting any filesystem access.
-            if (origin.Documents.Values.Any(path => path.Any(char.IsWhiteSpace))) return null;
-            if (!WorkerDocumentProbe.CanReadAll(origin.Root, origin.Documents.Values)) return null;
-            profile = mapped;
-            return new(cache, origin.Root, origin.Documents);
+            return new(Path.TrimEndingDirectorySeparator(Path.GetFullPath(cache)), origin.Root, origin.Documents);
         }
         catch (Exception error) when (error is InvalidArtifactRenderContract or IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

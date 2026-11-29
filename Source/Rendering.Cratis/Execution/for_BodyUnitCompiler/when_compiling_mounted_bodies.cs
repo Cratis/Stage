@@ -8,6 +8,7 @@ using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.Execution.for_BodyUnitCompiler;
@@ -20,6 +21,18 @@ public class when_compiling_mounted_bodies : Specification
 
     void Establish() => _directory = Directory.CreateTempSubdirectory("stage-mounted-").FullName;
     void Destroy() => Directory.Delete(_directory, true);
+
+    [Fact]
+    void should_emit_a_pe_without_opening_the_line_target()
+    {
+        var missing = Path.Combine(_directory, "unavailable.play");
+        var tree = CSharpSyntaxTree.ParseText($"#line 42 \"{missing}\"\nclass Valid {{ }}\n#line default", path: Path.Combine(_directory, "unit.cs"));
+        var compilation = CSharpCompilation.Create("MissingTarget", [tree], PureTransitionAdmission.AnalysisReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var pe = new MemoryStream();
+        Assert.False(File.Exists(missing));
+        var result = compilation.Emit(pe);
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
+    }
 
     [Theory]
     [InlineData("Orders/Billing.play", false)]
@@ -38,7 +51,7 @@ public class when_compiling_mounted_bodies : Specification
         await File.WriteAllTextAsync(path, source);
         if (display.StartsWith("model/", StringComparison.Ordinal)) await File.WriteAllTextAsync(Path.Combine(Root, "cratis-sample-data.play"), "concept Seed : String");
         var loaded = await SemanticModelLoader.LoadFromPathAsync(display == "input.play" ? path : Root, null, "Projects");
-        var entry = Assert.Single(BodyUnitCompiler.CompileMounted(loaded, Cache).Entries);
+        var entry = Assert.Single(BodyUnitCompiler.CompileMounted(loaded, Cache + Path.DirectorySeparatorChar).Entries);
         var line = Array.FindIndex(source.Split('\n'), text => text.Contains("MissingValue", StringComparison.Ordinal)) + 1;
         Assert.Equal("STAGE-ESM-019", entry.DiagnosticCode);
         Assert.Contains($"{display}:{line}: ", entry.DiagnosticMessage);
@@ -47,9 +60,7 @@ public class when_compiling_mounted_bodies : Specification
     }
 
     [Theory]
-    [InlineData("missing")]
     [InlineData("unrepresentable")]
-    [InlineData("link")]
     [InlineData("virtual")]
     async Task should_emit_the_same_unmapped_unit_if_the_whole_origin_cannot_be_verified(string scenario)
     {
@@ -58,18 +69,38 @@ public class when_compiling_mounted_bodies : Specification
         var other = Path.Combine(Root, scenario == "unrepresentable" ? "Other File.play" : "Other.play");
         await File.WriteAllTextAsync(other, "concept Other : String");
         var loaded = await SemanticModelLoader.LoadFromPathAsync(Root, null, "Projects");
-        if (scenario == "missing") File.Delete(other);
-        if (scenario == "virtual") loaded = validation_body_model.Load(validation_body_model.Command("return context.Value > 0;"));
-        if (scenario == "link")
-        {
-            var outside = Path.Combine(_directory, "outside.play");
-            File.Move(other, outside);
-            File.CreateSymbolicLink(other, outside);
-        }
+        if (scenario == "virtual") loaded = loaded with { SourceOrigin = null };
         Assert.Null(BodyUnitCompiler.CreateContext(loaded, cacheDirectory: Cache).SourceLines);
         var fallback = Assert.Single(BodyUnitCompiler.CompileMounted(loaded, Cache).Entries);
         Assert.True(fallback.Admitted, fallback.DiagnosticMessage);
         Assert.Equal(fallback.UnitHash, Assert.Single(BodyUnitCompiler.Compile(loaded, Cache).Entries).UnitHash);
+    }
+
+    [Theory]
+    [InlineData("\u2028")]
+    [InlineData("\u2029")]
+    [InlineData("\u0085")]
+    [InlineData("\"")]
+    async Task should_fall_back_for_an_unrepresentable_directive_root(string separator)
+    {
+        var root = Root + separator;
+        Directory.CreateDirectory(root);
+        await File.WriteAllTextAsync(Path.Combine(root, "Billing.play"), validation_body_model.Command("return context.Value > 0;"));
+        var loaded = await SemanticModelLoader.LoadFromPathAsync(root, null, "Projects");
+        Assert.Null(BodyUnitCompiler.CreateContext(loaded, cacheDirectory: Cache).SourceLines);
+        Assert.True(Assert.Single(BodyUnitCompiler.CompileMounted(loaded, Cache).Entries).Admitted);
+    }
+
+    [Fact]
+    async Task should_keep_the_load_time_location_after_the_mount_is_removed()
+    {
+        Directory.CreateDirectory(Root);
+        await File.WriteAllTextAsync(Path.Combine(Root, "Billing.play"), validation_body_model.Command("return MissingValue;"));
+        var loaded = await SemanticModelLoader.LoadFromPathAsync(Root, null, "Projects");
+        Directory.Delete(Root, true);
+        var entry = Assert.Single(BodyUnitCompiler.CompileMounted(loaded, Cache).Entries);
+        Assert.Contains("Billing.play:", entry.DiagnosticMessage);
+        Assert.Contains("CS0103", entry.DiagnosticMessage);
     }
 
     [Fact]

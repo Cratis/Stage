@@ -217,7 +217,7 @@ public static partial class SemanticModelLoader
 
         try
         {
-            return Compile(root, applicationName, catalog, [.. documents], cancellationToken);
+            return Compile(new(root, files), applicationName, catalog, [.. documents], cancellationToken);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -330,18 +330,18 @@ public static partial class SemanticModelLoader
         }
     }
 
-    static SemanticModelLoadResult Compile(string root, string name, SemanticIdentityCatalog catalog, ImmutableArray<SemanticSourceDocument> documents, CancellationToken cancellationToken, bool allowRefusedSpecifications = false)
+    static SemanticModelLoadResult Compile(PhysicalSources sources, string name, SemanticIdentityCatalog catalog, ImmutableArray<SemanticSourceDocument> documents, CancellationToken cancellationToken, bool allowRefusedSpecifications = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var attachments = AttachmentFiles.Load(root, documents);
+        var attachments = AttachmentFiles.Load(sources.Root, documents);
         var documentSet = SemanticDocumentSet.Create(documents, catalog, attachments.Contents);
         var compiled = new SemanticModelCompiler().Compile(name, documentSet);
         return FinishCompilation(
             compiled,
             attachments.Diagnostics,
-            Executable(compiled, allowRefusedSpecifications) is { } executable ? StageReleaseBaseline.Check(executable, ReleaseBaselineStore.Read(root, catalog.Application)) : ReleaseBaselineAssessment.NotSupplied,
+            Executable(compiled, allowRefusedSpecifications) is { } executable ? StageReleaseBaseline.Check(executable, ReleaseBaselineStore.Read(sources.Root, catalog.Application)) : ReleaseBaselineAssessment.NotSupplied,
             cancellationToken,
-            root,
+            sources,
             allowRefusedSpecifications);
     }
 

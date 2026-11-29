@@ -193,7 +193,8 @@ internal static class SemanticHost
             ExtensionPackageEndpoints.MapTooling(app, packages);
             if (ExtensionsEnabled(app)) ExtensionActivationEndpoints.MapTooling(app);
             app.MapPost("/stage/load", () => Results.Conflict());
-            app.MapGet("/stage/semantic/admission", () => Results.Json(new { engine = "semantic", issues = issues.Select(issue => issue.Details), refusedSpecifications = DescribeRefusedSpecifications(loaded), entries = admission?.Entries ?? [] }, StageJson.Options));
+            var entries = SemanticAdmissionLocations.Describe(admission, bodies, loaded);
+            app.MapGet("/stage/semantic/admission", () => Results.Json(new { engine = "semantic", issues = issues.Select(issue => issue.Details), refusedSpecifications = DescribeRefusedSpecifications(loaded), entries }, StageJson.Options));
             MapReadModelBrowserPage(app);
         }
         LogRenderedAround(app, admission);

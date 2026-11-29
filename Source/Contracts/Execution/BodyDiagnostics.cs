@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Cratis.Screenplay.Semantics;
 
@@ -17,6 +18,8 @@ public static partial class BodyDiagnostics
 
     /// <summary>The worker failed or is unavailable.</summary>
     public const string WorkerFailed = "STAGE-IMPL-009";
+
+    const int MaxLocationLength = 120;
 
     static readonly Dictionary<SemanticImplementationRole, string> _slices = new()
     {
@@ -50,7 +53,22 @@ public static partial class BodyDiagnostics
         var stack = text.IndexOf(" at ", StringComparison.Ordinal);
         if (stack >= 0) text = text[..stack];
         var prefix = location is { } source ? $"{source.Path}:{source.Line}" : string.Empty;
-        var line = prefix.Length is > 0 and <= 120 ? $"{code}: {prefix}: {text}" : $"{code}: {text}";
+        var line = prefix.Length is > 0 and <= MaxLocationLength ? $"{code}: {prefix}: {text}" : $"{code}: {text}";
         return line.Length > 240 ? line[..240] : line;
+    }
+
+    internal static (string Path, int Line)? ReadLocation(BodyUnitEntry entry, IReadOnlySet<string> documents)
+    {
+        if (entry is not { Admitted: false, DiagnosticCode: { } code, DiagnosticMessage: { } message }) return null;
+        var start = $"{code}: ";
+        if (!message.StartsWith(start, StringComparison.Ordinal)) return null;
+        var rest = message.AsSpan(start.Length);
+        var end = rest.IndexOf(": ", StringComparison.Ordinal);
+        if (end is <= 0 or > MaxLocationLength) return null;
+        var prefix = rest[..end];
+        var split = prefix.IndexOf(':');
+        if (split < 1 || !int.TryParse(prefix[(split + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var line) || line < 1) return null;
+        var path = prefix[..split].ToString();
+        return documents.Contains(path) ? (path, line) : null;
     }
 }

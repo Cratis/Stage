@@ -1,6 +1,6 @@
 ---
 title: Scaffold package pins
-description: Keep rendered NuGet pins stable when verifying Stage against locally built Arc packages.
+description: Keep rendered NuGet pins stable when you verify Stage against locally built Arc packages instead of the released versions in the central package catalog.
 ---
 
 A normal Stage build gives the Cratis scaffold its NuGet versions from the same evaluated central package catalog that Stage uses for restore. No opt-in is needed for normal builds.

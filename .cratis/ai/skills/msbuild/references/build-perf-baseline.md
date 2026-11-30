@@ -412,12 +412,19 @@ if ($LASTEXITCODE -ne 0) { throw "Build failed; do not test stale outputs." }
 ./<project-dir>/bin/<Config>/<TFM>/<AssemblyName> # built spec executable
 ```
 
-Use the evaluated output without rebuilding (see [running-specs](../../cratis-specifications-csharp/references/running-specs.md));
+Use the evaluated output without rebuilding (see the `specs.csharp` rule);
 only VSTest uses `dotnet test <project> --no-build`. The executable step itself
 produces no MSBuild binlog.
 Use matching configuration/TFM/RID and restore-affecting properties in each stage.
 `--no-restore` requires current assets; `--no-build` requires successfully built
 matching test outputs. Keep restore-inclusive and build-only timings separate.
+
+> **Cratis:** the build that owns a configuration/TFM/RID/property tuple is the one
+> that runs its analyzers; other builds of that tuple reuse its output. Measure local
+> no-op and one-file-edit incremental builds, using `-bl` to see which targets rerun
+> with nothing changed. Gate scripts follow the same one-owner structure. The inner
+> loop may use `-p:RunAnalyzers=false`, but the analyzer-owning gate build is
+> mandatory before push. Report local and CI numbers separately.
 
 ### Skip Unnecessary Targets
 

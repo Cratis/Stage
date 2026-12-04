@@ -80,7 +80,8 @@ public static partial class CratisRendering
     static bool IsLocalizationPath(string path)
     {
         var relativePath = path[ServiceLayout.SharedFolder([path]).Length..];
-        return relativePath is LocalizationCatalogs.CatalogFileName or LocalizationCatalogs.PolicyPath ||
+        return string.Equals(relativePath, LocalizationCatalogs.CatalogFileName, StringComparison.Ordinal) ||
+            string.Equals(relativePath, LocalizationCatalogs.PolicyPath, StringComparison.Ordinal) ||
             relativePath.EndsWith($"/{LocalizationCatalogs.CatalogFileName}", StringComparison.Ordinal) ||
             relativePath.StartsWith("locales/", StringComparison.Ordinal);
     }

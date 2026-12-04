@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -80,6 +81,36 @@ internal static class LocalizationCatalogs
     const string ReservedNamespace = "overrides";
     const string ReferencePrefix = "$strings.";
 
+    // Common Intl aliases and the legacy tag spellings with modern equivalents that Stage recognizes.
+    static readonly FrozenDictionary<string, string> _tagAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["art-lojban"] = "jbo",
+        ["en-gb-oed"] = "en-GB-oxendict",
+        ["no-bok"] = "nb",
+        ["no-nyn"] = "nn",
+        ["zh-guoyu"] = "zh",
+        ["zh-hakka"] = "hak",
+        ["zh-min-nan"] = "nan",
+        ["zh-xiang"] = "hsn"
+    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+
+    static readonly FrozenDictionary<string, string> _languageAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["iw"] = "he",
+        ["in"] = "id",
+        ["ji"] = "yi",
+        ["jw"] = "jv",
+        ["mo"] = "ro",
+        ["sh"] = "sr-Latn",
+        ["tl"] = "fil",
+        ["no"] = "nb"
+    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+
+    static readonly FrozenSet<string> _admissionErrors = new[]
+    {
+        MissingEnglish, Collision, UnusableNamespace, InvalidValue, PlaceholderMismatch, PathCollision, DeprecatedLocale
+    }.ToFrozenSet(StringComparer.Ordinal);
+
     static readonly Regex _reference = new(@"\A\$strings\.(?<key>[A-Za-z_]\w*(?:\.\w+)*)\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(1000));
     static readonly JsonSerializerOptions _scan = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, IncludeFields = false };
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SemanticApplicationContext, Dictionary<string, SemanticId>> _owners = [];
@@ -127,35 +158,12 @@ internal static class LocalizationCatalogs
     /// <returns>The canonical replacement, if known.</returns>
     internal static string? LocaleReplacement(string locale)
     {
-        // Common Intl language aliases and grandfathered tags with IANA preferred values.
-        var grandfathered = locale.ToLowerInvariant() switch
-        {
-            "art-lojban" => "jbo",
-            "en-gb-oed" => "en-GB-oxendict",
-            "no-bok" => "nb",
-            "no-nyn" => "nn",
-            "zh-guoyu" => "zh",
-            "zh-hakka" => "hak",
-            "zh-min-nan" => "nan",
-            "zh-xiang" => "hsn",
-            _ => null
-        };
-        if (grandfathered is not null) return grandfathered;
+        if (_tagAliases.TryGetValue(locale, out var tag)) return tag;
 
         var subtags = locale.Split('-', 3);
-        var replacement = subtags[0].ToLowerInvariant() switch
-        {
-            "iw" => "he",
-            "in" => "id",
-            "ji" => "yi",
-            "jw" => "jv",
-            "mo" => "ro",
-            "sh" => subtags.Length > 1 && subtags[1].Length == 4 && subtags[1].All(char.IsAsciiLetter) ? "sr" : "sr-Latn",
-            "tl" => "fil",
-            "no" => "nb",
-            _ => null
-        };
-        return replacement is null ? null : CanonicalTag(string.Join('-', new[] { replacement }.Concat(subtags.Skip(1))));
+        if (!_languageAliases.TryGetValue(subtags[0], out var language)) return null;
+        if (string.Equals(subtags[0], "sh", StringComparison.OrdinalIgnoreCase) && subtags.Length > 1 && IsScript(subtags[1])) language = "sr";
+        return CanonicalTag(string.Join('-', subtags.Skip(1).Prepend(language)));
     }
 
     /// <summary>Determines whether a catalog admission diagnostic prevents every artifact from being planned.</summary>
@@ -163,7 +171,7 @@ internal static class LocalizationCatalogs
     /// <returns>Whether the error is an application-wide localization refusal.</returns>
     internal static bool BlocksRender(ArtifactRenderDiagnostic diagnostic) =>
         diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error &&
-        diagnostic.Code is MissingEnglish or Collision or UnusableNamespace or InvalidValue or PlaceholderMismatch or PathCollision or DeprecatedLocale;
+        _admissionErrors.Contains(diagnostic.Code);
 
     /// <summary>
     /// Refuses a model whose strings cannot be rendered as catalogs.
@@ -206,19 +214,6 @@ internal static class LocalizationCatalogs
         }
     }
 
-    static IEnumerable<string> CatalogPaths(SemanticApplicationContext context, SortedDictionary<string, string> english)
-    {
-        var owners = Owners(context, english);
-        foreach (var owner in owners.Values.Distinct())
-        {
-            yield return SliceCatalogPath(context.Slice(owner).Path);
-        }
-
-        if (english.Count > owners.Count) yield return ShellPath;
-        foreach (var (path, _) in TranslationCatalogs(context.Strings!, english)) yield return path;
-        yield return PolicyPath;
-    }
-
     /// <summary>
     /// Renders the English catalog of one slice, holding the keys only that slice uses.
     /// </summary>
@@ -242,8 +237,6 @@ internal static class LocalizationCatalogs
         var domain = DomainPlacementInput.From(request.Profile);
         return [.. RenderScopeSelection.Select(request).Select(located => service + SliceCatalogPath(domain.Concat(located.Path)))];
     }
-
-    static string SliceCatalogPath(IEnumerable<string> path) => string.Join('/', SliceNaming.FolderPath(path).Append(CatalogFileName));
 
     /// <summary>
     /// Renders what the application owns: the shell catalog, the translations and the language policy.
@@ -270,6 +263,23 @@ internal static class LocalizationCatalogs
 
         yield return PlannedArtifact.CreateText(PolicyPath, Policy(strings), sources);
     }
+
+    static IEnumerable<string> CatalogPaths(SemanticApplicationContext context, SortedDictionary<string, string> english)
+    {
+        var owners = Owners(context, english);
+        foreach (var owner in owners.Values.Distinct())
+        {
+            yield return SliceCatalogPath(context.Slice(owner).Path);
+        }
+
+        if (english.Count > owners.Count) yield return ShellPath;
+        foreach (var (path, _) in TranslationCatalogs(context.Strings!, english)) yield return path;
+        yield return PolicyPath;
+    }
+
+    static string SliceCatalogPath(IEnumerable<string> path) => string.Join('/', SliceNaming.FolderPath(path).Append(CatalogFileName));
+
+    static bool IsScript(string subtag) => subtag.Length == 4 && subtag.All(char.IsAsciiLetter);
 
     static IEnumerable<(string Path, IGrouping<string, KeyValuePair<string, string>> Entries)> TranslationCatalogs(
         StringsCatalogInput.Catalog strings, SortedDictionary<string, string> english)

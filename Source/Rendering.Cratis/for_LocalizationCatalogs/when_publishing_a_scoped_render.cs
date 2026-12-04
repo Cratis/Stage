@@ -27,13 +27,14 @@ public class when_publishing_a_scoped_render : given.a_localized_model
     [InlineData(true)]
     void should_require_application_scope_when_the_slice_catalog_would_be_added_or_changed(bool alreadyExists)
     {
-        if (!alreadyExists) _destination = Catalogs(Plan(Strings(), source: _sharedSource));
+        var destination = alreadyExists ? _destination : Catalogs(Plan(Strings(), source: _sharedSource));
         var strings = Strings();
         strings["projects.en.strings"] = English.Replace("Project name is required", "Provide a project name", StringComparison.Ordinal);
         var plan = Plan(strings, slice: Slice);
 
         plan.Success.ShouldBeTrue();
-        Assert.IsType<CratisPublicationCheck.RequiresApplicationScope>(Check(plan)).Paths.ShouldContainOnly(Path);
+        var check = CratisRendering.CheckPublication(plan, path => destination.GetValueOrDefault(path));
+        Assert.IsType<CratisPublicationCheck.RequiresApplicationScope>(check).Paths.ShouldContainOnly(Path);
     }
 
     [Fact] void should_require_application_scope_when_the_slice_no_longer_has_a_catalog()

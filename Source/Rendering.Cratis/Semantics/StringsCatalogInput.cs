@@ -51,10 +51,10 @@ internal static class StringsCatalogInput
         }
 
         var aliasFiles = files.Keys.Where(path => LocalizationCatalogs.LocaleReplacement(LocaleOf(path)) is not null).Order(StringComparer.Ordinal).ToArray();
-        return ArtifactRenderInput.Create(Name, Version, JsonSerializer.SerializeToUtf8Bytes(new Catalog(defaultLocale, accumulator.Locales)
+        return ArtifactRenderInput.Create(Name, Version, [.. JsonSerializer.SerializeToUtf8Bytes(new Catalog(defaultLocale, accumulator.Locales)
         {
             AliasFiles = aliasFiles.Length == 0 ? null : aliasFiles
-        }));
+        })]);
     }
 
     internal static bool TryRead(ArtifactRenderInput input, out Catalog? catalog)

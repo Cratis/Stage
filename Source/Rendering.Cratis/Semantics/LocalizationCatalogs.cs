@@ -77,7 +77,7 @@ internal static class LocalizationCatalogs
     internal const string DeprecatedLocale = "STAGE-ESM-088";
 
     /// <summary>
-    /// Reported when a locale is not a language tag Arc's localization accepts.
+    /// Reported when a locale is not a language tag Arc's localization accepts, or is a language it already has under another spelling.
     /// </summary>
     internal const string InvalidLocale = "STAGE-ESM-089";
 
@@ -171,6 +171,18 @@ internal static class LocalizationCatalogs
             subtags[index] = subtag;
         }
         return string.Join('-', subtags);
+    }
+
+    /// <summary>
+    /// Gets the tag Arc's localization knows a locale by, which is what <c language="javascript">Intl.getCanonicalLocales</c> gives.
+    /// </summary>
+    /// <param name="locale">The locale as the model wrote it.</param>
+    /// <returns>The tag with legacy spellings replaced, a three-letter language shortened and BCP 47 casing.</returns>
+    internal static string LanguageIdentity(string locale)
+    {
+        var tag = LocaleReplacement(locale) ?? CanonicalTag(locale);
+        var language = tag.Split('-')[0];
+        return ThreeLetterLanguages.TwoLetter(language) is { } shortened ? shortened + tag[language.Length..] : tag;
     }
 
     /// <summary>Gets the replacement for a recognized legacy locale, or null when the tag only needs casing.</summary>
@@ -374,6 +386,12 @@ internal static class LocalizationCatalogs
 
             var origins = files[locale].DefaultIfEmpty($"<name>.{locale}.strings");
             diagnostics.Add(Error(DeprecatedLocale, $"The locale tag '{locale}' in {Quoted(origins)} is deprecated. Use '{replacement}' instead.", application));
+        }
+
+        // Arc's loader canonicalizes every tag and refuses a language it then meets twice, such as 'en' and 'eng'.
+        foreach (var same in strings.Locales.Keys.GroupBy(LanguageIdentity, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1))
+        {
+            diagnostics.Add(Error(InvalidLocale, $"The locales {Quoted(same.Order(StringComparer.Ordinal))} are spellings of one language, '{same.Key}', and Arc's localization accepts a language once. Keep one '<name>.<locale>.strings' spelling and move the strings of the others into it.", application));
         }
     }
 

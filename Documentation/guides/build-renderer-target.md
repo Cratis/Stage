@@ -258,7 +258,7 @@ The plan fails, with no artifacts, in these cases:
 | `STAGE-ESM-086` | A translation lacks a placeholder of the English message, or has one English lacks. The diagnostic names the key, the locale and the placeholder. |
 | `STAGE-ESM-087` | Two catalogs would have the same path on a case-insensitive filesystem, such as `Project.json` and `project.json` in one locale. The diagnostic names both paths. |
 | `STAGE-ESM-088` | A `.strings` filename uses a deprecated locale tag. The diagnostic names the file and its canonical replacement. |
-| `STAGE-ESM-089` | A `.strings` filename uses a locale that is not a language tag Arc's localization accepts, such as `en-US-GB`. A tag is a language, then an optional script, region and variants in alphabetical order. |
+| `STAGE-ESM-089` | A `.strings` filename uses a locale that is not a language tag Arc's localization accepts, such as `en-US-GB`. A tag is a language, then an optional script, region and variants in alphabetical order. Also reported when two filenames spell one language, such as `en` and `eng`; the diagnostic names both. |
 
 Locale casing is normalized automatically. Rename files that use `iw`, `in`, `ji`, `jw`, `mo`, `sh`, `tl`, or `cmn` to use `he`, `id`, `yi`, `jv`, `ro`, `sr-Latn`, `fil`, or `zh`, respectively. `no` and `no-NO` are already canonical. The renderer also rejects `art-lojban`, `en-GB-oed`, `no-bok`, `no-nyn`, `zh-guoyu`, `zh-hakka`, `zh-min-nan`, and `zh-xiang` and suggests their modern tags.
 

@@ -33,12 +33,10 @@ internal static class SemanticCommandClockValidationRendering
             .Line($"return {absent}{scalar}.CompareTo(operand) {_operators[rule.Kind]} 0;")
             .EndBlock();
         var message = rule.Message ?? SemanticValidationRendering.DefaultMessage(rule with { Operand = SemanticValue.Text("{ClockOperand}") }, SemanticPrimitiveType.DateTime, false);
-        var localized = message.StartsWith("$strings.", StringComparison.Ordinal);
-        var renderedMessage = localized
-            ? $"_ => global::{context.RootNamespace}.GeneratedStrings.Resolve({CSharpCodeBuilder.StringLiteral(message)})"
-            : CSharpCodeBuilder.StringLiteral(message);
-        var state = localized ? $".WithState({CSharpCodeBuilder.StringLiteral(message)})" : string.Empty;
-        builder.Line($").WithMessage({renderedMessage}){state}{Severity(rule.Severity)};");
+        var renderedMessage = message.StartsWith("$strings.", StringComparison.Ordinal)
+            ? SemanticValidationRendering.LocalizedMessage($"global::{context.RootNamespace}.GeneratedStrings", message)
+            : $".WithMessage({CSharpCodeBuilder.StringLiteral(message)})";
+        builder.Line($"){renderedMessage}{Severity(rule.Severity)};");
     }
 
     static string Severity(SemanticValidationSeverity severity) => severity switch

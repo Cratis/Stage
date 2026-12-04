@@ -246,7 +246,7 @@ internal static class StringsCatalogInput
                 .Line("    {");
             foreach (var (key, value) in entries)
             {
-                builder.Line($"        [{CSharpCodeBuilder.StringLiteral(key)}] = {CSharpCodeBuilder.StringLiteral(value)},");
+                builder.Line($"        [{CSharpCodeBuilder.StringLiteral(key)}] = {CSharpCodeBuilder.StringLiteral(PlainText(value))},");
             }
 
             builder.Line("    },");
@@ -265,6 +265,20 @@ internal static class StringsCatalogInput
             .Line("}")
             .EndBlock();
         return builder.ToString();
+    }
+
+    static string PlainText(string value)
+    {
+        try
+        {
+            var parts = StringsValue.Parse(value);
+            return parts.All(part => part is StringsText) ? string.Concat(parts.Cast<StringsText>().Select(part => part.Text)) : value;
+        }
+        catch (InvalidStringsValue)
+        {
+            // Semantic plans diagnose malformed messages. Scaffold-only plans still carry the original value.
+            return value;
+        }
     }
 
     static bool StringsFileEntryValid(string key, string value)

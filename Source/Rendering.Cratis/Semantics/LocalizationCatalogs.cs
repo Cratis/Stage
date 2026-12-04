@@ -7,6 +7,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Cratis.Screenplay.Semantics;
+using Cratis.Screenplay.Strings;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.Naming;
 
@@ -44,7 +45,7 @@ internal static class LocalizationCatalogs
     internal const string MissingEnglish = "STAGE-ESM-082";
 
     /// <summary>
-    /// Reported when two keys, or two locales, map to one identity.
+    /// Reported when two keys map to one message ID.
     /// </summary>
     internal const string Collision = "STAGE-ESM-083";
 
@@ -52,6 +53,16 @@ internal static class LocalizationCatalogs
     /// Reported when the first segment of a key cannot name a catalog.
     /// </summary>
     internal const string UnusableNamespace = "STAGE-ESM-084";
+
+    /// <summary>
+    /// Reported when a value is not a message Arc can format.
+    /// </summary>
+    internal const string InvalidValue = "STAGE-ESM-085";
+
+    /// <summary>
+    /// Reported when a translation does not have the placeholders of the English message.
+    /// </summary>
+    internal const string PlaceholderMismatch = "STAGE-ESM-086";
 
     const string SourceLocale = "en";
     const string CommonNamespace = "common";
@@ -108,6 +119,7 @@ internal static class LocalizationCatalogs
     internal static void Validate(SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
     {
         var application = context.Application.Id;
+        var placeholders = Placeholders(context.Strings, application, diagnostics);
         if (English(context.Strings) is null)
         {
             var used = References(context.Application).FirstOrDefault();
@@ -118,12 +130,7 @@ internal static class LocalizationCatalogs
             return;
         }
 
-        foreach (var locales in context.Strings!.Locales.Keys.GroupBy(CanonicalTag, StringComparer.Ordinal).Where(group => group.Count() > 1))
-        {
-            diagnostics.Add(Error(Collision, $"The locales {Quoted(locales)} are the same language tag '{locales.Key}'. Keep one of them.", application));
-        }
-
-        var keys = context.Strings.Locales.Values.SelectMany(locale => locale.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var keys = context.Strings!.Locales.Values.SelectMany(locale => locale.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         foreach (var colliding in keys.GroupBy(Id, StringComparer.Ordinal).Where(group => group.Count() > 1))
         {
             diagnostics.Add(Error(Collision, $"The strings keys {Quoted(colliding)} both map to the message ID '{colliding.Key}'. Rename one of them.", application));
@@ -136,6 +143,8 @@ internal static class LocalizationCatalogs
                 : "a namespace has only the letters A to Z, digits and '_'";
             diagnostics.Add(Error(UnusableNamespace, $"The strings keys {Quoted(named)} begin with '{named.Key}', which cannot name a catalog: {reason}. Rename the first segment.", application));
         }
+
+        ComparePlaceholders(context.Strings, placeholders, application, diagnostics);
     }
 
     /// <summary>
@@ -184,6 +193,44 @@ internal static class LocalizationCatalogs
         }
 
         yield return PlannedArtifact.CreateText(PolicyPath, Policy(strings), sources);
+    }
+
+    // The placeholder names of every value that parses; a value that does not is reported with where it stops parsing.
+    static Dictionary<(string Locale, string Key), HashSet<string>> Placeholders(StringsCatalogInput.Catalog? strings, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var placeholders = new Dictionary<(string Locale, string Key), HashSet<string>>();
+        foreach (var (locale, values) in strings?.Locales ?? [])
+        {
+            foreach (var (key, value) in values)
+            {
+                try
+                {
+                    placeholders[(locale, key)] = [.. StringsValue.Parse(value).OfType<StringsPlaceholder>().Select(placeholder => placeholder.Name)];
+                }
+                catch (InvalidStringsValue invalid)
+                {
+                    diagnostics.Add(Error(InvalidValue, $"The strings key '{key}' in locale '{locale}' is not a message Arc can format (position {invalid.Position}). {invalid.Message}", application));
+                }
+            }
+        }
+        return placeholders;
+    }
+
+    static void ComparePlaceholders(StringsCatalogInput.Catalog strings, Dictionary<(string Locale, string Key), HashSet<string>> placeholders, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var english = strings.Locales.Keys.First(IsEnglish);
+        foreach (var ((locale, key), translated) in placeholders.Where(entry => !IsEnglish(entry.Key.Locale)).OrderBy(entry => entry.Key.Key, StringComparer.Ordinal).ThenBy(entry => entry.Key.Locale, StringComparer.Ordinal))
+        {
+            if (!placeholders.TryGetValue((english, key), out var source)) continue;
+            foreach (var missing in source.Except(translated).Order(StringComparer.Ordinal))
+            {
+                diagnostics.Add(Error(PlaceholderMismatch, $"The strings key '{key}' in locale '{locale}' is missing the placeholder '{{{missing}}}' that the English message has. A translation uses exactly the placeholders of the English message.", application));
+            }
+            foreach (var unknown in translated.Except(source).Order(StringComparer.Ordinal))
+            {
+                diagnostics.Add(Error(PlaceholderMismatch, $"The strings key '{key}' in locale '{locale}' has the placeholder '{{{unknown}}}' that the English message does not have. A translation uses exactly the placeholders of the English message.", application));
+            }
+        }
     }
 
     static SortedDictionary<string, string>? English(StringsCatalogInput.Catalog? strings) =>

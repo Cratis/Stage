@@ -232,6 +232,31 @@ var plan = new CratisArtifactRenderPlanner().Plan(request);
 
 The profile validates file names and assignments with Screenplay's `StringsFile.Parse`, merges keys by locale, and accepts a key repeated across files only when every file gives it the same value. A key with conflicting values throws `InvalidCratisBackendApplicationScaffold` naming the key, the locale and both files; one value never silently overwrites another. Locale tags that differ only by case are rejected rather than depending on discovery order. It emits `GeneratedStrings.cs` from the catalog contents. With a catalog, generated `Program.cs` enables ASP.NET Core request localization before Arc, so the request's `Accept-Language` UI culture reaches validators while the formatting culture remains invariant. Generated validators resolve text at **validation time** using `CultureInfo.CurrentUICulture`: first the requested locale, then its parent locales, then the declared default. A missing translation in a non-default locale falls back; a referenced key absent from the default locale blocks planning with `STAGE-ESM-018` and **zero artifacts**. Referenced values containing braces (FluentValidation message placeholders) fail with `STAGE-ESM-018` instead of silently changing the text. Control characters and surrogate code units in **any** catalog value cause `CreateProfile` to throw `InvalidCratisBackendApplicationScaffold`, even if no rule references the key; this also excludes emoji represented by surrogate pairs. Line separators (U+2028 and U+2029) and other non-printable characters that the catalog accepts are escaped in generated C# string literals. Arc's validation-result `Message` contains localized text; `State` retains the original `$strings.<key>`. Generated `then error "$strings.<key>"` specifications assert `State`, matching the reference evaluator's key comparison rather than pinning a process locale. Literal and generated-default messages remain unchanged. This is a backend validation-message realization, not a general-purpose strings resolver for screen labels or constraint errors.
 
+#### Localization catalogs
+
+With a catalog that has English strings, an application-scope plan also contains the catalogs Arc's localization reads. Values are copied unchanged; a value that parses with Screenplay's `StringsValue.Parse` is already an ICU MessageFormat 1 message.
+
+| Artifact | Contents |
+| --- | --- |
+| `<slice folder>/messages.en.json` | The English messages of the keys only that slice uses. |
+| `Shell/messages.en.json` | The English messages of every other key: used by several slices, by the application outside a slice, or by nothing. |
+| `locales/<tag>/<namespace>.json` | The translations of one locale, one file per namespace. `<tag>` is the locale in BCP 47 casing, such as `nb-NO`. |
+| `localization.json` | The model's languages and the default language. |
+
+A message ID is `app.<key>`, and the namespace is the first segment of the key: `hours.title` becomes `app.hours.title` in the namespace `hours`. A single-segment key becomes `app.common.<key>`. IDs come from the keys alone, so moving a `.play` or `.strings` file changes none of them. A translation of a key that English does not define is not emitted.
+
+The plan fails, with no artifacts, in these cases:
+
+| Code | Cause |
+| --- | --- |
+| `STAGE-ESM-082` | The model uses `$strings` and the catalog has no `en` strings. English is the source every other locale translates. |
+| `STAGE-ESM-083` | Two keys map to one message ID, such as `title` and `common.title`. |
+| `STAGE-ESM-084` | A key's first segment cannot name a catalog. `overrides` is reserved for overrides of platform messages. |
+| `STAGE-ESM-085` | A value is not a valid message. The diagnostic names the key, the locale and the position. |
+| `STAGE-ESM-086` | A translation lacks a placeholder of the English message, or has one English lacks. The diagnostic names the key, the locale and the placeholder. |
+
+The scaffolded application project keeps these files out of the web content. `GeneratedStrings.cs` and the `strings` literal in `src/stage.ts` are still emitted.
+
 :::caution[Renaming events]
 An event's Chronicle id is its stored name: the `id` pin, otherwise the name. Its generated class follows the current name. ESM v16 carries a differing pin as `storedName`, rendered as `[EventType("Original")]`; unpinned events retain argument-free `[EventType]`.
 

@@ -3,6 +3,7 @@
 
 #if DEBUG
 using System.Text;
+using System.Text.Json;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Specifications;
@@ -14,7 +15,12 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 
 public class when_executing_localized_rejection_specifications(when_executing_localized_rejection_specifications.context fixture) : IClassFixture<when_executing_localized_rejection_specifications.context>
 {
-    [Fact] void should_configure_request_culture() => fixture.HostUsesRequestLocalization.ShouldBeTrue();
+    [Fact]
+    void should_configure_arc_request_culture()
+    {
+        fixture.RequestLocalization.GetProperty("SupportedUICultures").EnumerateArray().Select(language => language.GetString()).ShouldContainOnly(["en", "nb"]);
+        fixture.RequestLocalization.GetProperty("DefaultUICulture").GetString().ShouldEqual("en");
+    }
     [Fact]
     void should_use_the_short_resolver_across_nested_namespaces()
     {
@@ -29,7 +35,7 @@ public class when_executing_localized_rejection_specifications(when_executing_lo
 
     public class context : a_generated_invoice_application
     {
-        public bool HostUsesRequestLocalization { get; private set; }
+        public JsonElement RequestLocalization { get; private set; }
         public string ValidatorContent { get; private set; } = string.Empty;
         public bool CatalogEscapesSeparators { get; private set; }
 
@@ -65,7 +71,7 @@ public class when_executing_localized_rejection_specifications(when_executing_lo
 
         async Task Because()
         {
-            HostUsesRequestLocalization = ReadGeneratedFile("Program.cs").Contains("app.UseRequestLocalization(", StringComparison.Ordinal);
+            RequestLocalization = JsonElement.Parse(ReadGeneratedFile("appsettings.json")).GetProperty("Cratis").GetProperty("Arc").GetProperty("Localization");
             ValidatorContent = string.Join('\n', CreatePlan().Artifacts
                 .Select(artifact => Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))
                 .Where(content => content.Contains("GeneratedStrings.Resolve(", StringComparison.Ordinal)));

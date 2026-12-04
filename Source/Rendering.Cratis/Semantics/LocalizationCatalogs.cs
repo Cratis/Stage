@@ -445,7 +445,7 @@ internal static class LocalizationCatalogs
             return;
         }
 
-        foreach (var untranslated in references.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Where(key => !english.ContainsKey(key)))
+        foreach (var untranslated in references.Distinct(StringComparer.Ordinal).Where(key => !english.ContainsKey(key)).Order(StringComparer.Ordinal))
         {
             var defining = strings!.Locales.Where(locale => locale.Value.ContainsKey(untranslated)).Select(locale => locale.Key).ToArray();
             if (defining.Length == 0) continue;

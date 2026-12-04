@@ -87,6 +87,24 @@ describe('resolving a $strings. reference at runtime', () => {
         expect(await screen.findByRole('heading', { name: 'Untitled' })).toBeDefined();
     });
 
+    it('shows a message that needs arguments as its catalog wrote it', async () => {
+        dictionaries.en['invoice.greeting'] = 'Hello {name}';
+        show('$strings.invoice.greeting', createStageDictionaryLocale(['en'], load));
+
+        expect(await screen.findByRole('heading', { name: 'Hello {name}' })).toBeDefined();
+    });
+
+    it('shows a message that needs arguments from the fallback language when the active one lacks it', async () => {
+        const loaders = {
+            catalogLoaders: {
+                invoice: { en: async () => ({ default: { 'app.invoice.greeting': 'Hello {name}' } }), 'nb-NO': async () => ({ 'app.invoice.listTitle': 'Fakturaer' }) },
+            },
+        };
+        show('$strings.invoice.greeting', createStageLocale({ default: 'nb-NO', languages: ['en', 'nb-NO'] }, loaders));
+
+        expect(await screen.findByRole('heading', { name: 'Hello {name}' })).toBeDefined();
+    });
+
     it('leaves a key no catalog has as written', async () => {
         show('$strings.invoice.missing', createStageDictionaryLocale(['en'], load));
 

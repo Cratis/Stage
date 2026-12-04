@@ -1,8 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useMemo } from 'react';
-import { useLocale } from '@cratis/arc.react';
+import { useContext, useMemo } from 'react';
+import { ArcContext, useLocale } from '@cratis/arc.react';
 import { createLocale, type LanguageStore } from '@cratis/arc/localization';
 import { createCatalogRegistry, type CatalogRegistration, type MessageCatalog } from '@cratis/arc/localization/catalog';
 import type { StringsDictionary } from '@cratis/scene.engine';
@@ -48,6 +48,49 @@ export function stageMessageId(key: string): string {
     return key.includes('.') ? `app.${key}` : `app.common.${key}`;
 }
 
+// The text of the application's messages as their catalogs wrote it, by language. Arc formats a message and keeps the
+// template to itself, so the runtime remembers what each catalog held as Arc loads it.
+interface WrittenMessages {
+    readonly default: string;
+    readonly byLanguage: Map<string, MessageCatalog[]>;
+}
+
+const writtenMessages = new WeakMap<object, WrittenMessages>();
+
+const remember = (written: WrittenMessages, language: string, catalog: unknown) => {
+    if (typeof catalog !== 'object' || catalog === null) return;
+    const key = language.toLowerCase();
+    written.byLanguage.set(key, [...written.byLanguage.get(key) ?? [], catalog as MessageCatalog]);
+};
+
+// Hands Arc the same loaders, noting what each one loaded. A registration that is data rather than loaders is a pack.
+function remembering(registration: CatalogRegistration, written: WrittenMessages): CatalogRegistration {
+    const loaders = Object.entries(registration);
+    if (!loaders.every(([, loader]) => typeof loader === 'function')) return registration;
+    return Object.fromEntries(loaders.map(([language, load]) => [language, async () => {
+        const loaded = await (load as () => unknown)();
+        const module = loaded as { default?: unknown };
+        remember(written, language, typeof module?.default === 'object' ? module.default : loaded);
+        return loaded;
+    }])) as CatalogRegistration;
+}
+
+// The languages Arc falls back through: the language and its parents, then the default's, then English.
+function fallbackChain(language: string, fallback: string): string[] {
+    const parents = (tag: string) => tag.split('-').map((_, index, subtags) => subtags.slice(0, subtags.length - index).join('-').toLowerCase());
+    return [...new Set([...parents(language), ...parents(fallback), 'en'])];
+}
+
+function writtenMessage(written: WrittenMessages, language: string, id: string): string | undefined {
+    for (const tag of fallbackChain(language, written.default)) {
+        for (const catalog of [...written.byLanguage.get(tag) ?? []].reverse()) {
+            const text = catalog[id];
+            if (typeof text === 'string') return text;
+        }
+    }
+    return undefined;
+}
+
 const isLoaders = (registration: CatalogRegistration | undefined): registration is CatalogRegistration =>
     registration !== undefined && Object.keys(registration).length > 0;
 
@@ -58,12 +101,16 @@ const isLoaders = (registration: CatalogRegistration | undefined): registration 
 export function createStageLocale(policy?: StageLocalizationPolicy, loaders?: StageCatalogLoaders): LanguageStore | undefined {
     if (!policy) return undefined;
     // Later registrations win: the application's own catalogs over its overrides of platform messages, over Arc's packs.
-    const catalog = [loaders?.packLoaders?.arc, loaders?.overrideLoaders, ...Object.values(loaders?.catalogLoaders ?? {})].filter(isLoaders);
-    return createLocale({
+    const written: WrittenMessages = { default: policy.default, byLanguage: new Map() };
+    const application = Object.values(loaders?.catalogLoaders ?? {}).filter(isLoaders).map(registration => remembering(registration, written));
+    const catalog = [...[loaders?.packLoaders?.arc, loaders?.overrideLoaders].filter(isLoaders), ...application];
+    const store = createLocale({
         supported: policy.languages,
         defaultLocale: policy.default,
         catalogRegistry: createCatalogRegistry({ default: policy.default, catalog }),
     });
+    writtenMessages.set(store, written);
+    return store;
 }
 
 /**
@@ -72,14 +119,17 @@ export function createStageLocale(policy?: StageLocalizationPolicy, loaders?: St
  */
 export function createStageDictionaryLocale(locales: readonly string[], load: (locale: string) => Promise<StringsDictionary>): LanguageStore | undefined {
     if (locales.length === 0) return undefined;
-    const loaders = Object.fromEntries(locales.map(locale => [locale, async (): Promise<MessageCatalog> =>
-        Object.fromEntries(Object.entries(await load(locale)).map(([key, value]) => [stageMessageId(key), value]))]));
+    const written: WrittenMessages = { default: locales[0], byLanguage: new Map() };
+    const loaders = remembering(Object.fromEntries(locales.map(locale => [locale, async (): Promise<MessageCatalog> =>
+        Object.fromEntries(Object.entries(await load(locale)).map(([key, value]) => [stageMessageId(key), value]))])), written);
     try {
-        return createLocale({
+        const store = createLocale({
             supported: locales,
             defaultLocale: locales[0],
             catalogRegistry: createCatalogRegistry({ default: locales[0], catalog: [loaders] }),
         });
+        writtenMessages.set(store, written);
+        return store;
     } catch (reason) {
         // A file named for something that is not a language tag leaves the preview unlocalized rather than unrendered.
         console.warn('The Stage strings could not be offered as languages.', reason);
@@ -89,8 +139,14 @@ export function createStageDictionaryLocale(locales: readonly string[], load: (l
 
 // The engine resolves a `$strings.<key>` reference by looking the key up in a dictionary. Arc owns the catalogs and
 // formats a message on request, so the dictionary is a view over its translator rather than a copy of the catalogs.
-function dictionaryOf(translate: Translate): StringsDictionary {
-    const message = (key: string | symbol) => typeof key === 'string' ? translate(stageMessageId(key)) : undefined;
+// A reference carries no arguments, and Arc does not format a message that needs them: such a message is shown as its
+// catalog wrote it, placeholders included, until references can carry arguments (Cratis/Scene#351).
+function dictionaryOf(translate: Translate, written: (id: string) => string | undefined): StringsDictionary {
+    const message = (key: string | symbol) => {
+        if (typeof key !== 'string') return undefined;
+        const id = stageMessageId(key);
+        return translate(id) ?? written(id);
+    };
     return new Proxy<StringsDictionary>({}, {
         get: (_, key) => message(key),
         has: (_, key) => message(key) !== undefined,
@@ -106,12 +162,15 @@ const noStrings: StageStrings = { locales: [], locale: '', setLocale: () => unde
 /** Reads the active locale of the Arc root the application is mounted in. */
 export function useStageStrings(): StageStrings {
     const locale = useLocale();
-    return useMemo(() => locale
-        ? {
+    const store = useContext(ArcContext).localeStore;
+    return useMemo(() => {
+        if (!locale) return noStrings;
+        const written = store && writtenMessages.get(store);
+        return {
             locales: [...locale.supported],
             locale: locale.locale,
             setLocale: locale.setLocale,
-            dictionary: locale.t ? dictionaryOf(locale.t) : {},
-        }
-        : noStrings, [locale]);
+            dictionary: locale.t ? dictionaryOf(locale.t, id => written && writtenMessage(written, locale.locale, id)) : {},
+        };
+    }, [locale, store]);
 }

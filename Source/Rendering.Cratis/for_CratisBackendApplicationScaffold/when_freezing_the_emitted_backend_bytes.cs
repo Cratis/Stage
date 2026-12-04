@@ -24,7 +24,9 @@ public class when_freezing_the_emitted_backend_bytes : a_version_3_scaffold
     // Re-frozen for Cratis/Stage#1116: the scaffold registers the provided value resolver beside the policies.
     // Re-frozen for Cratis/Stage#970: Program.cs omits event source ids from trace spans; every earlier digest re-frozen with it.
     // Re-frozen for Cratis/Stage#1146 and Cratis/Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
-    const string FrozenDigest = "4ed967be9bbde1b65efffbd5ed9424ac64a25fe8ec8e422080b32bc9ba0836e3";
+    // Re-frozen for Cratis/Stage#1242: only the application project gains the localization catalog exclusion.
+    // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
+    const string FrozenDigest = "129ad781d41fc9da3a590ffb5e9b0286a8f87b19471bab7fbd5bec1a2f802798";
     const string BeforeAvailabilityOrderDigest = "52547908f1c9728c56d57ec7d5889e1dd02ffe19b8f09faae8f1911aad99edaf";
 
     // Frozen when the license header became the caller's choice: generated C# carries none by default.
@@ -38,7 +40,9 @@ public class when_freezing_the_emitted_backend_bytes : a_version_3_scaffold
     // Re-frozen for Cratis/Stage#926: the application hosts an Orleans silo; every earlier digest re-frozen with it.
     // Re-frozen for Choreography 2.2.0 with Chronicle 19.124.0 and Arc 22.165.2; every earlier digest re-frozen with it.
     // Re-frozen for the same availability ordering and runtime wiring changes as the standalone backend.
-    const string FrozenRepositoryRootDigest = "32f927380c94ce18d1b3dd26fc5c7077ff9f2a137e44d7b32a1a27d67e92f87c";
+    // Re-frozen for Cratis/Stage#1242: only the application project gains the localization catalog exclusion.
+    // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
+    const string FrozenRepositoryRootDigest = "8129153433c661001f9fafe42c414af98a5d922bb91e8ee4ffc8a302b4b77cda";
     const string BeforeAvailabilityOrderRepositoryRootDigest = "572c76a734d6c01b6e3490e86151c4f771f1db3ed879bafd7e9e970b6bb885e7";
 
     string _digest = null!;
@@ -47,11 +51,13 @@ public class when_freezing_the_emitted_backend_bytes : a_version_3_scaffold
     void Because()
     {
         _digest = Digest(_first);
-        _beforeAvailabilityOrder = AvailabilityRegistrationOrder.Restore(_first, "MyApp");
+
+        // Cratis/Stage#1242 only adds the localization catalog exclusion to the application project: restore it for every earlier digest.
+        _beforeAvailabilityOrder = AvailabilityRegistrationOrder.Restore(LocalizationCatalogContent.Restore(_first, "MyApp"), "MyApp");
     }
 
     [Fact] void should_change_only_the_program_availability_registration_order_from_the_previous_frozen_backend() => Digest(_beforeAvailabilityOrder).ShouldEqual(BeforeAvailabilityOrderDigest);
-    [Fact] void should_change_only_the_program_availability_registration_order_from_the_previous_frozen_repository_root() => Digest(AvailabilityRegistrationOrder.Restore(new Scaffolding.CratisBackendApplicationScaffold().Create(_request.WithRepositoryRoot()), "MyApp")).ShouldEqual(BeforeAvailabilityOrderRepositoryRootDigest);
+    [Fact] void should_change_only_the_program_availability_registration_order_from_the_previous_frozen_repository_root() => Digest(AvailabilityRegistrationOrder.Restore(LocalizationCatalogContent.Restore(new Scaffolding.CratisBackendApplicationScaffold().Create(_request.WithRepositoryRoot()), "MyApp"), "MyApp")).ShouldEqual(BeforeAvailabilityOrderRepositoryRootDigest);
 
     [Fact] void should_change_only_using_placement_from_the_previous_backend() => Digest(SeparateSpecificationsLayout.Restore(_beforeAvailabilityOrder, "MyApp"), beforePlacement: true).ShouldEqual("10c810272f0aecb2112ee8fa1e4506fa0490ea474ef18b6111f89bb34fb5190b");
     [Fact] void should_emit_the_frozen_backend_bytes() => _digest.ShouldEqual(FrozenDigest);

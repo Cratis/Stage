@@ -52,8 +52,11 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         var warnings = ReleaseBaselineWarnings.For(request);
 
         plan = warnings.IsEmpty ? plan : CratisPlanDiagnosticReconstruction.Append(request, plan, warnings);
-        return CratisArtifactRenderProfileAdmission.Matches(request, out var options, out _)
-            ? FinalizeOmission(request, plan, options, omissionAttempt)
+        if (!CratisArtifactRenderProfileAdmission.Matches(request, out var options, out _)) return plan;
+
+        plan = FinalizeOmission(request, plan, options, omissionAttempt);
+        return request.Scope.Kind != ArtifactRenderScopeKind.Application && plan.CanPublishArtifacts
+            ? plan.WithPublicationWatchPaths(LocalizationCatalogs.ScopedSourcePaths(request))
             : plan;
     }
 
@@ -139,6 +142,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         context.OmittedOwners = omission.Closure;
         slices = omission.Apply(context.SelectedSlices());
         SemanticCratisAdmission.Evaluate(context, slices, diagnostics);
+        if (diagnostics.Exists(LocalizationCatalogs.BlocksRender)) return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
+
         var lifecycleRefusals = SemanticLifecycleAdmission.Check(context);
         diagnostics.AddRange(lifecycleRefusals.Select(refusal => Error(refusal.Code, refusal.Message, context.Application.Id)));
         diagnostics.AddRange(GraphDiagnostics(request, context));
@@ -256,6 +261,12 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
                 throw UnsupportedSemanticRendering.For(nameof(SemanticSliceKind), located.Slice.Kind);
             artifacts.AddRange(renderer.Render(located, context).Select(Artifact));
             artifacts.AddRange(SemanticEventContractsArtifactRenderer.Render(located, context).Select(Artifact));
+            artifacts.AddRange(LocalizationCatalogs.RenderSlice(located, context));
+        }
+
+        if (request.Scope.Kind == ArtifactRenderScopeKind.Application)
+        {
+            artifacts.AddRange(LocalizationCatalogs.RenderApplication(context));
         }
 
         if (lifecycleRefusals.IsEmpty && request.Scope.Kind == ArtifactRenderScopeKind.Application)

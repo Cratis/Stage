@@ -56,7 +56,9 @@ public class with_an_authored_scene : a_screen_composition_render
     // Recomputed for #1146's dependency sync and Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
     // Recomputed for the Arc 24.8.1, Showrunner 2.28.1 and Scene 6.2.1 npm pins from main: only package.json changes on top of #1146.
     // Recomputed for Chronicle 19.191.0 (Cratis/Stage#1206): only the Chronicle pins in Directory.Packages.props and docker-compose.yml change.
-    const string Before = "d76c03b91c7b836f3b9b9e128d5e19a1a8a9411dac36a4650c048d299c6cb2b1";
+    // Recomputed for Cratis/Stage#1242: Screenplay 7.2.0 pins and the localization catalog exclusion in the application project.
+    // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
+    const string Before = "5c1859ce816f39f90bb6cc299137bd53876bc40677028b9448b66ea1a223a68a";
 
     ArtifactRenderPlan _plan = null!;
 

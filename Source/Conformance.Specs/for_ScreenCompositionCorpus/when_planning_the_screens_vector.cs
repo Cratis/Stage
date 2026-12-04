@@ -40,7 +40,8 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     // Re-frozen for Cratis/Stage#1209 and #1128 (Arc 24.8.0, Chronicle 19.187.0, Choreography 2.11.0): Directory.Packages.props pins DiagnosticSource 11 and the project tells the proxy generator to roll forward onto it.
     // Re-frozen for Cratis/Stage#970: only Program.cs gains the Diagnostics import and defaults event-source id tracing to Omitted.
     // Re-frozen for Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
-    const string Digest = "525091c027eaa5f74c97c91aec1e800dba305b2c1fc00fe88f93cdabee95b7ea";
+    // Re-frozen for Cratis/Stage#1242: only Workspaces.csproj excludes frontend localization catalogs from backend content.
+    const string Digest = "332b70006301ef372602227e2e6645bad2ae9fb6de647229733490b12e3b5acc";
 
     // Arc#3975 changes only Program.cs: before 502d23cf522c85ee2e4bd302bbe604112ed3f65614c814a52f127a251d8456c1, 2183 bytes.
     const string Manifest = """
@@ -68,7 +69,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
         GlobalUsings.cs 74b2438fda9d5bc192e6fcd6b44837b6129b532faa99555d77013f62f1ec3f8e 137
         Program.cs d19bf1f55d094e7975f4795ed0165cc0edfdffdd87d2fa50725197a2b6cf5ff3 2281
         README.md aa64c1ef6846ab9796feb390c9aa112864126aaac54c9c81c0e50fea02d38e74 2392
-        Workspaces.csproj 0e65d0babbb3dfc65552646a2be8cabb77d152ce04a811c878b72cdd80bbcc8c 3825
+        Workspaces.csproj 9cd2e1b6cfc6374842249494bca9c2c53dc884161735b66ddf4b9f193dfbf31a 4245
         Workspaces.slnx f74d3ddcde0097a4bdb2ce376128f76d0ed516c309d01f273f9b92c394ba2166 62
         Workspaces/Tracking/AddComment/AddComment.cs 8ca9724697e5cbf55e8c5245c666a43d94e1a63eb322b36651e6d9500ce89c67 944
         Workspaces/Tracking/AddComment/when_adding_a_comment.cs 5f692eef442134983246c572182e653f6775912ed3154134f4c62ddd45f9b56b 1525

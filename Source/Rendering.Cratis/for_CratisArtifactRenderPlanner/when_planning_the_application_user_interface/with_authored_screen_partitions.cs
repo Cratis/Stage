@@ -58,7 +58,9 @@ public class with_authored_screen_partitions : a_partitioned_screen_plan
     // Recomputed for #1146's dependency sync and Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
     // Recomputed for the Arc 24.8.1, Showrunner 2.28.1 and Scene 6.2.1 npm pins from main: only package.json changes on top of #1146.
     // Recomputed for Chronicle 19.191.0 (Cratis/Stage#1206): only the Chronicle pins in Directory.Packages.props and docker-compose.yml change.
-    const string Before = "b1c50c99aa93538907674dcba0f6013ceeed049a0b88ba897213dc2a4b722561";
+    // Recomputed for Cratis/Stage#1242: Screenplay 7.2.0 pins and the localization catalog exclusion in the application project.
+    // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
+    const string Before = "abd5528375e1d163d7fa0d668e175e92157b444f27ff92dd65c51b8056624fb9";
 
     void Because() => _application = AppPlan(_profile);
 

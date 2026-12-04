@@ -10,8 +10,8 @@ pin	Cratis.Choreography.Chronicle	2.11.0
 pin	Cratis.Chronicle	19.191.0
 pin	Cratis.Chronicle.AspNetCore	19.191.0
 pin	Cratis.Chronicle.Testing	19.191.0
-pin	Cratis.Screenplay	7.0.0
-pin	Cratis.Screenplay.Matching	7.0.0
+pin	Cratis.Screenplay	7.2.0
+pin	Cratis.Screenplay.Matching	7.2.0
 pin	Cratis.Specifications	5.2.3
 pin	Cratis.Specifications.XUnit	5.2.3
 pin	Microsoft.NET.Test.Sdk	18.11.0
@@ -51,9 +51,9 @@ package	AS	Cratis.Chronicle.Testing	19.191.0
 package	AS	Cratis.Fundamentals	7.34.4
 package	AS	Cratis.Metrics.Roslyn	7.34.4
 package	AS	Cratis.Observability.SourceGenerators	7.34.4
-package	AS	Cratis.Screenplay	7.0.0
-package	AS	Cratis.Screenplay.Contexts	7.0.0
-package	AS	Cratis.Screenplay.Matching	7.0.0
+package	AS	Cratis.Screenplay	7.2.0
+package	AS	Cratis.Screenplay.Contexts	7.2.0
+package	AS	Cratis.Screenplay.Matching	7.2.0
 package	AS	Cratis.Specifications	5.2.3
 package	AS	Cratis.Specifications.XUnit	5.2.3
 package	AS	DnsClient	1.8.0
@@ -6578,10 +6578,15 @@ type	AS	Cratis.Screenplay.Semantics.Serialization	UnknownPreservingSemanticDocum
 type	AS	Cratis.Screenplay.Semantics.Serialization	UnknownPreservingSemanticModelReader	static
 type	AS	Cratis.Screenplay.Strings	IStringsFiles	interface
 type	AS	Cratis.Screenplay.Strings	InvalidStringsLine	class
+type	AS	Cratis.Screenplay.Strings	InvalidStringsValue	class
 type	AS	Cratis.Screenplay.Strings	StringsEntry	class
 type	AS	Cratis.Screenplay.Strings	StringsFile	class
 type	AS	Cratis.Screenplay.Strings	StringsFileReference	class
 type	AS	Cratis.Screenplay.Strings	StringsFiles	class
+type	AS	Cratis.Screenplay.Strings	StringsPart	class
+type	AS	Cratis.Screenplay.Strings	StringsPlaceholder	class
+type	AS	Cratis.Screenplay.Strings	StringsText	class
+type	AS	Cratis.Screenplay.Strings	StringsValue	static
 type	AS	Cratis.Screenplay.Syntax	AbilityEffectClasses	static
 type	AS	Cratis.Screenplay.Syntax	AbilityOutcomeSyntax	class
 type	AS	Cratis.Screenplay.Syntax	AbilityOutcomes	static
@@ -16789,10 +16794,14 @@ base	AS	Cratis.Screenplay.Semantics.SemanticProvideSource	System.Object	Equality
 base	AS	Cratis.Screenplay.Semantics.SemanticSpecificationResponse	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Semantics.SemanticValue	System.Object	Array Boolean Composite Deconstruct EqualityContract Equals GetHashCode Kind Null Number PrintMembers Text ToString	-
 base	AS	Cratis.Screenplay.Strings.InvalidStringsLine	System.Exception	-	-
-base	AS	Cratis.Screenplay.Strings.StringsEntry	System.Object	Deconstruct EqualityContract Equals GetHashCode Key PrintMembers ToString Value	-
+base	AS	Cratis.Screenplay.Strings.InvalidStringsValue	System.Exception	Position	-
+base	AS	Cratis.Screenplay.Strings.StringsEntry	System.Object	Deconstruct EqualityContract Equals GetHashCode Key Parts PrintMembers ToString Value	-
 base	AS	Cratis.Screenplay.Strings.StringsFile	System.Object	Entries Parse Write	-
 base	AS	Cratis.Screenplay.Strings.StringsFileReference	System.Object	BaseName Deconstruct EqualityContract Equals GetHashCode Locale Path PrintMembers RelativePath ToString	-
 base	AS	Cratis.Screenplay.Strings.StringsFiles	System.Object	FindIn Pattern ReadContent	-
+base	AS	Cratis.Screenplay.Strings.StringsPart	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	-
+base	AS	Cratis.Screenplay.Strings.StringsPlaceholder	Cratis.Screenplay.Strings.StringsPart	Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString	-
+base	AS	Cratis.Screenplay.Strings.StringsText	Cratis.Screenplay.Strings.StringsPart	Deconstruct EqualityContract Equals GetHashCode PrintMembers Text ToString	-
 base	AS	Cratis.Screenplay.Syntax.AbilityOutcomeSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description EqualityContract Equals GetHashCode Name PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.AbilitySyntax	Cratis.Screenplay.Syntax.SyntaxNode	AnswersLater Code Deconstruct Description EffectClass EqualityContract Equals File GetHashCode Implementation Inputs Name Outcomes PrintMembers Returns ToString	-
 base	AS	Cratis.Screenplay.Syntax.AgentOperationSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description EqualityContract Equals GetHashCode Kind PrintMembers Reference Scope ToString	-

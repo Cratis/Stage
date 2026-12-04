@@ -59,7 +59,9 @@ public class with_the_default_composition : a_register_project_render_request
     // Recomputed for #1146's dependency sync and Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
     // Recomputed for the Arc 24.8.1, Showrunner 2.28.1 and Scene 6.2.1 npm pins from main: only package.json changes on top of #1146.
     // Recomputed for Chronicle 19.191.0 (Cratis/Stage#1206): only the Chronicle pins in Directory.Packages.props and docker-compose.yml change.
-    const string Before = "544aa545b066a999a7ad2348165a1090d186500a3c00bae08f7d8b55a5b4ccf6";
+    // Recomputed for Cratis/Stage#1242: Screenplay 7.2.0 pins and the localization catalog exclusion in the application project.
+    // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
+    const string Before = "a51de9d3cb4040b5c6634d63925acb665f4121702d67fd1ecf7f271257746eb2";
 
     ArtifactRenderPlan _plan = null!;
 

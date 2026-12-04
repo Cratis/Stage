@@ -412,6 +412,9 @@ public sealed partial class ArtifactRenderPlan
     /// </summary>
     public bool Success => Diagnostics.All(_ => _.Severity != ArtifactRenderDiagnosticSeverity.Error);
 
+    /// <summary>Gets renderer-supplied paths checked for obsolete files before scoped publication.</summary>
+    internal ImmutableArray<string> PublicationWatchPaths { get; private set; } = [];
+
     /// <summary>
     /// Creates and validates one destination-independent artifact plan.
     /// </summary>

@@ -152,7 +152,7 @@ public class a_generated_application : a_register_project_render_request
     // Partial Program hooks are application code, compiled in every configuration.
     protected void AddGeneratedHostSupport(string name, string content) => WriteGeneratedSupport(Path.Combine("Customizations", name), content);
 
-    void WriteGeneratedSupport(string relativePath, string content)
+    protected void WriteGeneratedSupport(string relativePath, string content)
     {
         var path = Path.Combine(_application.FullName, relativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path));

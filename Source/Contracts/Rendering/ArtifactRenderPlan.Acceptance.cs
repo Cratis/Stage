@@ -48,6 +48,16 @@ public sealed partial class ArtifactRenderPlan
     public ArtifactRenderPlan WithPlanEvidence(ImmutableArray<ArtifactRenderDegradation> evidence) =>
         ApplyAcceptance(Degradations, Strict, Inventory, ArtifactRenderDegradation.Normalize(evidence, GenerationDiagnostics));
 
+    /// <summary>Retains paths for scoped publication checks without adding them to the rendered artifacts.</summary>
+    /// <param name="paths">The destination-relative paths to check.</param>
+    /// <returns>A plan with the same rendered content and the supplied watch paths.</returns>
+    internal ArtifactRenderPlan WithPublicationWatchPaths(ImmutableArray<string> paths)
+    {
+        var plan = (ArtifactRenderPlan)MemberwiseClone();
+        plan.PublicationWatchPaths = paths;
+        return plan;
+    }
+
     ImmutableArray<ArtifactRenderDegradation> RetainExclusionEvidence(ImmutableArray<ArtifactRenderDegradation> evidence) =>
         ExclusionEvidence.IsEmpty ? evidence : ArtifactRenderDegradation.Normalize([.. evidence.Concat(ExclusionEvidence).Distinct()], GenerationDiagnostics);
 
@@ -64,6 +74,7 @@ public sealed partial class ArtifactRenderPlan
         {
             Scope = Scope,
             AdditionalScopes = AdditionalScopes,
+            PublicationWatchPaths = PublicationWatchPaths,
             Degradations = normalized,
             PlanEvidence = retained,
             Exclusions = Exclusions,

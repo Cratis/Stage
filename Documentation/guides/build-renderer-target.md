@@ -259,7 +259,9 @@ The plan fails, with no artifacts, in these cases:
 | `STAGE-ESM-087` | Two catalogs would have the same path on a case-insensitive filesystem, such as `Project.json` and `project.json` in one locale. The diagnostic names both paths. |
 | `STAGE-ESM-088` | A `.strings` filename uses a deprecated locale tag. The diagnostic names the file and its canonical replacement. |
 
-Locale casing is normalized automatically. Rename files that use `iw`, `in`, `ji`, `jw`, `mo`, `sh`, `tl`, or `no` to use `he`, `id`, `yi`, `jv`, `ro`, `sr-Latn`, `fil`, or `nb`, respectively. The renderer also rejects `art-lojban`, `en-GB-oed`, `no-bok`, `no-nyn`, `zh-guoyu`, `zh-hakka`, `zh-min-nan`, and `zh-xiang` and suggests their modern tags.
+Locale casing is normalized automatically. Rename files that use `iw`, `in`, `ji`, `jw`, `mo`, `sh`, `tl`, or `cmn` to use `he`, `id`, `yi`, `jv`, `ro`, `sr-Latn`, `fil`, or `zh`, respectively. `no` and `no-NO` are already canonical. The renderer also rejects `art-lojban`, `en-GB-oed`, `no-bok`, `no-nyn`, `zh-guoyu`, `zh-hakka`, `zh-min-nan`, and `zh-xiang` and suggests their modern tags.
+
+The diagnostic also covers the region aliases `UK` → `GB`, `YU` → `RS`, `DD` → `DE`, `ZR` → `CD`, `BU` → `MM`, and `TP` → `TL`, plus `SU` → `RU` in Russian tags. The replacement for `SU` can depend on the language and script, so Stage does not recommend `RU` for other languages.
 
 The scaffolded application project keeps these files out of the web content. `GeneratedStrings.cs` and the `strings` literal in `src/stage.ts` are still emitted.
 

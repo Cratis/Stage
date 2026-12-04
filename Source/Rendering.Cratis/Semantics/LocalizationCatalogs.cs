@@ -103,7 +103,17 @@ internal static class LocalizationCatalogs
         ["mo"] = "ro",
         ["sh"] = "sr-Latn",
         ["tl"] = "fil",
-        ["no"] = "nb"
+        ["cmn"] = "zh"
+    }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
+
+    static readonly FrozenDictionary<string, string> _regionAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["UK"] = "GB",
+        ["YU"] = "RS",
+        ["DD"] = "DE",
+        ["ZR"] = "CD",
+        ["BU"] = "MM",
+        ["TP"] = "TL"
     }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     static readonly FrozenSet<string> _admissionErrors = new[]
@@ -160,10 +170,15 @@ internal static class LocalizationCatalogs
     {
         if (_tagAliases.TryGetValue(locale, out var tag)) return tag;
 
-        var subtags = locale.Split('-', 3);
-        if (!_languageAliases.TryGetValue(subtags[0], out var language)) return null;
-        if (string.Equals(subtags[0], "sh", StringComparison.OrdinalIgnoreCase) && subtags.Length > 1 && IsScript(subtags[1])) language = "sr";
-        return CanonicalTag(string.Join('-', subtags.Skip(1).Prepend(language)));
+        var subtags = locale.Split('-');
+        var regionIndex = RegionIndex(subtags);
+        var region = regionIndex < subtags.Length ? RegionReplacement(subtags[0], subtags[regionIndex]) : null;
+        var language = LanguageReplacement(subtags[0], hasScript: regionIndex == 2);
+        if (language is null && region is null) return null;
+
+        if (language is not null) subtags[0] = language;
+        if (region is not null) subtags[regionIndex] = region;
+        return CanonicalTag(string.Join('-', subtags));
     }
 
     /// <summary>Determines whether a catalog admission diagnostic prevents every artifact from being planned.</summary>
@@ -279,7 +294,25 @@ internal static class LocalizationCatalogs
 
     static string SliceCatalogPath(IEnumerable<string> path) => string.Join('/', SliceNaming.FolderPath(path).Append(CatalogFileName));
 
+    static int RegionIndex(string[] subtags) => subtags.Length > 1 && IsScript(subtags[1]) ? 2 : 1;
+
     static bool IsScript(string subtag) => subtag.Length == 4 && subtag.All(char.IsAsciiLetter);
+
+    static string? LanguageReplacement(string language, bool hasScript)
+    {
+        var replacement = _languageAliases.GetValueOrDefault(language);
+        return replacement == "sr-Latn" && hasScript ? "sr" : replacement;
+    }
+
+    static string? RegionReplacement(string language, string region)
+    {
+        if (_regionAliases.TryGetValue(region, out var replacement)) return replacement;
+
+        // Intl chooses among the Soviet Union's successor regions using the language and script.
+        // Only recommend RU for the verified Russian spelling, not for every SU tag.
+        return string.Equals(language, "ru", StringComparison.OrdinalIgnoreCase) &&
+               string.Equals(region, "SU", StringComparison.OrdinalIgnoreCase) ? "RU" : null;
+    }
 
     static IEnumerable<(string Path, IGrouping<string, KeyValuePair<string, string>> Entries)> TranslationCatalogs(
         StringsCatalogInput.Catalog strings, SortedDictionary<string, string> english)

@@ -2,14 +2,14 @@
 # Regenerate: STAGE_WRITE_FRAMEWORK_NAME_CATALOG=1 dotnet test Source/Rendering.Cratis/Rendering.Cratis.csproj --filter "FullyQualifiedName~for_FrameworkNameCatalog"
 format	1
 scaffold	3
-pin	Cratis	24.8.0
-pin	Cratis.Arc.Chronicle.Testing	24.8.0
-pin	Cratis.Arc.MongoDB	24.8.0
-pin	Cratis.Choreography	2.11.0
-pin	Cratis.Choreography.Chronicle	2.11.0
-pin	Cratis.Chronicle	19.191.0
-pin	Cratis.Chronicle.AspNetCore	19.191.0
-pin	Cratis.Chronicle.Testing	19.191.0
+pin	Cratis	25.18.1
+pin	Cratis.Arc.Chronicle.Testing	25.18.1
+pin	Cratis.Arc.MongoDB	25.18.1
+pin	Cratis.Choreography	2.12.0
+pin	Cratis.Choreography.Chronicle	2.12.0
+pin	Cratis.Chronicle	19.208.0
+pin	Cratis.Chronicle.AspNetCore	19.208.0
+pin	Cratis.Chronicle.Testing	19.208.0
 pin	Cratis.Screenplay	7.2.0
 pin	Cratis.Screenplay.Matching	7.2.0
 pin	Cratis.Specifications	5.2.3
@@ -26,31 +26,31 @@ package	AS	Azure.Security.KeyVault.Certificates	4.6.0
 package	AS	Azure.Security.KeyVault.Secrets	4.6.0
 package	AS	BouncyCastle.Cryptography	2.7.0
 package	AS	Castle.Core	5.2.1
-package	AS	Cratis	24.8.0
-package	AS	Cratis.Arc	24.8.0
+package	AS	Cratis	25.18.1
+package	AS	Cratis.Arc	25.18.1
 package	AS	Cratis.Arc.Availability	24.6.0
-package	AS	Cratis.Arc.Chronicle	24.8.0
-package	AS	Cratis.Arc.Chronicle.CodeAnalysis	24.8.0
-package	AS	Cratis.Arc.Chronicle.Testing	24.8.0
-package	AS	Cratis.Arc.Core	24.8.0
-package	AS	Cratis.Arc.Core.CodeAnalysis	24.8.0
-package	AS	Cratis.Arc.MongoDB	24.8.0
-package	AS	Cratis.Arc.ProxyGenerator.Build	24.7.0
-package	AS	Cratis.Arc.Screenplay.Embedded	24.8.0
-package	AS	Cratis.Arc.Swagger	24.8.0
-package	AS	Cratis.Arc.Testing	24.8.0
-package	AS	Cratis.Choreography	2.11.0
-package	AS	Cratis.Choreography.Chronicle	2.11.0
-package	AS	Cratis.Choreography.Storage	2.11.0
-package	AS	Cratis.Choreography.Storage.MongoDB	2.10.1
-package	AS	Cratis.Chronicle	19.191.0
-package	AS	Cratis.Chronicle.AspNetCore	19.191.0
-package	AS	Cratis.Chronicle.CodeAnalysis	19.191.0
-package	AS	Cratis.Chronicle.Connections	19.191.0
-package	AS	Cratis.Chronicle.Testing	19.191.0
-package	AS	Cratis.Fundamentals	7.34.4
-package	AS	Cratis.Metrics.Roslyn	7.34.4
-package	AS	Cratis.Observability.SourceGenerators	7.34.4
+package	AS	Cratis.Arc.Chronicle	25.18.1
+package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.18.1
+package	AS	Cratis.Arc.Chronicle.Testing	25.18.1
+package	AS	Cratis.Arc.Core	25.18.1
+package	AS	Cratis.Arc.Core.CodeAnalysis	25.18.1
+package	AS	Cratis.Arc.MongoDB	25.18.1
+package	AS	Cratis.Arc.ProxyGenerator.Build	25.18.1
+package	AS	Cratis.Arc.Screenplay.Embedded	25.18.1
+package	AS	Cratis.Arc.Swagger	25.18.1
+package	AS	Cratis.Arc.Testing	25.18.1
+package	AS	Cratis.Choreography	2.12.0
+package	AS	Cratis.Choreography.Chronicle	2.12.0
+package	AS	Cratis.Choreography.Storage	2.12.0
+package	AS	Cratis.Choreography.Storage.MongoDB	2.12.0
+package	AS	Cratis.Chronicle	19.208.0
+package	AS	Cratis.Chronicle.AspNetCore	19.208.0
+package	AS	Cratis.Chronicle.CodeAnalysis	19.208.0
+package	AS	Cratis.Chronicle.Connections	19.208.0
+package	AS	Cratis.Chronicle.Testing	19.208.0
+package	AS	Cratis.Fundamentals	7.36.1
+package	AS	Cratis.Metrics.Roslyn	7.36.1
+package	AS	Cratis.Observability.SourceGenerators	7.36.1
 package	AS	Cratis.Screenplay	7.2.0
 package	AS	Cratis.Screenplay.Contexts	7.2.0
 package	AS	Cratis.Screenplay.Matching	7.2.0
@@ -158,7 +158,7 @@ package	AS	Microsoft.IdentityModel.Tokens	8.23.0
 package	AS	Microsoft.IdentityModel.Validators	8.23.0
 package	AS	Microsoft.NET.StringTools	18.9.6
 package	AS	Microsoft.NET.Test.Sdk	18.11.0
-package	AS	Microsoft.OpenApi	2.13.1
+package	AS	Microsoft.OpenApi	3.11.1
 package	AS	Microsoft.Orleans.Analyzers	10.4.2
 package	AS	Microsoft.Orleans.CodeGenerator	10.4.2
 package	AS	Microsoft.Orleans.Core	10.4.2
@@ -196,10 +196,10 @@ package	AS	Polly.Extensions	8.6.5
 package	AS	Polly.RateLimiting	8.4.2
 package	AS	SharpCompress	0.50.11
 package	AS	Snappier	1.3.3
-package	AS	Swashbuckle.AspNetCore	10.3.1
-package	AS	Swashbuckle.AspNetCore.Swagger	10.3.1
-package	AS	Swashbuckle.AspNetCore.SwaggerGen	10.3.1
-package	AS	Swashbuckle.AspNetCore.SwaggerUI	10.3.1
+package	AS	Swashbuckle.AspNetCore	11.0.1
+package	AS	Swashbuckle.AspNetCore.Swagger	11.0.1
+package	AS	Swashbuckle.AspNetCore.SwaggerGen	11.0.1
+package	AS	Swashbuckle.AspNetCore.SwaggerUI	11.0.1
 package	AS	System.ClientModel	1.8.0
 package	AS	System.Composition	10.0.1
 package	AS	System.Composition.AttributedModel	10.0.1
@@ -218,12 +218,12 @@ package	AS	System.Reflection.MetadataLoadContext	10.0.15
 package	AS	System.Security.Cryptography.Pkcs	11.0.0
 package	AS	System.Security.Cryptography.ProtectedData	10.0.8
 package	AS	ZstdSharp.Port	0.7.3
-package	AS	protobuf-net	3.4.40
-package	AS	protobuf-net.Core	3.4.40
+package	AS	protobuf-net	3.4.51
+package	AS	protobuf-net.Core	3.4.51
 package	AS	protobuf-net.Grpc	1.3.14
 package	AS	protobuf-net.Grpc.AspNetCore	1.3.14
 package	AS	protobuf-net.Grpc.Reflection	1.3.14
-package	AS	protobuf-net.Reflection	3.4.40
+package	AS	protobuf-net.Reflection	3.4.51
 package	AS	xunit	2.9.3
 package	AS	xunit.abstractions	2.0.3
 package	AS	xunit.analyzers	1.18.0
@@ -354,6 +354,7 @@ namespace	AS	Cratis.Arc
 namespace	AS	Cratis.Arc.AspNetCore
 namespace	AS	Cratis.Arc.AspNetCore.EndpointGroups
 namespace	AS	Cratis.Arc.AspNetCore.Http
+namespace	AS	Cratis.Arc.AspNetCore.Localization
 namespace	AS	Cratis.Arc.Authentication
 namespace	AS	Cratis.Arc.Authorization
 namespace	AS	Cratis.Arc.Availability
@@ -397,6 +398,7 @@ namespace	AS	Cratis.Arc.Identity.Delegation
 namespace	AS	Cratis.Arc.Identity.ForwardedIdentityV2
 namespace	AS	Cratis.Arc.Identity.Workload
 namespace	AS	Cratis.Arc.Introspection
+namespace	AS	Cratis.Arc.Localization
 namespace	AS	Cratis.Arc.ModelBinding
 namespace	AS	Cratis.Arc.MongoDB
 namespace	AS	Cratis.Arc.MongoDB.Resilience
@@ -824,6 +826,7 @@ namespace	AS	Cratis.Chronicle.Storage.Sinks
 namespace	AS	Cratis.Chronicle.Supervision
 namespace	AS	Cratis.Chronicle.Sys
 namespace	AS	Cratis.Chronicle.Testing
+namespace	AS	Cratis.Chronicle.Testing.Assertions
 namespace	AS	Cratis.Chronicle.Testing.Auditing
 namespace	AS	Cratis.Chronicle.Testing.Compliance
 namespace	AS	Cratis.Chronicle.Testing.EventSequences
@@ -832,6 +835,7 @@ namespace	AS	Cratis.Chronicle.Testing.Graphs
 namespace	AS	Cratis.Chronicle.Testing.Occurrences
 namespace	AS	Cratis.Chronicle.Testing.Reactors
 namespace	AS	Cratis.Chronicle.Testing.ReadModels
+namespace	AS	Cratis.Chronicle.Testing.Slices
 namespace	AS	Cratis.Chronicle.Transactions
 namespace	AS	Cratis.Chronicle.Webhooks
 namespace	AS	Cratis.Collections
@@ -1614,6 +1618,7 @@ namespace	AS	Microsoft.OpenApi.Reader
 namespace	AS	Microsoft.OpenApi.Reader.V2
 namespace	AS	Microsoft.OpenApi.Reader.V3
 namespace	AS	Microsoft.OpenApi.Reader.V31
+namespace	AS	Microsoft.OpenApi.Reader.V32
 namespace	AS	Microsoft.Shared
 namespace	AS	Microsoft.Shared.Collections
 namespace	AS	Microsoft.Shared.Data
@@ -2997,6 +3002,7 @@ type	AS	Cratis.Arc.Chronicle.Reactors	ExecuteCommandsAsSystemAttribute	attribute
 type	AS	Cratis.Arc.Chronicle.Reactors	ICommandSideEffectExecutor	interface
 type	AS	Cratis.Arc.Chronicle.Reactors	Invoke	static
 type	AS	Cratis.Arc.Chronicle.Reactors	Refused	class
+type	AS	Cratis.Arc.Chronicle.ReadModels	ChainedReadModelKeys	static
 type	AS	Cratis.Arc.Chronicle.ReadModels	ChronicleReadModelForCommandResolver	class
 type	AS	Cratis.Arc.Chronicle.ReadModels	ChronicleReadModelSinkNames	class
 type	AS	Cratis.Arc.Chronicle.ReadModels	CommandReadModelKeyProperty	class
@@ -3249,6 +3255,7 @@ type	AS	Cratis.Arc.Connections	HttpConnectionResolverAuthenticationNotSupported	
 type	AS	Cratis.Arc.Connections	HttpConnectionResolverAuthenticationOptions	class
 type	AS	Cratis.Arc.Connections	HttpConnectionResolverAuthenticationType	enum
 type	AS	Cratis.Arc.Connections	HttpConnectionResolverAuthorizationHeaderConflict	class
+type	AS	Cratis.Arc.Connections	HttpConnectionResolverEndpointMustUseHttps	class
 type	AS	Cratis.Arc.Connections	HttpConnectionResolverEndpointNotConfigured	class
 type	AS	Cratis.Arc.Connections	HttpConnectionResolverOptions	class
 type	AS	Cratis.Arc.Connections	ICachingConnectionResolver	interface
@@ -3312,6 +3319,7 @@ type	AS	Cratis.Arc.Http	HttpRequestContextExtensions	static
 type	AS	Cratis.Arc.Http	HttpRequestDelegate	delegate
 type	AS	Cratis.Arc.Http	HttpRequestPipeline	class
 type	AS	Cratis.Arc.Http	ICanReadForwardedIdentityRequest	interface
+type	AS	Cratis.Arc.Http	ICanReadQueryValues	interface
 type	AS	Cratis.Arc.Http	IEndpointFallbackAuthorization	interface
 type	AS	Cratis.Arc.Http	IEndpointMapper	interface
 type	AS	Cratis.Arc.Http	IHttpRequestContext	interface
@@ -3395,7 +3403,11 @@ type	AS	Cratis.Arc.Identity.Workload	ServicePrincipalAllowlist	class
 type	AS	Cratis.Arc.Identity.Workload	ServicePrincipalAllowlistEntry	class
 type	AS	Cratis.Arc.Identity.Workload	WorkloadCallerOptions	class
 type	AS	Cratis.Arc.Identity.Workload	WorkloadCallersBuilder	class
+type	AS	Cratis.Arc.Introspection	ApplicationStructure	class
+type	AS	Cratis.Arc.Introspection	ApplicationStructureBuilder	static
 type	AS	Cratis.Arc.Introspection	CommandIntrospectionMetadata	class
+type	AS	Cratis.Arc.Introspection	DiscoveryEndpointMetadata	class
+type	AS	Cratis.Arc.Introspection	IDiscoveryEndpointContributor	interface
 type	AS	Cratis.Arc.Introspection	IIntrospectionService	interface
 type	AS	Cratis.Arc.Introspection	IntrospectionEndpointMapper	static
 type	AS	Cratis.Arc.Introspection	IntrospectionOptions	class
@@ -3403,6 +3415,12 @@ type	AS	Cratis.Arc.Introspection	IntrospectionOptionsValidator	class
 type	AS	Cratis.Arc.Introspection	IntrospectionService	class
 type	AS	Cratis.Arc.Introspection	InvalidIntrospectionConfiguration	class
 type	AS	Cratis.Arc.Introspection	QueryIntrospectionMetadata	class
+type	AS	Cratis.Arc.Introspection	StructureFeature	class
+type	AS	Cratis.Arc.Introspection	StructureModule	class
+type	AS	Cratis.Arc.Introspection	StructurePart	class
+type	AS	Cratis.Arc.Introspection	StructureSlice	class
+type	AS	Cratis.Arc.Localization	LocalizationOptions	class
+type	AS	Cratis.Arc.Localization	RequestCultureProvider	enum
 type	AS	Cratis.Arc.ModelBinding	FromRequestAttribute	attribute
 type	AS	Cratis.Arc.ModelBinding	FromRequestBindingSource	class
 type	AS	Cratis.Arc.ModelBinding	FromRequestModelBinder	class
@@ -4365,6 +4383,8 @@ type	AS	Cratis.Chronicle	DefaultServiceProvider	class
 type	AS	Cratis.Chronicle	EventStore	class
 type	AS	Cratis.Chronicle	EventStoreName	class
 type	AS	Cratis.Chronicle	EventStoreNamespaceName	class
+type	AS	Cratis.Chronicle	EventStoreStartupState	enum
+type	AS	Cratis.Chronicle	EventStoreStartupStatus	class
 type	AS	Cratis.Chronicle	EventTagContext	class
 type	AS	Cratis.Chronicle	EventTagResolver	class
 type	AS	Cratis.Chronicle	EventTags	static
@@ -4382,6 +4402,7 @@ type	AS	Cratis.Chronicle	KeyHelper	static
 type	AS	Cratis.Chronicle	MissingAudience	class
 type	AS	Cratis.Chronicle	NamedTag	class
 type	AS	Cratis.Chronicle	ReentrantClientArtifactsInitialization	class
+type	AS	Cratis.Chronicle	RegistrationArtifactKind	enum
 type	AS	Cratis.Chronicle	RegistrationMode	enum
 type	AS	Cratis.Chronicle	Subject	class
 type	AS	Cratis.Chronicle	SubjectAttribute	attribute
@@ -4591,6 +4612,7 @@ type	AS	Cratis.Chronicle.Connections	NoSrvRecordsFound	class
 type	AS	Cratis.Chronicle.Connections	OAuthTokenProvider	class
 type	AS	Cratis.Chronicle.Connections	RandomLoadBalancerStrategy	class
 type	AS	Cratis.Chronicle.Connections	RoundRobinLoadBalancerStrategy	class
+type	AS	Cratis.Chronicle.Connections	SessionResetOptions	class
 type	AS	Cratis.Chronicle.Connections	TokenEndpointDiscoveryFailed	class
 type	AS	Cratis.Chronicle.Connections	UnableToResolveClientUri	class
 type	AS	Cratis.Chronicle.Connections	UnknownClusterType	class
@@ -4941,6 +4963,7 @@ type	AS	Cratis.Chronicle.Jobs	Job	class
 type	AS	Cratis.Chronicle.Jobs	JobCommandRefusal	enum
 type	AS	Cratis.Chronicle.Jobs	JobCommandResult	class
 type	AS	Cratis.Chronicle.Jobs	JobDetails	class
+type	AS	Cratis.Chronicle.Jobs	JobFailedWhileWaiting	class
 type	AS	Cratis.Chronicle.Jobs	JobId	class
 type	AS	Cratis.Chronicle.Jobs	JobProgress	class
 type	AS	Cratis.Chronicle.Jobs	JobProgressMessage	class
@@ -5607,6 +5630,7 @@ type	AS	Cratis.Chronicle.Testing.ReadModels	MultipleInstancesMaterialized	class
 type	AS	Cratis.Chronicle.Testing.ReadModels	NoReadModelHandlerFound	class
 type	AS	Cratis.Chronicle.Testing.ReadModels	ProjectionDefinitionBuildFailed	class
 type	AS	Cratis.Chronicle.Testing.ReadModels	ReadModelAlreadySeeded	class
+type	AS	Cratis.Chronicle.Testing.ReadModels	ReadModelAssertionFailed	class
 type	AS	Cratis.Chronicle.Testing.ReadModels	ReadModelDependsOnSubstitutedLayer	class
 type	AS	Cratis.Chronicle.Testing.ReadModels	ReadModelKeyGivenBuilder`1	class
 type	AS	Cratis.Chronicle.Testing.ReadModels	ReadModelScenarioGivenBuilder`1	class
@@ -5620,6 +5644,13 @@ type	AS	Cratis.Chronicle.Testing.ReadModels	ReducerDeferred	class
 type	AS	Cratis.Chronicle.Testing.ReadModels	ReducerFailed	class
 type	AS	Cratis.Chronicle.Testing.ReadModels	SyntheticEventAppendFailed	class
 type	AS	Cratis.Chronicle.Testing.ReadModels	UnsubscribedEventSeeded	class
+type	AS	Cratis.Chronicle.Testing.Slices	ProjectionSliceOutcome`1	class
+type	AS	Cratis.Chronicle.Testing.Slices	ProjectionSlice`1	class
+type	AS	Cratis.Chronicle.Testing.Slices	ReactionSliceOutcome`1	class
+type	AS	Cratis.Chronicle.Testing.Slices	ReactionSlice`1	class
+type	AS	Cratis.Chronicle.Testing.Slices	SliceAlreadyRun	class
+type	AS	Cratis.Chronicle.Testing.Slices	SliceDisposed	class
+type	AS	Cratis.Chronicle.Testing.Slices	SliceNotRun	class
 type	AS	Cratis.Chronicle.Transactions	AppendCondition	class
 type	AS	Cratis.Chronicle.Transactions	AppendConditionOrigin	enum
 type	AS	Cratis.Chronicle.Transactions	ConcurrencyScopeOrigin	enum
@@ -5799,6 +5830,8 @@ type	AS	Cratis.Metrics.Roslyn.Templates	TemplateTypes	static
 type	AS	Cratis.Monads	Catch	class
 type	AS	Cratis.Monads	Catch`1	class
 type	AS	Cratis.Monads	Catch`2	class
+type	AS	Cratis.Monads	IMonadValue	interface
+type	AS	Cratis.Monads	MonadTypes	static
 type	AS	Cratis.Monads	Option`1	class
 type	AS	Cratis.Monads	Result	class
 type	AS	Cratis.Monads	Result`1	class
@@ -7682,6 +7715,7 @@ type	AS	Microsoft.AspNetCore.Builder	RazorComponentsEndpointConventionBuilderExt
 type	AS	Microsoft.AspNetCore.Builder	RazorComponentsEndpointRouteBuilderExtensions	static
 type	AS	Microsoft.AspNetCore.Builder	RazorPagesEndpointRouteBuilderExtensions	static
 type	AS	Microsoft.AspNetCore.Builder	RequestDecompressionBuilderExtensions	static
+type	AS	Microsoft.AspNetCore.Builder	RequestLocalizationApplicationBuilderExtensions	static
 type	AS	Microsoft.AspNetCore.Builder	RequestLocalizationOptions	class
 type	AS	Microsoft.AspNetCore.Builder	RequestLocalizationOptionsExtensions	static
 type	AS	Microsoft.AspNetCore.Builder	RequestTimeoutsIApplicationBuilderExtensions	static
@@ -14818,7 +14852,7 @@ extensions	AS	Cratis.Chronicle.EventSequences	Append AppendMany AppendPrepared
 extensions	AS	Cratis.Chronicle.EventSequences.Operations	ForEventSourceId
 extensions	AS	Cratis.Chronicle.Events	GetEventStoreName GetEventType GetEventTypes IsEventType ValidateEventType
 extensions	AS	Cratis.Chronicle.Events.Constraints	GetClosesStream GetConstraintEventSequences GetConstraintMessage GetConstraintMode GetConstraintName GetRemoveConstraints
-extensions	AS	Cratis.Chronicle.Jobs	ToClient TryFindJobsOfType WaitForThereToBeJobOfType WaitForThereToBeJobs WaitForThereToBeNoJobs WaitTillJobCompletesOrIsDeleted WaitTillJobIsDeleted WaitTillJobMeetsPredicate WaitTillJobProgressCompleted WaitTillJobProgressStopped
+extensions	AS	Cratis.Chronicle.Jobs	ToClient TryFindJobsOfType WaitForJobsToDrainSuccessfully WaitForThereToBeJobOfType WaitForThereToBeJobs WaitForThereToBeNoJobs WaitTillJobCompletesOrIsDeleted WaitTillJobIsDeleted WaitTillJobMeetsPredicate WaitTillJobProgressCompleted WaitTillJobProgressStopped
 extensions	AS	Cratis.Chronicle.Json	DeserializeIfNecessary
 extensions	AS	Cratis.Chronicle.Objects	Clone EnsurePath IsEqualTo
 extensions	AS	Cratis.Chronicle.Observation	WaitForCompletion
@@ -14852,12 +14886,12 @@ extensions	AS	FluentValidation	Cascade ChildRules Configurable Configure CreditC
 extensions	AS	FluentValidation.Internal	GetMember
 extensions	AS	FluentValidation.TestHelper	Only ShouldHaveChildValidator TestValidate TestValidateAsync When WhenAll WithCustomState WithErrorCode WithErrorMessage WithMessageArgument WithSeverity WithoutCustomState WithoutErrorCode WithoutErrorMessage WithoutSeverity
 extensions	AS	Microsoft.AspNetCore.Authentication	AuthenticateAsync ChallengeAsync DeleteClaim DeleteClaims ForbidAsync GetSchemeConfiguration GetString GetTokenAsync GetTokenValue GetTokens MapAll MapAllExcept MapCustomJson MapJsonKey MapJsonSubKey MapUniqueJsonKey SignInAsync SignOutAsync StoreTokens UpdateTokenValue
-extensions	AS	Microsoft.AspNetCore.Builder	AddAdditionalAssemblies AddCausation AddCorrelationIdLogEnricher AddCratisArc AddCratisChronicle AddCratisChronicleClient AddCratisChronicleUsingConnectionString AddHostFiltering AddHsts AddHttpsRedirection AddInitialRequestCultureProvider AddInteractiveServerRenderMode AddRateLimiter AddResponseCompression AllowAnonymous AllowCookieRedirect DefaultModelExpandDepth DefaultModelRendering DefaultModelsExpandDepth DisableAntiforgery DisableCookieRedirect DisableHttpMetrics DisableRateLimiting DisableRequestTimeout DisableValidation DisplayOperationId DisplayRequestDuration DocExpansion EnableDeepLinking EnableFilter EnablePersistAuthorization EnableSwaggerDocumentUrlsEndpoint EnableTryItOutByDefault EnableValidator InjectJavascript InjectStylesheet Map MapAreaControllerRoute MapAreaRoute MapBlazorHub MapConnectionHandler MapConnections MapControllerRoute MapControllers MapCratisEventModel MapDefaultControllerRoute MapDelete MapDynamicControllerRoute MapDynamicPageRoute MapFallback MapFallbackToAreaController MapFallbackToAreaPage MapFallbackToController MapFallbackToFile MapFallbackToPage MapGet MapGroup MapGrpcService MapHealthChecks MapHub MapIdentityProvider MapIntrospectionEndpoints MapMethods MapPatch MapPost MapPut MapRazorComponents MapRazorPages MapRoute MapStaticAssets MapSwagger MapSwaggerUI MapWhen MaxDisplayedTags OAuth2RedirectUrl OAuthAdditionalQueryStringParams OAuthAppName OAuthClientId OAuthClientSecret OAuthRealm OAuthScopeSeparator OAuthScopes OAuthUseBasicAuthenticationWithAccessCodeGrant OAuthUsePkce OAuthUsername RequireAuthorization RequireCors RequireHost RequireRateLimiting Run ShortCircuit ShowCommonExtensions ShowExtensions SupportedSubmitMethods SwaggerEndpoint Use UseAntiforgery UseAuthentication UseAuthorization UseCertificateForwarding UseCommandEndpoints UseCookiePolicy UseCors UseCratisArc UseCratisChronicle UseCratisEventModelViewer UseDefaultFiles UseDeveloperExceptionPage UseDirectoryBrowser UseEndpoints UseExceptionHandler UseFileServer UseForwardedHeaders UseHealthChecks UseHostFiltering UseHsts UseHttpLogging UseHttpMethodOverride UseHttpsRedirection UseInvariantCulture UseMiddleware UseMvc UseMvcWithDefaultRoute UseObservableQueryDemultiplexer UseOutputCache UsePathBase UseQueryEndpoints UseRateLimiter UseRequestDecompression UseRequestInterceptor UseRequestTimeouts UseResponseCaching UseResponseCompression UseResponseInterceptor UseRewriter UseRouter UseRouting UseSession UseStaticFiles UseStatusCodePages UseStatusCodePagesWithReExecute UseStatusCodePagesWithRedirects UseSwagger UseSwaggerUI UseW3CLogging UseWebSockets UseWelcomePage UseWhen WithChronicle WithDisplayName WithFormMappingOptions WithFormOptions WithGroupName WithHttpHeaderNamespaceResolver WithHttpLogging WithMetadata WithName WithOrder WithRequestTimeout WithStaticAssets WithSubdomainNamespaceResolver WithUnitOfWork
+extensions	AS	Microsoft.AspNetCore.Builder	AddAdditionalAssemblies AddCausation AddCorrelationIdLogEnricher AddCratisArc AddCratisChronicle AddCratisChronicleClient AddCratisChronicleUsingConnectionString AddHostFiltering AddHsts AddHttpsRedirection AddInitialRequestCultureProvider AddInteractiveServerRenderMode AddRateLimiter AddResponseCompression AllowAnonymous AllowCookieRedirect DefaultModelExpandDepth DefaultModelRendering DefaultModelsExpandDepth DisableAntiforgery DisableCookieRedirect DisableHttpMetrics DisableRateLimiting DisableRequestTimeout DisableValidation DisplayOperationId DisplayRequestDuration DocExpansion EnableDeepLinking EnableFilter EnablePersistAuthorization EnableSwaggerDocumentUrlsEndpoint EnableTryItOutByDefault EnableValidator InjectJavascript InjectStylesheet Map MapAreaControllerRoute MapAreaRoute MapBlazorHub MapConnectionHandler MapConnections MapControllerRoute MapControllers MapCratisEventModel MapDefaultControllerRoute MapDelete MapDynamicControllerRoute MapDynamicPageRoute MapFallback MapFallbackToAreaController MapFallbackToAreaPage MapFallbackToController MapFallbackToFile MapFallbackToPage MapGet MapGroup MapGrpcService MapHealthChecks MapHub MapIdentityProvider MapIntrospectionEndpoints MapMethods MapPatch MapPost MapPut MapRazorComponents MapRazorPages MapRoute MapStaticAssets MapSwagger MapSwaggerUI MapWhen MaxDisplayedTags OAuth2RedirectUrl OAuthAdditionalQueryStringParams OAuthAppName OAuthClientId OAuthClientSecret OAuthRealm OAuthScopeSeparator OAuthScopes OAuthUseBasicAuthenticationWithAccessCodeGrant OAuthUsePkce OAuthUsername RequireAuthorization RequireCors RequireHost RequireRateLimiting Run ShortCircuit ShowCommonExtensions ShowExtensions SupportedSubmitMethods SwaggerEndpoint Use UseAntiforgery UseAuthentication UseAuthorization UseCertificateForwarding UseCommandEndpoints UseCookiePolicy UseCors UseCratisArc UseCratisChronicle UseCratisEventModelViewer UseCratisRequestLocalization UseDefaultFiles UseDeveloperExceptionPage UseDirectoryBrowser UseEndpoints UseExceptionHandler UseFileServer UseForwardedHeaders UseHealthChecks UseHostFiltering UseHsts UseHttpLogging UseHttpMethodOverride UseHttpsRedirection UseInvariantCulture UseMiddleware UseMvc UseMvcWithDefaultRoute UseObservableQueryDemultiplexer UseOutputCache UsePathBase UseQueryEndpoints UseRateLimiter UseRequestDecompression UseRequestInterceptor UseRequestTimeouts UseResponseCaching UseResponseCompression UseResponseInterceptor UseRewriter UseRouter UseRouting UseSession UseStaticFiles UseStatusCodePages UseStatusCodePagesWithReExecute UseStatusCodePagesWithRedirects UseSwagger UseSwaggerUI UseW3CLogging UseWebSockets UseWelcomePage UseWhen WithChronicle WithDisplayName WithFormMappingOptions WithFormOptions WithGroupName WithHttpHeaderNamespaceResolver WithHttpLogging WithMetadata WithName WithOrder WithRequestTimeout WithStaticAssets WithSubdomainNamespaceResolver WithUnitOfWork
 extensions	AS	Microsoft.AspNetCore.Hosting	CaptureStartupErrors Configure ConfigureAppConfiguration ConfigureKestrel ConfigureLogging IsDevelopment IsEnvironment IsProduction IsStaging PreferHostingUrls Run RunAsync Start StopAsync SuppressStatusMessages UseConfiguration UseConnectionLogging UseContentRoot UseDefaultServiceProvider UseEnvironment UseHttpSys UseHttps UseIIS UseKestrel UseKestrelCore UseKestrelHttpsConfiguration UseNamedPipes UseQuic UseServer UseShutdownTimeout UseSockets UseStartup UseStaticWebAssets UseSystemd UseUrls UseWebRoot WaitForShutdown WaitForShutdownAsync
 extensions	AS	Microsoft.AspNetCore.Http	Accepts AddEndpointFilter AddEndpointFilterFactory Append AppendCommaSeparatedValues AppendList AppendTrailer CheckTrailersAvailable Clear DeclareTrailer EnableBuffering ExcludeFromDescription Get GetCallContext GetCommaSeparatedValues GetCorrelationId GetDeclaredTrailers GetEndpoint GetInt32 GetServerCallContext GetServerVariable GetString GetTrailer GetTypedHeaders HasJsonContentType Produces ProducesProblem ProducesValidationProblem ReadFormAsync ReadFromJsonAsync Redirect SendFileAsync SetCommaSeparatedValues SetEndpoint SetInt32 SetString SupportsTrailers WithDescription WithSummary WithTags WriteAsJsonAsync WriteAsync
 extensions	AS	Microsoft.AspNetCore.Routing	EndpointExists EndpointNames GetPathByAction GetPathByName GetPathByPage GetPathByRouteValues GetRouteData GetRouteValue GetUriByAction GetUriByName GetUriByPage GetUriByRouteValues MapDelete MapGet MapIdentityApi MapMiddlewareDelete MapMiddlewareGet MapMiddlewarePost MapMiddlewarePut MapMiddlewareRoute MapMiddlewareVerb MapPost MapPut MapRoute MapShortCircuit MapVerb ParsePathByEndpointName
 extensions	AS	Microsoft.Extensions.Configuration	Add AddApplicationMetadata AddCommandLine AddConfiguration AddEnvironmentVariables AddInMemoryCollection AddIniFile AddIniStream AddJsonFile AddJsonStream AddKeyPerFile AddUserSecrets AddXmlFile AddXmlStream AsEnumerable Bind Exists Get GetConnectionString GetDebugView GetFileLoadExceptionHandler GetFileProvider GetRequiredSection GetValue SetBasePath SetFileLoadExceptionHandler SetFileProvider
-extensions	AS	Microsoft.Extensions.DependencyInjection	ActivateKeyedSingleton ActivateSingleton Add AddActivatedKeyedSingleton AddActivatedSingleton AddAggregateRoots AddAntiforgery AddApiExplorer AddApplicationLogEnricher AddApplicationMetadata AddApplicationPart AddArcAvailability AddAreaPageRoute AddAsKeyed AddAsyncCheck AddAuthentication AddAuthenticationCore AddAuthorization AddAuthorizationBuilder AddAuthorizationCore AddAuthorizationPolicyEvaluator AddAvailability AddBearerToken AddCQRS AddCacheTagHelper AddCacheTagHelperLimits AddCamelCaseNamingPolicy AddCascadingAuthenticationState AddCascadingValue AddCertificateForwarding AddCheck AddChronicleHealthCheck AddChronicleOccurrenceLifecycle AddCircuitOptions AddCommandAwareDecisionReads AddCompliance AddConnectionResolution AddConnections AddConsoleLatencyDataExporter AddControllers AddControllersAsServices AddControllersFromProjectReferencedAssembles AddControllersWithViews AddCookie AddCookiePolicy AddCookieTempDataProvider AddCorrelationId AddCors AddCratisEventModelViewer AddDataAnnotations AddDataAnnotationsLocalization AddDataProtection AddDefaultLogger AddDefaultNamingPolicy AddDirectoryBrowser AddDistributedMemoryCache AddDocumentAsyncFilterInstance AddDocumentFilterInstance AddDownstreamDependencyMetadata AddEndpointsApiExplorer AddExceptionHandler AddExceptionSummarizer AddExtendedHttpClientLogging AddFormatterMappings AddGrpc AddHealthChecks AddHostedService AddHttpClient AddHttpClientLatencyTelemetry AddHttpClientLogEnricher AddHttpContextAccessor AddHttpLogging AddHttpLoggingInterceptor AddHttpMessageHandler AddHubOptions AddIdentity AddIdentityApiEndpoints AddIdentityProvider AddInteractiveServerComponents AddJsonOptions AddJsonProtocol AddJwtBearer AddKeyedScoped AddKeyedSingleton AddKeyedTransient AddLatencyContext AddLocalization AddLogEnricher AddLogger AddLogging AddMemoryCache AddMetrics AddMicrosoftIdentityPlatformIdentityAuthentication AddModelBoundOperationFilters AddMvc AddMvcCore AddMvcLocalization AddMvcOptions AddNamedActivitySource AddNamedMeter AddNamespaceNamingPolicy AddNamingPolicy AddNullLatencyContext AddOAuth AddOpenIdConnect AddOpenTelemetry AddOperationAsyncFilterInstance AddOperationFilterInstance AddOptions AddOptionsWithValidateOnStart AddOutputCache AddPageRoute AddParameterAsyncFilterInstance AddParameterFilterInstance AddProblemDetails AddProcessLogEnricher AddRazorComponents AddRazorOptions AddRazorPages AddRazorPagesOptions AddRazorViewEngine AddReadModelSinkNameProvider AddReadModelSinks AddReadModels AddReadModelsForCommand AddRequestBodyAsyncFilterInstance AddRequestBodyFilterInstance AddRequestDecompression AddRequestLocalization AddRequestTimeouts AddResilienceEnricher AddResilienceHandler AddResponseCaching AddRouting AddRoutingCore AddSchemaFilterInstance AddScoped AddSecurityDefinition AddSecurityRequirement AddServer AddServerSideBlazor AddServiceLogEnricher AddServiceOptions AddSession AddSessionStateTempDataProvider AddSignalRCore AddSingleton AddStandardHedgingHandler AddStandardResilienceHandler AddStaticLogEnricher AddSwaggerGen AddTagHelpersAsServices AddTransient AddTypeActivatedCheck AddTypeDiscovery AddTypedClient AddUnitOfWork AddValidation AddViewComponentsAsServices AddViewLocalization AddViewOptions AddViews AddW3CLogging AddWebEncoders AddXmlDataContractSerializerFormatters AddXmlOptions AddXmlSerializerFormatters AllowAnonymousToAreaFolder AllowAnonymousToAreaPage AllowAnonymousToFolder AllowAnonymousToPage AuthorizeAreaFolder AuthorizeAreaPage AuthorizeFolder AuthorizePage Bind BindConfiguration BuildServiceProvider CacheOutput Configure ConfigureAdditionalHttpMessageHandlers ConfigureAll ConfigureApiBehaviorOptions ConfigureApplicationCookie ConfigureApplicationPartManager ConfigureCors ConfigureExternalCookie ConfigureFilter ConfigureHttpClient ConfigureHttpClientDefaults ConfigureHttpJsonOptions ConfigureHttpMessageHandlerBuilder ConfigureOptions ConfigurePrimaryHttpMessageHandler ConfigureSwagger ConfigureSwaggerGen ConfigureViews CreateAsyncScope CreateScope CurrentTypeUniverse CustomOperationIds CustomSchemaIds DescribeAllParametersInCamelCase DocInclusionPredicate DocumentAsyncFilter DocumentFilter GetKeyedService GetKeyedServices GetRequiredKeyedService GetRequiredService GetService GetServices IgnoreObsoleteActions IgnoreObsoleteProperties IncludeXmlComments InferSecuritySchemes InitializeTagHelper MapType NonNullableReferenceTypesAsRequired OperationAsyncFilter OperationFilter OrderActionsBy ParameterAsyncFilter ParameterFilter PostConfigure PostConfigureAll RedactLoggedHeaders RegisterCheckpointNames RegisterMeasureNames RegisterPersistentService RegisterTagNames RemoveAllLoggers RemoveAllResilienceHandlers RemoveAsKeyed RemoveType RequestBodyAsyncFilter RequestBodyFilter ResolveConflictingActions SchemaFilter SelectDiscriminatorNameUsing SelectDiscriminatorValueUsing SelectSubTypesUsing SetCompatibilityVersion SetCustomDocumentSerializer SetHandlerLifetime SortSchemasWith SupportNonNullableReferenceTypes SwaggerDoc TagActionsBy TryAddActivatedKeyedSingleton TryAddActivatedSingleton TryAddCascadingValue UseAllOfForInheritance UseAllOfToExtendReferenceSchemas UseInlineDefinitionsForEnums UseOneOfForPolymorphism UseSocketsHttpHandler ValidateDataAnnotations ValidateOnStart WithRazorPagesAtContentRoot WithRazorPagesRoot
+extensions	AS	Microsoft.Extensions.DependencyInjection	ActivateKeyedSingleton ActivateSingleton Add AddActivatedKeyedSingleton AddActivatedSingleton AddAggregateRoots AddAntiforgery AddApiExplorer AddApplicationLogEnricher AddApplicationMetadata AddApplicationPart AddArcAvailability AddAreaPageRoute AddAsKeyed AddAsyncCheck AddAuthentication AddAuthenticationCore AddAuthorization AddAuthorizationBuilder AddAuthorizationCore AddAuthorizationPolicyEvaluator AddAvailability AddBearerToken AddCQRS AddCacheTagHelper AddCacheTagHelperLimits AddCamelCaseNamingPolicy AddCascadingAuthenticationState AddCascadingValue AddCertificateForwarding AddCheck AddChronicleHealthCheck AddChronicleOccurrenceLifecycle AddCircuitOptions AddCommandAwareDecisionReads AddCompliance AddConnectionResolution AddConnections AddConsoleLatencyDataExporter AddControllers AddControllersAsServices AddControllersFromProjectReferencedAssembles AddControllersWithViews AddCookie AddCookiePolicy AddCookieTempDataProvider AddCorrelationId AddCors AddCratisEventModelViewer AddDataAnnotations AddDataAnnotationsLocalization AddDataProtection AddDefaultLogger AddDefaultNamingPolicy AddDirectoryBrowser AddDistributedMemoryCache AddDocumentAsyncFilterInstance AddDocumentFilterInstance AddDownstreamDependencyMetadata AddEndpointsApiExplorer AddExceptionHandler AddExceptionSummarizer AddExtendedHttpClientLogging AddFormatterMappings AddGrpc AddHealthChecks AddHostedService AddHttpClient AddHttpClientLatencyTelemetry AddHttpClientLogEnricher AddHttpContextAccessor AddHttpLogging AddHttpLoggingInterceptor AddHttpMessageHandler AddHubOptions AddIdentity AddIdentityApiEndpoints AddIdentityProvider AddInteractiveServerComponents AddJsonOptions AddJsonProtocol AddJwtBearer AddKeyedScoped AddKeyedSingleton AddKeyedTransient AddLatencyContext AddLocalization AddLogEnricher AddLogger AddLogging AddMemoryCache AddMetrics AddMicrosoftIdentityPlatformIdentityAuthentication AddModelBoundOperationFilters AddMvc AddMvcCore AddMvcLocalization AddMvcOptions AddNamedActivitySource AddNamedMeter AddNamespaceNamingPolicy AddNamingPolicy AddNullLatencyContext AddOAuth AddOpenIdConnect AddOpenTelemetry AddOperationAsyncFilterInstance AddOperationFilterInstance AddOptions AddOptionsWithValidateOnStart AddOutputCache AddPageRoute AddParameterAsyncFilterInstance AddParameterFilterInstance AddProblemDetails AddProcessLogEnricher AddRazorComponents AddRazorOptions AddRazorPages AddRazorPagesOptions AddRazorViewEngine AddReadModelSinkNameProvider AddReadModelSinks AddReadModels AddReadModelsForCommand AddRequestBodyAsyncFilterInstance AddRequestBodyFilterInstance AddRequestDecompression AddRequestLocalization AddRequestTimeouts AddResilienceEnricher AddResilienceHandler AddResponseCaching AddRouting AddRoutingCore AddSchemaFilterInstance AddScoped AddSecurityDefinition AddSecurityRequirement AddServer AddServerSideBlazor AddServiceLogEnricher AddServiceOptions AddSession AddSessionStateTempDataProvider AddSignalRCore AddSingleton AddStandardHedgingHandler AddStandardResilienceHandler AddStaticLogEnricher AddSwaggerGen AddTagHelpersAsServices AddTransient AddTypeActivatedCheck AddTypeDiscovery AddTypedClient AddUnitOfWork AddValidation AddViewComponentsAsServices AddViewLocalization AddViewOptions AddViews AddW3CLogging AddWebEncoders AddXmlDataContractSerializerFormatters AddXmlOptions AddXmlSerializerFormatters AllowAnonymousToAreaFolder AllowAnonymousToAreaPage AllowAnonymousToFolder AllowAnonymousToPage AuthorizeAreaFolder AuthorizeAreaPage AuthorizeFolder AuthorizePage Bind BindConfiguration BuildServiceProvider CacheOutput Configure ConfigureAdditionalHttpMessageHandlers ConfigureAll ConfigureApiBehaviorOptions ConfigureApplicationCookie ConfigureApplicationPartManager ConfigureCors ConfigureExternalCookie ConfigureFilter ConfigureHttpClient ConfigureHttpClientDefaults ConfigureHttpJsonOptions ConfigureHttpMessageHandlerBuilder ConfigureOptions ConfigurePrimaryHttpMessageHandler ConfigureSwagger ConfigureSwaggerGen ConfigureViews CreateAsyncScope CreateScope CurrentTypeUniverse CustomOperationIds CustomSchemaIds DescribeAllParametersInCamelCase DocInclusionPredicate DocumentAsyncFilter DocumentFilter GetKeyedService GetKeyedServices GetRequiredKeyedService GetRequiredService GetService GetServices IgnoreObsoleteActions IgnoreObsoleteProperties IncludeXmlComments InferSecuritySchemes InitializeTagHelper MapType NonNullableReferenceTypesAsRequired OperationAsyncFilter OperationFilter OrderActionsBy ParameterAsyncFilter ParameterFilter PostConfigure PostConfigureAll RedactLoggedHeaders RegisterCheckpointNames RegisterMeasureNames RegisterPersistentService RegisterTagNames RemoveAllLoggers RemoveAllResilienceHandlers RemoveAsKeyed RemoveType RequestBodyAsyncFilter RequestBodyFilter ResolveConflictingActions SchemaFilter SelectDiscriminatorDefaultMappingUsing SelectDiscriminatorNameUsing SelectDiscriminatorValueUsing SelectSubTypesUsing SetCompatibilityVersion SetCustomDocumentSerializer SetHandlerLifetime SortSchemasWith SupportNonNullableReferenceTypes SwaggerDoc TagActionsBy TryAddActivatedKeyedSingleton TryAddActivatedSingleton TryAddCascadingValue UseAllOfForInheritance UseAllOfToExtendReferenceSchemas UseInlineDefinitionsForEnums UseOneOfForPolymorphism UseSocketsHttpHandler ValidateDataAnnotations ValidateOnStart WithRazorPagesAtContentRoot WithRazorPagesRoot
 extensions	AS	Microsoft.Extensions.Hosting	AddCorrelationIdLogEnricher AddCratisArc AddCratisChronicle AddCratisChronicleUsingConnectionString AddCratisCommands AddCratisQueries AddOpenTelemetry AddOrleans AddOrleansClient ConfigureAppConfiguration ConfigureContainer ConfigureDefaults ConfigureHostOptions ConfigureLogging ConfigureMetrics ConfigureServices ConfigureSlimWebHost ConfigureWebHost ConfigureWebHostDefaults IsDevelopment IsEnvironment IsProduction IsStaging Run RunAsync RunConsoleAsync Start StartAsync StopAsync UseApplicationMetadata UseConsoleLifetime UseContentRoot UseDefaultServiceProvider UseEnvironment UseInvariantCulture UseOrleans UseOrleansClient WaitForShutdown WaitForShutdownAsync
 extensions	AS	Microsoft.Extensions.Logging	AddConfiguration AddConsole AddConsoleFormatter AddDebug AddEventLog AddEventSourceLogger AddFilter AddGlobalBuffer AddJsonConsole AddOpenTelemetry AddRandomProbabilisticSampler AddSampler AddSimpleConsole AddSystemdConsole AddTraceBasedSampler AddTraceSource BeginScope CreateLogger EnableEnrichment EnableRedaction Log LogCritical LogDebug LogError LogInformation LogTrace LogWarning
 extensions	AS	Microsoft.Identity.Web	AddAppServicesAuthentication AddCloudMetadata AddDistributedTokenCache AddDownstreamWebApi AddInMemoryTokenCache AddMicrosoftIdentityAppAuthenticationHandler AddMicrosoftIdentityConsentHandler AddMicrosoftIdentityMessageHandler AddMicrosoftIdentityUserAuthenticationHandler AddMicrosoftIdentityWebApi AddMicrosoftIdentityWebApiAot AddMicrosoftIdentityWebApiAuthentication AddMicrosoftIdentityWebApp AddMicrosoftIdentityWebAppAuthentication AddRequiredScopeAuthorization AddRequiredScopeOrAppPermissionAuthorization AddSessionTokenCaches AddTokenAcquisition AuthenticateAzureFunctionAsync CallWebApiForUserAsync DisallowsSameSiteNone GetAuthenticationOptions GetBootstrapToken GetDisplayName GetDomainHint GetFicTokenAsync GetForUserAsync GetHomeObjectId GetHomeTenantId GetLoginHint GetMsalAccountId GetNameIdentifierId GetObjectId GetTenantId GetUserFlowId HandleSameSiteCookieCompatibility MapLoginAndLogout PostForUserAsync PutForUserAsync RequireScope RequireScopeOrAppPermission ToClaimsPrincipal UseTokenAcquirerFactory WithAuthenticationOptions WithClientAssertion WithExtraBodyParameters
@@ -14937,11 +14971,11 @@ base	AS	Cratis.Arc.ApiEndpointOptions	System.Object	EnableQueryHttpMethod Includ
 base	AS	Cratis.Arc.ArcApplication	System.Object	CreateBuilder Dispose DisposeAsync Options Services StartAsync StopAsync	-
 base	AS	Cratis.Arc.ArcApplicationBuilder	System.Object	Build Configuration ConfigureContainer Environment Logging Metrics Properties Services	-
 base	AS	Cratis.Arc.ArcBuilder	System.Object	AppBuilder Configuration Deconstruct EqualityContract Equals GetHashCode PrintMembers Services ToString Types	-
-base	AS	Cratis.Arc.ArcOptions	System.Object	AddJsonTypeInfoResolver Artifacts Calendar Command ConnectionResolution CorrelationId EndpointGroups ExposeExceptionDetails ForwardedIdentity GeneratedApis Hosting IdentityDetailsProvider Introspection JsonSerializerOptions OnBehalfOf Query QueryHealth ReadProtection Tenancy TrustForwardedIdentityHeaders	-
+base	AS	Cratis.Arc.ArcOptions	System.Object	AddJsonTypeInfoResolver Artifacts Calendar Command ConnectionResolution CorrelationId EndpointGroups ExposeExceptionDetails ForwardedIdentity GeneratedApis Hosting IdentityDetailsProvider Introspection JsonSerializerOptions Localization OnBehalfOf Query QueryHealth ReadProtection Tenancy TrustForwardedIdentityHeaders	-
 base	AS	Cratis.Arc.ArcStartupFilter	System.Object	Configure	-
 base	AS	Cratis.Arc.ArtifactsOptions	System.Object	Include IncludedAssemblies	-
 base	AS	Cratis.Arc.AspNetCore.EndpointGroups.NoPublicListenerForDefaultEndpointGroup	System.Exception	-	-
-base	AS	Cratis.Arc.AspNetCore.Http.AspNetCoreHttpRequestContext	System.Object	AppendCookie BeginSelectedPrincipal ContentType Cookies GetHeaderValues GetResponseHeader HeaderNames Headers Host IsHttps Items Method Path Query RawTarget ReadBodyAsJson RemoveCookie RequestAborted RequestServices SetResponseHeader SetStatusCode StatusCode User WebSockets Write WriteBytes WriteResponseAsJson WriteStream	-
+base	AS	Cratis.Arc.AspNetCore.Http.AspNetCoreHttpRequestContext	System.Object	AppendCookie BeginSelectedPrincipal ContentType Cookies GetHeaderValues GetQueryValues GetResponseHeader HeaderNames Headers Host IsHttps Items Method Path Query RawTarget ReadBodyAsJson RemoveCookie RequestAborted RequestServices SetResponseHeader SetStatusCode StatusCode User WebSockets Write WriteBytes WriteResponseAsJson WriteStream	-
 base	AS	Cratis.Arc.AspNetCore.Http.AspNetCoreWebSocket	System.Object	Close Dispose Receive Send State	-
 base	AS	Cratis.Arc.AspNetCore.Http.AspNetCoreWebSocketContext	System.Object	AcceptWebSocket IsWebSocketRequest	-
 base	AS	Cratis.Arc.AspNetCore.Http.HttpRequestContextMiddleware	System.Object	InvokeAsync	-
@@ -15211,7 +15245,7 @@ base	AS	Cratis.Arc.Commands.ProtectedDecisionsRequireCommandAwareReader	System.E
 base	AS	Cratis.Arc.Commands.ReadProtectionOptions	System.Object	MaximumMode MeasureSampleRate MeasureScanLimit MeasureScanTimeout MeasureTailTimeout RequireGeneratedMetadata StartupAdmissionCheck	-
 base	AS	Cratis.Arc.Commands.ResponseValueHandlers.AuthorizationResultResponseValueHandler	System.Object	CanHandle Handle	-
 base	AS	Cratis.Arc.Commands.ResponseValueHandlers.ValidationResultResponseValueHandler	System.Object	CanHandle Handle	-
-base	AS	Cratis.Arc.Connections.CachingConnectionResolver	System.Object	ExpiryMargin Invalidate Resolve	-
+base	AS	Cratis.Arc.Connections.CachingConnectionResolver	System.Object	DefaultCapacity ExpiryMargin Invalidate Resolve	-
 base	AS	Cratis.Arc.Connections.ClientCredentialsAccessTokenProvider	System.Object	CanProvide GetToken	-
 base	AS	Cratis.Arc.Connections.ClientCredentialsTokenResponse	System.Object	AccessToken Deconstruct EqualityContract Equals ExpiresIn GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Arc.Connections.CompositeConnectionResolver	System.Object	Resolve	-
@@ -15219,7 +15253,7 @@ base	AS	Cratis.Arc.Connections.ConnectionIdentity	System.Object	AccessToken Deco
 base	AS	Cratis.Arc.Connections.ConnectionRequest	System.Object	Deconstruct EqualityContract Equals ForTenant GetHashCode PrintMembers Purpose Scope Storage ToKey ToString	-
 base	AS	Cratis.Arc.Connections.ConnectionResolutionFailed	System.Exception	-	-
 base	AS	Cratis.Arc.Connections.ConnectionResolutionJsonSerializerContext	System.Text.Json.Serialization.JsonSerializerContext	ClientCredentialsTokenResponse ConnectionIdentity ConnectionPurpose DateTimeOffset Default GeneratedSerializerOptions GetTypeInfo HttpConnectionRequest IReadOnlyDictionaryStringString Int64 NullableDateTimeOffset NullableInt64 ResolvedConnection String	-
-base	AS	Cratis.Arc.Connections.ConnectionResolutionOptions	System.Object	CacheDuration Connection Identity IsConfigured	-
+base	AS	Cratis.Arc.Connections.ConnectionResolutionOptions	System.Object	CacheCapacity CacheDuration Connection Identity IsConfigured	-
 base	AS	Cratis.Arc.Connections.ConnectionResolverAccessToken	System.Object	Deconstruct EqualityContract Equals ExpiresAt GetHashCode PrintMembers ToString Token	-
 base	AS	Cratis.Arc.Connections.ConnectionResolverAccessTokenRequestFailed	System.Exception	-	-
 base	AS	Cratis.Arc.Connections.ConnectionResolverFactory	System.Object	Create	-
@@ -15232,10 +15266,11 @@ base	AS	Cratis.Arc.Connections.HttpConnectionRequest	System.Object	Deconstruct E
 base	AS	Cratis.Arc.Connections.HttpConnectionResolver	System.Object	Resolve	-
 base	AS	Cratis.Arc.Connections.HttpConnectionResolverAuthenticationNotConfigured	System.Exception	-	-
 base	AS	Cratis.Arc.Connections.HttpConnectionResolverAuthenticationNotSupported	System.Exception	-	-
-base	AS	Cratis.Arc.Connections.HttpConnectionResolverAuthenticationOptions	System.Object	ClientId ClientSecret Credential RefreshMargin Scope TokenEndpoint Type	-
+base	AS	Cratis.Arc.Connections.HttpConnectionResolverAuthenticationOptions	System.Object	AllowLoopbackHttp ClientId ClientSecret Credential RefreshMargin Scope StrictTransport TokenEndpoint Type	-
 base	AS	Cratis.Arc.Connections.HttpConnectionResolverAuthorizationHeaderConflict	System.Exception	-	-
+base	AS	Cratis.Arc.Connections.HttpConnectionResolverEndpointMustUseHttps	System.Exception	-	-
 base	AS	Cratis.Arc.Connections.HttpConnectionResolverEndpointNotConfigured	System.Exception	-	-
-base	AS	Cratis.Arc.Connections.HttpConnectionResolverOptions	System.Object	Authentication Endpoint Headers Timeout	-
+base	AS	Cratis.Arc.Connections.HttpConnectionResolverOptions	System.Object	AllowLoopbackHttp Authentication Endpoint Headers StrictTransport Timeout	-
 base	AS	Cratis.Arc.Connections.ResolvedConnection	System.Object	ConnectionString Database Deconstruct EqualityContract Equals ExpiresAt GetHashCode Identity Merge PrintMembers Schema ToString Unchanged	-
 base	AS	Cratis.Arc.Connections.TemplateConnectionResolver	System.Object	Resolve	-
 base	AS	Cratis.Arc.Connections.TemplateConnectionResolverOptions	System.Object	ConnectionString Database Schema	-
@@ -15260,7 +15295,7 @@ base	AS	Cratis.Arc.Http.EndpointFallbackAuthorization	System.Object	IsAuthorized
 base	AS	Cratis.Arc.Http.EndpointMetadata	System.Object	AllowAnonymous Deconstruct EndpointGroup EqualityContract Equals ExcludeFromApiDescription GetHashCode Name PrintMembers RequestBodyType RequireAuthentication ResponseType Roles ServesEveryEndpointGroup Summary Tags ToString	-
 base	AS	Cratis.Arc.Http.FallbackMiddleware	System.Object	ConfigureFallback InvokeAsync	-
 base	AS	Cratis.Arc.Http.HttpListenerEndpointMapper	System.Object	Dispose EndpointExists MapFallbackToFile MapGet MapMethod MapPost Routes SetPathBase Start Stop UseStaticFiles	-
-base	AS	Cratis.Arc.Http.HttpListenerRequestContext	System.Object	AppendCookie ContentType Cookies GetHeaderValues GetResponseHeader HeaderNames Headers Host IsHttps Items Method Path Query RawTarget ReadBodyAsJson RemoveCookie RequestAborted RequestServices SetResponseHeader SetStatusCode StatusCode User WebSockets Write WriteBytes WriteResponseAsJson WriteStream	-
+base	AS	Cratis.Arc.Http.HttpListenerRequestContext	System.Object	AppendCookie ContentType Cookies GetHeaderValues GetQueryValues GetResponseHeader HeaderNames Headers Host IsHttps Items Method Path Query RawTarget ReadBodyAsJson RemoveCookie RequestAborted RequestServices SetResponseHeader SetStatusCode StatusCode User WebSockets Write WriteBytes WriteResponseAsJson WriteStream	-
 base	AS	Cratis.Arc.Http.HttpListenerWebSocket	System.Object	Close Dispose Receive Send State	-
 base	AS	Cratis.Arc.Http.HttpListenerWebSocketContext	System.Object	AcceptWebSocket IsWebSocketRequest	-
 base	AS	Cratis.Arc.Http.HttpRequestContextAccessor	System.Object	Current	-
@@ -15291,12 +15326,18 @@ base	AS	Cratis.Arc.Identity.MultipleIdentityDetailsProvidersFound	System.Excepti
 base	AS	Cratis.Arc.Identity.OnBehalfOfOptions	System.Object	Audience ClockSkew Enabled Issuer Service SigningKeys	-
 base	AS	Cratis.Arc.Identity.OnBehalfOfSigningKey	System.Object	KeyId PublicKeyPem	-
 base	AS	Cratis.Arc.Identity.User	System.Object	Deconstruct Details EqualityContract Equals GetHashCode MicrosoftIdentity PrintMembers ToString	-
+base	AS	Cratis.Arc.Introspection.ApplicationStructure	System.Object	Deconstruct EqualityContract Equals GetHashCode Modules PrintMembers ToString	-
 base	AS	Cratis.Arc.Introspection.CommandIntrospectionMetadata	System.Object	Deconstruct DocumentationSummary EqualityContract Equals GetHashCode Name Namespace PayloadSchema PrintMembers Route ToString Type	-
+base	AS	Cratis.Arc.Introspection.DiscoveryEndpointMetadata	System.Object	For	-
 base	AS	Cratis.Arc.Introspection.IntrospectionOptions	System.Object	Enabled IdentityDiscovery RequireAuthentication Roles TrustForwardedIdentityHeaders	-
 base	AS	Cratis.Arc.Introspection.IntrospectionOptionsValidator	System.Object	Validate	-
-base	AS	Cratis.Arc.Introspection.IntrospectionService	System.Object	Commands Queries	-
+base	AS	Cratis.Arc.Introspection.IntrospectionService	System.Object	Commands Queries Structure	-
 base	AS	Cratis.Arc.Introspection.InvalidIntrospectionConfiguration	System.Exception	-	-
 base	AS	Cratis.Arc.Introspection.QueryIntrospectionMetadata	System.Object	ArgumentsSchema Deconstruct DocumentationSummary EqualityContract Equals FullyQualifiedName GetHashCode Name Namespace PrintMembers Route ToString Type	-
+base	AS	Cratis.Arc.Introspection.StructureFeature	System.Object	Deconstruct EqualityContract Equals Features GetHashCode Name Path PrintMembers Slices ToString	-
+base	AS	Cratis.Arc.Introspection.StructureModule	System.Object	Deconstruct EqualityContract Equals Features GetHashCode Name Path PrintMembers Slices ToString	-
+base	AS	Cratis.Arc.Introspection.StructurePart	System.Object	Deconstruct EqualityContract Equals FullName GetHashCode Kind Name PrintMembers ToString	-
+base	AS	Cratis.Arc.Introspection.StructureSlice	System.Object	Deconstruct EqualityContract Equals GetHashCode Name Parts Path PrintMembers ToString	-
 base	AS	Cratis.Arc.ModelBinding.FromRequestBindingSource	Microsoft.AspNetCore.Mvc.ModelBinding.BindingSource	CanAcceptDataFrom FromRequest	-
 base	AS	Cratis.Arc.ModelBinding.FromRequestModelBinder	System.Object	BindModelAsync	-
 base	AS	Cratis.Arc.ModelBinding.FromRequestModelBinderProvider	System.Object	GetBinder	-
@@ -15396,7 +15437,7 @@ base	AS	Cratis.Arc.Queries.ObservableQueryDemultiplexer	System.Object	HandleSSEC
 base	AS	Cratis.Arc.Queries.ObservableQueryEmissionContext	System.Object	Arguments CancellationToken CorrelationId Deconstruct EqualityContract Equals GetHashCode IsFirstEmission IsSnapshot Principal PrintMembers QueryName ServiceProvider SubscriptionScope ToString	-
 base	AS	Cratis.Arc.Queries.ObservableQueryEmissionGuards	System.Object	Guard HasGuards	-
 base	AS	Cratis.Arc.Queries.ObservableQueryHandler	System.Object	HandleStreamingResult IsStreamingResult ShouldHandleAsSSE ShouldHandleAsWebSocket	-
-base	AS	Cratis.Arc.Queries.ObservableQueryHubMessage	System.Object	CreateConnected CreateError CreatePing CreatePong CreateQueryResult CreateUnauthorized KeepAliveIntervalMs Payload QueryId Revision SupportsSubscriptionRevisions Timestamp Type	-
+base	AS	Cratis.Arc.Queries.ObservableQueryHubMessage	System.Object	CreateConnected CreateError CreatePing CreatePong CreateQueryResult CreateUnauthorized KeepAliveIntervalMs Payload QueryId Revision SupportsSubscriptionRevisions SupportsUnavailable Timestamp Type	-
 base	AS	Cratis.Arc.Queries.ObservableQuerySSESubscribeRequest	System.Object	ConnectionId Deconstruct EqualityContract Equals GetHashCode PrintMembers QueryId Request Revision ToString	-
 base	AS	Cratis.Arc.Queries.ObservableQuerySSEUnsubscribeRequest	System.Object	ConnectionId Deconstruct EqualityContract Equals GetHashCode PrintMembers QueryId Revision ToString	-
 base	AS	Cratis.Arc.Queries.ObservableQuerySubscriptionRequest	System.Object	Arguments Deconstruct EqualityContract Equals GetHashCode Page PageSize PrintMembers QueryName SortBy SortDirection ToString TransferMode	-
@@ -15540,7 +15581,7 @@ base	AS	Cratis.Arc.Validation.ExplicitConceptValidator`1	Cratis.Arc.Validation.B
 base	AS	Cratis.Arc.Validation.ModelGraphValidationRequest	System.Object	Deconstruct EqualityContract Equals GetHashCode Instance Kind PrintMembers RootPath ServiceProvider ToString	-
 base	AS	Cratis.Arc.Validation.ModelGraphValidator	System.Object	Validate	-
 base	AS	Cratis.Arc.Validation.ReadModelValidatorRequiresCommandPipeline	System.Exception	-	-
-base	AS	Cratis.Arc.Validation.ValidationResult	System.Object	Deconstruct EqualityContract Equals Error GetHashCode Information Members Message PrintMembers Reason ReasonDetail Severity State ToString Warning	-
+base	AS	Cratis.Arc.Validation.ValidationResult	System.Object	Deconstruct EqualityContract Equals Error GetHashCode Information Members Message MessageArguments PrintMembers Reason ReasonDetail Severity State ToString Warning	-
 base	AS	Cratis.Arc.Validation.ValidationResultReason	Cratis.Concepts.ConceptAs`1	ConcurrencyViolation ConstraintViolation Deconstruct DependencyUnavailable EqualityContract Equals FrameworkFailure GetHashCode MalformedRequest PrintMembers Rule ValidatorFailed	-
 base	AS	Cratis.Arc.Validation.ValidatorInvoker	System.Object	CouldNotValidateMessage Invoke	-
 base	AS	Cratis.Choreography.Actions.ActionContext	System.Object	Deconstruct EqualityContract Equals GetHashCode Identity Input PrintMembers Services State StateMachine ToString	-
@@ -15895,9 +15936,9 @@ base	AS	Cratis.Chronicle.Changes.PropertyDifference	System.Object	ApplyTo ArrayI
 base	AS	Cratis.Chronicle.Changes.Removed	Cratis.Chronicle.Changes.Change	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Chronicle.Changes.ResolvedJoin	Cratis.Chronicle.Changes.Change	ArrayIndexers Changes Deconstruct EqualityContract Equals GetHashCode Key OnProperty PrintMembers Source ToString	-
 base	AS	Cratis.Chronicle.ChronicleBuilder	System.Object	ClientArtifactsProvider Configuration CorrelationIdAccessor IdentityProvider NamespaceResolver NamingPolicy Services	-
-base	AS	Cratis.Chronicle.ChronicleClient	System.Object	CausationManager Dispose EvictEventStores Federation FederationPolicies GetEventStore GetEventStores Options	-
+base	AS	Cratis.Chronicle.ChronicleClient	System.Object	CausationManager Dispose EvictEventStores Federation FederationPolicies GetEventStore GetEventStores GetStartupStatus Options	-
 base	AS	Cratis.Chronicle.ChronicleClientOptions	Cratis.Chronicle.ChronicleOptions	EventStore EventStoreNamespaceResolverType	-
-base	AS	Cratis.Chronicle.ChronicleOptions	System.Object	ActivationId ActivationScope ArtifactIdentityDrift Authentication AutoDiscoverAndRegister ClaimsBasedNamespaceResolverClaimType ConcurrencyOptions ConnectTimeout ConnectionString DefaultGraphSinkName DefaultGraphSinkTypeId DefaultSinkName DefaultSinkTypeId EnableEventTypeGenerationValidation EventGenerationDelivery ExplicitArtifacts ForServerless ForShortLivedProcess FromConnectionString FromDevelopmentConnectionString JsonSerializerOptions LifecycleScope LoadBalancerStrategy MaxReceiveMessageSize MaxSendMessageSize MultiplexObservation ProgramIdentifier Reactors Reducers RegistrationMode RegistrationRetry Serverless SkipCompatibilityCheck SkipKeepAlive SoftwareCommit SoftwareVersion Telemetry Tls UnitOfWorkLifecyclePolicy UseServerless UseShortLivedProcess Validate	-
+base	AS	Cratis.Chronicle.ChronicleOptions	System.Object	ActivationId ActivationScope ArtifactIdentityDrift Authentication AutoDiscoverAndRegister ClaimsBasedNamespaceResolverClaimType ConcurrencyOptions ConnectTimeout ConnectionString DefaultGraphSinkName DefaultGraphSinkTypeId DefaultSinkName DefaultSinkTypeId EnableEventTypeGenerationValidation EventGenerationDelivery ExplicitArtifacts ForServerless ForShortLivedProcess FromConnectionString FromDevelopmentConnectionString JsonSerializerOptions LifecycleScope LoadBalancerStrategy MaxReceiveMessageSize MaxSendMessageSize MultiplexObservation ProgramIdentifier Reactors Reducers RegistrationMode RegistrationRetry Serverless SessionReset SkipCompatibilityCheck SkipKeepAlive SoftwareCommit SoftwareVersion Telemetry Tls UnitOfWorkLifecyclePolicy UseServerless UseShortLivedProcess Validate	-
 base	AS	Cratis.Chronicle.ChronicleTelemetryOptions	System.Object	EventSourceIdHashKey EventSourceIdTracing SpanNames	-
 base	AS	Cratis.Chronicle.ClaimsBasedNamespaceResolver	System.Object	Resolve	-
 base	AS	Cratis.Chronicle.ClientArtifactActivationFailed	System.Exception	-	-
@@ -15990,6 +16031,7 @@ base	AS	Cratis.Chronicle.Connections.NoSrvRecordsFound	System.Exception	-	-
 base	AS	Cratis.Chronicle.Connections.OAuthTokenProvider	System.Object	Dispose GetAccessToken Refresh	-
 base	AS	Cratis.Chronicle.Connections.RandomLoadBalancerStrategy	System.Object	Next StrategyName	-
 base	AS	Cratis.Chronicle.Connections.RoundRobinLoadBalancerStrategy	System.Object	Next StrategyName	-
+base	AS	Cratis.Chronicle.Connections.SessionResetOptions	System.Object	DefaultInitialInterval DefaultMaximumInterval DefaultRefusalThreshold DefaultResetOnLastingRefusal InitialInterval MaximumInterval MinimumRefusalThreshold RefusalThreshold ResetOnLastingRefusal	-
 base	AS	Cratis.Chronicle.Connections.TokenEndpointDiscoveryFailed	System.Exception	-	-
 base	AS	Cratis.Chronicle.Connections.UnableToResolveClientUri	System.Exception	-	-
 base	AS	Cratis.Chronicle.Connections.UnknownClusterType	System.Exception	-	-
@@ -16572,7 +16614,7 @@ base	AS	Cratis.Chronicle.Testing.Reactors.ProducedEvent	System.Object	Deconstruc
 base	AS	Cratis.Chronicle.Testing.Reactors.ReactorScenario	System.Object	Given Redeliver	-
 base	AS	Cratis.Chronicle.Testing.Reactors.ReactorScenarioGivenBuilder	System.Object	ForEventSource	-
 base	AS	Cratis.Chronicle.Testing.Reactors.ReactorScenarioGivenBuilder`1	System.Object	ForEventSource ForEventSourceId Page	-
-base	AS	Cratis.Chronicle.Testing.Reactors.ReactorScenario`1	System.Object	Dispose Given PartitionOutcomes Produced ProducedEvents Redeliver Services ShouldHaveDeferred ShouldHaveFailed ShouldHaveProduced ShouldNotHaveProduced	-
+base	AS	Cratis.Chronicle.Testing.Reactors.ReactorScenario`1	System.Object	Dispose Given PartitionOutcomes Produced ProducedEvents Redeliver Services ShouldHaveDeferred ShouldHaveFailed ShouldHaveProduced ShouldHaveProducedEventsInAnyOrder ShouldHaveProducedEventsInOrder ShouldNotHaveProduced ShouldNotHaveProducedEvents	-
 base	AS	Cratis.Chronicle.Testing.Reactors.ReactorSideEffectAssertionException	System.Exception	-	-
 base	AS	Cratis.Chronicle.Testing.Reactors.ReactorSourceGivenBuilder	System.Object	Events History OnStream	-
 base	AS	Cratis.Chronicle.Testing.Reactors.ReactorSourceGivenBuilder`1	System.Object	Events History NoReadModel OnStream ReadModel	-
@@ -16584,10 +16626,11 @@ base	AS	Cratis.Chronicle.Testing.ReadModels.MultipleInstancesMaterialized	System
 base	AS	Cratis.Chronicle.Testing.ReadModels.NoReadModelHandlerFound	System.Exception	-	-
 base	AS	Cratis.Chronicle.Testing.ReadModels.ProjectionDefinitionBuildFailed	System.Exception	-	-
 base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelAlreadySeeded	System.Exception	-	-
+base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelAssertionFailed	System.Exception	-	-
 base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelDependsOnSubstitutedLayer	System.Exception	-	-
 base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelKeyGivenBuilder`1	System.Object	ReadModel	-
 base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelScenarioGivenBuilder`1	System.Object	ForEventSource ForEventSourceId ForKey	-
-base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelScenario`1	System.Object	ClientArtifactsProvider CollectEventsFor CollectReadModelFor Dispose Given Instance InstanceForEventSourceId InstanceForKey Instances ProcessAppendedEvents ProcessEventsFor ReadModels Services Substitutions WithProjection WithStrictEventSubscription WithStrictFidelity	-
+base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelScenario`1	System.Object	ClientArtifactsProvider CollectEventsFor CollectReadModelFor Dispose Given Instance InstanceForEventSourceId InstanceForKey Instances ProcessAppendedEvents ProcessEventsFor ReadModels Services ShouldExactlyMatchReadModel ShouldHaveNoReadModel ShouldPartiallyMatchReadModel Substitutions WithProjection WithStrictEventSubscription WithStrictFidelity	-
 base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelSeedProjectionCannotChange	System.Exception	-	-
 base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelSourceGivenBuilder`1	System.Object	Events OnStream ReadModel WithTags	-
 base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelSubstitution	System.Object	Consequence Deconstruct EqualityContract Equals GetHashCode Layer PrintMembers Shape ToString	-
@@ -16595,6 +16638,9 @@ base	AS	Cratis.Chronicle.Testing.ReadModels.ReadModelsForTesting	System.Object	D
 base	AS	Cratis.Chronicle.Testing.ReadModels.ReducerDeferred	System.Exception	RetryAfter	-
 base	AS	Cratis.Chronicle.Testing.ReadModels.ReducerFailed	System.Exception	-	-
 base	AS	Cratis.Chronicle.Testing.ReadModels.UnsubscribedEventSeeded	System.Exception	-	-
+base	AS	Cratis.Chronicle.Testing.Slices.SliceAlreadyRun	System.Exception	-	-
+base	AS	Cratis.Chronicle.Testing.Slices.SliceDisposed	System.Exception	-	-
+base	AS	Cratis.Chronicle.Testing.Slices.SliceNotRun	System.Exception	-	-
 base	AS	Cratis.Chronicle.Tls	System.Object	CaCertificatePath CertificatePassword CertificatePath SkipCertificateValidation	-
 base	AS	Cratis.Chronicle.Transactions.AppendCondition	System.Object	After Deconstruct EqualityContract Equals EventSourceId EventSourceType EventStreamId EventStreamType EventTypes ExpectsNoMatchingEvent GetHashCode Label Origins PrintMembers Reads ToString	-
 base	AS	Cratis.Chronicle.Transactions.ConcurrencyScopeOriginNotValidForEvents	System.Exception	-	-
@@ -16715,13 +16761,13 @@ base	AS	Cratis.Metrics.Roslyn.MetricsTemplateData	System.Object	ClassDefinition 
 base	AS	Cratis.Metrics.Roslyn.SpanTemplateData	System.Object	Kind MethodName MethodSignature Name NameLiteral ServiceType SourceParameter Tags	-
 base	AS	Cratis.Metrics.Roslyn.TagTemplateData	System.Object	Name NameLiteral Type ValueExpression	-
 base	AS	Cratis.Metrics.UnkeyedMeter`1	System.Object	ActualMeter	-
-base	AS	Cratis.Monads.Catch	OneOf.OneOfBase`2	Failed IsSuccess RethrowError Success TryGetException	-
-base	AS	Cratis.Monads.Catch`1	OneOf.OneOfBase`2	Failed IsSuccess RethrowError Success TryGetException TryGetResult	-
-base	AS	Cratis.Monads.Catch`2	OneOf.OneOfBase`3	Failed IsSuccess RethrowError Success TryGetError TryGetException TryGetResult	-
-base	AS	Cratis.Monads.Option`1	OneOf.OneOfBase`2	HasValue None TryGetValue	-
+base	AS	Cratis.Monads.Catch	OneOf.OneOfBase`2	Failed Faulted GetException IsSuccess RethrowError Success TryGetException	-
+base	AS	Cratis.Monads.Catch`1	OneOf.OneOfBase`2	Failed Faulted GetException GetResult IsSuccess RethrowError Success TryGetException TryGetResult	-
+base	AS	Cratis.Monads.Catch`2	OneOf.OneOfBase`3	Failed Faulted GetError GetException GetResult IsSuccess RethrowError Success TryGetError TryGetException TryGetResult	-
+base	AS	Cratis.Monads.Option`1	OneOf.OneOfBase`2	GetValue HasValue None Some TryGetValue	-
 base	AS	Cratis.Monads.Result	System.Object	Failed IsSuccess Success	-
-base	AS	Cratis.Monads.Result`1	OneOf.OneOfBase`2	Failed IsSuccess Success TryGetError	-
-base	AS	Cratis.Monads.Result`2	OneOf.OneOfBase`2	Failed IsSuccess Success TryGetError TryGetResult	-
+base	AS	Cratis.Monads.Result`1	OneOf.OneOfBase`2	Failed GetError IsSuccess Success TryGetError	-
+base	AS	Cratis.Monads.Result`2	OneOf.OneOfBase`2	Failed GetError GetResult IsSuccess Success TryGetError TryGetResult	-
 base	AS	Cratis.Reactive.TransformingSubject`2	System.Object	CreateSubscriberScoped Dispose OnCompleted OnError OnNext Subscribe	-
 base	AS	Cratis.Reflection.TypeInfo`1	System.Object	HasDefaultConstructor Instance	-
 base	AS	Cratis.Screenplay.CompilationResult`1	System.Object	ContextsFor Deconstruct Diagnostics EqualityContract Equals Failed GetHashCode ImplementationRequirements PrintMembers SpecificationRefusedTypedContextDescriptors SpecificationRefusedValue Success ToString TypedContextDescriptors Value	-

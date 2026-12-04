@@ -52,7 +52,6 @@ describe('when a navigation item names the slot it renders into', () => {
             const url = String(input);
             if (url === 'stage/scene') return respond(scene);
             if (url === 'stage/routes') return respond({ commands: {}, queries: {} });
-            if (url === 'stage/locales') return respond([]);
             return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response);
         }));
     });

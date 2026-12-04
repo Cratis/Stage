@@ -52,7 +52,7 @@ describe('an authored response continuation through the application shell', () =
             ? commandResult({ response: { registeredId: returnedId } })
             : queryResult({ data: { projectId: returnedId } }) } as Response));
         vi.stubGlobal('fetch', fetch);
-        const source = staticStageSource({ scene, routes, strings: { en: {} } });
+        const source = staticStageSource({ scene, routes });
         render(<PrimeReactProvider theme={stageTheme}><StageSourceProvider source={source}><App /></StageSourceProvider></PrimeReactProvider>);
 
         fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'My project' } });

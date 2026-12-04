@@ -51,7 +51,7 @@ import { StageDataProvider, useStageData } from './stageData';
 import { useComponentOutputsPublisher } from './stageComponentOutputs';
 import { withBoardSelection } from './stageBoardSelection';
 import { StageSliceDialog, stageCommandFormComponent, stageComponents } from './stageComponents';
-import { useStrings } from './useStrings';
+import { useStageStrings, type StageStrings } from './stageLocale';
 import { StageQueryBindings } from './stageQueryBindings';
 import { StageScreenTables } from './stageScreenTables';
 import { ColorSchemeMirror, StageChromeProvider, stageActivityComponent, stageChromeComponents } from './StageChrome';
@@ -261,7 +261,7 @@ export function App({ components, packageCatalog, screenTemplates, dialogTemplat
     const registry = useMemo(() => stageApplicationRegistry(components), [components, scene]);
     // Routes and strings are read alongside the scene, not after it, so a command is registered by the time it is first used.
     const routeState = useStageRouteState();
-    const strings = useStrings();
+    const strings = useStageStrings();
 
     useEffect(() => {
         const abort = new AbortController();
@@ -296,7 +296,7 @@ interface StageApplicationProps {
     routing: StageRouting;
     registry: ComponentRegistry;
     routeState: ReturnType<typeof useStageRouteState>;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     packageCatalog?: PackageCatalog;
     screenTemplates?: ScreenTemplate[];
     isVisible?: (item: EffectiveNavItem) => boolean;
@@ -413,7 +413,7 @@ interface StageScopeProps {
     scene: StageSceneApplication;
     notes: StageNotesState;
     routeState: ReturnType<typeof useStageRouteState>;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     navigation: SceneNavigationContextValue;
     profile: UiProfile | undefined;
     prefersDark: boolean;
@@ -487,7 +487,7 @@ interface StageInteractionsProps {
     routesReady: boolean;
     scene: StageSceneApplication;
     setActivity: (activity: string) => void;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     children: ReactNode;
 }
 
@@ -596,7 +596,7 @@ interface StageDialogProps {
     template: DialogTemplate;
     content: SceneElement;
     registry: ComponentRegistry;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     close: () => void;
 }
 

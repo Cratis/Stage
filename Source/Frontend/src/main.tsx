@@ -7,13 +7,13 @@ import { CratisComponentsProvider } from '@cratis/components';
 import { Arc } from '@cratis/arc.react';
 import { notesDialogHeaderActions } from '@cratis/showrunner.notes.react';
 import { cratisComponentsRuntimePackage } from '@cratis/scene.components/runtime';
-import { App, StageSourceProvider, hostedBasePath, type StageRoutes } from '@cratis/stage.runtime';
+import { App, StageSourceProvider, createStageDictionaryLocale, hostedBasePath, type StageRoutes } from '@cratis/stage.runtime';
 import { StagePackagesFailed, loadStagePackages } from './stagePackages';
 import { registerSharedModules } from './sharedModules';
 import { loadProfileProvider } from './loadProfileProvider';
 import { Browser } from './read-models/Browser';
 import { isBrowserPath } from './read-models/path';
-import { httpStageSource } from './httpStageSource';
+import { httpStageSource, stageDictionary, stageLocales } from './httpStageSource';
 import { registerStageCommands } from './host/commandRegistration';
 import { registerStageQueries } from './host/queryRegistration';
 
@@ -52,6 +52,11 @@ async function start() {
     const scene = await sceneRequest?.catch(() => undefined);
     const source = { ...httpStageSource, scene: async (signal: AbortSignal) => sceneRequest ?? httpStageSource.scene(signal), routes: async () => routes };
     const primeReact = await loadProfileProvider(scene?.uiProfiles);
+    // The previewed model's strings are served by this host, so the language is Arc's to hold: one locale store at the
+    // Arc root, which the locale switcher changes and every `$strings.` reference is formatted through.
+    const locale = isBrowserPath(window.location.pathname)
+        ? undefined
+        : createStageDictionaryLocale(await stageLocales(abort.signal).catch(() => []), stageDictionary);
 
     const application = (<>
         {isBrowserPath(window.location.pathname) ? (
@@ -68,7 +73,7 @@ async function start() {
                   Arc's own requests - its identity at /.cratis/me among them - use its API base path. Under a
                   reverse proxy prefix (Studio's Play at /api/play/{id}/) an empty one would reach the proxy's root.
                 */}
-                <Arc queryDirectMode sliceMarkers apiBasePath={hostedBasePath()}>
+                <Arc queryDirectMode sliceMarkers apiBasePath={hostedBasePath()} locale={locale}>
                     <StageSourceProvider source={source}>
                         <App components={{ ...approved.components, ...cratisComponentsRuntimePackage.components }} packageCatalog={approved.catalog} screenTemplates={approved.screenTemplates} dialogTemplates={approved.dialogTemplates} routing={hostedBasePath() === '' ? 'path' : 'hash'} />
                     </StageSourceProvider>

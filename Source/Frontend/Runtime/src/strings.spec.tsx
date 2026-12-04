@@ -1,12 +1,14 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { render, screen } from './testing/render';
+import { Arc } from '@cratis/arc.react';
+import { fireEvent, render, screen } from './testing/render';
 import { ExternalComponent, HorizontalAlignment, VerticalAlignment, Visibility } from '@cratis/scene.model';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrimeReactProvider } from '@primereact/core/config';
 import { stageTheme } from './stageTheme';
 import { App, StageSceneApplication } from './App';
+import { createStageDictionaryLocale, createStageLocale } from './stageLocale';
 
 function title(text: string): ExternalComponent {
     return {
@@ -45,37 +47,80 @@ function sceneWith(text: string): StageSceneApplication {
     };
 }
 
-describe('resolving a $strings. reference at runtime', () => {
-    beforeEach(() => {
-        vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-            const url = String(input);
-            if (url === 'stage/scene') return { ok: true, json: async () => sceneWith('$strings.invoice.listTitle') };
-            if (url === 'stage/routes') return { ok: true, json: async () => ({ commands: {} }) };
-            if (url === 'stage/locales') return { ok: true, json: async () => ['en'] };
-            if (url === 'stage/strings/en') return { ok: true, json: async () => ({ 'invoice.listTitle': 'Invoices' }) };
-            return { ok: false, json: async () => ({}) };
-        }));
-    });
+const dictionaries: Record<string, Record<string, string>> = {
+    en: { 'invoice.listTitle': 'Invoices', 'invoice.note': "It''s '{'draft'}' today", untitled: 'Untitled' },
+    nb: { 'invoice.listTitle': 'Fakturaer' },
+};
 
-    it('shows the resolved text once the dictionary arrives, not the literal token', async () => {
-        render(<PrimeReactProvider theme={stageTheme}><App /></PrimeReactProvider>);
+function show(text: string, locale: ReturnType<typeof createStageDictionaryLocale>) {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === 'stage/scene') return { ok: true, json: async () => sceneWith(text) };
+        if (url === 'stage/routes') return { ok: true, json: async () => ({ commands: {} }) };
+        return { ok: false, json: async () => ({}) };
+    }));
+    render(<PrimeReactProvider theme={stageTheme}><Arc locale={locale}><App /></Arc></PrimeReactProvider>);
+}
+
+describe('resolving a $strings. reference at runtime', () => {
+    let load: ReturnType<typeof vi.fn<(locale: string) => Promise<Record<string, string>>>>;
+
+    beforeEach(() => { load = vi.fn(async (locale: string) => dictionaries[locale] ?? {}); });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('shows the text of the Arc locale root, not the literal token', async () => {
+        show('$strings.invoice.listTitle', createStageDictionaryLocale(['en'], load));
 
         expect(await screen.findByRole('heading', { name: 'Invoices' })).toBeDefined();
         expect(screen.queryByText('$strings.invoice.listTitle')).toBeNull();
     });
 
-    it('offers a locale switcher once more than one locale is available', async () => {
-        (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation(async (input: RequestInfo | URL) => {
-            const url = String(input);
-            if (url === 'stage/scene') return { ok: true, json: async () => sceneWith('$strings.invoice.listTitle') };
-            if (url === 'stage/routes') return { ok: true, json: async () => ({ commands: {} }) };
-            if (url === 'stage/locales') return { ok: true, json: async () => ['en', 'no'] };
-            if (url === 'stage/strings/en') return { ok: true, json: async () => ({ 'invoice.listTitle': 'Invoices' }) };
-            return { ok: false, json: async () => ({}) };
-        });
+    it('shows quoted braces and apostrophes as the text they stand for', async () => {
+        show('$strings.invoice.note', createStageDictionaryLocale(['en'], load));
 
-        render(<PrimeReactProvider theme={stageTheme}><App /></PrimeReactProvider>);
+        expect(await screen.findByRole('heading', { name: "It's {draft} today" })).toBeDefined();
+    });
 
-        expect(await screen.findByRole('combobox', { name: 'Locale' })).toBeDefined();
+    it('reads a key without a namespace from the shared messages', async () => {
+        show('$strings.untitled', createStageDictionaryLocale(['en'], load));
+
+        expect(await screen.findByRole('heading', { name: 'Untitled' })).toBeDefined();
+    });
+
+    it('leaves a key no catalog has as written', async () => {
+        show('$strings.invoice.missing', createStageDictionaryLocale(['en'], load));
+
+        expect(await screen.findByRole('heading', { name: '$strings.invoice.missing' })).toBeDefined();
+    });
+
+    it('switches the language of the locale store from the locale switcher', async () => {
+        const locale = createStageDictionaryLocale(['en', 'nb'], load);
+        show('$strings.invoice.listTitle', locale);
+        await screen.findByRole('heading', { name: 'Invoices' });
+
+        fireEvent.change(screen.getByRole('combobox', { name: 'Locale' }), { target: { value: 'nb' } });
+
+        expect(await screen.findByRole('heading', { name: 'Fakturaer' })).toBeDefined();
+        expect(locale?.getSnapshot().locale).toBe('nb');
+    });
+
+    it('loads the catalogs Arc generated loaders for, under the language policy', async () => {
+        const loaders = {
+            catalogLoaders: {
+                invoice: { en: async () => ({ 'app.invoice.listTitle': 'Invoices' }), 'nb-NO': async () => ({ 'app.invoice.listTitle': 'Fakturaer' }) },
+            },
+            overrideLoaders: {},
+            packLoaders: { arc: {} },
+        };
+        show('$strings.invoice.listTitle', createStageLocale({ default: 'nb-NO', languages: ['en', 'nb-NO'] }, loaders));
+
+        expect(await screen.findByRole('heading', { name: 'Fakturaer' })).toBeDefined();
+    });
+
+    it('renders an application without strings unlocalized', async () => {
+        show('Invoices', createStageLocale(undefined, undefined));
+
+        expect(await screen.findByRole('heading', { name: 'Invoices' })).toBeDefined();
+        expect(screen.queryByRole('combobox', { name: 'Locale' })).toBeNull();
     });
 });

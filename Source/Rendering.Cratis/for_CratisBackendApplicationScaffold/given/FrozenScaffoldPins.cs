@@ -33,6 +33,10 @@ internal static class FrozenScaffoldPins
             ("Cratis", profile.CratisPackageVersion, cratis),
             ("Cratis.Arc.MongoDB", profile.CratisArcMongoDBPackageVersion, cratis),
             ("Cratis.Arc.Chronicle.Testing", profile.CratisArcChronicleTestingPackageVersion, cratis),
+
+            // Frozen on the Arc 24 line, where these two were not normalized: Cratis/Stage#1242 moves them with Arc 25.
+            ("Cratis.Arc.Neo4j", ScaffoldPackageVersions.ArcNeo4j, "24.8.0"),
+            ("Cratis.Arc.ProxyGenerator.Build", ScaffoldPackageVersions.ProxyGenerator, "24.7.0"),
             ("Cratis.Chronicle", profile.CratisChroniclePackageVersion, chronicle),
             ("Cratis.Chronicle.AspNetCore", profile.CratisChroniclePackageVersion, chronicle),
             ("Cratis.Chronicle.Testing", profile.CratisChroniclePackageVersion, chronicle),

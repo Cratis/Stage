@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { createContext, createElement, useContext, type ReactNode } from 'react';
-import type { StringsDictionary } from '@cratis/scene.engine';
 import type { StageRoutes } from './stageRoutes';
 import type { StageSceneApplication } from './App';
 import type { StageNotesState } from './stageNotes';
@@ -12,8 +11,6 @@ import type { SandboxActingUserState } from './sandboxActingUser';
 export interface StageSource {
     scene(signal: AbortSignal): Promise<StageSceneApplication>;
     routes(signal: AbortSignal): Promise<StageRoutes | undefined>;
-    locales(signal: AbortSignal): Promise<string[]>;
-    strings(locale: string, signal: AbortSignal): Promise<StringsDictionary>;
 
     /** What the host says about feedback: whether Notes is served, and the model references. A source with nothing to say omits it. */
     notes?(signal: AbortSignal): Promise<StageNotesState>;
@@ -27,16 +24,13 @@ export interface StageSource {
 export interface StageStaticContent {
     scene: StageSceneApplication;
     routes: StageRoutes;
-    strings: Record<string, StringsDictionary>;
 }
 
-/** Serves the document, routes and dictionaries built into an application. */
+/** Serves the document and routes built into an application. Its strings are catalogs the Arc locale root loads. */
 export function staticStageSource(content: StageStaticContent): StageSource {
     return {
         scene: async () => content.scene,
         routes: async () => content.routes,
-        locales: async () => Object.keys(content.strings),
-        strings: async locale => content.strings[locale] ?? {},
     };
 }
 

@@ -8,6 +8,8 @@ export { listsPrimeReact, registerStageLibrary } from './blueprint';
 export type { StageLibrary } from './blueprint';
 export { StageSourceProvider, staticStageSource, useStageSource, stageEndpoints } from './stageSource';
 export type { StageSource, StageStaticContent } from './stageSource';
+export { createStageDictionaryLocale, createStageLocale, stageMessageId, useStageStrings } from './stageLocale';
+export type { StageCatalogLoaders, StageLocalizationPolicy, StageStrings } from './stageLocale';
 export type { StageRoutes } from './stageRoutes';
 export { executeRegisteredCommand, registeredCommand, useStageCommandExecutor } from './commandExecutor';
 export { hostedBasePath } from './hostedBasePath';

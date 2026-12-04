@@ -139,7 +139,8 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
     // Re-frozen for Scene 5.1.0: only the scene and the WorkItemList screen fragment change (the icon-only toolbar item).
     // Re-frozen for Cratis/Stage#970: only Program.cs gains the Diagnostics import and defaults event-source id tracing to Omitted.
     // Re-frozen for Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
-    [Fact] void should_pin_the_partitioned_artifact_digest() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("b7373bd1eec52a7e95221e97044442a1ca68c0e9c6395e557023d0b84b12cb1f");
+    // Re-frozen for Cratis/Stage#1242: the application project excludes frontend localization catalogs from backend content.
+    [Fact] void should_pin_the_partitioned_artifact_digest() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("194b08ba0babaac3e36eb4b6c8163bc240830f69f87691cd5392360e2ba67bc2");
 
     // The #209 restoration removed 34 details bytes and 273 list bytes on Scene 4.86.0.
     // Train 11 adds the authored submit navigation: details 9773 -> 9929; list 6402 -> 6555; comments is unchanged.

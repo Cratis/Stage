@@ -251,7 +251,7 @@ The plan fails, with no artifacts, in these cases:
 
 | Code | Cause |
 | --- | --- |
-| `STAGE-ESM-082` | The model uses `$strings` and the catalog has no `en` strings, or the model uses a key that another locale defines and `en` does not. English is the source every other locale translates. |
+| `STAGE-ESM-082` | The model or one of its screens uses `$strings` and the catalog has no `en` strings, or uses a key that another locale defines and `en` does not. English is the source every other locale translates. |
 | `STAGE-ESM-083` | Two keys map to one message ID, such as `title` and `common.title`. |
 | `STAGE-ESM-084` | A key's first segment cannot name a catalog. `overrides` is reserved for overrides of platform messages. |
 | `STAGE-ESM-085` | A value is not a valid message. The diagnostic names the key, the locale and the position. |

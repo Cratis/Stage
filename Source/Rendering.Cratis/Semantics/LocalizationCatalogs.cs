@@ -85,6 +85,7 @@ internal static class LocalizationCatalogs
     const string CommonNamespace = "common";
     const string ReservedNamespace = "overrides";
     const string ReferencePrefix = "$strings.";
+    const string SceneStringsKey = "stringsKey";
 
     // Common Intl aliases and the legacy tag spellings with modern equivalents that Stage recognizes.
     static readonly FrozenDictionary<string, string> _tagAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -207,24 +208,10 @@ internal static class LocalizationCatalogs
         var application = context.Application.Id;
         ValidateLocales(context.Strings, application, diagnostics);
         var placeholders = Placeholders(context.Strings, application, diagnostics);
-        if (English(context.Strings) is not { } english)
-        {
-            var used = References(context.Application).FirstOrDefault();
-            if (used is not null)
-            {
-                diagnostics.Add(Error(MissingEnglish, $"The model uses '{ReferencePrefix}{used}' but has no English strings. Add a '<name>.{SourceLocale}.strings' file that defines every key the model uses; English is the source the other locales translate.", application));
-            }
-            return;
-        }
+        RequireEnglish(context.Strings, References(context.Application), application, diagnostics);
+        if (English(context.Strings) is not { } english) return;
 
         var keys = context.Strings!.Locales.Values.SelectMany(locale => locale.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-
-        // English is the source Arc falls back to: a key only another locale defines would be shown as written.
-        foreach (var untranslated in References(context.Application).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Where(key => !english.ContainsKey(key) && keys.Contains(key, StringComparer.Ordinal)))
-        {
-            var defining = context.Strings.Locales.Where(locale => locale.Value.ContainsKey(untranslated)).Select(locale => locale.Key);
-            diagnostics.Add(Error(MissingEnglish, $"The model uses '{ReferencePrefix}{untranslated}', which {Quoted(defining)} defines but English does not. Add '{untranslated}' to a '<name>.{SourceLocale}.strings' file; English is the source the other locales translate.", application));
-        }
         foreach (var colliding in keys.GroupBy(Id, StringComparer.Ordinal).Where(group => group.Count() > 1))
         {
             diagnostics.Add(Error(Collision, $"The strings keys {Quoted(colliding)} both map to the message ID '{colliding.Key}'. Rename one of them.", application));
@@ -243,6 +230,25 @@ internal static class LocalizationCatalogs
         {
             diagnostics.Add(Error(PathCollision, $"The localization catalog paths {Quoted(colliding.Order(StringComparer.Ordinal))} collide on a case-insensitive file system. Rename the conflicting catalog namespace or slice.", application));
         }
+    }
+
+    /// <summary>
+    /// Refuses screens that use a string English does not define.
+    /// </summary>
+    /// <param name="context">The semantic application.</param>
+    /// <param name="screens">The JSON of every screen the plan carries: the composed Scene, or the fragments of a plan without one.</param>
+    /// <param name="diagnostics">The blocking diagnostics.</param>
+    /// <remarks>
+    /// The semantic model carries no screen, so <see cref="Validate"/> never sees one. The Scene is composed after the
+    /// model is admitted, and its references are held to the same rule before any artifact is planned.
+    /// </remarks>
+    internal static void ValidateScreens(SemanticApplicationContext context, IEnumerable<string> screens, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        // A key the model also uses, and a model without English strings, are already reported by Validate.
+        var model = References(context.Application).ToHashSet(StringComparer.Ordinal);
+        if (model.Count > 0 && English(context.Strings) is null) return;
+        var used = screens.SelectMany(screen => ReferencesIn(JsonSerializer.Deserialize<JsonElement>(screen), screen: true)).Where(key => !model.Contains(key));
+        RequireEnglish(context.Strings, used, context.Application.Id, diagnostics);
     }
 
     /// <summary>
@@ -409,6 +415,26 @@ internal static class LocalizationCatalogs
         }
     }
 
+    // English is the source Arc falls back to: a key only another locale defines would be shown as written.
+    static void RequireEnglish(StringsCatalogInput.Catalog? strings, IEnumerable<string> references, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        if (English(strings) is not { } english)
+        {
+            if (references.FirstOrDefault() is { } used)
+            {
+                diagnostics.Add(Error(MissingEnglish, $"The model uses '{ReferencePrefix}{used}' but has no English strings. Add a '<name>.{SourceLocale}.strings' file that defines every key the model uses; English is the source the other locales translate.", application));
+            }
+            return;
+        }
+
+        foreach (var untranslated in references.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Where(key => !english.ContainsKey(key)))
+        {
+            var defining = strings!.Locales.Where(locale => locale.Value.ContainsKey(untranslated)).Select(locale => locale.Key).ToArray();
+            if (defining.Length == 0) continue;
+            diagnostics.Add(Error(MissingEnglish, $"The model uses '{ReferencePrefix}{untranslated}', which {Quoted(defining)} defines but English does not. Add '{untranslated}' to a '<name>.{SourceLocale}.strings' file; English is the source the other locales translate.", application));
+        }
+    }
+
     static SortedDictionary<string, string>? English(StringsCatalogInput.Catalog? strings) =>
         strings?.Locales.FirstOrDefault(locale => IsEnglish(locale.Key)).Value;
 
@@ -446,10 +472,12 @@ internal static class LocalizationCatalogs
     // than member by member, so a construct that gains a localizable text is covered without a change here.
     static IEnumerable<string> References(object model) => ReferencesIn(JsonSerializer.SerializeToElement(model, model.GetType(), _scan));
 
-    static IEnumerable<string> ReferencesIn(JsonElement value) => value.ValueKind switch
+    // A screen also names a key on its own, as the 'stringsKey' of a message an action shows.
+    static IEnumerable<string> ReferencesIn(JsonElement value, bool screen = false) => value.ValueKind switch
     {
-        JsonValueKind.Object => value.EnumerateObject().SelectMany(property => ReferencesIn(property.Value)),
-        JsonValueKind.Array => value.EnumerateArray().SelectMany(ReferencesIn),
+        JsonValueKind.Object => value.EnumerateObject().SelectMany(property =>
+            screen && property.NameEquals(SceneStringsKey) && property.Value.ValueKind == JsonValueKind.String ? [property.Value.GetString()!] : ReferencesIn(property.Value, screen)),
+        JsonValueKind.Array => value.EnumerateArray().SelectMany(item => ReferencesIn(item, screen)),
         JsonValueKind.String when _reference.Match(value.GetString()!) is { Success: true } match => [match.Groups["key"].Value],
         _ => []
     };

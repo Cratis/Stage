@@ -12,6 +12,18 @@ export interface StageSource {
     scene(signal: AbortSignal): Promise<StageSceneApplication>;
     routes(signal: AbortSignal): Promise<StageRoutes | undefined>;
 
+    /**
+     * @deprecated The runtime no longer reads this: the languages are those of the Arc locale root the application is
+     * mounted in. Render the application again to move its strings to catalogs.
+     */
+    locales?(signal: AbortSignal): Promise<string[]>;
+
+    /**
+     * @deprecated The runtime no longer reads this: `$strings` references resolve through the Arc locale root the
+     * application is mounted in. Render the application again to move its strings to catalogs.
+     */
+    strings?(locale: string, signal: AbortSignal): Promise<Record<string, string>>;
+
     /** What the host says about feedback: whether Notes is served, and the model references. A source with nothing to say omits it. */
     notes?(signal: AbortSignal): Promise<StageNotesState>;
 
@@ -24,6 +36,12 @@ export interface StageSource {
 export interface StageStaticContent {
     scene: StageSceneApplication;
     routes: StageRoutes;
+
+    /**
+     * @deprecated The runtime no longer reads this: the strings are the catalogs the Arc locale root loads. An
+     * application rendered before that still supplies it and compiles; render it again to move its strings to catalogs.
+     */
+    strings?: Record<string, Record<string, string>>;
 }
 
 /** Serves the document and routes built into an application. Its strings are catalogs the Arc locale root loads. */

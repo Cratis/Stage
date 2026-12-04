@@ -256,6 +256,12 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
                 throw UnsupportedSemanticRendering.For(nameof(SemanticSliceKind), located.Slice.Kind);
             artifacts.AddRange(renderer.Render(located, context).Select(Artifact));
             artifacts.AddRange(SemanticEventContractsArtifactRenderer.Render(located, context).Select(Artifact));
+            artifacts.AddRange(LocalizationCatalogs.RenderSlice(located, context));
+        }
+
+        if (request.Scope.Kind == ArtifactRenderScopeKind.Application)
+        {
+            artifacts.AddRange(LocalizationCatalogs.RenderApplication(context));
         }
 
         if (lifecycleRefusals.IsEmpty && request.Scope.Kind == ArtifactRenderScopeKind.Application)

@@ -1,0 +1,264 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+using System.Collections.Immutable;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Rendering.Cratis.Naming;
+
+#pragma warning disable MA0110 // The current SDK does not generate implementations for regex members in this project.
+namespace Cratis.Stage.Rendering.Cratis.Semantics;
+
+/// <summary>
+/// Renders the model's <c language="csharp">$strings</c> as the catalogs Arc's localization reads: English
+/// beside each slice, the shared keys in a shell catalog, the other locales as translations, and the language policy.
+/// </summary>
+/// <remarks>
+/// Message IDs derive from the model's keys alone, so moving a <c language="csharp">.play</c> or
+/// <c language="csharp">.strings</c> file never changes one. Values are copied unchanged.
+/// </remarks>
+internal static class LocalizationCatalogs
+{
+    /// <summary>
+    /// The planned path of the language policy.
+    /// </summary>
+    internal const string PolicyPath = "localization.json";
+
+    /// <summary>
+    /// The planned path of the catalog holding every key that no single slice owns.
+    /// </summary>
+    internal const string ShellPath = "Shell/messages.en.json";
+
+    /// <summary>
+    /// The file name of an English catalog.
+    /// </summary>
+    internal const string CatalogFileName = "messages.en.json";
+
+    /// <summary>
+    /// Reported when the model uses strings without English strings.
+    /// </summary>
+    internal const string MissingEnglish = "STAGE-ESM-082";
+
+    /// <summary>
+    /// Reported when two keys, or two locales, map to one identity.
+    /// </summary>
+    internal const string Collision = "STAGE-ESM-083";
+
+    /// <summary>
+    /// Reported when the first segment of a key cannot name a catalog.
+    /// </summary>
+    internal const string UnusableNamespace = "STAGE-ESM-084";
+
+    const string SourceLocale = "en";
+    const string CommonNamespace = "common";
+    const string ReservedNamespace = "overrides";
+    const string ReferencePrefix = "$strings.";
+
+    static readonly Regex _reference = new(@"\$strings\.(?<key>[A-Za-z_]\w*(?:\.\w+)*)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(1000));
+    static readonly JsonSerializerOptions _scan = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, IncludeFields = false };
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SemanticApplicationContext, Dictionary<string, SemanticId>> _owners = [];
+    static readonly JsonWriterOptions _written = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, NewLine = "\n" };
+
+    /// <summary>
+    /// Gets the message ID of a strings key.
+    /// </summary>
+    /// <param name="key">The dotted strings key.</param>
+    /// <returns>The message ID.</returns>
+    internal static string Id(string key) => key.Contains('.') ? $"app.{key}" : $"app.{CommonNamespace}.{key}";
+
+    /// <summary>
+    /// Gets the catalog namespace of a strings key.
+    /// </summary>
+    /// <param name="key">The dotted strings key.</param>
+    /// <returns>The first segment, or the common namespace for a single-segment key.</returns>
+    internal static string Namespace(string key) => key.IndexOf('.') is var dot and >= 0 ? key[..dot] : CommonNamespace;
+
+    /// <summary>
+    /// Writes a language tag the way BCP 47 recommends, which is the directory name Arc requires.
+    /// </summary>
+    /// <param name="locale">The locale as the model wrote it.</param>
+    /// <returns>The tag with a lowercase language, title-case script and uppercase region.</returns>
+    internal static string CanonicalTag(string locale)
+    {
+        var subtags = locale.Split('-');
+        var extension = false;
+        for (var index = 0; index < subtags.Length; index++)
+        {
+            var subtag = subtags[index].ToLowerInvariant();
+            if (index > 0 && !extension)
+            {
+                extension = subtag.Length == 1;
+                if (subtag.Length == 4 && subtag.All(char.IsAsciiLetter)) subtag = char.ToUpperInvariant(subtag[0]) + subtag[1..];
+                else if (subtag.Length == 2) subtag = subtag.ToUpperInvariant();
+            }
+            subtags[index] = subtag;
+        }
+        return string.Join('-', subtags);
+    }
+
+    /// <summary>
+    /// Refuses a model whose strings cannot be rendered as catalogs.
+    /// </summary>
+    /// <param name="context">The semantic application.</param>
+    /// <param name="diagnostics">The blocking diagnostics.</param>
+    internal static void Validate(SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var application = context.Application.Id;
+        if (English(context.Strings) is null)
+        {
+            var used = References(context.Application).FirstOrDefault();
+            if (used is not null)
+            {
+                diagnostics.Add(Error(MissingEnglish, $"The model uses '{ReferencePrefix}{used}' but has no English strings. Add a '<name>.{SourceLocale}.strings' file that defines every key the model uses; English is the source the other locales translate.", application));
+            }
+            return;
+        }
+
+        foreach (var locales in context.Strings!.Locales.Keys.GroupBy(CanonicalTag, StringComparer.Ordinal).Where(group => group.Count() > 1))
+        {
+            diagnostics.Add(Error(Collision, $"The locales {Quoted(locales)} are the same language tag '{locales.Key}'. Keep one of them.", application));
+        }
+
+        var keys = context.Strings.Locales.Values.SelectMany(locale => locale.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        foreach (var colliding in keys.GroupBy(Id, StringComparer.Ordinal).Where(group => group.Count() > 1))
+        {
+            diagnostics.Add(Error(Collision, $"The strings keys {Quoted(colliding)} both map to the message ID '{colliding.Key}'. Rename one of them.", application));
+        }
+
+        foreach (var named in keys.GroupBy(Namespace, StringComparer.Ordinal).Where(group => !Usable(group.Key)))
+        {
+            var reason = WellFormed(named.Key)
+                ? $"'{ReservedNamespace}' is reserved for overrides of platform messages"
+                : "a namespace has only the letters A to Z, digits and '_'";
+            diagnostics.Add(Error(UnusableNamespace, $"The strings keys {Quoted(named)} begin with '{named.Key}', which cannot name a catalog: {reason}. Rename the first segment.", application));
+        }
+    }
+
+    /// <summary>
+    /// Renders the English catalog of one slice, holding the keys only that slice uses.
+    /// </summary>
+    /// <param name="located">The slice.</param>
+    /// <param name="context">The semantic application.</param>
+    /// <returns>The catalog, or nothing when the slice owns no key.</returns>
+    internal static IEnumerable<PlannedArtifact> RenderSlice(LocatedSemanticSlice located, SemanticApplicationContext context)
+    {
+        if (English(context.Strings) is not { } english) yield break;
+        var owned = Owners(context, english).Where(owner => owner.Value == located.Slice.Id).Select(owner => owner.Key).ToArray();
+        if (owned.Length == 0) yield break;
+        var path = Path.Combine([.. SliceNaming.FolderPath(located.Path), CatalogFileName]);
+        yield return PlannedArtifact.CreateText(path, Catalog(owned.Select(key => (key, english[key]))), [located.Slice.Id]);
+    }
+
+    /// <summary>
+    /// Renders what the application owns: the shell catalog, the translations and the language policy.
+    /// </summary>
+    /// <param name="context">The semantic application.</param>
+    /// <returns>The application's localization artifacts.</returns>
+    internal static IEnumerable<PlannedArtifact> RenderApplication(SemanticApplicationContext context)
+    {
+        if (English(context.Strings) is not { } english) yield break;
+        var strings = context.Strings!;
+        ImmutableArray<SemanticId> sources = [context.Application.Id];
+
+        var owners = Owners(context, english);
+        var shared = english.Keys.Where(key => !owners.ContainsKey(key)).ToArray();
+        if (shared.Length > 0)
+        {
+            yield return PlannedArtifact.CreateText(ShellPath, Catalog(shared.Select(key => (key, english[key]))), sources);
+        }
+
+        foreach (var (locale, values) in strings.Locales.Where(locale => !IsEnglish(locale.Key)))
+        {
+            // A key English does not define has no source message; Arc rejects it as an unknown ID.
+            foreach (var translated in values.Where(value => english.ContainsKey(value.Key)).GroupBy(value => Namespace(value.Key), StringComparer.Ordinal))
+            {
+                yield return PlannedArtifact.CreateText(
+                    $"locales/{CanonicalTag(locale)}/{translated.Key}.json",
+                    Catalog(translated.Select(value => (value.Key, value.Value))),
+                    sources);
+            }
+        }
+
+        yield return PlannedArtifact.CreateText(PolicyPath, Policy(strings), sources);
+    }
+
+    static SortedDictionary<string, string>? English(StringsCatalogInput.Catalog? strings) =>
+        strings?.Locales.FirstOrDefault(locale => IsEnglish(locale.Key)).Value;
+
+    static bool IsEnglish(string locale) => string.Equals(locale, SourceLocale, StringComparison.OrdinalIgnoreCase);
+
+    static bool Usable(string @namespace) =>
+        WellFormed(@namespace) && !string.Equals(@namespace, ReservedNamespace, StringComparison.OrdinalIgnoreCase);
+
+    static bool WellFormed(string @namespace) => @namespace.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
+
+    // The one slice using each key. A key used by several slices, by the application itself or by nothing has no owner.
+    static Dictionary<string, SemanticId> Owners(SemanticApplicationContext context, SortedDictionary<string, string> english) =>
+        _owners.GetValue(context, _ =>
+        {
+            var everywhere = Occurrences(context.Application);
+            var users = new Dictionary<string, List<(SemanticId Slice, int Count)>>(StringComparer.Ordinal);
+            foreach (var located in context.AllSlices)
+            {
+                foreach (var (key, count) in Occurrences(located.Slice).Where(used => english.ContainsKey(used.Key)))
+                {
+                    if (!users.TryGetValue(key, out var slices)) users[key] = slices = [];
+                    slices.Add((located.Slice.Id, count));
+                }
+            }
+
+            return users
+                .Where(user => user.Value.Count == 1 && everywhere.GetValueOrDefault(user.Key) == user.Value[0].Count)
+                .ToDictionary(user => user.Key, user => user.Value[0].Slice, StringComparer.Ordinal);
+        });
+
+    static Dictionary<string, int> Occurrences(object model) =>
+        References(model).GroupBy(key => key, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+
+    // Every reference anywhere in a part of the model, one entry per occurrence. The model is scanned as data rather
+    // than member by member, so a construct that gains a localizable text is covered without a change here.
+    static IEnumerable<string> References(object model) =>
+        _reference.Matches(JsonSerializer.Serialize(model, model.GetType(), _scan)).Select(match => match.Groups["key"].Value);
+
+    static string Catalog(IEnumerable<(string Key, string Value)> entries)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, _written))
+        {
+            writer.WriteStartObject();
+            foreach (var (key, value) in entries.OrderBy(entry => Id(entry.Key), StringComparer.Ordinal))
+            {
+                writer.WriteString(Id(key), value);
+            }
+            writer.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    static string Policy(StringsCatalogInput.Catalog strings)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, _written))
+        {
+            writer.WriteStartObject();
+            writer.WriteStartArray("languages");
+            foreach (var language in strings.Locales.Keys.Select(CanonicalTag).Order(StringComparer.Ordinal))
+            {
+                writer.WriteStringValue(language);
+            }
+            writer.WriteEndArray();
+            writer.WriteString("default", CanonicalTag(strings.DefaultLocale));
+            writer.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    static string Quoted(IEnumerable<string> values) => string.Join(" and ", values.Select(value => $"'{value}'"));
+
+    static ArtifactRenderDiagnostic Error(string code, string message, SemanticId artifact) =>
+        new(code, ArtifactRenderDiagnosticSeverity.Error, message, artifact);
+}

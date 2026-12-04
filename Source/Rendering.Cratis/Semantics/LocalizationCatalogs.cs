@@ -81,6 +81,11 @@ internal static class LocalizationCatalogs
     /// </summary>
     internal const string InvalidLocale = "STAGE-ESM-089";
 
+    /// <summary>
+    /// Reported when a localized validation message uses a placeholder without an argument.
+    /// </summary>
+    internal const string ValidationPlaceholder = "STAGE-ESM-090";
+
     const string SourceLocale = "en";
     const string CommonNamespace = "common";
     const string ReservedNamespace = "overrides";
@@ -124,7 +129,7 @@ internal static class LocalizationCatalogs
 
     static readonly FrozenSet<string> _admissionErrors = new[]
     {
-        MissingEnglish, Collision, UnusableNamespace, InvalidValue, PlaceholderMismatch, PathCollision, DeprecatedLocale, InvalidLocale
+        MissingEnglish, Collision, UnusableNamespace, InvalidValue, PlaceholderMismatch, PathCollision, DeprecatedLocale, InvalidLocale, ValidationPlaceholder
     }.ToFrozenSet(StringComparer.Ordinal);
 
     static readonly Regex _reference = new(@"\A\$strings\.(?<key>[A-Za-z_]\w*(?:\.\w+)*)\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(1000));

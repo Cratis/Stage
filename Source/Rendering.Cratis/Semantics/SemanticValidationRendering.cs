@@ -60,12 +60,20 @@ internal static class SemanticValidationRendering
         var severitySuffix = SeveritySuffix(rule.Severity, typeBuilder);
         if (message.StartsWith("$strings.", StringComparison.Ordinal))
         {
-            builder.Line($"{ruleFor}(_ => {value}){validation}.WithMessage(_ => {Name(typeBuilder, rootNamespace!, "GeneratedStrings")}.Resolve({CSharpCodeBuilder.StringLiteral(message)})).WithState({CSharpCodeBuilder.StringLiteral(message)}){severitySuffix};");
+            var localized = LocalizedMessage(Name(typeBuilder, rootNamespace!, "GeneratedStrings"), message);
+            builder.Line($"{ruleFor}(_ => {value}){validation}{localized}{severitySuffix};");
         }
         else
         {
             builder.Line($"{ruleFor}(_ => {value}){validation}.WithMessage({CSharpCodeBuilder.StringLiteral(message)}){severitySuffix};");
         }
+    }
+
+    // MessageBuilder returns the final text without letting FluentValidation reinterpret quoted ICU braces.
+    internal static string LocalizedMessage(string resolver, string message)
+    {
+        var key = CSharpCodeBuilder.StringLiteral(message);
+        return $".Configure(rule => rule.MessageBuilder = _ => {resolver}.Resolve({key})).WithState({key})";
     }
 
     internal static SemanticPrimitiveType UnderlyingPrimitive(SemanticTypeReference type, SemanticApplicationContext context) =>

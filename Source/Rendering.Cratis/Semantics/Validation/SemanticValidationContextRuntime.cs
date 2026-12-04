@@ -186,12 +186,12 @@ internal static class SemanticValidationContextRuntime
         var path = CSharpCodeBuilder.StringLiteral(PropertyPath(context, property));
         var call = $"global::{RulesType(context, owner)}.{Method(context, descriptor)}(new global::{context.TypedContextsNamespace}.{Wrapper(context, descriptor)}({artifact}, {value}, {path}{OccurredArgument(context, descriptor)}))";
         var message = rule.Message ?? $"A value does not satisfy the '{rule.Kind}' rule.";
-        var localized = message.StartsWith("$strings.", StringComparison.Ordinal);
-        var renderedMessage = localized ? $"_ => global::{context.RootNamespace}.GeneratedStrings.Resolve({CSharpCodeBuilder.StringLiteral(message)})" : CSharpCodeBuilder.StringLiteral(message);
-        var state = localized ? $".WithState({CSharpCodeBuilder.StringLiteral(message)})" : string.Empty;
+        var renderedMessage = message.StartsWith("$strings.", StringComparison.Ordinal)
+            ? SemanticValidationRendering.LocalizedMessage($"global::{context.RootNamespace}.GeneratedStrings", message)
+            : $".WithMessage({CSharpCodeBuilder.StringLiteral(message)})";
         var severity = rule.Severity == SemanticValidationSeverity.Error ? string.Empty : $".WithSeverity(global::Cratis.Arc.Validation.ValidationResultSeverity.{rule.Severity})";
         var predicate = property is null ? $"value => {call}" : $"(artifact, value) => {call}";
-        builder.Line($"RuleFor<{type}>(_ => {selector}).Must({predicate}).WithMessage({renderedMessage}){state}{severity};");
+        builder.Line($"RuleFor<{type}>(_ => {selector}).Must({predicate}){renderedMessage}{severity};");
     }
 
     internal static bool UsesCommandReceiptTime(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices) =>

@@ -57,7 +57,6 @@ describe('when Play draws authored navigation icons', () => {
         vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
             if (String(input) === 'stage/scene') return respond(scene);
             if (String(input) === 'stage/routes') return respond({ commands: {}, queries: {} });
-            if (String(input) === 'stage/locales') return respond([]);
             return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response);
         }));
     });

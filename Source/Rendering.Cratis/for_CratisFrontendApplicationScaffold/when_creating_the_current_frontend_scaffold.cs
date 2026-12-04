@@ -41,8 +41,8 @@ public class when_creating_the_current_frontend_scaffold : a_current_frontend_sc
     [Fact] void should_reject_a_missing_request_with_the_project_exception() => Catch.Exception(() => new CratisFrontendApplicationScaffold().Create(null!)).ShouldBeOfExactType<InvalidCratisBackendApplicationScaffold>();
     [Fact] void should_pin_every_dependency_exactly() => DependencyVersions().ShouldEqual(ExpectedDependencyVersions());
 
-    // The npm Arc packages are on the Arc 24 line (see when_pinning_the_current_frontend_package_set).
-    [Fact] void should_pin_emitted_npm_arc_to_the_arc_24_line() => PackageJson().RootElement.GetProperty("dependencies").GetProperty("@cratis/arc").GetString().ShouldEqual("24.8.1");
+    // The npm Arc packages are on the Arc 25 line (see when_pinning_the_current_frontend_package_set).
+    [Fact] void should_pin_emitted_npm_arc_to_the_arc_25_line() => PackageJson().RootElement.GetProperty("dependencies").GetProperty("@cratis/arc").GetString().ShouldEqual("25.18.1");
 
     /// <summary>
     /// The shell declares what a composed screen imports.
@@ -54,7 +54,13 @@ public class when_creating_the_current_frontend_scaffold : a_current_frontend_sc
     [Fact] void should_reference_the_component_stack() => _first.Any(input => Text(input).Contains("@cratis/components", StringComparison.Ordinal)).ShouldBeTrue();
     [Fact] void should_reference_the_scene_packages() => _first.Any(input => Text(input).Contains("@cratis/scene.components", StringComparison.Ordinal)).ShouldBeTrue();
     [Fact] void should_not_reference_the_retired_styled_adapter_file() => new[] { ".frontend/tsconfig.json", ".frontend/tsconfig.node.json" }.Select(Content).All(text => !text.Contains("styledPrimeReact.ts", StringComparison.Ordinal)).ShouldBeTrue();
-    [Fact] void should_mount_the_arc_provider() => Content(".frontend/main.tsx").ShouldContain("<Arc>");
+    [Fact] void should_mount_the_arc_provider_with_the_application_locale() => Content(".frontend/main.tsx").ShouldContain("<Arc locale={locale}>");
+    [Fact] void should_create_the_locale_from_the_language_policy_and_the_generated_loaders() => Content(".frontend/main.tsx").ShouldContain("createStageLocale(policies['../localization.json'], loaders['../generated/localization-loaders.ts'])");
+    [Fact] void should_load_the_catalogs_before_rendering() => Content(".frontend/main.tsx").IndexOf("await locale?.ready;", StringComparison.Ordinal).ShouldBeLessThan(Content(".frontend/main.tsx").IndexOf("ReactDOM.createRoot", StringComparison.Ordinal));
+    [Fact] void should_not_build_strings_into_the_empty_stage() => Content(".frontend/main.tsx").ShouldNotContain("strings:");
+    [Fact] void should_generate_catalog_loaders_at_the_project_root() => Content(".frontend/vite.config.ts").ShouldContain("localization({ root: '..' })");
+    [Fact] void should_only_localize_an_application_with_a_language_policy() => Content(".frontend/vite.config.ts").ShouldContain("existsSync(fileURLToPath(new URL('../localization.json', import.meta.url)))");
+    [Fact] void should_type_check_the_catalogs_the_generated_loaders_import() => Content(".frontend/tsconfig.json").ShouldContain("\"resolveJsonModule\": true");
     [Fact] void should_keep_the_native_query_hub_transport() => Content(".frontend/main.tsx").ShouldNotContain("queryDirectMode");
     [Fact] void should_import_published_tokens_before_styles_and_local_overrides() => Content(".frontend/index.css").StartsWith("@import '@cratis/components/tokens';\n@import '@cratis/components/styles';\n", StringComparison.Ordinal).ShouldBeTrue();
     [Fact] void should_not_apply_a_product_theme_implicitly() => Content(".frontend/index.css").ShouldNotContain("@cratis/components/theme");

@@ -60,7 +60,8 @@ public class with_authored_screen_partitions : a_partitioned_screen_plan
     // Recomputed for Chronicle 19.191.0 (Cratis/Stage#1206): only the Chronicle pins in Directory.Packages.props and docker-compose.yml change.
     // Recomputed for Cratis/Stage#1242: Screenplay 7.2.0 pins and the localization catalog exclusion in the application project.
     // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
-    const string Before = "abd5528375e1d163d7fa0d668e175e92157b444f27ff92dd65c51b8056624fb9";
+    // Re-frozen for Cratis/Stage#1242: Arc 25.18.1, Chronicle 19.208.0 and their pins; the frontend shell mounts an Arc locale and src/stage.ts no longer carries the strings.
+    const string Before = "78459743f68846fc20b63f4afa7add6209d37195c6d81eb81e542c6dd81d1e9b";
 
     void Because() => _application = AppPlan(_profile);
 

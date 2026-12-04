@@ -209,6 +209,19 @@ internal static class ScreenPartitionsInput
         }
     }
 
+    /// <summary>Gets the JSON of every screen a plan carries: the composed Scene, or without one the fragments of its slices.</summary>
+    /// <param name="sceneJson">The composed Scene, when the plan carries the shared user interface.</param>
+    /// <param name="catalog">The screen partitions, when the profile carries them.</param>
+    /// <param name="slices">The slices the plan renders.</param>
+    /// <returns>The JSON documents holding the screens.</returns>
+    internal static IEnumerable<string> Carried(string? sceneJson, Catalog? catalog, IReadOnlyList<LocatedSemanticSlice> slices)
+    {
+        if (sceneJson is not null) return [sceneJson];
+        if (catalog is null) return [];
+        var owners = slices.Select(slice => slice.Slice.Id.ToString()).ToHashSet(StringComparer.Ordinal);
+        return catalog.Entries.Where(entry => owners.Contains(entry.Owner)).Select(entry => entry.Screen.ToJsonString());
+    }
+
     static JsonObject Reassemble(Entry entry)
     {
         var screen = entry.Screen.DeepClone().AsObject();

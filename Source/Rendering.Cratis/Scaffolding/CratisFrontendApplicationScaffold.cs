@@ -256,13 +256,16 @@ public sealed class CratisFrontendApplicationScaffold
         import {
             App,
             StageSourceProvider,
+            createStageLocale,
             staticStageSource,
+            type StageCatalogLoaders,
+            type StageLocalizationPolicy,
             type StageStaticContent,
         } from '@cratis/stage.runtime';
 
         // The screens are composed, not written here: `src/stage` holds the Scene this application was rendered
-        // with, the routes its generated proxies registered and its strings, and `@cratis/stage.runtime` is the same
-        // runtime a live Stage renders that Scene with. Editing this file to add a screen would put it outside the
+        // with and the routes its generated proxies registered, and `@cratis/stage.runtime` is the same runtime a
+        // live Stage renders that Scene with. Editing this file to add a screen would put it outside the
         // composition the backend was generated from.
         // A first-run scaffold has no Scene module yet. An eager glob keeps that frontend buildable and loads
         // the real module, including its bindings and proxy routes, as soon as an application render emits it.
@@ -270,9 +273,16 @@ public sealed class CratisFrontendApplicationScaffold
         const stage = stages['../src/stage.ts'] ?? {
             scene: { layouts: [], screenTemplates: [], screens: [] },
             routes: { commands: {}, queries: {} },
-            strings: {},
         };
         const source = staticStageSource(stage);
+
+        // The application's strings are the catalogs beside its slices. Arc's localization plugin generates their
+        // loaders (see vite.config.ts), and the Arc root holds the language they are shown in. An application
+        // without strings has no language policy and renders without a locale.
+        const policies = import.meta.glob<StageLocalizationPolicy>('../localization.json', { eager: true, import: 'default' });
+        const loaders = import.meta.glob<StageCatalogLoaders>('../generated/localization-loaders.ts', { eager: true });
+        const locale = createStageLocale(policies['../localization.json'], loaders['../generated/localization-loaders.ts']);
+        await locale?.ready;
 
         // A lazy CSS import orders user-owned tokens after the managed styles, before React renders.
         const customStyles = import.meta.glob('../Customizations/styles.css');
@@ -281,7 +291,7 @@ public sealed class CratisFrontendApplicationScaffold
         ReactDOM.createRoot(document.getElementById('root')!).render(
             <React.StrictMode>
                 <CratisComponentsProvider>
-                    <Arc>
+                    <Arc locale={locale}>
                         <StageSourceProvider source={source}>
                             <App components={cratisComponentsRuntimePackage.components} />
                         </StageSourceProvider>
@@ -308,15 +318,18 @@ public sealed class CratisFrontendApplicationScaffold
         import {
             App,
             StageSourceProvider,
+            createStageLocale,
             registerStageLibrary,
             staticStageSource,
+            type StageCatalogLoaders,
+            type StageLocalizationPolicy,
             type StageStaticContent,
         } from '@cratis/stage.runtime';
         import { primeReactLibrary, stageTheme } from '@cratis/stage.runtime/primereact';
 
         // The screens are composed, not written here: `src/stage` holds the Scene this application was rendered
-        // with, the routes its generated proxies registered and its strings, and `@cratis/stage.runtime` is the same
-        // runtime a live Stage renders that Scene with. Editing this file to add a screen would put it outside the
+        // with and the routes its generated proxies registered, and `@cratis/stage.runtime` is the same runtime a
+        // live Stage renders that Scene with. Editing this file to add a screen would put it outside the
         // composition the backend was generated from.
         // A first-run scaffold has no Scene module yet. An eager glob keeps that frontend buildable and loads
         // the real module, including its bindings and proxy routes, as soon as an application render emits it.
@@ -324,9 +337,16 @@ public sealed class CratisFrontendApplicationScaffold
         const stage = stages['../src/stage.ts'] ?? {
             scene: { layouts: [], screenTemplates: [], screens: [] },
             routes: { commands: {}, queries: {} },
-            strings: {},
         };
         const source = staticStageSource(stage);
+
+        // The application's strings are the catalogs beside its slices. Arc's localization plugin generates their
+        // loaders (see vite.config.ts), and the Arc root holds the language they are shown in. An application
+        // without strings has no language policy and renders without a locale.
+        const policies = import.meta.glob<StageLocalizationPolicy>('../localization.json', { eager: true, import: 'default' });
+        const loaders = import.meta.glob<StageCatalogLoaders>('../generated/localization-loaders.ts', { eager: true });
+        const locale = createStageLocale(policies['../localization.json'], loaders['../generated/localization-loaders.ts']);
+        await locale?.ready;
 
         // PrimeReact 11 verifies a license key at runtime and otherwise shows its unlicensed presentation. The key
         // comes from PRIMEUI_LICENSE (or STAGE_PRIMEUI_LICENSE) when the application is built - see vite.config.ts.
@@ -342,7 +362,7 @@ public sealed class CratisFrontendApplicationScaffold
             <React.StrictMode>
                 <PrimeReactProvider license={primeUiLicense} theme={stageTheme}>
                     <CratisComponentsProvider>
-                        <Arc>
+                        <Arc locale={locale}>
                             <StageSourceProvider source={source}>
                                 <App components={cratisComponentsRuntimePackage.components} />
                             </StageSourceProvider>
@@ -447,8 +467,14 @@ public sealed class CratisFrontendApplicationScaffold
         """
         import { defineConfig, type PluginOption } from 'vite';
         import react from '@vitejs/plugin-react';
+        import { existsSync } from 'node:fs';
         import { fileURLToPath } from 'node:url';
-        import { EmitMetadataPlugin } from '@cratis/arc.vite';
+        import { EmitMetadataPlugin, localization } from '@cratis/arc.vite';
+
+        // The catalogs sit beside the rendered slices at the project root, one level above the Vite root. Arc's
+        // localization plugin generates their loaders there; it requires the language policy, which an application
+        // without strings does not have.
+        const localized = existsSync(fileURLToPath(new URL('../localization.json', import.meta.url)));
 
         export default defineConfig({
             root: fileURLToPath(new URL('./', import.meta.url)),
@@ -466,6 +492,7 @@ public sealed class CratisFrontendApplicationScaffold
             plugins: [
                 react(),
                 EmitMetadataPlugin({ tsconfigPath: fileURLToPath(new URL('./tsconfig.json', import.meta.url)) }) as PluginOption,
+                ...(localized ? [localization({ root: '..' }) as PluginOption] : []),
             ],
             server: {
                 port: 9000,
@@ -492,9 +519,15 @@ public sealed class CratisFrontendApplicationScaffold
         """
         import { defineConfig, type PluginOption } from 'vite';
         import react from '@vitejs/plugin-react';
+        import { existsSync } from 'node:fs';
         import { fileURLToPath } from 'node:url';
-        import { EmitMetadataPlugin } from '@cratis/arc.vite';
+        import { EmitMetadataPlugin, localization } from '@cratis/arc.vite';
         import { styledPrimeReact } from '@cratis/stage.runtime/vite';
+
+        // The catalogs sit beside the rendered slices at the project root, one level above the Vite root. Arc's
+        // localization plugin generates their loaders there; it requires the language policy, which an application
+        // without strings does not have.
+        const localized = existsSync(fileURLToPath(new URL('../localization.json', import.meta.url)));
 
         export default defineConfig({
             root: fileURLToPath(new URL('./', import.meta.url)),
@@ -516,6 +549,7 @@ public sealed class CratisFrontendApplicationScaffold
                 styledPrimeReact(),
                 react(),
                 EmitMetadataPlugin({ tsconfigPath: fileURLToPath(new URL('./tsconfig.json', import.meta.url)) }) as PluginOption,
+                ...(localized ? [localization({ root: '..' }) as PluginOption] : []),
             ],
             server: {
                 port: 9000,
@@ -552,6 +586,7 @@ public sealed class CratisFrontendApplicationScaffold
                 "module": "ESNext",
                 "skipLibCheck": true,
                 "moduleResolution": "bundler",
+                "resolveJsonModule": true,
                 "allowImportingTsExtensions": true,
                 "isolatedModules": true,
                 "moduleDetection": "force",

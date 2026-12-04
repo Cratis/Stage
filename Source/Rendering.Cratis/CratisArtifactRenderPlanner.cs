@@ -173,6 +173,11 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         ScreenPartitionsInput.TryRead(request.Profile, request.Model, out var partitions, out _);
         var userInterface = UserInterfaceSlices(request, context, slices, diagnostics) is { } interfaceSlices ? omission.Apply(interfaceSlices) : null;
         var sceneJson = AdmittedScene(request, partitions, userInterface, diagnostics);
+
+        // The semantic model carries no screen, so the strings a screen uses are first known here.
+        LocalizationCatalogs.ValidateScreens(context, ScreenPartitionsInput.Carried(sceneJson, partitions, slices), diagnostics);
+        if (diagnostics.Exists(LocalizationCatalogs.BlocksRender)) return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
+
         var evidence = OmissionEvidence(attempt);
         diagnostics.AddRange(evidence.Warnings);
         var refusals = SemanticRefusalScope.Degrade(context, diagnostics);

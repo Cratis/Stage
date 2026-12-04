@@ -83,7 +83,6 @@ function stubStage(sceneDocument: unknown = scene, command: (body: unknown) => P
         const url = String(input);
         if (url === 'stage/scene') return respond(sceneDocument);
         if (url === 'stage/routes') return respond({ commands: { PlaceOrder: '/api/sales/place-order' }, queries: {} });
-        if (url === 'stage/locales') return respond([]);
         if (url === 'http://localhost:3000/api/sales/place-order' && init?.method === 'POST') {
             const body = JSON.parse(String(init.body));
             posted.push({ url, body });

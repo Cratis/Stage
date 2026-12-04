@@ -58,7 +58,8 @@ public class with_an_authored_scene : a_screen_composition_render
     // Recomputed for Chronicle 19.191.0 (Cratis/Stage#1206): only the Chronicle pins in Directory.Packages.props and docker-compose.yml change.
     // Recomputed for Cratis/Stage#1242: Screenplay 7.2.0 pins and the localization catalog exclusion in the application project.
     // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
-    const string Before = "5c1859ce816f39f90bb6cc299137bd53876bc40677028b9448b66ea1a223a68a";
+    // Re-frozen for Cratis/Stage#1242: Arc 25.18.1, Chronicle 19.208.0 and their pins; the frontend shell mounts an Arc locale and src/stage.ts no longer carries the strings.
+    const string Before = "88db55e14c080ed8cd56c48b1d9f0550472fd1b1baf264b8aafa07f9bac6b382";
 
     ArtifactRenderPlan _plan = null!;
 

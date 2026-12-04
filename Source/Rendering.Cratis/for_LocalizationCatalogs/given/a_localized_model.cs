@@ -2,10 +2,13 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text;
+using Cratis.Scene.Screenplay.Forward;
+using Cratis.Screenplay;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Scene;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_LocalizationCatalogs.given;
@@ -76,7 +79,7 @@ public class a_localized_model : Specification
         var compilation = new SemanticModelCompiler().Compile("Projects", SemanticDocumentSet.Create([document], catalog));
         Assert.True(compilation.Success, string.Join("; ", compilation.Diagnostics));
         var model = compilation.Value!.Model;
-        var profile = CratisRendering.CreateProfile(model.Application.Name, new("Projects", "Projects"), null, strings, strings is null ? null : defaultLocale);
+        var profile = CratisRendering.CreateProfile(model.Application.Name, new("Projects", "Projects"), Scene(source), strings, strings is null ? null : defaultLocale);
         return new CratisArtifactRenderPlanner().Plan(new(
             model,
             SemanticExecutionPlan.Compile(model).Plan,
@@ -84,6 +87,15 @@ public class a_localized_model : Specification
             slice is null
                 ? new(ArtifactRenderScopeKind.Application, model.Application.Id)
                 : new(ArtifactRenderScopeKind.Slice, model.Application.Modules.Single().Features.Single().Slices.Single(candidate => candidate.Name == slice).Id)));
+    }
+
+    // The Scene of a model that authors screens, the way a caller translates it from the same source.
+    static SceneApplication? Scene(string source)
+    {
+        if (!source.Contains("screen ", StringComparison.Ordinal)) return null;
+        var syntax = new ScreenplayCompiler().Compile(source);
+        Assert.True(syntax.Success, string.Join("; ", syntax.Diagnostics));
+        return StageSceneConversion.Visit(syntax.Value);
     }
 
     protected static Dictionary<string, string> Catalogs(ArtifactRenderPlan plan) => plan.Artifacts

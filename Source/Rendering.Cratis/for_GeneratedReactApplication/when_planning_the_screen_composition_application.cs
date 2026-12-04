@@ -40,7 +40,9 @@ public class when_planning_the_screen_composition_application : a_screen_composi
     [Fact] void should_emit_the_runtime_document_and_module() => Paths().ShouldContain("scene.json", "src/bindings.ts", "src/stage-scene.json", "src/stage.ts");
     [Fact] void should_mount_the_runtime_over_the_planned_content() => Text(_first, ".frontend/main.tsx").ShouldContain("<StageSourceProvider source={source}>");
     [Fact] void should_eagerly_load_the_real_stage_export() => Text(_first, ".frontend/main.tsx").ShouldContain("import.meta.glob<StageStaticContent>('../src/stage.ts', { eager: true, import: 'stage' })");
-    [Fact] void should_preserve_the_real_scene_module_bytes() => _first.Artifacts.Single(artifact => artifact.RelativePath == "src/stage.ts").Sha256.ShouldEqual("3cb9a0d8518ac80881390dcb5706a82c50a3e75706653e4762735586c0249ebe");
+
+    // Re-frozen for Cratis/Stage#1242: src/stage.ts no longer carries the strings; they are catalogs the Arc locale root loads.
+    [Fact] void should_preserve_the_real_scene_module_bytes() => _first.Artifacts.Single(artifact => artifact.RelativePath == "src/stage.ts").Sha256.ShouldEqual("8c00b1981919218ec78cad1d5e4a9f8845a9e0e773b145d396089897869bf68c");
 
     // React Aria is the default (Cratis/Stage#707): the PrimeReact icon font is loaded only when the ui profile lists PrimeReact.
     [Fact] void should_not_load_the_icon_font_by_default() => Text(_first, ".frontend/main.tsx").ShouldNotContain("primeicons");

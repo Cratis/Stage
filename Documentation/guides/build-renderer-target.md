@@ -243,7 +243,9 @@ With a catalog that has English strings, an application-scope plan also contains
 | `locales/<tag>/<namespace>.json` | The translations of one locale, one file per namespace. `<tag>` is the locale in BCP 47 casing, such as `nb-NO`. |
 | `localization.json` | The model's languages and the default language. |
 
-A message ID is `app.<key>`, and the namespace is the first segment of the key: `hours.title` becomes `app.hours.title` in the namespace `hours`. A single-segment key becomes `app.common.<key>`. IDs come from the keys alone, so moving a `.play` or `.strings` file changes none of them. A translation of a key that English does not define is not emitted.
+A message ID is `app.<key>`, and the namespace is the first segment of the key: `hours.title` becomes `app.hours.title` in the namespace `hours`. A single-segment key becomes `app.common.<key>`. IDs come from the keys alone, so moving a `.play` or `.strings` file changes none of them. A translation of a key that English does not define is not emitted. Only a whole string value like `$strings.hours.title` is a reference. A mention of the token inside literal text is not.
+
+Render the whole application when adding or changing a catalog, or when a slice stops owning a catalog. Publishing only a scoped plan can otherwise leave the same English message ID in both the slice and Shell catalogs.
 
 The plan fails, with no artifacts, in these cases:
 
@@ -254,6 +256,7 @@ The plan fails, with no artifacts, in these cases:
 | `STAGE-ESM-084` | A key's first segment cannot name a catalog. `overrides` is reserved for overrides of platform messages. |
 | `STAGE-ESM-085` | A value is not a valid message. The diagnostic names the key, the locale and the position. |
 | `STAGE-ESM-086` | A translation lacks a placeholder of the English message, or has one English lacks. The diagnostic names the key, the locale and the placeholder. |
+| `STAGE-ESM-087` | Two catalogs would have the same path on a case-insensitive filesystem, such as `Project.json` and `project.json` in one locale. The diagnostic names both paths. |
 | `STAGE-ESM-088` | A `.strings` filename uses a deprecated locale tag. The diagnostic names the file and its canonical replacement. |
 
 Locale casing is normalized automatically. Rename files that use `iw`, `in`, `ji`, `jw`, `mo`, `sh`, `tl`, or `no` to use `he`, `id`, `yi`, `jv`, `ro`, `sr-Latn`, `fil`, or `nb`, respectively. The renderer also rejects `art-lojban`, `en-GB-oed`, `no-bok`, `no-nyn`, `zh-guoyu`, `zh-hakka`, `zh-min-nan`, and `zh-xiang` and suggests their modern tags.

@@ -66,6 +66,11 @@ internal static class LocalizationCatalogs
     internal const string PlaceholderMismatch = "STAGE-ESM-086";
 
     /// <summary>
+    /// Reported when multiple catalogs would share a filename on a case-insensitive file system.
+    /// </summary>
+    internal const string PathCollision = "STAGE-ESM-087";
+
+    /// <summary>
     /// Reported when a locale tag uses a recognized legacy spelling rather than its canonical replacement.
     /// </summary>
     internal const string DeprecatedLocale = "STAGE-ESM-088";
@@ -158,7 +163,7 @@ internal static class LocalizationCatalogs
     /// <returns>Whether the error is an application-wide localization refusal.</returns>
     internal static bool BlocksRender(ArtifactRenderDiagnostic diagnostic) =>
         diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error &&
-        diagnostic.Code is MissingEnglish or Collision or UnusableNamespace or InvalidValue or PlaceholderMismatch or DeprecatedLocale;
+        diagnostic.Code is MissingEnglish or Collision or UnusableNamespace or InvalidValue or PlaceholderMismatch or PathCollision or DeprecatedLocale;
 
     /// <summary>
     /// Refuses a model whose strings cannot be rendered as catalogs.
@@ -170,7 +175,7 @@ internal static class LocalizationCatalogs
         var application = context.Application.Id;
         ValidateLocales(context.Strings, application, diagnostics);
         var placeholders = Placeholders(context.Strings, application, diagnostics);
-        if (English(context.Strings) is null)
+        if (English(context.Strings) is not { } english)
         {
             var used = References(context.Application).FirstOrDefault();
             if (used is not null)
@@ -195,6 +200,23 @@ internal static class LocalizationCatalogs
         }
 
         ComparePlaceholders(context.Strings, placeholders, application, diagnostics);
+        foreach (var colliding in CatalogPaths(context, english).GroupBy(path => path, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1))
+        {
+            diagnostics.Add(Error(PathCollision, $"The localization catalog paths {Quoted(colliding.Order(StringComparer.Ordinal))} collide on a case-insensitive file system. Rename the conflicting catalog namespace or slice.", application));
+        }
+    }
+
+    static IEnumerable<string> CatalogPaths(SemanticApplicationContext context, SortedDictionary<string, string> english)
+    {
+        var owners = Owners(context, english);
+        foreach (var owner in owners.Values.Distinct())
+        {
+            yield return SliceCatalogPath(context.Slice(owner).Path);
+        }
+
+        if (english.Count > owners.Count) yield return ShellPath;
+        foreach (var (path, _) in TranslationCatalogs(context.Strings!, english)) yield return path;
+        yield return PolicyPath;
     }
 
     /// <summary>
@@ -241,19 +263,25 @@ internal static class LocalizationCatalogs
             yield return PlannedArtifact.CreateText(ShellPath, Catalog(shared.Select(key => (key, english[key]))), sources);
         }
 
+        foreach (var (path, translated) in TranslationCatalogs(strings, english))
+        {
+            yield return PlannedArtifact.CreateText(path, Catalog(translated.Select(value => (value.Key, value.Value))), sources);
+        }
+
+        yield return PlannedArtifact.CreateText(PolicyPath, Policy(strings), sources);
+    }
+
+    static IEnumerable<(string Path, IGrouping<string, KeyValuePair<string, string>> Entries)> TranslationCatalogs(
+        StringsCatalogInput.Catalog strings, SortedDictionary<string, string> english)
+    {
         foreach (var (locale, values) in strings.Locales.Where(locale => !IsEnglish(locale.Key)))
         {
             // A key English does not define has no source message; Arc rejects it as an unknown ID.
             foreach (var translated in values.Where(value => english.ContainsKey(value.Key)).GroupBy(value => Namespace(value.Key), StringComparer.Ordinal))
             {
-                yield return PlannedArtifact.CreateText(
-                    $"locales/{CanonicalTag(locale)}/{translated.Key}.json",
-                    Catalog(translated.Select(value => (value.Key, value.Value))),
-                    sources);
+                yield return ($"locales/{CanonicalTag(locale)}/{translated.Key}.json", translated);
             }
         }
-
-        yield return PlannedArtifact.CreateText(PolicyPath, Policy(strings), sources);
     }
 
     static void ValidateLocales(StringsCatalogInput.Catalog? strings, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)

@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text;
 using System.Text.Json;
 using Cratis.Specifications;
 using Xunit;
@@ -29,4 +30,21 @@ public class when_rendering_an_application : given.a_localized_model
     [Fact] void should_declare_the_languages_with_canonical_tags() => JsonSerializer.Deserialize<JsonElement>(_catalogs["localization.json"]).GetProperty("languages").EnumerateArray().Select(language => language.GetString()).ShouldContainOnly(["en", "nb-NO"]);
     [Fact] void should_declare_the_default_language() => JsonSerializer.Deserialize<JsonElement>(_catalogs["localization.json"]).GetProperty("default").GetString().ShouldEqual("en");
     [Fact] void should_keep_the_generated_strings_runtime() => _plan.Artifacts.Select(artifact => artifact.RelativePath).ShouldContain("GeneratedStrings.cs");
+
+    [Fact]
+    void should_use_only_arc_to_localize_backend_requests()
+    {
+        var settings = JsonElement.Parse(Text("appsettings.json")).GetProperty("Cratis").GetProperty("Arc").GetProperty("Localization");
+        var policy = JsonElement.Parse(_catalogs["localization.json"]);
+        settings.GetProperty("SupportedUICultures").EnumerateArray().Select(language => language.GetString())
+            .ShouldContainOnly(policy.GetProperty("languages").EnumerateArray().Select(language => language.GetString()));
+        settings.GetProperty("DefaultUICulture").GetString().ShouldEqual(policy.GetProperty("default").GetString());
+        settings.TryGetProperty("FormattingCulture", out _).ShouldBeFalse();
+        var program = Text("Program.cs");
+        program.ShouldNotContain("UseRequestLocalization");
+        program.ShouldNotContain("using Microsoft.AspNetCore.Localization;");
+        program.ShouldNotContain("using System.Globalization;");
+    }
+
+    string Text(string path) => Encoding.UTF8.GetString(_plan.Artifacts.Single(artifact => artifact.RelativePath == path).Bytes.AsSpan());
 }

@@ -76,6 +76,11 @@ internal static class LocalizationCatalogs
     /// </summary>
     internal const string DeprecatedLocale = "STAGE-ESM-088";
 
+    /// <summary>
+    /// Reported when a locale is not a language tag Arc's localization accepts.
+    /// </summary>
+    internal const string InvalidLocale = "STAGE-ESM-089";
+
     const string SourceLocale = "en";
     const string CommonNamespace = "common";
     const string ReservedNamespace = "overrides";
@@ -118,10 +123,14 @@ internal static class LocalizationCatalogs
 
     static readonly FrozenSet<string> _admissionErrors = new[]
     {
-        MissingEnglish, Collision, UnusableNamespace, InvalidValue, PlaceholderMismatch, PathCollision, DeprecatedLocale
+        MissingEnglish, Collision, UnusableNamespace, InvalidValue, PlaceholderMismatch, PathCollision, DeprecatedLocale, InvalidLocale
     }.ToFrozenSet(StringComparer.Ordinal);
 
     static readonly Regex _reference = new(@"\A\$strings\.(?<key>[A-Za-z_]\w*(?:\.\w+)*)\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(1000));
+
+    // The language tags Arc's localization tooling accepts: a language, then an optional script, region and variants.
+    // It canonicalizes with Intl.getCanonicalLocales, which refuses anything else; extensions never reach here.
+    static readonly Regex _languageTag = new(@"\A(?:[a-z]{2,3}|[a-z]{5,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|[0-9]{3}))?(?<variant>-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(1000));
     static readonly JsonSerializerOptions _scan = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, IncludeFields = false };
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SemanticApplicationContext, Dictionary<string, SemanticId>> _owners = [];
     static readonly JsonWriterOptions _written = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, NewLine = "\n" };
@@ -209,6 +218,13 @@ internal static class LocalizationCatalogs
         }
 
         var keys = context.Strings!.Locales.Values.SelectMany(locale => locale.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+
+        // English is the source Arc falls back to: a key only another locale defines would be shown as written.
+        foreach (var untranslated in References(context.Application).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Where(key => !english.ContainsKey(key) && keys.Contains(key, StringComparer.Ordinal)))
+        {
+            var defining = context.Strings.Locales.Where(locale => locale.Value.ContainsKey(untranslated)).Select(locale => locale.Key);
+            diagnostics.Add(Error(MissingEnglish, $"The model uses '{ReferencePrefix}{untranslated}', which {Quoted(defining)} defines but English does not. Add '{untranslated}' to a '<name>.{SourceLocale}.strings' file; English is the source the other locales translate.", application));
+        }
         foreach (var colliding in keys.GroupBy(Id, StringComparer.Ordinal).Where(group => group.Count() > 1))
         {
             diagnostics.Add(Error(Collision, $"The strings keys {Quoted(colliding)} both map to the message ID '{colliding.Key}'. Rename one of them.", application));
@@ -294,6 +310,14 @@ internal static class LocalizationCatalogs
 
     static string SliceCatalogPath(IEnumerable<string> path) => string.Join('/', SliceNaming.FolderPath(path).Append(CatalogFileName));
 
+    // Intl refuses a repeated variant and writes variants in alphabetical order; Arc requires the written tag to be that form.
+    static bool IsLanguageTag(string locale)
+    {
+        if (_languageTag.Match(locale) is not { Success: true } match) return false;
+        var variants = match.Groups["variant"].Captures.Select(capture => capture.Value.ToLowerInvariant()).ToArray();
+        return variants.Distinct(StringComparer.Ordinal).SequenceEqual(variants.Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    }
+
     static int RegionIndex(string[] subtags) => subtags.Length > 1 && IsScript(subtags[1]) ? 2 : 1;
 
     static bool IsScript(string subtag) => subtag.Length == 4 && subtag.All(char.IsAsciiLetter);
@@ -333,7 +357,15 @@ internal static class LocalizationCatalogs
         var files = (strings.AliasFiles ?? []).ToLookup(StringsCatalogInput.LocaleOf, StringComparer.Ordinal);
         foreach (var locale in strings.Locales.Keys)
         {
-            if (LocaleReplacement(locale) is not { } replacement) continue;
+            if (LocaleReplacement(locale) is not { } replacement)
+            {
+                if (!IsLanguageTag(locale))
+                {
+                    diagnostics.Add(Error(InvalidLocale, $"The locale '{locale}' of '<name>.{locale}.strings' is not a language tag Arc's localization accepts. A tag is a language, then an optional script, region and variants in alphabetical order, such as 'en', 'nb-NO' or 'sr-Latn-RS'.", application));
+                }
+                continue;
+            }
+
             var origins = files[locale].DefaultIfEmpty($"<name>.{locale}.strings");
             diagnostics.Add(Error(DeprecatedLocale, $"The locale tag '{locale}' in {Quoted(origins)} is deprecated. Use '{replacement}' instead.", application));
         }

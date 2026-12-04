@@ -251,13 +251,14 @@ The plan fails, with no artifacts, in these cases:
 
 | Code | Cause |
 | --- | --- |
-| `STAGE-ESM-082` | The model uses `$strings` and the catalog has no `en` strings. English is the source every other locale translates. |
+| `STAGE-ESM-082` | The model uses `$strings` and the catalog has no `en` strings, or the model uses a key that another locale defines and `en` does not. English is the source every other locale translates. |
 | `STAGE-ESM-083` | Two keys map to one message ID, such as `title` and `common.title`. |
 | `STAGE-ESM-084` | A key's first segment cannot name a catalog. `overrides` is reserved for overrides of platform messages. |
 | `STAGE-ESM-085` | A value is not a valid message. The diagnostic names the key, the locale and the position. |
 | `STAGE-ESM-086` | A translation lacks a placeholder of the English message, or has one English lacks. The diagnostic names the key, the locale and the placeholder. |
 | `STAGE-ESM-087` | Two catalogs would have the same path on a case-insensitive filesystem, such as `Project.json` and `project.json` in one locale. The diagnostic names both paths. |
 | `STAGE-ESM-088` | A `.strings` filename uses a deprecated locale tag. The diagnostic names the file and its canonical replacement. |
+| `STAGE-ESM-089` | A `.strings` filename uses a locale that is not a language tag Arc's localization accepts, such as `en-US-GB`. A tag is a language, then an optional script, region and variants in alphabetical order. |
 
 Locale casing is normalized automatically. Rename files that use `iw`, `in`, `ji`, `jw`, `mo`, `sh`, `tl`, or `cmn` to use `he`, `id`, `yi`, `jv`, `ro`, `sr-Latn`, `fil`, or `zh`, respectively. `no` and `no-NO` are already canonical. The renderer also rejects `art-lojban`, `en-GB-oed`, `no-bok`, `no-nyn`, `zh-guoyu`, `zh-hakka`, `zh-min-nan`, and `zh-xiang` and suggests their modern tags.
 

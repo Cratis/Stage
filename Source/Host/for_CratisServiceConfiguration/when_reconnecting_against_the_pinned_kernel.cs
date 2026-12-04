@@ -9,6 +9,7 @@ using Cratis.Chronicle.EventSequences;
 using Cratis.Chronicle.Projections;
 using Cratis.Stage.Contracts;
 using Cratis.Stage.Runtime;
+using Grpc.Core;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -67,14 +68,43 @@ public class when_reconnecting_against_the_pinned_kernel
         await store.Connection.Lifecycle.Disconnected();
         await store.Connection.Connect();
         Assert.NotEqual(connectionId, store.Connection.Lifecycle.ConnectionId);
-        Assert.True(store.Connection.Lifecycle.IsConnected);
-        await handler.WaitTillSubscribed(TimeSpan.FromSeconds(60));
-        await AppendAndAssert("After reconnect");
+        await AcrossSupersedingReconnects(async () =>
+        {
+            await handler.WaitTillSubscribed(TimeSpan.FromSeconds(60));
+            await AppendAndAssert("After reconnect");
+        });
+
+        // Replacing a live session makes the Chronicle 19.208.0 client take the end of the stream it tore down
+        // itself for a lost session, so its watchdog can replace the fresh connection once more a second or two
+        // later (Cratis/Stage#1231). A call caught by that replacement fails on the channel being disposed. What
+        // Stage owns is that its definitions are registered again on every connection and its projections keep
+        // updating, so the work is repeated until a connection carries it through. Remove this, and assert the
+        // connection is established right after Connect, once the client no longer reconnects on its own teardown.
+        async Task AcrossSupersedingReconnects(Func<Task> work)
+        {
+            var deadline = DateTimeOffset.UtcNow.AddSeconds(60);
+            while (true)
+            {
+                try
+                {
+                    await work();
+                    return;
+                }
+                catch (Exception exception) when (IsReplacedConnection(exception) && DateTimeOffset.UtcNow < deadline)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(250));
+                }
+            }
+        }
+
+        static bool IsReplacedConnection(Exception exception) =>
+            exception is ObjectDisposedException or RpcException { StatusCode: StatusCode.Cancelled or StatusCode.Unavailable };
 
         async Task AppendAndAssert(string value)
         {
-            var contracts = ((IChronicleServicesAccessor)store.Connection).Services;
-            var append = (await contracts.Sequences.AppendMany(new ChronicleSequences.AppendManyRequest
+            // Resolved per call, as the runtime does: the services belong to one channel and a reconnect disposes it.
+            IServices Contracts() => ((IChronicleServicesAccessor)store.Connection).Services;
+            var append = (await Contracts().Sequences.AppendMany(new ChronicleSequences.AppendManyRequest
             {
                 EventStore = store.Name,
                 Namespace = store.Namespace,
@@ -86,7 +116,7 @@ public class when_reconnecting_against_the_pinned_kernel
             Assert.True(append.IsSuccess, string.Join("; ", append.Errors));
             await handler.WaitTillReachesEventSequenceNumber(Assert.Single(append.SequenceNumbers), TimeSpan.FromSeconds(60));
             Assert.Empty(await handler.GetFailedPartitions());
-            var instances = await contracts.ReadModels.GetInstances(new ChronicleReadModels.GetInstancesRequest
+            var instances = await Contracts().ReadModels.GetInstances(new ChronicleReadModels.GetInstancesRequest
             {
                 EventStore = store.Name,
                 Namespace = store.Namespace,

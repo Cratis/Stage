@@ -53,7 +53,7 @@ public static partial class CratisRendering
     {
         var paths = plan.Artifacts.Where(artifact => AggregatePolicyPath(artifact.RelativePath) is not null)
             .Where(artifact => readExistingFile(artifact.RelativePath) is { } existing &&
-                NormalizePolicyText(existing) != Encoding.UTF8.GetString(artifact.Bytes.AsSpan()) &&
+                NormalizeLineEndings(existing) != Encoding.UTF8.GetString(artifact.Bytes.AsSpan()) &&
                 !IsSplitPolicyLayout(AggregatePolicyPath(artifact.RelativePath)!, existing))
             .Select(artifact => artifact.RelativePath).ToImmutableArray();
 
@@ -68,7 +68,8 @@ public static partial class CratisRendering
     {
         var catalogs = plan.Artifacts.Where(artifact => IsLocalizationPath(artifact.RelativePath))
             .ToDictionary(artifact => artifact.RelativePath, StringComparer.Ordinal);
-        var paths = catalogs.Values.Where(artifact => readExistingFile(artifact.RelativePath) != Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))
+        var paths = catalogs.Values.Where(artifact => readExistingFile(artifact.RelativePath) is not { } existing ||
+                NormalizeLineEndings(existing) != Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))
             .Select(artifact => artifact.RelativePath)
             .Concat(plan.PublicationWatchPaths.Where(path => !catalogs.ContainsKey(path) && readExistingFile(path) is not null))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToImmutableArray();
@@ -86,7 +87,7 @@ public static partial class CratisRendering
             relativePath.StartsWith("locales/", StringComparison.Ordinal);
     }
 
-    static string NormalizePolicyText(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+    static string NormalizeLineEndings(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
     static string? AggregatePolicyPath(string path) => _aggregatePolicyPaths.FirstOrDefault(candidate => path == candidate || path.EndsWith($"/{candidate}", StringComparison.Ordinal));
 

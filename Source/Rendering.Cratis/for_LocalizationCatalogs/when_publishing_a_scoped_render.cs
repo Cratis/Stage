@@ -46,8 +46,15 @@ public class when_publishing_a_scoped_render : given.a_localized_model
         Assert.IsType<CratisPublicationCheck.RequiresApplicationScope>(Check(plan)).Paths.ShouldContainOnly(Path);
     }
 
-    [Fact] void should_allow_a_scoped_render_when_the_catalog_is_unchanged() =>
-        Check(Plan(Strings(), slice: Slice)).ShouldBeOfExactType<CratisPublicationCheck.Compatible>();
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    void should_allow_a_scoped_render_when_catalog_text_only_differs_in_line_endings(string lineEnding)
+    {
+        var plan = Plan(Strings(), slice: Slice);
+        CratisRendering.CheckPublication(plan, path => _destination.GetValueOrDefault(path)?.Replace("\n", lineEnding, StringComparison.Ordinal))
+            .ShouldBeOfExactType<CratisPublicationCheck.Compatible>();
+    }
 
     [Fact] void should_allow_an_application_render_to_change_catalog_ownership() =>
         Check(Plan(Strings(), source: _sharedSource)).ShouldBeOfExactType<CratisPublicationCheck.Compatible>();

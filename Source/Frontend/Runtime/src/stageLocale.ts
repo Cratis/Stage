@@ -57,17 +57,33 @@ interface WrittenMessages {
 
 const writtenMessages = new WeakMap<object, WrittenMessages>();
 
+// The tag Arc knows a language by. A catalog is written under the tag its author chose, such as `iw`, and Arc looks
+// it up under the canonical one, `he`.
+const canonical = (tag: string): string | undefined => {
+    try {
+        return Intl.getCanonicalLocales(tag)[0];
+    } catch {
+        return undefined;
+    }
+};
+
 const remember = (written: WrittenMessages, language: string, catalog: unknown) => {
-    if (typeof catalog !== 'object' || catalog === null) return;
-    const key = language.toLowerCase();
+    const key = canonical(language);
+    if (key === undefined || typeof catalog !== 'object' || catalog === null) return;
     written.byLanguage.set(key, [...written.byLanguage.get(key) ?? [], catalog as MessageCatalog]);
 };
 
-// Hands Arc the same loaders, noting what each one loaded. A registration that is data rather than loaders is a pack.
+const isMessages = (registration: object) => Object.values(registration).every(value => typeof value === 'string');
+
+// Hands Arc the same registration, noting what it holds: the messages of a catalog given as data, which Arc reads as
+// English, and what each loader loaded. A pack holds platform messages rather than the application's, and is not noted.
 function remembering(registration: CatalogRegistration, written: WrittenMessages): CatalogRegistration {
     const loaders = Object.entries(registration);
-    if (!loaders.every(([, loader]) => typeof loader === 'function')) return registration;
-    return Object.fromEntries(loaders.map(([language, load]) => [language, async () => {
+    if (!loaders.some(([, loader]) => typeof loader === 'function')) {
+        if (isMessages(registration)) remember(written, 'en', registration);
+        return registration;
+    }
+    return Object.fromEntries(loaders.map(([language, load]) => [language, typeof load !== 'function' ? load : async () => {
         const loaded = await (load as () => unknown)();
         const module = loaded as { default?: unknown };
         remember(written, language, typeof module?.default === 'object' ? module.default : loaded);
@@ -77,7 +93,7 @@ function remembering(registration: CatalogRegistration, written: WrittenMessages
 
 // The languages Arc falls back through: the language and its parents, then the default's, then English.
 function fallbackChain(language: string, fallback: string): string[] {
-    const parents = (tag: string) => tag.split('-').map((_, index, subtags) => subtags.slice(0, subtags.length - index).join('-').toLowerCase());
+    const parents = (tag: string) => (canonical(tag) ?? '').split('-').map((_, index, subtags) => subtags.slice(0, subtags.length - index).join('-'));
     return [...new Set([...parents(language), ...parents(fallback), 'en'])];
 }
 

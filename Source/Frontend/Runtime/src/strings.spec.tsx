@@ -105,6 +105,29 @@ describe('resolving a $strings. reference at runtime', () => {
         expect(await screen.findByRole('heading', { name: 'Hello {name}' })).toBeDefined();
     });
 
+    it('shows a message that needs arguments from a catalog written under a deprecated tag of the active language', async () => {
+        const loaders = {
+            catalogLoaders: {
+                invoice: { en: async () => ({ 'app.invoice.listTitle': 'Invoices' }), iw: async () => ({ 'app.invoice.greeting': 'Shalom {name}' }) },
+            },
+        };
+        show('$strings.invoice.greeting', createStageLocale({ default: 'he', languages: ['en', 'he'] }, loaders));
+
+        expect(await screen.findByRole('heading', { name: 'Shalom {name}' })).toBeDefined();
+    });
+
+    it('shows a message that needs arguments from an English catalog given as data', async () => {
+        const loaders = {
+            catalogLoaders: {
+                invoice: { 'nb-NO': async () => ({ 'app.invoice.listTitle': 'Fakturaer' }) },
+                greetings: { 'app.invoice.greeting': 'Hello {name}' },
+            },
+        };
+        show('$strings.invoice.greeting', createStageLocale({ default: 'nb-NO', languages: ['en', 'nb-NO'] }, loaders));
+
+        expect(await screen.findByRole('heading', { name: 'Hello {name}' })).toBeDefined();
+    });
+
     it('leaves a key no catalog has as written', async () => {
         show('$strings.invoice.missing', createStageDictionaryLocale(['en'], load));
 

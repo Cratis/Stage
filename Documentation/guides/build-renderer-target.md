@@ -254,6 +254,9 @@ The plan fails, with no artifacts, in these cases:
 | `STAGE-ESM-084` | A key's first segment cannot name a catalog. `overrides` is reserved for overrides of platform messages. |
 | `STAGE-ESM-085` | A value is not a valid message. The diagnostic names the key, the locale and the position. |
 | `STAGE-ESM-086` | A translation lacks a placeholder of the English message, or has one English lacks. The diagnostic names the key, the locale and the placeholder. |
+| `STAGE-ESM-088` | A `.strings` filename uses a deprecated locale tag. The diagnostic names the file and its canonical replacement. |
+
+Locale casing is normalized automatically. Rename files that use `iw`, `in`, `ji`, `jw`, `mo`, `sh`, `tl`, or `no` to use `he`, `id`, `yi`, `jv`, `ro`, `sr-Latn`, `fil`, or `nb`, respectively. The renderer also rejects `art-lojban`, `en-GB-oed`, `no-bok`, `no-nyn`, `zh-guoyu`, `zh-hakka`, `zh-min-nan`, and `zh-xiang` and suggests their modern tags.
 
 The scaffolded application project keeps these files out of the web content. `GeneratedStrings.cs` and the `strings` literal in `src/stage.ts` are still emitted.
 

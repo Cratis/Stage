@@ -65,6 +65,11 @@ internal static class LocalizationCatalogs
     /// </summary>
     internal const string PlaceholderMismatch = "STAGE-ESM-086";
 
+    /// <summary>
+    /// Reported when a locale tag uses a recognized legacy spelling rather than its canonical replacement.
+    /// </summary>
+    internal const string DeprecatedLocale = "STAGE-ESM-088";
+
     const string SourceLocale = "en";
     const string CommonNamespace = "common";
     const string ReservedNamespace = "overrides";
@@ -112,6 +117,49 @@ internal static class LocalizationCatalogs
         return string.Join('-', subtags);
     }
 
+    /// <summary>Gets the replacement for a recognized legacy locale, or null when the tag only needs casing.</summary>
+    /// <param name="locale">The locale from the strings input.</param>
+    /// <returns>The canonical replacement, if known.</returns>
+    internal static string? LocaleReplacement(string locale)
+    {
+        // Common Intl language aliases and grandfathered tags with IANA preferred values.
+        var grandfathered = locale.ToLowerInvariant() switch
+        {
+            "art-lojban" => "jbo",
+            "en-gb-oed" => "en-GB-oxendict",
+            "no-bok" => "nb",
+            "no-nyn" => "nn",
+            "zh-guoyu" => "zh",
+            "zh-hakka" => "hak",
+            "zh-min-nan" => "nan",
+            "zh-xiang" => "hsn",
+            _ => null
+        };
+        if (grandfathered is not null) return grandfathered;
+
+        var subtags = locale.Split('-', 3);
+        var replacement = subtags[0].ToLowerInvariant() switch
+        {
+            "iw" => "he",
+            "in" => "id",
+            "ji" => "yi",
+            "jw" => "jv",
+            "mo" => "ro",
+            "sh" => subtags.Length > 1 && subtags[1].Length == 4 && subtags[1].All(char.IsAsciiLetter) ? "sr" : "sr-Latn",
+            "tl" => "fil",
+            "no" => "nb",
+            _ => null
+        };
+        return replacement is null ? null : CanonicalTag(string.Join('-', new[] { replacement }.Concat(subtags.Skip(1))));
+    }
+
+    /// <summary>Determines whether a catalog admission diagnostic prevents every artifact from being planned.</summary>
+    /// <param name="diagnostic">The diagnostic to check.</param>
+    /// <returns>Whether the error is an application-wide localization refusal.</returns>
+    internal static bool BlocksRender(ArtifactRenderDiagnostic diagnostic) =>
+        diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error &&
+        diagnostic.Code is MissingEnglish or Collision or UnusableNamespace or InvalidValue or PlaceholderMismatch or DeprecatedLocale;
+
     /// <summary>
     /// Refuses a model whose strings cannot be rendered as catalogs.
     /// </summary>
@@ -120,6 +168,7 @@ internal static class LocalizationCatalogs
     internal static void Validate(SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
     {
         var application = context.Application.Id;
+        ValidateLocales(context.Strings, application, diagnostics);
         var placeholders = Placeholders(context.Strings, application, diagnostics);
         if (English(context.Strings) is null)
         {
@@ -205,6 +254,18 @@ internal static class LocalizationCatalogs
         }
 
         yield return PlannedArtifact.CreateText(PolicyPath, Policy(strings), sources);
+    }
+
+    static void ValidateLocales(StringsCatalogInput.Catalog? strings, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        if (strings is null) return;
+        var files = (strings.AliasFiles ?? []).ToLookup(StringsCatalogInput.LocaleOf, StringComparer.Ordinal);
+        foreach (var locale in strings.Locales.Keys)
+        {
+            if (LocaleReplacement(locale) is not { } replacement) continue;
+            var origins = files[locale].DefaultIfEmpty($"<name>.{locale}.strings");
+            diagnostics.Add(Error(DeprecatedLocale, $"The locale tag '{locale}' in {Quoted(origins)} is deprecated. Use '{replacement}' instead.", application));
+        }
     }
 
     // The placeholder names of every value that parses; a value that does not is reported with where it stops parsing.

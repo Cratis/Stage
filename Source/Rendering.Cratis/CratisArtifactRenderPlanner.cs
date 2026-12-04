@@ -142,6 +142,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         context.OmittedOwners = omission.Closure;
         slices = omission.Apply(context.SelectedSlices());
         SemanticCratisAdmission.Evaluate(context, slices, diagnostics);
+        if (diagnostics.Exists(LocalizationCatalogs.BlocksRender)) return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
+
         var lifecycleRefusals = SemanticLifecycleAdmission.Check(context);
         diagnostics.AddRange(lifecycleRefusals.Select(refusal => Error(refusal.Code, refusal.Message, context.Application.Id)));
         diagnostics.AddRange(GraphDiagnostics(request, context));

@@ -69,7 +69,7 @@ internal static class LocalizationCatalogs
     const string ReservedNamespace = "overrides";
     const string ReferencePrefix = "$strings.";
 
-    static readonly Regex _reference = new(@"\$strings\.(?<key>[A-Za-z_]\w*(?:\.\w+)*)", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(1000));
+    static readonly Regex _reference = new(@"\A\$strings\.(?<key>[A-Za-z_]\w*(?:\.\w+)*)\z", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(1000));
     static readonly JsonSerializerOptions _scan = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, IncludeFields = false };
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SemanticApplicationContext, Dictionary<string, SemanticId>> _owners = [];
     static readonly JsonWriterOptions _written = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, NewLine = "\n" };
@@ -268,8 +268,15 @@ internal static class LocalizationCatalogs
 
     // Every reference anywhere in a part of the model, one entry per occurrence. The model is scanned as data rather
     // than member by member, so a construct that gains a localizable text is covered without a change here.
-    static IEnumerable<string> References(object model) =>
-        _reference.Matches(JsonSerializer.Serialize(model, model.GetType(), _scan)).Select(match => match.Groups["key"].Value);
+    static IEnumerable<string> References(object model) => ReferencesIn(JsonSerializer.SerializeToElement(model, model.GetType(), _scan));
+
+    static IEnumerable<string> ReferencesIn(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Object => value.EnumerateObject().SelectMany(property => ReferencesIn(property.Value)),
+        JsonValueKind.Array => value.EnumerateArray().SelectMany(ReferencesIn),
+        JsonValueKind.String when _reference.Match(value.GetString()!) is { Success: true } match => [match.Groups["key"].Value],
+        _ => []
+    };
 
     static string Catalog(IEnumerable<(string Key, string Value)> entries)
     {

@@ -9,6 +9,7 @@ import { PrimeReactProvider } from '@primereact/core/config';
 import { stageTheme } from './stageTheme';
 import { App, StageSceneApplication } from './App';
 import { createStageDictionaryLocale, createStageLocale } from './stageLocale';
+import { StageLocalizedComponents } from './StageLocalizedComponents';
 
 function title(text: string): ExternalComponent {
     return {
@@ -52,14 +53,15 @@ const dictionaries: Record<string, Record<string, string>> = {
     nb: { 'invoice.listTitle': 'Fakturaer' },
 };
 
-function show(text: string, locale: ReturnType<typeof createStageDictionaryLocale>) {
+function show(text: string, locale: ReturnType<typeof createStageDictionaryLocale>, localizedComponents = false) {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
         if (url === 'stage/scene') return { ok: true, json: async () => sceneWith(text) };
         if (url === 'stage/routes') return { ok: true, json: async () => ({ commands: {} }) };
         return { ok: false, json: async () => ({}) };
     }));
-    render(<PrimeReactProvider theme={stageTheme}><Arc locale={locale}><App /></Arc></PrimeReactProvider>);
+    const app = localizedComponents ? <StageLocalizedComponents><App /></StageLocalizedComponents> : <App />;
+    render(<PrimeReactProvider theme={stageTheme}><Arc locale={locale}>{app}</Arc></PrimeReactProvider>);
 }
 
 describe('resolving a $strings. reference at runtime', () => {
@@ -139,10 +141,27 @@ describe('resolving a $strings. reference at runtime', () => {
         show('$strings.invoice.listTitle', locale);
         await screen.findByRole('heading', { name: 'Invoices' });
 
-        fireEvent.change(screen.getByRole('combobox', { name: 'Locale' }), { target: { value: 'nb' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Select language' }), { target: { value: 'nb' } });
 
         expect(await screen.findByRole('heading', { name: 'Fakturaer' })).toBeDefined();
         expect(locale?.getSnapshot().locale).toBe('nb');
+        expect(document.documentElement.lang).toBe('nb');
+    });
+
+    it('shows the text of Cratis Components in the active language, from the pack the application installs', async () => {
+        const loaders = {
+            catalogLoaders: {
+                invoice: { en: async () => ({ 'app.invoice.listTitle': 'Invoices' }), nb: async () => ({ 'app.invoice.listTitle': 'Fakturaer' }) },
+            },
+            packLoaders: { arc: {}, components: { nb: async () => ({ 'components.languageSelector.label': 'Velg språk' }) } },
+        };
+        show('$strings.invoice.listTitle', createStageLocale({ default: 'en', languages: ['en', 'nb'] }, loaders), true);
+        await screen.findByRole('heading', { name: 'Invoices' });
+
+        fireEvent.change(screen.getByRole('combobox', { name: 'Select language' }), { target: { value: 'nb' } });
+
+        expect(await screen.findByRole('combobox', { name: 'Velg språk' })).toBeDefined();
+        expect(await screen.findByRole('heading', { name: 'Fakturaer' })).toBeDefined();
     });
 
     it('loads the catalogs Arc generated loaders for, under the language policy', async () => {
@@ -162,6 +181,6 @@ describe('resolving a $strings. reference at runtime', () => {
         show('Invoices', createStageLocale(undefined, undefined));
 
         expect(await screen.findByRole('heading', { name: 'Invoices' })).toBeDefined();
-        expect(screen.queryByRole('combobox', { name: 'Locale' })).toBeNull();
+        expect(screen.queryByRole('combobox')).toBeNull();
     });
 });

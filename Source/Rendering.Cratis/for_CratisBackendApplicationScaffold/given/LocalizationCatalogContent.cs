@@ -14,8 +14,10 @@ internal static class LocalizationCatalogContent
 {
     const string Exclusion =
         "    <!-- The localization catalogs are compiled into the frontend; the Web SDK would otherwise copy every JSON file to the output. -->\n" +
-        "    <Content Remove=\"**/messages.*.json;locales/**;localization.json\" />\n" +
-        "    <None Remove=\"**/messages.*.json;locales/**;localization.json\" />\n";
+        "    <StageLocalizationCatalog Include=\"**/messages.en.json;locales/**;localization.json\"\n" +
+        "                              Exclude=\"wwwroot/**;bin/**;obj/**;node_modules/**;**/.*/**\" />\n" +
+        "    <Content Remove=\"@(StageLocalizationCatalog)\" />\n" +
+        "    <None Remove=\"@(StageLocalizationCatalog)\" />\n";
 
     internal static ImmutableArray<ArtifactRenderInput> Restore(ImmutableArray<ArtifactRenderInput> inputs, string project) =>
         [.. inputs.Select(input => input.Name == $"cratis-scaffold:text:{project}.csproj"

@@ -25,7 +25,8 @@ public class when_freezing_the_emitted_backend_bytes : a_version_3_scaffold
     // Re-frozen for Cratis/Stage#970: Program.cs omits event source ids from trace spans; every earlier digest re-frozen with it.
     // Re-frozen for Cratis/Stage#1146 and Cratis/Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
     // Re-frozen for Cratis/Stage#1242: only the application project gains the localization catalog exclusion.
-    const string FrozenDigest = "1c10611b434116b5f6b75ce8385e0035187e6a36f6c4325d2fdacecff2b7f29c";
+    // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
+    const string FrozenDigest = "129ad781d41fc9da3a590ffb5e9b0286a8f87b19471bab7fbd5bec1a2f802798";
     const string BeforeAvailabilityOrderDigest = "52547908f1c9728c56d57ec7d5889e1dd02ffe19b8f09faae8f1911aad99edaf";
 
     // Frozen when the license header became the caller's choice: generated C# carries none by default.
@@ -40,7 +41,8 @@ public class when_freezing_the_emitted_backend_bytes : a_version_3_scaffold
     // Re-frozen for Choreography 2.2.0 with Chronicle 19.124.0 and Arc 22.165.2; every earlier digest re-frozen with it.
     // Re-frozen for the same availability ordering and runtime wiring changes as the standalone backend.
     // Re-frozen for Cratis/Stage#1242: only the application project gains the localization catalog exclusion.
-    const string FrozenRepositoryRootDigest = "ff427a040bead557dbc3dc144504cafa7bd03bc316493a7156cdac84698c06ed";
+    // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
+    const string FrozenRepositoryRootDigest = "8129153433c661001f9fafe42c414af98a5d922bb91e8ee4ffc8a302b4b77cda";
     const string BeforeAvailabilityOrderRepositoryRootDigest = "572c76a734d6c01b6e3490e86151c4f771f1db3ed879bafd7e9e970b6bb885e7";
 
     string _digest = null!;

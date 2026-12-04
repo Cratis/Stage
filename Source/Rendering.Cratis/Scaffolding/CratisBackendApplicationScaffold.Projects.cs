@@ -111,8 +111,10 @@ public sealed partial class CratisBackendApplicationScaffold
             <Content Remove="package.json" />
             <None Remove="package.json" />
             <!-- The localization catalogs are compiled into the frontend; the Web SDK would otherwise copy every JSON file to the output. -->
-            <Content Remove="**/messages.*.json;locales/**;localization.json" />
-            <None Remove="**/messages.*.json;locales/**;localization.json" />
+            <StageLocalizationCatalog Include="**/messages.en.json;locales/**;localization.json"
+                                      Exclude="wwwroot/**;bin/**;obj/**;node_modules/**;**/.*/**" />
+            <Content Remove="@(StageLocalizationCatalog)" />
+            <None Remove="@(StageLocalizationCatalog)" />
           </ItemGroup>
           <ItemGroup Condition="'$(Configuration)' != 'Debug'">
             <Compile Remove="{{SpecificationGlobs}}" />

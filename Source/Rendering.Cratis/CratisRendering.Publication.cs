@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using System.Text;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Rendering.Cratis.Semantics;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -14,8 +15,8 @@ public static partial class CratisRendering
     static readonly string[] _aggregatePolicyPaths = ["GeneratedPolicies/Policies.cs", "GeneratedPolicies/PolicyBodies.cs", "TypedContexts/PolicyContext.cs"];
 
     /// <summary>
-    /// Checks stored event identities and shared policy files before the publisher writes any artifacts.
-    /// Every scope preserves event identities; scoped plans require application scope over an aggregate policy layout.
+    /// Checks stored event identities and shared layouts before the publisher writes any artifacts.
+    /// Every scope preserves event identities; scoped plans require application scope over an aggregate policy layout or to update localization catalogs.
     /// </summary>
     /// <param name="plan">The destination-independent plan, including its requested scope and artifact placement.</param>
     /// <param name="readExistingFile">
@@ -32,9 +33,10 @@ public static partial class CratisRendering
     /// </remarks>
     public static CratisPublicationCheck CheckPublication(ArtifactRenderPlan plan, Func<string, string?> readExistingFile)
     {
-        if (plan.Scope.Kind != ArtifactRenderScopeKind.Application && CheckPolicyLayout(plan, readExistingFile) is { } policyLayout)
+        if (plan.Scope.Kind != ArtifactRenderScopeKind.Application)
         {
-            return policyLayout;
+            var requiresApplication = CheckPolicyLayout(plan, readExistingFile) ?? CheckLocalizationLayout(plan, readExistingFile);
+            if (requiresApplication is not null) return requiresApplication;
         }
 
         if (CheckEventTypeIds(plan, readExistingFile) is { } eventChanges)
@@ -60,6 +62,27 @@ public static partial class CratisRendering
             : new CratisPublicationCheck.RequiresApplicationScope(
                 paths,
                 "The destination contains an aggregate or unrecognized policy layout. Render the entire application before publishing a scoped plan so unselected operations retain their policies.");
+    }
+
+    static CratisPublicationCheck.RequiresApplicationScope? CheckLocalizationLayout(ArtifactRenderPlan plan, Func<string, string?> readExistingFile)
+    {
+        var catalogs = plan.Artifacts.Where(artifact => IsLocalizationPath(artifact.RelativePath))
+            .ToDictionary(artifact => artifact.RelativePath, StringComparer.Ordinal);
+        var paths = catalogs.Values.Where(artifact => readExistingFile(artifact.RelativePath) != Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))
+            .Select(artifact => artifact.RelativePath)
+            .Concat(plan.PublicationWatchPaths.Where(path => !catalogs.ContainsKey(path) && readExistingFile(path) is not null))
+            .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToImmutableArray();
+        return paths.IsEmpty ? null : new CratisPublicationCheck.RequiresApplicationScope(
+            paths,
+            "The destination's localization catalogs would change. Render the entire application so that each message ID stays in exactly one English catalog.");
+    }
+
+    static bool IsLocalizationPath(string path)
+    {
+        var relativePath = path[ServiceLayout.SharedFolder([path]).Length..];
+        return relativePath is LocalizationCatalogs.CatalogFileName or LocalizationCatalogs.PolicyPath ||
+            relativePath.EndsWith($"/{LocalizationCatalogs.CatalogFileName}", StringComparison.Ordinal) ||
+            relativePath.StartsWith("locales/", StringComparison.Ordinal);
     }
 
     static string NormalizePolicyText(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');

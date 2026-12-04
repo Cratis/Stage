@@ -52,8 +52,11 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         var warnings = ReleaseBaselineWarnings.For(request);
 
         plan = warnings.IsEmpty ? plan : CratisPlanDiagnosticReconstruction.Append(request, plan, warnings);
-        return CratisArtifactRenderProfileAdmission.Matches(request, out var options, out _)
-            ? FinalizeOmission(request, plan, options, omissionAttempt)
+        if (!CratisArtifactRenderProfileAdmission.Matches(request, out var options, out _)) return plan;
+
+        plan = FinalizeOmission(request, plan, options, omissionAttempt);
+        return request.Scope.Kind != ArtifactRenderScopeKind.Application && plan.CanPublishArtifacts
+            ? plan.WithPublicationWatchPaths(LocalizationCatalogs.ScopedSourcePaths(request))
             : plan;
     }
 

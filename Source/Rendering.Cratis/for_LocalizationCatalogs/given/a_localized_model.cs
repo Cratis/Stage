@@ -69,7 +69,7 @@ public class a_localized_model : Specification
         ["projects.nb-no.strings"] = Norwegian
     };
 
-    protected static ArtifactRenderPlan Plan(IReadOnlyDictionary<string, string>? strings, string? defaultLocale = "en", string source = Source, string playPath = "Projects.play")
+    protected static ArtifactRenderPlan Plan(IReadOnlyDictionary<string, string>? strings, string? defaultLocale = "en", string source = Source, string playPath = "Projects.play", string? slice = null)
     {
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("Projects"));
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("projects"), "projects", playPath, source);
@@ -81,7 +81,9 @@ public class a_localized_model : Specification
             model,
             SemanticExecutionPlan.Compile(model).Plan,
             profile,
-            new(ArtifactRenderScopeKind.Application, model.Application.Id)));
+            slice is null
+                ? new(ArtifactRenderScopeKind.Application, model.Application.Id)
+                : new(ArtifactRenderScopeKind.Slice, model.Application.Modules.Single().Features.Single().Slices.Single(candidate => candidate.Name == slice).Id)));
     }
 
     protected static Dictionary<string, string> Catalogs(ArtifactRenderPlan plan) => plan.Artifacts

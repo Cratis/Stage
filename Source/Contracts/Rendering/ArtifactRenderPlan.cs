@@ -366,6 +366,19 @@ public sealed partial class ArtifactRenderPlan
     /// </summary>
     public ImmutableArray<ArtifactRenderScope> AdditionalScopes { get; init; } = [];
 
+    /// <summary>Gets renderer-supplied paths checked for obsolete files before scoped publication.</summary>
+    internal ImmutableArray<string> PublicationWatchPaths { get; private set; } = [];
+
+    /// <summary>Retains paths for scoped publication checks without adding them to the rendered artifacts.</summary>
+    /// <param name="paths">The destination-relative paths to check.</param>
+    /// <returns>A plan with the same rendered content and the supplied watch paths.</returns>
+    internal ArtifactRenderPlan WithPublicationWatchPaths(ImmutableArray<string> paths)
+    {
+        var plan = (ArtifactRenderPlan)MemberwiseClone();
+        plan.PublicationWatchPaths = paths;
+        return plan;
+    }
+
     /// <summary>
     /// Gets artifacts in ordinal relative-path order.
     /// </summary>

@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Strings;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Rendering.Model;
 using Cratis.Stage.Rendering.Cratis.Naming;
 
 #pragma warning disable MA0110 // The current SDK does not generate implementations for regex members in this project.
@@ -158,9 +159,20 @@ internal static class LocalizationCatalogs
         if (English(context.Strings) is not { } english) yield break;
         var owned = Owners(context, english).Where(owner => owner.Value == located.Slice.Id).Select(owner => owner.Key).ToArray();
         if (owned.Length == 0) yield break;
-        var path = Path.Combine([.. SliceNaming.FolderPath(located.Path), CatalogFileName]);
-        yield return PlannedArtifact.CreateText(path, Catalog(owned.Select(key => (key, english[key]))), [located.Slice.Id]);
+        yield return PlannedArtifact.CreateText(SliceCatalogPath(located.Path), Catalog(owned.Select(key => (key, english[key]))), [located.Slice.Id]);
     }
+
+    /// <summary>Gets the English catalog paths in scope even when those catalogs no longer have any entries.</summary>
+    /// <param name="request">The render request including its placement inputs.</param>
+    /// <returns>Paths relative to the publication destination.</returns>
+    internal static ImmutableArray<string> ScopedSourcePaths(ArtifactRenderRequest request)
+    {
+        var service = ServiceLayout.Folder(request.Profile);
+        var domain = DomainPlacementInput.From(request.Profile);
+        return [.. RenderScopeSelection.Select(request).Select(located => service + SliceCatalogPath(domain.Concat(located.Path)))];
+    }
+
+    static string SliceCatalogPath(IEnumerable<string> path) => string.Join('/', SliceNaming.FolderPath(path).Append(CatalogFileName));
 
     /// <summary>
     /// Renders what the application owns: the shell catalog, the translations and the language policy.

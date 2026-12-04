@@ -64,6 +64,7 @@ public sealed partial class ArtifactRenderPlan
         {
             Scope = Scope,
             AdditionalScopes = AdditionalScopes,
+            PublicationWatchPaths = PublicationWatchPaths,
             Degradations = normalized,
             PlanEvidence = retained,
             Exclusions = Exclusions,

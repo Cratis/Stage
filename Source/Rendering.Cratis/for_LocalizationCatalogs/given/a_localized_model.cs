@@ -105,6 +105,9 @@ public class a_localized_model : Specification
              artifact.RelativePath == "localization.json"))
         .ToDictionary(artifact => artifact.RelativePath.Replace('\\', '/'), artifact => Encoding.UTF8.GetString(artifact.Bytes.AsSpan()));
 
+    protected static string Frontend(ArtifactRenderPlan plan, string path) =>
+        Encoding.UTF8.GetString(plan.Artifacts.Single(artifact => artifact.RelativePath == path).Bytes.AsSpan());
+
     protected static string[] Errors(ArtifactRenderPlan plan, string code) =>
         [.. plan.Diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && diagnostic.Code == code).Select(diagnostic => diagnostic.Message)];
 }

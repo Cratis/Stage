@@ -20,7 +20,8 @@ export interface StageLocalizationPolicy {
 export interface StageCatalogLoaders {
     catalogLoaders: Readonly<Record<string, CatalogRegistration>>;
     overrideLoaders?: CatalogRegistration;
-    packLoaders?: { readonly arc?: CatalogRegistration };
+    /** The platform language packs the application installs: Arc's own messages and those of Cratis Components. */
+    packLoaders?: { readonly arc?: CatalogRegistration; readonly components?: CatalogRegistration };
 }
 
 /** What the runtime reads of the active locale: the languages on offer, the active one and its messages by `$strings` key. */
@@ -116,10 +117,11 @@ const isLoaders = (registration: CatalogRegistration | undefined): registration 
  */
 export function createStageLocale(policy?: StageLocalizationPolicy, loaders?: StageCatalogLoaders): LanguageStore | undefined {
     if (!policy) return undefined;
-    // Later registrations win: the application's own catalogs over its overrides of platform messages, over Arc's packs.
+    // Later registrations win: the application's own catalogs over its overrides of platform messages, over the
+    // platform's packs - Arc's, and those of Cratis Components for the text its components draw themselves.
     const written: WrittenMessages = { default: policy.default, byLanguage: new Map() };
     const application = Object.values(loaders?.catalogLoaders ?? {}).filter(isLoaders).map(registration => remembering(registration, written));
-    const catalog = [...[loaders?.packLoaders?.arc, loaders?.overrideLoaders].filter(isLoaders), ...application];
+    const catalog = [...[loaders?.packLoaders?.arc, loaders?.packLoaders?.components, loaders?.overrideLoaders].filter(isLoaders), ...application];
     const store = createLocale({
         supported: policy.languages,
         defaultLocale: policy.default,

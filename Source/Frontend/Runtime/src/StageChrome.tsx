@@ -8,6 +8,7 @@ import { SceneNavigationContextInternal, useSceneDesign } from '@cratis/scene.re
 import { useEffect } from 'react';
 import { ColorScheme as ProfileColorScheme } from '@cratis/scene.model';
 import { ColorScheme, useLayoutConfig, defaultBlueprintThemes } from '@cratis/scene.blueprint.default';
+import { LanguageSelector } from '@cratis/components/Localization';
 import { NotesButton } from '@cratis/showrunner.notes.react';
 import { stageLocaleComponent, stageNotesComponent, stageActingUserComponent, stageNavigationTreeComponent, stageThemeToggleComponent } from './blueprint';
 import { opensElsewhere, type NavigationNode } from './navigationTree';
@@ -49,11 +50,8 @@ export function StageLocale() {
     const { locales, locale, setLocale } = useContext(StageChromeContext);
     if (locales.length < 2) return null;
 
-    return (
-        <select className='stage-locale' aria-label='Locale' value={locale} onChange={event => setLocale(event.target.value)}>
-            {locales.map(candidate => <option key={candidate} value={candidate}>{candidate}</option>)}
-        </select>
-    );
+    // Components names each language in that language and takes the selector's accessible name from the active catalog.
+    return <LanguageSelector className='stage-locale' value={locale} options={locales} onChange={setLocale} />;
 }
 
 /**

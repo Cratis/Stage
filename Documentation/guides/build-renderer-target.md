@@ -245,6 +245,8 @@ With a catalog that has English strings, an application-scope plan also contains
 
 A message ID is `app.<key>`, and the namespace is the first segment of the key: `hours.title` becomes `app.hours.title` in the namespace `hours`. A single-segment key becomes `app.common.<key>`. IDs come from the keys alone, so moving a `.play` or `.strings` file changes none of them. A translation of a key that English does not define is not emitted. Only a whole string value like `$strings.hours.title` is a reference. A mention of the token inside literal text is not.
 
+When `localization.json` lists more than one language, the frontend also shows the text Cratis Components draws itself, such as dialog buttons, date pickers and table chrome, in the active language. The language selector in the topbar switches that text together with the application's own and sets the document `lang`. `package.json` then depends on `@cratis/arc.locale.<tag>` and `@cratis/components.locale.<tag>` for each language a pack is published for, currently Norwegian Bokmål (`nb`, which also covers `nb-NO`). A language without a pack shows that platform text in English. An application with one language gets none of this.
+
 Render the whole application when adding or changing a catalog, or when a slice stops owning a catalog. Publishing only a scoped plan can otherwise leave the same English message ID in both the slice and Shell catalogs.
 
 The plan fails, with no artifacts, in these cases:

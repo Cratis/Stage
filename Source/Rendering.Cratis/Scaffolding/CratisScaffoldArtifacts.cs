@@ -3,6 +3,8 @@
 
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.Realization;
@@ -13,6 +15,8 @@ namespace Cratis.Stage.Rendering.Cratis.Scaffolding;
 
 internal static class CratisScaffoldArtifacts
 {
+    static readonly JsonSerializerOptions _indented = new() { WriteIndented = true, NewLine = "\n" };
+
     internal static IEnumerable<PlannedArtifact> Render(ArtifactRenderProfile profile, string rootNamespace, ImmutableArray<SemanticId> sources, string? applicationName = null, bool generatedWorkflows = false, string? contractsFolder = null, bool usesGraphs = false)
     {
         var context = new ScaffoldContext(profile, rootNamespace, sources, applicationName, generatedWorkflows, contractsFolder, usesGraphs);
@@ -35,14 +39,38 @@ internal static class CratisScaffoldArtifacts
     static PlannedArtifact ConfigureProgram(PlannedArtifact artifact, ScaffoldContext context)
     {
         if (artifact.RelativePath != "Program.cs") return artifact;
-        var planned = context.Strings is null ? artifact : PlannedArtifact.CreateText(artifact.RelativePath, StringsCatalogInput.ConfigureProgram(Encoding.UTF8.GetString(artifact.Bytes.AsSpan()), context.Strings, context.RootNamespace));
+        var planned = context.Strings is { Locales.Count: 1 } strings
+            ? PlannedArtifact.CreateText(artifact.RelativePath, StringsCatalogInput.ConfigureProgram(Encoding.UTF8.GetString(artifact.Bytes.AsSpan()), strings, context.RootNamespace), artifact.Sources)
+            : artifact;
         return context.GeneratedWorkflows
             ? PlannedArtifact.CreateText(planned.RelativePath, Encoding.UTF8.GetString(planned.Bytes.AsSpan()).Replace("builder.Services.AddEventSourcedWorkflows();", $"builder.Services.AddEventSourcedWorkflows({context.RootNamespace}.Lifecycles.GeneratedWorkflows.Configure);", StringComparison.Ordinal), planned.Sources)
             : planned;
     }
 
+    static PlannedArtifact ConfigureArcLocalization(PlannedArtifact artifact, StringsCatalogInput.Catalog strings)
+    {
+        var text = Encoding.UTF8.GetString(artifact.Bytes.AsSpan());
+        var root = JsonNode.Parse(text)?.AsObject();
+        if (root?["Cratis"]?["Arc"] is not JsonObject arc)
+        {
+            throw UnsupportedSemanticRendering.For(nameof(CratisScaffoldArtifacts), "application settings section 'Cratis:Arc'");
+        }
+
+        var languages = strings.Locales.Keys.Select(LocalizationCatalogs.CanonicalTag).Order(StringComparer.Ordinal);
+        arc["Localization"] = new JsonObject
+        {
+            ["SupportedUICultures"] = new JsonArray([.. languages.Select(language => JsonValue.Create(language))]),
+            ["DefaultUICulture"] = LocalizationCatalogs.CanonicalTag(strings.DefaultLocale)
+        };
+        return PlannedArtifact.CreateText(artifact.RelativePath, root.ToJsonString(_indented), artifact.Sources);
+    }
+
     static PlannedArtifact Patch(PlannedArtifact planned, ScaffoldContext context)
     {
+        if (planned.RelativePath == "appsettings.json" && context.Strings is { Locales.Count: > 1 } strings)
+        {
+            planned = ConfigureArcLocalization(planned, strings);
+        }
         planned = context.Realization is null ? planned : RealizationScaffold.Patch(planned, context.Realization, context.RootNamespace, ForwardedIdentitySigning.Settings(context.ApplicationName!, context.Signed));
         planned = context.ContractsFolder is null ? planned : EventContractsScaffold.Patch(planned, context.ContractsFolder);
         planned = context.UsesGraphs && context.ApplicationName is not null ? GraphScaffold.Patch(planned, context.ApplicationName) : planned;

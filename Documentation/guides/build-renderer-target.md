@@ -247,6 +247,8 @@ A message ID is `app.<key>`, and the namespace is the first segment of the key: 
 
 When `localization.json` lists more than one language, the frontend also shows the text Cratis Components draws itself, such as dialog buttons, date pickers and table chrome, in the active language. The language selector in the topbar switches that text together with the application's own and sets the document `lang`. `package.json` then depends on `@cratis/arc.locale.<tag>` and `@cratis/components.locale.<tag>` for each language a pack is published for, currently Norwegian Bokmål (`nb`, which also covers `nb-NO`). A language without a pack shows that platform text in English. An application with one language gets none of this.
 
+An inline notification such as `notify info $strings.workItem.closed` can bind a named placeholder such as `{title}` with an indented `with title from item.title`. Scene resolves the named bindings, and Arc formats the message in the active language of that application root, falling back through its catalogs if a translation is missing or cannot be formatted. If no catalog can format it, Stage shows a finding with the key and no bound values. This does not change static `$strings` references, such as labels. Re-render an existing application to adopt the updated runtime and Scene packages.
+
 Render the whole application when adding or changing a catalog, or when a slice stops owning a catalog. Publishing only a scoped plan can otherwise leave the same English message ID in both the slice and Shell catalogs.
 
 The plan fails, with no artifacts, for the errors below. Warnings do not stop rendering.

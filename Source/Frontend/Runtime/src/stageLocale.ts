@@ -5,7 +5,7 @@ import { useContext, useMemo } from 'react';
 import { ArcContext, useLocale } from '@cratis/arc.react';
 import { createLocale, type LanguageStore } from '@cratis/arc/localization';
 import { createCatalogRegistry, type CatalogRegistration, type MessageCatalog } from '@cratis/arc/localization/catalog';
-import type { StringsDictionary } from '@cratis/scene.engine';
+import type { StringsDictionary, StringsResolver } from '@cratis/scene.engine';
 
 /** The language policy a rendered application carries in its `localization.json`. */
 export interface StageLocalizationPolicy {
@@ -37,6 +37,9 @@ export interface StageStrings {
 
     /** The active language's messages by `$strings` key - empty until its catalogs have loaded. */
     dictionary: StringsDictionary;
+
+    /** Formats inline notifications with their named values once the root's catalogs are ready. */
+    resolveString?: StringsResolver;
 }
 
 type Translate = (id: string) => string | undefined;
@@ -155,10 +158,8 @@ export function createStageDictionaryLocale(locales: readonly string[], load: (l
     }
 }
 
-// The engine resolves a `$strings.<key>` reference by looking the key up in a dictionary. Arc owns the catalogs and
-// formats a message on request, so the dictionary is a view over its translator rather than a copy of the catalogs.
-// A reference carries no arguments, and Arc does not format a message that needs them: such a message is shown as its
-// catalog wrote it, placeholders included, until references can carry arguments (Cratis/Scene#351).
+// Static `$strings.<key>` references carry no arguments. If Arc cannot format one, the dictionary shows the message
+// as its catalog wrote it, placeholders included. Inline notifications with named values use the translator directly.
 function dictionaryOf(translate: Translate, written: (id: string) => string | undefined): StringsDictionary {
     const message = (key: string | symbol) => {
         if (typeof key !== 'string') return undefined;
@@ -184,11 +185,14 @@ export function useStageStrings(): StageStrings {
     return useMemo(() => {
         if (!locale) return noStrings;
         const written = store && writtenMessages.get(store);
+        const translate = locale.t;
+        const resolveString: StringsResolver | undefined = translate && ((key, values) => translate(stageMessageId(key), values));
         return {
             locales: [...locale.supported],
             locale: locale.locale,
             setLocale: locale.setLocale,
-            dictionary: locale.t ? dictionaryOf(locale.t, id => written && writtenMessage(written, locale.locale, id)) : {},
+            dictionary: translate ? dictionaryOf(translate, id => written && writtenMessage(written, locale.locale, id)) : {},
+            ...(resolveString && { resolveString }),
         };
     }, [locale, store]);
 }

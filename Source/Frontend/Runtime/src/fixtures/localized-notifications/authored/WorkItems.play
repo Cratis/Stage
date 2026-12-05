@@ -1,0 +1,45 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+concept WorkItemId : Uuid
+concept WorkStatus : Enum
+  open
+  closed
+
+module Workspaces
+  feature Tracking
+    slice StateChange CreateWorkItem
+      command CreateWorkItem
+        workItemId WorkItemId identifier
+        title String
+        status WorkStatus
+        produces WorkItemCreated
+          for workItemId
+          title = title
+          status = status
+      event WorkItemCreated
+        title String
+        status WorkStatus
+
+    slice StateView WorkItemList
+      readmodel WorkItemSummary
+        workItemId WorkItemId
+        title String
+        status WorkStatus
+      query AllWorkItems => observable WorkItemSummary[]
+      projection WorkItemList => WorkItemSummary
+        from WorkItemCreated
+          workItemId = $eventSourceId
+          title = title
+          status = status
+
+      screen WorkItemList
+        data WorkItemSummary[] via query AllWorkItems
+        table WorkItemSummary
+          column title label "Title"
+          on double click
+            when item.status == "open"
+              notify info "This work item is open"
+            otherwise
+              notify info $strings.workItem.closed
+                with title from item.title

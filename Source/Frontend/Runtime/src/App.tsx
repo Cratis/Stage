@@ -551,11 +551,18 @@ function StageInteractions({ activity, notesEnabled, routesReady, scene, setActi
     const reportFindings = (findings: InteractionFinding[]) =>
         setActivity(findings.map(finding => finding.detail).join(' '));
 
+    const interactionContext = {
+        resolve: data.resolveBinding,
+        localize: (key: string) => strings.dictionary[key] ?? key,
+        responseContracts: stageResponseContracts(scene.responseContracts),
+        ...(strings.resolveString && { resolveString: strings.resolveString }),
+    };
+
     return (
         <StageChromeProvider state={{ locales: strings.locales, locale: strings.locale, setLocale: strings.setLocale, activity, notesEnabled }}>
             <SliceInvokerProvider invoker={invoker}>
                 <SliceCommandFieldsProvider fieldsFor={fieldsFor}>
-                    <InteractionScope dispatcher={dispatcher} context={{ resolve: data.resolveBinding, localize: key => strings.dictionary[key] ?? key, responseContracts: stageResponseContracts(scene.responseContracts) }} attachments={[]} onFindings={reportFindings}>
+                    <InteractionScope dispatcher={dispatcher} context={interactionContext} attachments={[]} onFindings={reportFindings}>
                         {children}
                     </InteractionScope>
                 </SliceCommandFieldsProvider>

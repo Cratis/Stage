@@ -249,7 +249,7 @@ When `localization.json` lists more than one language, the frontend also shows t
 
 Render the whole application when adding or changing a catalog, or when a slice stops owning a catalog. Publishing only a scoped plan can otherwise leave the same English message ID in both the slice and Shell catalogs.
 
-The plan fails, with no artifacts, in these cases:
+The plan fails, with no artifacts, for the errors below. Warnings do not stop rendering.
 
 | Code | Cause |
 | --- | --- |
@@ -262,10 +262,13 @@ The plan fails, with no artifacts, in these cases:
 | `STAGE-ESM-088` | A `.strings` filename uses a deprecated locale tag. The diagnostic names the file and its canonical replacement. |
 | `STAGE-ESM-089` | A `.strings` filename uses a locale that is not a language tag Arc's localization accepts, such as `en-US-GB`. A tag is a language, then an optional script, region and variants in alphabetical order. Also reported when two filenames spell one language, such as `en` and `eng`; the diagnostic names both. |
 | `STAGE-ESM-090` | A localized validation, requirement, or clock-validation message uses an ICU placeholder, but the message takes no arguments. The diagnostic names the key, the locale and the zero-based position in the value. Quote braces with apostrophes if they are meant to be literal. |
+| `STAGE-ESM-091` | **Warning:** A `.strings` filename uses `no` or `no-NO`. The diagnostic names the file and recommends `nb` or `nb-NO`, respectively. |
 
-Locale casing is normalized automatically. Rename files that use `iw`, `in`, `ji`, `jw`, `mo`, `sh`, `tl`, or `cmn` to use `he`, `id`, `yi`, `jv`, `ro`, `sr-Latn`, `fil`, or `zh`, respectively. `no` and `no-NO` are already canonical. The renderer also rejects `art-lojban`, `en-GB-oed`, `no-bok`, `no-nyn`, `zh-guoyu`, `zh-hakka`, `zh-min-nan`, and `zh-xiang` and suggests their modern tags.
+Locale casing is normalized automatically. Rename files that use `iw`, `in`, `ji`, `jw`, `mo`, `sh`, `tl`, or `cmn` to use `he`, `id`, `yi`, `jv`, `ro`, `sr-Latn`, `fil`, or `zh`, respectively. The renderer also rejects `art-lojban`, `en-GB-oed`, `no-bok`, `no-nyn`, `zh-guoyu`, `zh-hakka`, `zh-min-nan`, and `zh-xiang` and suggests their modern tags.
 
 The diagnostic also covers the region aliases `UK` → `GB`, `YU` → `RS`, `DD` → `DE`, `ZR` → `CD`, `BU` → `MM`, and `TP` → `TL`, plus `SU` → `RU` in Russian tags. The replacement for `SU` can depend on the language and script, so Stage does not recommend `RU` for other languages.
+
+Use `nb` (or `nb-NO` for Norway) in catalog filenames to load the Norwegian Bokmål platform packs for Arc and Cratis Components. Stage warns about `no` and `no-NO` but does not rename catalogs or change the rendered locale.
 
 The scaffolded application project keeps these files out of the web content. `GeneratedStrings.cs` and the `strings` literal in `src/stage.ts` are still emitted.
 

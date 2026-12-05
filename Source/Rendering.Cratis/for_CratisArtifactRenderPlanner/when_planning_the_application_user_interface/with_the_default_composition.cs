@@ -63,7 +63,8 @@ public class with_the_default_composition : a_register_project_render_request
     // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
     // Re-frozen for Cratis/Stage#1242: Arc 25.18.1, Chronicle 19.208.0 and their pins; the frontend shell mounts an Arc locale and src/stage.ts no longer carries the strings.
     // Re-frozen for Cratis/Stage#1247: only the Arc 25.20.1 and Components 4.83.0 pins change, which publish language packs.
-    const string Before = "e385d6140e1333734ef9945f8a62e3334f7d61621654ed8a2b6809b9c9b3182e";
+    // Recomputed for Cratis/Stage#1255: only the Scene 6.3.0 npm pins in package.json change.
+    const string Before = "b8889bb55724d55a44f93dcfecb4e3f5c84199fd59e3bc94714035246e38757c";
 
     ArtifactRenderPlan _plan = null!;
 

@@ -50,10 +50,10 @@ internal static class StringsCatalogInput
             throw Invalid();
         }
 
-        var aliasFiles = files.Keys.Where(path => LocalizationCatalogs.LocaleReplacement(LocaleOf(path)) is not null).Order(StringComparer.Ordinal).ToArray();
         return ArtifactRenderInput.Create(Name, Version, [.. JsonSerializer.SerializeToUtf8Bytes(new Catalog(defaultLocale, accumulator.Locales)
         {
-            AliasFiles = aliasFiles.Length == 0 ? null : aliasFiles
+            AliasFiles = FilesWithLocaleAdvice(files.Keys, LocalizationCatalogs.LocaleReplacement),
+            LocaleAdvisoryFiles = FilesWithLocaleAdvice(files.Keys, LocalizationCatalogs.NorwegianLocaleSuggestion)
         })]);
     }
 
@@ -88,6 +88,12 @@ internal static class StringsCatalogInput
         }
     }
 
+    static string[]? FilesWithLocaleAdvice(IEnumerable<string> paths, Func<string, string?> suggestion)
+    {
+        var files = paths.Where(path => suggestion(LocaleOf(path)) is not null).Order(StringComparer.Ordinal).ToArray();
+        return files.Length == 0 ? null : files;
+    }
+
     static bool IsIntact(ArtifactRenderInput input) =>
         input.Name == Name && input.Version == Version && input.Sha256 == Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(input.Bytes.AsSpan()));
 
@@ -97,16 +103,17 @@ internal static class StringsCatalogInput
         serialized.Locales.ContainsKey(serialized.DefaultLocale) &&
         serialized.Locales.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() == serialized.Locales.Count &&
         serialized.Locales.All(locale => IsAdmissibleLocale(locale.Key, locale.Value)) &&
-        (serialized.AliasFiles is null || IsAdmissibleAliasFiles(serialized.AliasFiles, serialized.Locales));
+        IsAdmissibleLocaleFiles(serialized.AliasFiles, serialized.Locales, LocalizationCatalogs.LocaleReplacement) &&
+        IsAdmissibleLocaleFiles(serialized.LocaleAdvisoryFiles, serialized.Locales, LocalizationCatalogs.NorwegianLocaleSuggestion);
 
-    static bool IsAdmissibleAliasFiles(string[] files, Dictionary<string, Dictionary<string, string>> locales) =>
-        files.Length > 0 && files.SequenceEqual(files.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)) &&
-        files.All(path => path is not null && IsAdmissibleAliasFile(path, locales));
+    static bool IsAdmissibleLocaleFiles(string[]? files, Dictionary<string, Dictionary<string, string>> locales, Func<string, string?> suggestion) =>
+        files is null || (files.Length > 0 && files.SequenceEqual(files.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)) &&
+            files.All(path => path is not null && IsAdmissibleLocaleFile(path, locales, suggestion)));
 
-    static bool IsAdmissibleAliasFile(string path, Dictionary<string, Dictionary<string, string>> locales)
+    static bool IsAdmissibleLocaleFile(string path, Dictionary<string, Dictionary<string, string>> locales, Func<string, string?> suggestion)
     {
         var locale = LocaleOf(path);
-        return locales.ContainsKey(locale) && LocalizationCatalogs.LocaleReplacement(locale) is not null;
+        return locales.ContainsKey(locale) && suggestion(locale) is not null;
     }
 
     static bool IsAdmissibleLocale(string locale, Dictionary<string, string>? entries) =>
@@ -119,7 +126,11 @@ internal static class StringsCatalogInput
 
     static Catalog ToCatalog(DictionaryCatalog serialized)
     {
-        var value = new Catalog(serialized.DefaultLocale, [with(comparer: StringComparer.Ordinal)]) { AliasFiles = serialized.AliasFiles };
+        var value = new Catalog(serialized.DefaultLocale, [with(comparer: StringComparer.Ordinal)])
+        {
+            AliasFiles = serialized.AliasFiles,
+            LocaleAdvisoryFiles = serialized.LocaleAdvisoryFiles
+        };
         foreach (var (locale, entries) in serialized.Locales)
         {
             value.Locales.Add(locale, new SortedDictionary<string, string>(entries, StringComparer.Ordinal));
@@ -324,6 +335,12 @@ internal static class StringsCatalogInput
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string[]? AliasFiles { get; init; }
 
+        /// <summary>
+        /// Gets the paths whose locales warrant an advisory without blocking rendering.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string[]? LocaleAdvisoryFiles { get; init; }
+
         internal bool Contains(string reference) => Locales[DefaultLocale].ContainsKey(reference["$strings.".Length..]);
     }
 
@@ -336,5 +353,5 @@ internal static class StringsCatalogInput
 
     sealed record LocaleSource(string Locale, string Path);
 
-    sealed record DictionaryCatalog(string DefaultLocale, Dictionary<string, Dictionary<string, string>> Locales, string[]? AliasFiles);
+    sealed record DictionaryCatalog(string DefaultLocale, Dictionary<string, Dictionary<string, string>> Locales, string[]? AliasFiles, string[]? LocaleAdvisoryFiles);
 }

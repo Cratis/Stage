@@ -86,6 +86,11 @@ internal static class LocalizationCatalogs
     /// </summary>
     internal const string ValidationPlaceholder = "STAGE-ESM-090";
 
+    /// <summary>
+    /// Reported when a locale tag does not match the Norwegian Bokmål platform packs.
+    /// </summary>
+    internal const string NorwegianLocale = "STAGE-ESM-091";
+
     const string SourceLocale = "en";
     const string CommonNamespace = "common";
     const string ReservedNamespace = "overrides";
@@ -208,6 +213,16 @@ internal static class LocalizationCatalogs
         return CanonicalTag(string.Join('-', subtags));
     }
 
+    /// <summary>Suggests the Norwegian Bokmål tag that matches the platform packs.</summary>
+    /// <param name="locale">The locale from the strings input.</param>
+    /// <returns>The recommended locale, if different.</returns>
+    internal static string? NorwegianLocaleSuggestion(string locale) => locale.ToLowerInvariant() switch
+    {
+        "no" => "nb",
+        "no-no" => "nb-NO",
+        _ => null
+    };
+
     /// <summary>Determines whether a catalog admission diagnostic prevents every artifact from being planned.</summary>
     /// <param name="diagnostic">The diagnostic to check.</param>
     /// <returns>Whether the error is an application-wide localization refusal.</returns>
@@ -216,14 +231,15 @@ internal static class LocalizationCatalogs
         _admissionErrors.Contains(diagnostic.Code);
 
     /// <summary>
-    /// Refuses a model whose strings cannot be rendered as catalogs.
+    /// Checks whether the model's strings can be rendered as catalogs and reports locale recommendations.
     /// </summary>
     /// <param name="context">The semantic application.</param>
-    /// <param name="diagnostics">The blocking diagnostics.</param>
+    /// <param name="diagnostics">The catalog diagnostics.</param>
     internal static void Validate(SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
     {
         var application = context.Application.Id;
         ValidateLocales(context.Strings, application, diagnostics);
+        WarnAboutNorwegianLocales(context.Strings, application, diagnostics);
         var placeholders = Placeholders(context.Strings, application, diagnostics);
         RequireEnglish(context.Strings, References(context.Application), application, diagnostics);
         if (English(context.Strings) is not { } english) return;
@@ -397,6 +413,18 @@ internal static class LocalizationCatalogs
         foreach (var same in strings.Locales.Keys.GroupBy(LanguageIdentity, StringComparer.OrdinalIgnoreCase).Where(group => group.Count() > 1))
         {
             diagnostics.Add(Error(InvalidLocale, $"The locales {Quoted(same.Order(StringComparer.Ordinal))} are spellings of one language, '{same.Key}', and Arc's localization accepts a language once. Keep one '<name>.<locale>.strings' spelling and move the strings of the others into it.", application));
+        }
+    }
+
+    static void WarnAboutNorwegianLocales(StringsCatalogInput.Catalog? strings, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        if (strings is null) return;
+        var files = (strings.LocaleAdvisoryFiles ?? []).ToLookup(StringsCatalogInput.LocaleOf, StringComparer.Ordinal);
+        foreach (var locale in strings.Locales.Keys)
+        {
+            if (NorwegianLocaleSuggestion(locale) is not { } suggestion) continue;
+            var origins = files[locale].DefaultIfEmpty($"<name>.{locale}.strings");
+            diagnostics.Add(new(NorwegianLocale, ArtifactRenderDiagnosticSeverity.Warning, $"The locale tag '{locale}' in {Quoted(origins)} does not match the Norwegian Bokmål platform packs. Use '{suggestion}' instead.", application));
         }
     }
 

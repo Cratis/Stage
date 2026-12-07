@@ -64,8 +64,8 @@ tracked in [Cratis/Stage#957](https://github.com/Cratis/Stage/issues/957).
 
 Stage runs the fixed-calendar command subset above (ESM 37). Unsupported clock owners or configurable/context
 calendars remain refused individually with `STAGE-ESM-016`; other commands run. Specifications cannot run with unsupported clock members in their
-scope: a clock member in a slice refuses every specification in that slice. A model that uses the clock cannot be
-rendered into an application.
+scope: a clock member in a slice refuses every specification in that slice. The renderer renders the same
+fixed-calendar command subset and refuses a model with any other clock member.
 
 Configurable application time zones and context members are application-wide, so every specification is refused while they
 are present. A declared read model property order refuses the specifications in that read model's slice.

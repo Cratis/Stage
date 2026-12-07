@@ -13,19 +13,20 @@ internal static class SemanticRuleEvaluation
         => Failures(command, specification, application).FirstOrDefault()?.Message;
 
     internal static IEnumerable<SemanticValidationFailure> Failures(SemanticCommand command, SemanticSpecification specification, SemanticApplication application) =>
-        RuleFailures(command, specification, application).Concat(RequirementFailures(command, specification, dateTypes: SemanticDateComparisons.Participants(application, command)));
+        RuleFailures(command, specification, application).Concat(RequirementFailures(command, specification, application: application));
 
     internal static IEnumerable<SemanticValidationFailure> RuleFailures(SemanticCommand command, SemanticSpecification specification, SemanticApplication application) =>
         RuleFailures(command, specification, application, null);
 
     internal static IEnumerable<SemanticValidationFailure> RuleFailures(SemanticCommand command, SemanticSpecification specification, SemanticApplication application, SemanticRunContext? run)
     {
+        var clock = SemanticCommandClock.For(application, command, specification);
         var values = specification.When!.Values.ToDictionary(value => value.TargetProperty, value => value.Value);
         var dateTypes = SemanticDateComparisons.Participants(application, command);
         foreach (var rule in command.Validations)
         {
             // Opaque predicates always use their worker, including properties in chronological comparisons.
-            var check = CheckRule(rule, values[rule.Property], dateTypes, specification, run);
+            var check = CheckRule(rule, values[rule.Property], dateTypes, run, clock);
             if (!Satisfied(check))
             {
                 yield return new(rule.Message ?? (rule.Kind == SemanticValidationRuleKind.NotEmpty ? "A required value is empty." : check.Message), rule.Severity);
@@ -38,23 +39,25 @@ internal static class SemanticRuleEvaluation
         }
     }
 
-    internal static IEnumerable<SemanticValidationFailure> RequirementFailures(SemanticCommand command, SemanticSpecification specification, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads = null, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes = null)
+    internal static IEnumerable<SemanticValidationFailure> RequirementFailures(SemanticCommand command, SemanticSpecification specification, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads = null, SemanticApplication? application = null)
     {
+        var clock = application is null ? DefaultClock(specification) : SemanticCommandClock.For(application, command, specification);
+        var dateTypes = application is null ? null : SemanticDateComparisons.Participants(application, command);
         var values = specification.When!.Values.ToDictionary(value => value.TargetProperty, value => value.Value);
         foreach (var requirement in command.Requirements)
         {
-            if (!Condition(requirement.Condition, values, reads, dateTypes, SemanticRunContext.OccurrenceOf(specification)))
+            if (!Condition(requirement.Condition, values, reads, dateTypes, clock))
             {
                 yield return new(requirement.Message ?? "Command requirement was not met.", requirement.Severity);
             }
         }
     }
 
-    internal static bool Condition(SemanticCondition condition, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads = null, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes = null, DateTimeOffset? occurrence = null) => condition switch
+    internal static bool Condition(SemanticCondition condition, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads = null, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes = null, SemanticCommandClock? clock = null) => condition switch
     {
-        SemanticLogicalCondition { Operator: SemanticLogicalOperator.And } logical => Condition(logical.Left, values, reads, dateTypes, occurrence) && Condition(logical.Right, values, reads, dateTypes, occurrence),
-        SemanticLogicalCondition { Operator: SemanticLogicalOperator.Or } logical => Condition(logical.Left, values, reads, dateTypes, occurrence) || Condition(logical.Right, values, reads, dateTypes, occurrence),
-        SemanticComparison comparison => Compare(comparison, values, reads, dateTypes, occurrence),
+        SemanticLogicalCondition { Operator: SemanticLogicalOperator.And } logical => Condition(logical.Left, values, reads, dateTypes, clock) && Condition(logical.Right, values, reads, dateTypes, clock),
+        SemanticLogicalCondition { Operator: SemanticLogicalOperator.Or } logical => Condition(logical.Left, values, reads, dateTypes, clock) || Condition(logical.Right, values, reads, dateTypes, clock),
+        SemanticComparison comparison => Compare(comparison, values, reads, dateTypes, clock),
         _ => throw new UnsupportedSemanticMapping()
     };
 
@@ -74,6 +77,9 @@ internal static class SemanticRuleEvaluation
             : [ConceptCheck(rule, value, run)];
 
     internal static bool Satisfies(SemanticRuleCheck check) => Satisfied(check);
+
+    static SemanticCommandClock? DefaultClock(SemanticSpecification specification) =>
+        SemanticRunContext.OccurrenceOf(specification) is { } instant ? new(instant, "UTC") : null;
 
     static IEnumerable<SemanticValidationFailure> CommandValidationFailures(SemanticCommand command, SemanticSpecification specification, SemanticRunContext? run)
     {
@@ -101,9 +107,9 @@ internal static class SemanticRuleEvaluation
     static UnsupportedSemanticMapping Unsupported(SemanticRuleCheck check) =>
         check.Message.StartsWith("STAGE-", StringComparison.Ordinal) ? new(check.Message) : new();
 
-    static SemanticRuleCheck CheckRule(SemanticValidationRule rule, SemanticValue value, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> dateTypes, SemanticSpecification specification, SemanticRunContext? run)
+    static SemanticRuleCheck CheckRule(SemanticValidationRule rule, SemanticValue value, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> dateTypes, SemanticRunContext? run, SemanticCommandClock? clock)
     {
-        if (rule.ClockOperand is not null) return SemanticUtcNow.Check(rule, value, SemanticRunContext.OccurrenceOf(specification));
+        if (rule.ClockOperand is not null) return clock!.Check(rule, value);
         return rule.Kind != SemanticValidationRuleKind.RulePredicate && dateTypes.TryGetValue(rule.Property, out var primitive)
             ? SemanticDateComparisons.Check(rule, value, primitive)
             : CommandCheck(rule, value, run);
@@ -127,9 +133,9 @@ internal static class SemanticRuleEvaluation
                 : SemanticConceptValues.Validate(property.Type, values[property.Id], run));
     }
 
-    static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes, DateTimeOffset? occurrence)
+    static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes, SemanticCommandClock? clock)
     {
-        if (SemanticUtcNow.Uses(comparison)) return SemanticUtcNow.Compare(comparison, values, occurrence);
+        if (SemanticUtcNow.Uses(comparison)) return clock?.Compare(comparison, values) ?? SemanticUtcNow.Compare(comparison, values, null);
         if (dateTypes?.ContainsKey(comparison.Left.Property) == true)
         {
             return SemanticConditionEvaluator.Evaluate(comparison, values, dateTypes, reads);

@@ -399,7 +399,7 @@ internal static class SemanticStateChangeArtifactRenderer
         }
         if (rule.ClockOperand is not null)
         {
-            SemanticCommandClockValidationRendering.Render(builder, rule, property, context);
+            SemanticCommandClockValidationRendering.Render(builder, rule, command, context);
             return false;
         }
         var primitive = SemanticValidationRendering.UnderlyingPrimitive(property.Type, context);

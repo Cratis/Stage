@@ -196,14 +196,14 @@ public static partial class SemanticRunAdmission
     }
 
     /// <summary>
-    /// Refuses a command that uses the command clock, which the live runtime cannot run yet; other commands run.
+    /// Refuses a command that uses a command clock construct the live runtime cannot run; other commands run.
     /// </summary>
     /// <param name="plan">The executable plan.</param>
     /// <param name="command">The command.</param>
     /// <returns>The refusal, or null when the command does not use the clock.</returns>
     internal static SemanticUnsupportedCapability? CommandRangeRefusal(SemanticExecutionPlan plan, SemanticCommand command) =>
         ScopedClockMembers(plan.Model).FirstOrDefault(scoped => scoped.Command?.Id == command.Id) is { } clock
-            ? new(StageExecutionCapability.Command, command.Id.ToString(), $"STAGE-ESM-016: Command '{command.Name}' uses the command clock (ESM member {clock.Member.Member}), which Stage does not run yet (Cratis/Stage#957); other commands run.")
+            ? new(StageExecutionCapability.Command, command.Id.ToString(), $"STAGE-ESM-016: Command '{command.Name}' uses a command clock construct Stage does not run (ESM member {clock.Member.Member}). Stage runs 'now', 'today' and 'date of' in command rules with UTC, a fixed application time zone or a literal command calendar; configurable and context calendars are refused (Cratis/Stage#1043). Other commands run.")
             : null;
 
     internal static bool HasReadModelProvider(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticId readModel) =>

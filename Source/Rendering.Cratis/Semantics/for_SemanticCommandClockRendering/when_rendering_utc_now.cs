@@ -182,13 +182,13 @@ public class when_rendering_utc_now
     [Theory]
     [InlineData(ZoneCase.ConfigurableUtc)]
     [InlineData(ZoneCase.NonUtc)]
-    public void should_refuse_configurable_or_non_utc_zones(ZoneCase scenario)
+    public void should_refuse_only_configurable_zones(ZoneCase scenario)
     {
         var zone = scenario == ZoneCase.NonUtc ? "America/New_York" : "UTC";
         var configurable = scenario == ZoneCase.ConfigurableUtc;
         var context = Context("at >= now");
         var application = context.Application with { TimeZone = context.Application.TimeZone! with { Id = zone, Configurable = configurable } };
-        SemanticCommandClockSupport.Supports(application, context.Commands.Values.Single()).ShouldBeFalse();
+        SemanticCommandClockSupport.Supports(application, context.Commands.Values.Single()).ShouldEqual(!configurable);
     }
 
     [Theory]

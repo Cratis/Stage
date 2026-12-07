@@ -169,9 +169,13 @@ internal static class SemanticConditionRendering
         return primitive is SemanticPrimitiveType.Date or SemanticPrimitiveType.DateTime ? primitive : null;
     }
 
-    static string ClockOperand(SemanticConditionOperand operand, SemanticConditionRenderingContext context) => operand.Clock is { } clock
-        ? SemanticCommandClockRendering.Operand(clock, context.Clock ?? throw UnsupportedSemanticRendering.For(nameof(SemanticClockOperand), clock.Kind))
-        : Operand(operand, context);
+    static string ClockOperand(SemanticConditionOperand operand, SemanticConditionRenderingContext context)
+    {
+        var value = operand.Clock is { } clock
+            ? SemanticCommandClockRendering.Operand(clock, context.Clock ?? throw UnsupportedSemanticRendering.For(nameof(SemanticClockOperand), clock.Kind), context.Calendar)
+            : Operand(operand, context);
+        return operand.DateOf ? SemanticCommandClockRendering.DateOf(value, context.Calendar) : value;
+    }
 
     static string DateOperand(SemanticConditionOperand operand, SemanticPrimitiveType primitive, SemanticConditionRenderingContext context)
     {

@@ -29,9 +29,10 @@ public class when_executing_property_validations : Specification
                   recordedAt = $context.occurred
               command Unsupported
                 id String identifier
-                at Date
+                at DateTime
+                calendar from $context.timeZone
                 validate
-                  at >= today
+                  at >= now
                 produces Kept
                   for id
                   recordedAt = $context.occurred
@@ -86,7 +87,6 @@ public class when_executing_property_validations : Specification
         admission.Blocking.ShouldBeEmpty();
         admission.Entries.Single(entry => entry.Artifact == Command("Keep").Id.ToString()).Status.ShouldEqual("supported");
         admission.Entries.Single(entry => entry.Artifact == Command("Unsupported").Id.ToString()).Status.ShouldEqual("unsupported");
-        properties["at"] = JsonSerializer.SerializeToElement("2026-01-02");
         Assert.IsType<SemanticUnsupported>(await runtime.Execute(Command("Unsupported"), properties, new ClaimsPrincipal(), occurrence, true)).Details.ShouldContain("STAGE-ESM-016:");
         properties.Remove("at");
         Assert.IsType<SemanticAccepted>(await runtime.Execute(Command("Plain"), properties, new ClaimsPrincipal(), occurrence, true));

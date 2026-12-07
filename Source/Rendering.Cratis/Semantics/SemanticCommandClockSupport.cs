@@ -5,13 +5,12 @@ using Cratis.Screenplay.Semantics;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
-/// <summary>
-/// Classifies scalar UTC now command conditions and property validations without admitting calendar clocks.
-/// </summary>
+/// <summary>Defines the fixed-calendar, scalar command clock contract shared by rendering and execution.</summary>
 internal static class SemanticCommandClockSupport
 {
-    internal static bool Uses(SemanticCommand command) => command.Calendar is not null ||
-        command.Validations.Any(rule => rule.ClockOperand is not null) || Conditions(command).Any(Uses);
+    internal const string OffsetOutsideRange = "The command clock offset is outside the supported date or instant range.";
+
+    internal static bool Uses(SemanticCommand command) => command.Calendar is not null || command.Validations.Any(rule => rule.ClockOperand is not null) || Conditions(command).Any(Uses);
 
     internal static bool Uses(SemanticCondition condition) => condition switch
     {
@@ -20,18 +19,21 @@ internal static class SemanticCommandClockSupport
         _ => false
     };
 
-    internal static bool DefaultUtc(SemanticApplication application) =>
-        (application.TimeZone is null || (string.Equals(application.TimeZone.Id, "UTC", StringComparison.Ordinal) && !application.TimeZone.Configurable)) && application.ContextMembers.IsEmpty;
+    internal static bool FixedCalendar(SemanticApplication application) =>
+        application.ContextMembers.IsEmpty && (application.TimeZone is null || (!application.TimeZone.Configurable && Iana(application.TimeZone.Id)));
 
     internal static bool Supports(SemanticApplication application, SemanticCommand command) =>
-        DefaultUtc(application) && command.Calendar is null &&
+        FixedCalendar(application) && Calendar(command) &&
         command.Validations.All(rule => Validation(rule, command.Properties, application)) &&
         Conditions(command).All(condition => Supports(condition, command.Properties, application));
 
-    internal static bool Validation(SemanticValidationRule rule, IReadOnlyList<SemanticProperty> properties, SemanticApplication application) =>
-        rule.ClockOperand is null ||
-        (Ordered(rule.Kind) && rule.Operand is null && Clock(rule.ClockOperand) &&
-         properties.Any(property => property.Id == rule.Property && !property.IsGenerated && DateTime(property.Type, application)));
+    internal static bool Validation(SemanticValidationRule rule, IReadOnlyList<SemanticProperty> properties, SemanticApplication application)
+    {
+        if (rule.ClockOperand is null) return true;
+        var property = properties.FirstOrDefault(property => property.Id == rule.Property && !property.IsGenerated);
+        var clockType = ClockType(rule.ClockOperand);
+        return clockType is not null && Ordered(rule.Kind) && rule.Operand is null && property is not null && Primitive(property.Type, application) == clockType;
+    }
 
     internal static bool Supports(SemanticCondition condition, IReadOnlyList<SemanticProperty> properties, SemanticApplication application) => condition switch
     {
@@ -41,10 +43,43 @@ internal static class SemanticCommandClockSupport
         _ => false
     };
 
-    internal static bool Comparison(SemanticComparison comparison, IReadOnlyList<SemanticProperty> properties, SemanticApplication application) =>
-        Ordered(comparison.Operator) &&
-        ((Clock(comparison.Left) && Property(comparison.Right, properties, application)) ||
-         (Property(comparison.Left, properties, application) && Clock(comparison.Right)));
+    internal static bool Comparison(SemanticComparison comparison, IReadOnlyList<SemanticProperty> properties, SemanticApplication application)
+    {
+        if (!Ordered(comparison.Operator)) return false;
+        if (comparison.Left.Clock is not null && comparison.Right.Clock is not null) return false;
+        var left = OperandType(comparison.Left, properties, application);
+        return left is not null && left == OperandType(comparison.Right, properties, application);
+    }
+
+    internal static bool Iana(string? id) => !string.IsNullOrWhiteSpace(id) &&
+        TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && (id == "UTC" || zone.HasIanaId);
+
+    internal static bool OffsetFits(SemanticClockOperand clock, DateTimeOffset instant, TimeZoneInfo zone)
+    {
+        if (!OffsetFits(clock)) return false;
+        if (clock.Amount == 0) return true;
+        if (clock.Kind == SemanticClockKind.Today)
+        {
+            var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime);
+            var day = date.DayNumber + clock.Amount;
+            return day >= DateOnly.MinValue.DayNumber && day <= DateOnly.MaxValue.DayNumber;
+        }
+
+        var shift = clock.Amount * TicksPerUnit(clock.Unit);
+        return InstantFits(instant.Ticks + shift) && InstantFits(instant.UtcTicks + shift);
+    }
+
+    internal static bool OffsetOverflows(SemanticApplication application, SemanticCommand command, DateTimeOffset instant)
+    {
+        var zoneId = command.Calendar?.TimeZone ?? application.TimeZone?.Id ?? "UTC";
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var zone)) return false;
+        return command.Validations.Select(rule => rule.ClockOperand).OfType<SemanticClockOperand>()
+            .Concat(Conditions(command).SelectMany(ClockOperands))
+            .Any(clock => clock.Amount != 0 && !OffsetFits(clock, instant, zone));
+    }
+
+    static bool Calendar(SemanticCommand command) => command.Calendar is null ||
+        (command.Calendar.ContextMember is null && Iana(command.Calendar.TimeZone));
 
     static IEnumerable<SemanticCondition> Conditions(SemanticCommand command) =>
         command.Requirements.Select(requirement => requirement.Condition)
@@ -52,27 +87,61 @@ internal static class SemanticCommandClockSupport
 
     static bool Uses(SemanticConditionOperand operand) => operand.Clock is not null || operand.DateOf;
 
-    static bool Clock(SemanticConditionOperand operand) =>
-        operand is { DateOf: false, Read: null, CallerId: false, Clock: { } clock } && Clock(clock);
-
-    static bool Clock(SemanticClockOperand clock) =>
-        clock is { Kind: SemanticClockKind.Now, DateOf: false } && Enum.IsDefined(clock.Unit);
-
-    static bool Property(SemanticConditionOperand operand, IReadOnlyList<SemanticProperty> properties, SemanticApplication application)
+    static IEnumerable<SemanticClockOperand> ClockOperands(SemanticCondition condition) => condition switch
     {
-        if (operand is not { Clock: null, DateOf: false, Read: null, CallerId: false, Value: null }) return false;
+        SemanticLogicalCondition logical => ClockOperands(logical.Left).Concat(ClockOperands(logical.Right)),
+        SemanticComparison comparison => new[] { comparison.Left.Clock, comparison.Right.Clock }.OfType<SemanticClockOperand>(),
+        _ => []
+    };
+
+    static SemanticPrimitiveType? ClockType(SemanticClockOperand clock) => clock switch
+    {
+        { Kind: SemanticClockKind.Today, Unit: SemanticClockUnit.Day, DateOf: false } when OffsetFits(clock) => SemanticPrimitiveType.Date,
+        { Kind: SemanticClockKind.Now } when OffsetFits(clock) => clock.DateOf ? SemanticPrimitiveType.Date : SemanticPrimitiveType.DateTime,
+        _ => null
+    };
+
+    static bool OffsetFits(SemanticClockOperand clock)
+    {
+        var ticks = TicksPerUnit(clock.Unit);
+        return ticks > 0 && Math.Abs((long)clock.Amount) <= DateTime.MaxValue.Ticks / ticks;
+    }
+
+    static bool InstantFits(long ticks) => ticks >= DateTime.MinValue.Ticks && ticks <= DateTime.MaxValue.Ticks;
+
+    static long TicksPerUnit(SemanticClockUnit unit) => unit switch
+    {
+        SemanticClockUnit.Day => TimeSpan.TicksPerDay,
+        SemanticClockUnit.Hour => TimeSpan.TicksPerHour,
+        SemanticClockUnit.Minute => TimeSpan.TicksPerMinute,
+        _ => 0
+    };
+
+    static SemanticPrimitiveType? OperandType(SemanticConditionOperand operand, IReadOnlyList<SemanticProperty> properties, SemanticApplication application)
+    {
+        if (!CommandOperand(operand)) return null;
+        if (operand.Clock is { } clock) return operand.DateOf ? null : ClockType(clock);
         var type = properties.FirstOrDefault(property => property.Id == operand.Property && !property.IsGenerated)?.Type;
-        if (type is null or { IsOptional: true } or { IsCollection: true }) return false;
-        return DateTime(type, application);
+        if (type is null or { IsOptional: true }) return null;
+        var primitive = Primitive(type, application);
+        return operand.DateOf ? ProjectedType(primitive) : primitive;
     }
 
-    static bool DateTime(SemanticTypeReference type, SemanticApplication application)
+    static bool CommandOperand(SemanticConditionOperand operand) => operand.Read is null && !operand.CallerId && operand.Value is null;
+
+    static SemanticPrimitiveType? ProjectedType(SemanticPrimitiveType? primitive) =>
+        primitive == SemanticPrimitiveType.DateTime ? SemanticPrimitiveType.Date : null;
+
+    static SemanticPrimitiveType? Primitive(SemanticTypeReference type, SemanticApplication application)
     {
-        if (type.IsCollection) return false;
-        if (type.Kind == SemanticTypeReferenceKind.Primitive) return type.Primitive == SemanticPrimitiveType.DateTime;
-        return type.Kind == SemanticTypeReferenceKind.Concept && application.Concepts.Any(concept =>
-            concept.Id == type.Target && concept.Primitive == SemanticPrimitiveType.DateTime && concept.Values.IsEmpty && concept.Compliance is null);
+        if (type.IsCollection) return null;
+        var primitive = type.Kind == SemanticTypeReferenceKind.Primitive ? type.Primitive : Concept(type, application);
+        return primitive is SemanticPrimitiveType.Date or SemanticPrimitiveType.DateTime ? primitive : null;
     }
+
+    static SemanticPrimitiveType? Concept(SemanticTypeReference type, SemanticApplication application) => type.Kind == SemanticTypeReferenceKind.Concept
+        ? application.Concepts.FirstOrDefault(concept => concept.Id == type.Target && concept.Values.IsEmpty && concept.Compliance is null)?.Primitive
+        : null;
 
     static bool Ordered(SemanticValidationRuleKind kind) => kind is
         SemanticValidationRuleKind.Equal or SemanticValidationRuleKind.NotEqual or

@@ -176,6 +176,13 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
         }
     }
 
+    static SemanticRejected ClockOffsetRejection(SemanticWorld world) =>
+        new(world, SemanticRejectionCategory.Contract, null, SemanticCommandClockSupport.OffsetOutsideRange);
+
+    static bool ClockOffsetOverflows(SemanticExecutionPlan plan, SemanticExecutionRequest request) =>
+        request.Occurrence is { } occurrence && plan.Commands.TryGetValue(request.Command, out var command) &&
+        SemanticCommandClockSupport.OffsetOverflows(plan.Model.Application, command, occurrence.Occurred);
+
     SemanticUnsupported Faulted() => new(_world, SemanticExecutionCapability.Unknown, FaultReason!);
 
     SemanticUnsupported? UnsupportedImplementation(SemanticCommand? command = null, SemanticKeyedQuery? query = null)
@@ -251,16 +258,12 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
             };
             var decision = _evaluator.Decide(Plan, _world, request);
 
-            return world =>
-            {
-                var result = decision.Commit(world);
-                if (unknown is not null && result is not SemanticRejected { Category: SemanticRejectionCategory.Unauthorized })
-                {
-                    return new SemanticRejected(world, SemanticRejectionCategory.Contract, null, $"Unknown command property '{unknown}'.");
-                }
-
-                return SemanticGeneratedValues.ReportDefect(command, Plan.Model.Application, result);
-            };
+            return world => SettleCommand(decision, (command, occurrence.Occurred), unknown, world);
+        }
+        catch (ArgumentOutOfRangeException) when (SemanticCommandClockSupport.OffsetOverflows(Plan.Model.Application, command, occurrence.Occurred))
+        {
+            // The reference evaluator applies clock offsets after authorization, only on evaluated branches.
+            return ClockOffsetRejection;
         }
         catch (UnsupportedSemanticValue exception)
         {
@@ -276,6 +279,26 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
                 ? authorization with { World = world }
                 : new SemanticRejected(world, SemanticRejectionCategory.Contract, null, exception.Message);
         }
+    }
+
+    SemanticExecutionResult SettleCommand(SemanticDecision decision, (SemanticCommand Command, DateTimeOffset Instant) invocation, string? unknown, SemanticWorld world)
+    {
+        SemanticExecutionResult result;
+        try
+        {
+            result = decision.Commit(world);
+        }
+        catch (ArgumentOutOfRangeException) when (SemanticCommandClockSupport.OffsetOverflows(Plan.Model.Application, invocation.Command, invocation.Instant))
+        {
+            return ClockOffsetRejection(world);
+        }
+
+        if (unknown is not null && result is not SemanticRejected { Category: SemanticRejectionCategory.Unauthorized })
+        {
+            return new SemanticRejected(world, SemanticRejectionCategory.Contract, null, $"Unknown command property '{unknown}'.");
+        }
+
+        return SemanticGeneratedValues.ReportDefect(invocation.Command, Plan.Model.Application, result);
     }
 
     sealed class ReactionEvaluator(SemanticRuntime runtime, ISemanticEvaluator evaluator, SemanticCommandOccurrence occurrence) : ISemanticEvaluator
@@ -296,7 +319,14 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
                 request = request with { GeneratedValues = SemanticGeneratedValues.For(command, plan.Model, request.Occurrence?.Occurred ?? occurrence.Occurred) };
             }
 
-            return SemanticGeneratedValues.ReportDefect(command, plan.Model.Application, evaluator.Execute(plan, world, request));
+            try
+            {
+                return SemanticGeneratedValues.ReportDefect(command, plan.Model.Application, evaluator.Execute(plan, world, request));
+            }
+            catch (ArgumentOutOfRangeException) when (ClockOffsetOverflows(plan, request))
+            {
+                return ClockOffsetRejection(world);
+            }
         }
     }
 }

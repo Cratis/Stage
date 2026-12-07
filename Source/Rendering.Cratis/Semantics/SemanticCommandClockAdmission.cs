@@ -8,7 +8,7 @@ using Cratis.Screenplay.Semantics;
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 /// <summary>
-/// Removes only recognized clock members whose exact path and owner identify an audited UTC command rule.
+/// Removes only recognized clock members whose exact path and owner identify an audited fixed-calendar command rule.
 /// </summary>
 internal static class SemanticCommandClockAdmission
 {
@@ -19,10 +19,14 @@ internal static class SemanticCommandClockAdmission
         ["SemanticClockOperand.Kind"] = "Kind",
         ["SemanticClockOperand.Unit"] = "Unit",
         ["SemanticClockKind.Now"] = "Kind",
+        ["SemanticClockKind.Today"] = "Kind",
         ["SemanticClockUnit.Day"] = "Unit",
         ["SemanticClockUnit.Hour"] = "Unit",
         ["SemanticClockUnit.Minute"] = "Unit",
         ["SemanticConditionOperand.Clock"] = string.Empty,
+        ["SemanticConditionOperand.DateOf"] = string.Empty,
+        ["SemanticCommand.Calendar"] = string.Empty,
+        ["SemanticCommandCalendar.TimeZone"] = "TimeZone",
         ["SemanticValidationRule.ClockOperand"] = string.Empty
     };
 
@@ -37,7 +41,9 @@ internal static class SemanticCommandClockAdmission
     {
         Either,
         Condition,
-        Validation
+        Validation,
+        Projected,
+        Calendar
     }
 
     internal static EsmSupportStanding Known(EsmSupportStanding standing, ExecutableSemanticModel model) =>
@@ -48,18 +54,21 @@ internal static class SemanticCommandClockAdmission
         if (string.IsNullOrEmpty(member.Path)) return false;
         if (_applicationPaths.TryGetValue(member.Member, out var applicationPath)) return IsApplicationMember(model.Application, member, applicationPath);
         if (!_clockPaths.TryGetValue(member.Member, out var suffix)) return false;
-        var root = member.Member switch
-        {
-            "SemanticConditionOperand.Clock" => ClockRoot.Condition,
-            "SemanticValidationRule.ClockOperand" => ClockRoot.Validation,
-            _ => ClockRoot.Either
-        };
-        var owner = new FindingPath(member.Path.Split('.'), suffix, root).Resolve(model.Application);
+        var owner = new FindingPath(member.Path.Split('.'), suffix, Root(member.Member), member.Member).Resolve(model.Application);
         return owner is not null && MatchesOwner(owner, member.Owner) && SemanticCommandClockSupport.Supports(model.Application, owner.Command);
     }
 
+    static ClockRoot Root(string member) => member switch
+    {
+        "SemanticConditionOperand.Clock" => ClockRoot.Condition,
+        "SemanticValidationRule.ClockOperand" => ClockRoot.Validation,
+        "SemanticConditionOperand.DateOf" => ClockRoot.Projected,
+        "SemanticCommand.Calendar" or "SemanticCommandCalendar.TimeZone" => ClockRoot.Calendar,
+        _ => ClockRoot.Either
+    };
+
     static bool IsApplicationMember(SemanticApplication application, SemanticUnknownMember member, string path) =>
-        member.Owner == application.Id && string.Equals(member.Path, path, StringComparison.Ordinal) && SemanticCommandClockSupport.DefaultUtc(application);
+        member.Owner == application.Id && string.Equals(member.Path, path, StringComparison.Ordinal) && SemanticCommandClockSupport.FixedCalendar(application);
 
     static bool MatchesOwner(CommandOwner owner, SemanticId identity) => identity == owner.Command.Id || identity == owner.Slice.Id;
 
@@ -71,7 +80,8 @@ internal static class SemanticCommandClockAdmission
     /// <param name="segments">The dot-separated segments of the finding path.</param>
     /// <param name="suffix">The expected leaf segment after the clock segment, or empty when the finding is the clock itself.</param>
     /// <param name="root">The positions in which the member can represent a clock.</param>
-    sealed class FindingPath(string[] segments, string suffix, ClockRoot root)
+    /// <param name="member">The exact audited member, including an enum value when applicable.</param>
+    sealed class FindingPath(string[] segments, string suffix, ClockRoot root, string member)
     {
         internal CommandOwner? Resolve(SemanticApplication application)
         {
@@ -100,12 +110,20 @@ internal static class SemanticCommandClockAdmission
         CommandOwner? InSlice(SemanticSlice slice, int position)
         {
             var command = At(slice.Commands, position, "Commands");
-            if (command is null) return null;
-            var rule = At(command.Validations, position + 1, "Validations");
-            if (rule is not null) return InValidation(rule, position + 2) ? new(slice, command) : null;
-            var condition = Condition(command, position + 1);
-            return condition is not null && InCondition(condition, position + 3) ? new(slice, command) : null;
+            return command is not null && InCommand(command, position + 1) ? new(slice, command) : null;
         }
+
+        bool InCommand(SemanticCommand command, int position)
+        {
+            if (root == ClockRoot.Calendar) return InCalendar(command, position);
+            var rule = At(command.Validations, position, "Validations");
+            if (rule is not null) return InValidation(rule, position + 1);
+            var condition = Condition(command, position);
+            return condition is not null && InCondition(condition, position + 2);
+        }
+
+        bool InCalendar(SemanticCommand command, int position) =>
+            command.Calendar is not null && Has(position, "Calendar") && EndClock(position);
 
         SemanticCondition? Condition(SemanticCommand command, int position)
         {
@@ -120,7 +138,10 @@ internal static class SemanticCommandClockAdmission
             if (condition is SemanticLogicalCondition logical) return InLogical(logical, position);
             if (condition is not SemanticComparison comparison) return false;
             var operand = Side(comparison.Left, comparison.Right, position);
-            return operand is not null && Clock(operand, position + 1);
+            if (operand is null) return false;
+            return root == ClockRoot.Projected
+                ? operand.DateOf && Has(position + 1, "DateOf") && segments.Length == position + 2
+                : Clock(operand, position + 1);
         }
 
         bool InLogical(SemanticLogicalCondition logical, int position)
@@ -130,10 +151,20 @@ internal static class SemanticCommandClockAdmission
         }
 
         bool InValidation(SemanticValidationRule rule, int position) =>
-            root != ClockRoot.Condition && rule.ClockOperand is not null && Has(position, "ClockOperand") && EndClock(position);
+            root is ClockRoot.Either or ClockRoot.Validation && rule.ClockOperand is not null && Has(position, "ClockOperand") && EnumValue(rule.ClockOperand) && EndClock(position);
 
         bool Clock(SemanticConditionOperand operand, int position) =>
-            root != ClockRoot.Validation && operand.Clock is not null && Has(position, "Clock") && EndClock(position);
+            root is ClockRoot.Either or ClockRoot.Condition && operand.Clock is not null && Has(position, "Clock") && EnumValue(operand.Clock) && EndClock(position);
+
+        bool EnumValue(SemanticClockOperand clock) => member switch
+        {
+            "SemanticClockKind.Now" => clock.Kind == SemanticClockKind.Now,
+            "SemanticClockKind.Today" => clock.Kind == SemanticClockKind.Today,
+            "SemanticClockUnit.Day" => clock.Unit == SemanticClockUnit.Day,
+            "SemanticClockUnit.Hour" => clock.Unit == SemanticClockUnit.Hour,
+            "SemanticClockUnit.Minute" => clock.Unit == SemanticClockUnit.Minute,
+            _ => true
+        };
 
         bool EndClock(int position) => suffix.Length == 0
             ? segments.Length == position + 1

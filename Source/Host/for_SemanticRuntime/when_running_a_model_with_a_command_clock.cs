@@ -73,9 +73,8 @@ public class when_running_a_model_with_a_command_clock : Specification
 
     [Fact] void should_be_an_audited_pair() => (_plan.Model.SemanticVersion.Major >= 37).ShouldBeTrue();
     [Fact] void should_not_block_the_model() => _admission.Blocking.ShouldBeEmpty();
-    [Fact] void should_refuse_the_clock_command_in_admission() => _admission.Entries.Single(entry => entry.Artifact == Command("ScheduleTask").Id.ToString()).Details.ShouldContain("STAGE-ESM-016:");
-    [Fact] void should_mark_the_clock_command_unsupported() => _admission.Entries.Single(entry => entry.Artifact == Command("ScheduleTask").Id.ToString()).Status.ShouldEqual("unsupported");
+    [Fact] void should_admit_the_clock_command() => _admission.Entries.Single(entry => entry.Artifact == Command("ScheduleTask").Id.ToString()).Status.ShouldEqual("supported");
     [Fact] void should_admit_the_plain_command() => _admission.Entries.Single(entry => entry.Artifact == Command("RegisterTask").Id.ToString()).Status.ShouldEqual("supported");
-    [Fact] void should_refuse_the_clock_command_when_executed() => ((SemanticUnsupported)_clockCommand).Details.ShouldContain("STAGE-ESM-016:");
+    [Fact] void should_run_the_clock_command() => _clockCommand.ShouldBeOfExactType<SemanticAccepted>();
     [Fact] void should_run_the_plain_command() => _plainCommand.ShouldBeOfExactType<SemanticAccepted>();
 }

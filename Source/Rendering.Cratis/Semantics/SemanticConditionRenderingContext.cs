@@ -14,10 +14,12 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <param name="Accessor">An optional custom property accessor.</param>
 /// <param name="Reads">The protected command reads that read-backed operands resolve against.</param>
 /// <param name="Clock">The active command receipt instant, when clock operands are rendered.</param>
+/// <param name="Calendar">The fixed IANA calendar used for date projections.</param>
 internal sealed record SemanticConditionRenderingContext(
     IReadOnlyList<SemanticProperty> Properties,
     string Receiver,
     SemanticApplicationContext Application,
     Func<SemanticProperty, string>? Accessor = null,
     SemanticReadScope? Reads = null,
-    string? Clock = null);
+    string? Clock = null,
+    string Calendar = "UTC");

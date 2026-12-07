@@ -28,10 +28,8 @@ public class when_admitting_utc_now
     }
 
     [Theory]
-    [InlineData("nonUtc")]
     [InlineData("configurable")]
     [InlineData("context")]
-    [InlineData("calendar")]
     public void should_refuse_unsupported_clock_configuration_at_admission(string boundary)
     {
         var model = Compile("at >= now");
@@ -40,6 +38,17 @@ public class when_admitting_utc_now
         SemanticRunAdmission.RunStanding(changed, new HashSet<SemanticId>()).UnknownMembers.ShouldNotBeEmpty();
         var plan = SemanticExecutionPlan.Compile(changed).Plan!;
         SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single()).ShouldNotBeNull();
+    }
+
+    [Theory]
+    [InlineData("nonUtc")]
+    [InlineData("calendar")]
+    public void should_admit_fixed_calendar_configuration(string boundary)
+    {
+        var model = Compile("at >= now");
+        var application = Blocked(model.Application, boundary);
+        var changed = ExecutableSemanticModel.Create(model.LanguageVersion, model.SemanticVersion, application);
+        SemanticRunAdmission.RunStanding(changed, new HashSet<SemanticId>()).UnknownMembers.ShouldBeEmpty();
     }
 
     [Theory]
@@ -116,7 +125,7 @@ public class when_admitting_utc_now
             """;
         if (sibling)
         {
-            source += "\n      command Unsupported\n        id String identifier\n        at Date\n        validate\n          at > today\n        produces Kept\n          for id";
+            source += "\n      command Unsupported\n        id String identifier\n        at DateTime\n        calendar from $context.timeZone\n        validate\n          at >= now\n        produces Kept\n          for id";
         }
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("UtcAdmission"));
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("app"), "app", "application.play", source);

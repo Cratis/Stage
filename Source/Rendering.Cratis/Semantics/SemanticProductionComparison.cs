@@ -25,14 +25,15 @@ internal static class SemanticProductionComparison
     {
         if (specification.When is not { } when) return command.Produces;
         if (!SemanticCommandClockSupport.Supports(application, command)) return command.Produces;
-        if (SemanticCommandClockSupport.Uses(command) && !SemanticSpecificationClock.TryGetOccurrence(specification, out _)) return command.Produces;
+        if (!SemanticSpecificationClock.TryGetOccurrence(specification, out var instant) && SemanticCommandClockSupport.Uses(command)) return command.Produces;
         var grouped = when.Values.Concat(when.GeneratedValues).GroupBy(value => value.TargetProperty).ToArray();
         if (grouped.Any(group => group.Count() != 1)) return command.Produces;
-        SemanticSpecificationClock.TryGetOccurrence(specification, out var instant);
         var values = grouped.ToDictionary(group => group.Key, group => group.Single().Value);
-        var dates = SemanticDateComparisons.Participants(application, command);
-        var zone = command.Calendar?.TimeZone ?? application.TimeZone?.Id ?? "UTC";
-        return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, values, (dates, instant, zone)))];
+
+        // Let execution report missing inputs (including generated fixtures) rather than guessing at reachability.
+        if (command.Produces.Any(produced => HasMissingOperand(produced.When, values))) return command.Produces;
+
+        return EvaluateProductions(application, command, values, instant);
     }
 
     internal static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (Func<Exception> Nonnumeric, Func<Exception> Unknown) errors, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes = null) =>
@@ -60,6 +61,21 @@ internal static class SemanticProductionComparison
         return CompareValues(comparison.Operator, left, right, errors);
     }
 
+    static ImmutableArray<SemanticProducedEvent> EvaluateProductions(SemanticApplication application, SemanticCommand command, IReadOnlyDictionary<SemanticId, SemanticValue> values, DateTimeOffset instant)
+    {
+        var dates = SemanticDateComparisons.Participants(application, command);
+        var zone = command.Calendar?.TimeZone ?? application.TimeZone?.Id ?? "UTC";
+        try
+        {
+            return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, values, (dates, instant, zone)))];
+        }
+        catch (InvalidSemanticContract) when (SemanticCommandClockSupport.OffsetOverflows(application, command, instant))
+        {
+            // Reachability is only an admission check; evaluation reports an out-of-range occurrence.
+            return command.Produces;
+        }
+    }
+
     static bool CompareValues(SemanticComparisonOperator operation, SemanticValue? left, SemanticValue? right, (Func<Exception> Nonnumeric, Func<Exception> Unknown) errors) =>
         operation switch
         {
@@ -80,6 +96,16 @@ internal static class SemanticProductionComparison
         SemanticComparison comparison => TakenComparison(comparison, values, inputs),
         _ => true
     };
+
+    static bool HasMissingOperand(SemanticCondition? condition, IReadOnlyDictionary<SemanticId, SemanticValue> values) => condition switch
+    {
+        SemanticLogicalCondition logical => HasMissingOperand(logical.Left, values) || HasMissingOperand(logical.Right, values),
+        SemanticComparison comparison => Missing(comparison.Left, values) || Missing(comparison.Right, values),
+        _ => false
+    };
+
+    static bool Missing(SemanticConditionOperand operand, IReadOnlyDictionary<SemanticId, SemanticValue> values) =>
+        operand.Property.IsSet && !values.ContainsKey(operand.Property);
 
     static bool TakenComparison(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> Dates, DateTimeOffset? Clock, string Zone) inputs) =>
         comparison.Left.Read is not null || comparison.Right.Read is not null || Compare(
@@ -125,6 +151,7 @@ internal static class SemanticProductionComparison
         SemanticValue Clock(SemanticClockOperand clock)
         {
             var instant = _instant ?? throw _error();
+            if (!SemanticCommandClockSupport.OffsetFits(clock, instant, _zone)) throw _error();
             if (clock.Kind == SemanticClockKind.Today) return SemanticValue.Number(Date(instant).AddDays(clock.Amount).DayNumber);
             if (clock.Kind != SemanticClockKind.Now) throw _error();
             var offset = Offset(clock, instant);

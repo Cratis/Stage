@@ -55,6 +55,22 @@ public class when_rendering_fixed_calendars : Specification
     }
 
     [Fact]
+    public void should_keep_the_receipt_instant_without_calendar_conversion()
+    {
+        var context = Context("DateTime", "at == now");
+        var command = context.Commands.Values.Single();
+        var builder = new CSharpCodeBuilder();
+        SemanticCommandClockRendering.RenderValidationReceipt(builder, context);
+        var validation = builder.ToString();
+        validation.ShouldContain("InstantAtReceipt(operation)");
+        validation.ShouldNotContain("TimeZoneInfo.ConvertTime");
+
+        var occurrence = SemanticCommandClockRendering.Occurrence(context, command, "operation");
+        Assert.EndsWith(".InstantAtReceipt(operation)", occurrence, StringComparison.Ordinal);
+        occurrence.ShouldNotContain("TimeZoneInfo.ConvertTime");
+    }
+
+    [Fact]
     public void should_project_concept_properties_in_command_conditions()
     {
         var context = Context("Moment", "require date of at == today");

@@ -8,6 +8,8 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <summary>Defines the fixed-calendar, scalar command clock contract shared by rendering and execution.</summary>
 internal static class SemanticCommandClockSupport
 {
+    internal const string OffsetOutsideRange = "The command clock offset is outside the supported date or instant range.";
+
     internal static bool Uses(SemanticCommand command) => command.Calendar is not null || command.Validations.Any(rule => rule.ClockOperand is not null) || Conditions(command).Any(Uses);
 
     internal static bool Uses(SemanticCondition condition) => condition switch
@@ -52,6 +54,30 @@ internal static class SemanticCommandClockSupport
     internal static bool Iana(string? id) => !string.IsNullOrWhiteSpace(id) &&
         TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && (id == "UTC" || zone.HasIanaId);
 
+    internal static bool OffsetFits(SemanticClockOperand clock, DateTimeOffset instant, TimeZoneInfo zone)
+    {
+        if (!OffsetFits(clock)) return false;
+        if (clock.Amount == 0) return true;
+        if (clock.Kind == SemanticClockKind.Today)
+        {
+            var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, zone).DateTime);
+            var day = date.DayNumber + clock.Amount;
+            return day >= DateOnly.MinValue.DayNumber && day <= DateOnly.MaxValue.DayNumber;
+        }
+
+        var shift = clock.Amount * TicksPerUnit(clock.Unit);
+        return InstantFits(instant.Ticks + shift) && InstantFits(instant.UtcTicks + shift);
+    }
+
+    internal static bool OffsetOverflows(SemanticApplication application, SemanticCommand command, DateTimeOffset instant)
+    {
+        var zoneId = command.Calendar?.TimeZone ?? application.TimeZone?.Id ?? "UTC";
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var zone)) return false;
+        return command.Validations.Select(rule => rule.ClockOperand).OfType<SemanticClockOperand>()
+            .Concat(Conditions(command).SelectMany(ClockOperands))
+            .Any(clock => clock.Amount != 0 && !OffsetFits(clock, instant, zone));
+    }
+
     static bool Calendar(SemanticCommand command) => command.Calendar is null ||
         (command.Calendar.ContextMember is null && Iana(command.Calendar.TimeZone));
 
@@ -61,11 +87,34 @@ internal static class SemanticCommandClockSupport
 
     static bool Uses(SemanticConditionOperand operand) => operand.Clock is not null || operand.DateOf;
 
+    static IEnumerable<SemanticClockOperand> ClockOperands(SemanticCondition condition) => condition switch
+    {
+        SemanticLogicalCondition logical => ClockOperands(logical.Left).Concat(ClockOperands(logical.Right)),
+        SemanticComparison comparison => new[] { comparison.Left.Clock, comparison.Right.Clock }.OfType<SemanticClockOperand>(),
+        _ => []
+    };
+
     static SemanticPrimitiveType? ClockType(SemanticClockOperand clock) => clock switch
     {
-        { Kind: SemanticClockKind.Today, Unit: SemanticClockUnit.Day, DateOf: false } => SemanticPrimitiveType.Date,
-        { Kind: SemanticClockKind.Now } when Enum.IsDefined(clock.Unit) => clock.DateOf ? SemanticPrimitiveType.Date : SemanticPrimitiveType.DateTime,
+        { Kind: SemanticClockKind.Today, Unit: SemanticClockUnit.Day, DateOf: false } when OffsetFits(clock) => SemanticPrimitiveType.Date,
+        { Kind: SemanticClockKind.Now } when OffsetFits(clock) => clock.DateOf ? SemanticPrimitiveType.Date : SemanticPrimitiveType.DateTime,
         _ => null
+    };
+
+    static bool OffsetFits(SemanticClockOperand clock)
+    {
+        var ticks = TicksPerUnit(clock.Unit);
+        return ticks > 0 && Math.Abs((long)clock.Amount) <= DateTime.MaxValue.Ticks / ticks;
+    }
+
+    static bool InstantFits(long ticks) => ticks >= DateTime.MinValue.Ticks && ticks <= DateTime.MaxValue.Ticks;
+
+    static long TicksPerUnit(SemanticClockUnit unit) => unit switch
+    {
+        SemanticClockUnit.Day => TimeSpan.TicksPerDay,
+        SemanticClockUnit.Hour => TimeSpan.TicksPerHour,
+        SemanticClockUnit.Minute => TimeSpan.TicksPerMinute,
+        _ => 0
     };
 
     static SemanticPrimitiveType? OperandType(SemanticConditionOperand operand, IReadOnlyList<SemanticProperty> properties, SemanticApplication application)

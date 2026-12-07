@@ -16,17 +16,17 @@ internal static class SemanticCommandClockRendering
     internal static string ValidationInstant(SemanticApplicationContext application) =>
         $"global::{application.RootNamespace}.GeneratedCommands.CommandReceiptTime.ValidatedInstant(validation.RootContextData)";
 
-    internal static void RenderValidationReceipt(CSharpCodeBuilder builder, SemanticApplicationContext application, SemanticCommand? command = null) =>
-        builder.Line($"RuleFor(_ => _).Custom((_, validation) => validation.RootContextData[\"Cratis.Stage.CommandReceipt\"] = {Receipt(Instant(application, "operation"), Zone(application, command))});");
+    internal static void RenderValidationReceipt(CSharpCodeBuilder builder, SemanticApplicationContext application) =>
+        builder.Line($"RuleFor(_ => _).Custom((_, validation) => validation.RootContextData[\"Cratis.Stage.CommandReceipt\"] = {Instant(application, "operation")});");
 
     internal static string Instant(SemanticApplicationContext application, string operation) =>
         $"global::{application.RootNamespace}.GeneratedCommands.CommandReceiptTime.InstantAtReceipt({operation})";
 
     internal static string Occurrence(SemanticApplicationContext application, SemanticCommand command, string operation) =>
-        SemanticCommandClockSupport.Uses(command) ? Receipt(Instant(application, operation), Zone(application, command)) : $"global::{application.RootNamespace}.GeneratedCommands.CommandReceiptTime.OccurredAtReceipt({operation})";
+        SemanticCommandClockSupport.Uses(command) ? Instant(application, operation) : $"global::{application.RootNamespace}.GeneratedCommands.CommandReceiptTime.OccurredAtReceipt({operation})";
 
-    internal static string Zone(SemanticApplicationContext application, SemanticCommand? command = null) =>
-        command?.Calendar?.TimeZone ?? application.Application.TimeZone?.Id ?? "UTC";
+    internal static string Zone(SemanticApplicationContext application, SemanticCommand command) =>
+        command.Calendar?.TimeZone ?? application.Application.TimeZone?.Id ?? "UTC";
 
     internal static string DateOf(string instant, string zone) =>
         $"global::System.DateOnly.FromDateTime({(zone == "UTC" ? $"({instant}).UtcDateTime" : $"{InZone(instant, zone)}.DateTime")})";
@@ -39,9 +39,7 @@ internal static class SemanticCommandClockRendering
         return clock.DateOf ? DateOf(offset, zone) : offset;
     }
 
-    static string Receipt(string instant, string zone) => zone == "UTC" ? instant : $"{InZone(instant, zone)}.ToUniversalTime()";
-
-    static string InZone(string instant, string zone) => zone == "UTC" ? instant :
+    static string InZone(string instant, string zone) =>
         $"global::System.TimeZoneInfo.ConvertTime({instant}, global::System.TimeZoneInfo.FindSystemTimeZoneById({CSharpCodeBuilder.StringLiteral(zone)}))";
 
     static string Today(SemanticClockOperand clock, string instant, string zone)

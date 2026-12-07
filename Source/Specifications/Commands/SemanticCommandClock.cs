@@ -40,6 +40,7 @@ internal sealed class SemanticCommandClock
 
     internal SemanticValue Value(SemanticClockOperand clock)
     {
+        if (!SemanticCommandClockSupport.OffsetFits(clock, _instant, _zone)) throw new UnsupportedSemanticMapping(SemanticCommandClockSupport.OffsetOutsideRange);
         if (clock.Kind == SemanticClockKind.Today)
         {
             if (clock.Unit != SemanticClockUnit.Day || clock.DateOf) throw new UnsupportedSemanticMapping();

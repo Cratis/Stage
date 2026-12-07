@@ -354,7 +354,7 @@ internal static class SemanticStateChangeArtifactRenderer
             .OpenBlock($"public {commandName}Validator({(SemanticCommandClockSupport.Uses(command) ? "global::Cratis.Arc.IOperationContextAccessor operation" : string.Empty)})");
         if (SemanticCommandClockSupport.Uses(command))
         {
-            SemanticCommandClockRendering.RenderValidationReceipt(builder, context, command);
+            SemanticCommandClockRendering.RenderValidationReceipt(builder, context);
         }
         if (context.DeniedOperations.TryGetValue(command.Id, out var denial))
         {

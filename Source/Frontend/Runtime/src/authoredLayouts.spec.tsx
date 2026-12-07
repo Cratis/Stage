@@ -13,7 +13,7 @@ import rootedUnarranged from './fixtures/authored-layouts/rendered/rooted-unarra
 import unrootedFlow from './fixtures/authored-layouts/rendered/unrooted-flow.stage-scene.json';
 import { stageTheme } from './stageTheme';
 import { queryResult } from './testing/queries';
-import { cleanup, render, screen } from './testing/render';
+import { cleanup, fireEvent, render, screen, within } from './testing/render';
 
 // Every scene is the one when_rendering_an_authored_layout emits for the model in fixtures/authored-layouts/authored.
 function show(scene: unknown, route: string, props?: AppProps) {
@@ -47,6 +47,22 @@ describe('when the model authors its own layout', () => {
             expect(document.body.textContent).not.toContain('Unresolved component');
             cleanup();
         }
+    });
+
+    it.each([
+        ['is the root template and arranges its slots', rootedFlow],
+        ['is the root template and declares no arrangement', rootedUnarranged],
+        ['arranges its slots and no profile names it', unrootedFlow],
+    ])('should reach the other screen from the slot its navigation outlet names when the layout %s', async (_, scene) => {
+        const { container } = show(scene, 'ParcelList');
+        await screen.findByText('Parcel label');
+
+        const navigation = within(container.querySelector<HTMLElement>('[data-slot="nav"]')!);
+        expect(navigation.getAllByRole('link').map(link => link.textContent)).toEqual(expect.arrayContaining(['Parcel list', 'Carrier list']));
+        fireEvent.click(navigation.getByRole('link', { name: 'Carrier list' }));
+
+        expect(await screen.findByText('Carrier name')).toBeDefined();
+        expect(screen.queryByText('Parcel label')).toBeNull();
     });
 
     it('should say which layout cannot be drawn when its arrangement leaves the primary slot out', async () => {

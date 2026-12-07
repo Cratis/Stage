@@ -36,7 +36,7 @@ public class when_executing_fixed_calendars : Specification
 
     [Fact]
     public async Task should_project_an_offset_bearing_datetime_concept() =>
-        await AssertAccepted(Prefix("Europe/Berlin", "", "at Moment", "require date of at == today", "date of at == today"), "2026-03-28T18:30:00-05:00", "2026-03-28T23:30:00Z");
+        await AssertAccepted(Prefix("Europe/Berlin", "", "at Moment", "require date of at == today", "date of at == today"), "2026-03-28T18:30:00.0000000-05:00", "2026-03-28T23:30:00Z");
 
     [Fact]
     public void should_require_an_instant_for_an_explicit_calendar_without_clock_operands()

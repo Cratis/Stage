@@ -125,7 +125,7 @@ public class when_admitting_utc_now
             """;
         if (sibling)
         {
-            source += "\n      command Unsupported\n        id String identifier\n        reads Window as existing by id\n        validate\n          require existing.at > now\n        produces Kept\n          for id\n      read model Window\n        id String key\n        at DateTime";
+            source += "\n      command Unsupported\n        id String identifier\n        at DateTime\n        calendar from $context.timeZone\n        validate\n          at >= now\n        produces Kept\n          for id";
         }
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("UtcAdmission"));
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("app"), "app", "application.play", source);

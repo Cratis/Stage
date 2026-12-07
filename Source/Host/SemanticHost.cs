@@ -75,6 +75,7 @@ internal static class SemanticHost
         var bodySettings = SemanticBodyWorkerOptions.From(builder.Configuration);
         var bodies = loaded is null ? null : await SemanticBodyWorkerHosting.Start(loaded, modelPath, bodySettings, notes);
         var admission = CreateAdmission(loaded, bodies, issues);
+        var refusals = DescribeRefusals(loaded, admission);
         var surface = loaded is not null && issues.Count == 0 ? StageHttpSurface.Create(loaded.Model, routeOptions) : null;
         builder.AddStageCratis(eventStore, $"Cratis Stage ({eventStore})", routeOptions, authentication);
         if (surface is not null)
@@ -208,7 +209,8 @@ internal static class SemanticHost
 
         if (surface is null)
         {
-            MapRefusedHost(app, issues, notes.Count > 0 ? notes : null, mode);
+            MapStatus(app, () => new StageStatus("unsupported", null, null) { Engine = "semantic", Issues = issues }, notes, refusals);
+            MapRefusedHostRoutes(app, issues, mode);
             if (mode == StageHostMode.Published)
             {
                 PublishedSurface.EnsureNoTooling(app);
@@ -218,7 +220,7 @@ internal static class SemanticHost
 
         LifecycleDriver? lifecycles = null;
         var modelName = loaded!.Model.Application.Modules.FirstOrDefault()?.Name ?? "EventModel";
-        MapStatus(app, () => RegistrationStatus(world, issues, app.Services, modelName, modelPath), notes);
+        MapStatus(app, () => RegistrationStatus(world, issues, app.Services, modelName, modelPath), notes, refusals);
         if (mode == StageHostMode.Sandbox)
         {
             SemanticSpecificationRuns.Map(app, loaded.Plan, modelPath, loaded);
@@ -371,6 +373,29 @@ internal static class SemanticHost
             diagnostics = specification.Diagnostics.Select(diagnostic => new { code = diagnostic.Code, message = diagnostic.Message })
         })];
 
+    internal static IReadOnlyList<StageRefusal>? DescribeRefusals(LoadedSemanticModel? loaded, SemanticRuntimeAdmission? admission)
+    {
+        if (loaded is null || admission is null) return null;
+
+        var blocking = admission.Blocking.ToHashSet();
+        var refusals = admission.Entries
+            .Where(entry => entry.Status == "unsupported" && !blocking.Contains(entry))
+            .Select(entry => new StageRefusal(entry.Kind, entry.Artifact, entry.Capability!, entry.Details!)
+            {
+                Name = RefusalName(loaded.Plan, entry)
+            })
+            .Concat(loaded.RefusedSpecifications.Select(specification => new StageRefusal(
+                "specification",
+                specification.Id.ToString(),
+                "Specification",
+                string.Join(' ', specification.Diagnostics.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}")))
+            {
+                Name = specification.Origin?.Effective.Name
+            }))
+            .ToArray();
+        return refusals.Length == 0 ? null : refusals;
+    }
+
     internal static StageStatus RegistrationStatus(SemanticWorld? world, List<StageUnsupportedIssue> issues, IServiceProvider services, string modelName, string modelPath)
     {
         if (issues.Count > 0)
@@ -391,25 +416,42 @@ internal static class SemanticHost
         }
         : new StageStatus("ready", new StageStatusModel(modelName), WarmStageHandoff.ReadHandoffId(modelPath)) { Engine = "semantic" };
 
-    internal static void MapStatus(WebApplication app, Func<StageStatus> status, IReadOnlyList<SemanticModelLoadDiagnostic>? notes = null) =>
-        app.MapGet("/stage/status", async (int? wait, CancellationToken aborted) => (await StageStatusWait.Until(status, wait, Task.Delay, aborted)) with { Notes = notes is { Count: > 0 } ? notes : null });
-
-    internal static void MapRefusedHost(WebApplication app, List<StageUnsupportedIssue> issues, IReadOnlyList<SemanticModelLoadDiagnostic>? notes, StageHostMode mode)
-    {
-        if (mode == StageHostMode.Sandbox)
+    internal static void MapStatus(WebApplication app, Func<StageStatus> status, IReadOnlyList<SemanticModelLoadDiagnostic>? notes = null, IReadOnlyList<StageRefusal>? refusals = null) =>
+        app.MapGet("/stage/status", async (int? wait, CancellationToken aborted) => (await StageStatusWait.Until(status, wait, Task.Delay, aborted)) with
         {
-            MapRefused(app, issues, notes: notes);
-            return;
-        }
-
-        MapStatus(app, () => new StageStatus("unsupported", null, null) { Engine = "semantic", Issues = issues }, notes);
-        MapRefusedApi(app, issues);
-        app.MapFallbackToFile("index.html");
-    }
+            Notes = notes is { Count: > 0 } ? notes : null,
+            Refusals = refusals
+        });
 
     internal static void MapRefused(WebApplication app, List<StageUnsupportedIssue> issues, string engine = "semantic", IReadOnlyList<SemanticModelLoadDiagnostic>? notes = null)
     {
         MapStatus(app, () => new StageStatus("unsupported", null, null) { Engine = engine, Issues = issues }, notes);
+        MapSandboxRefusedRoutes(app, issues, engine);
+    }
+
+    internal static IResult RefusedResponse(HttpContext context, List<StageUnsupportedIssue> issues)
+    {
+        var issue = issues[0];
+        context.Response.Headers["Stage-Unsupported-Capability"] = issue.Capability;
+        context.Response.Headers["Stage-Unsupported-Artifact"] = issue.Artifact;
+
+        return Results.Json(new CommandResult { ExceptionMessages = issues.Select(entry => $"Unsupported({entry.Capability}) {entry.Artifact}: {entry.Details}") }, statusCode: StatusCodes.Status501NotImplemented);
+    }
+
+    static void MapRefusedHostRoutes(WebApplication app, List<StageUnsupportedIssue> issues, StageHostMode mode)
+    {
+        if (mode == StageHostMode.Sandbox)
+        {
+            MapSandboxRefusedRoutes(app, issues, "semantic");
+            return;
+        }
+
+        MapRefusedApi(app, issues);
+        app.MapFallbackToFile("index.html");
+    }
+
+    static void MapSandboxRefusedRoutes(WebApplication app, List<StageUnsupportedIssue> issues, string engine)
+    {
         app.MapPost(SemanticSpecificationRuns.Route, (HttpContext context) => RefusedResponse(context, issues));
         StageJourneyReplay.MapRefused(app, issues);
         if (engine == "semantic")
@@ -421,14 +463,17 @@ internal static class SemanticHost
         MapRefusedApi(app, issues);
     }
 
-    internal static IResult RefusedResponse(HttpContext context, List<StageUnsupportedIssue> issues)
-    {
-        var issue = issues[0];
-        context.Response.Headers["Stage-Unsupported-Capability"] = issue.Capability;
-        context.Response.Headers["Stage-Unsupported-Artifact"] = issue.Artifact;
-
-        return Results.Json(new CommandResult { ExceptionMessages = issues.Select(entry => $"Unsupported({entry.Capability}) {entry.Artifact}: {entry.Details}") }, statusCode: StatusCodes.Status501NotImplemented);
-    }
+    static string? RefusalName(SemanticExecutionPlan plan, SemanticAdmissionEntry entry) =>
+        SemanticId.TryParse(entry.Artifact, out var id) ? entry.Kind switch
+        {
+            "command" => plan.Commands.GetValueOrDefault(id)?.Name,
+            "event" => plan.Events.GetValueOrDefault(id)?.Name,
+            "readModel" => plan.ReadModels.GetValueOrDefault(id)?.Name,
+            "query" => plan.Queries.GetValueOrDefault(id)?.Name,
+            "reaction" => plan.Reactions.FirstOrDefault(reaction => reaction.Id == id)?.Name,
+            "specification" => plan.Specifications.GetValueOrDefault(id)?.Name,
+            _ => null
+        } : null;
 
     static void MapSceneEndpoints(WebApplication app, SceneApplication scene, ExecutableSemanticModel model, StageStrings strings)
     {

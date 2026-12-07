@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Cratis.Screenplay.Diagnostics;
+using Cratis.Screenplay.Semantics;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts.Semantics;
 using Microsoft.AspNetCore.Routing;
@@ -53,5 +54,20 @@ public class with_a_refused_specification : when_hosting_published.given.a_seman
         note.GetProperty("message").GetString().ShouldEqual(original.Message);
         note.GetProperty("severity").GetInt32().ShouldEqual((int)original.Severity);
         note.GetProperty("source").GetString().ShouldEqual(original.Source);
+    }
+
+    [Fact]
+    void should_report_the_refused_specification_separately_from_issues()
+    {
+        using var document = JsonDocument.Parse(_status);
+        var status = document.RootElement;
+        Assert.False(status.TryGetProperty("issues", out _));
+        var refusal = Assert.Single(status.GetProperty("refusals").EnumerateArray());
+        var original = _strictFailure.Errors.Single(diagnostic => diagnostic.Source is not null);
+        Assert.Equal("specification", refusal.GetProperty("kind").GetString());
+        Assert.True(SemanticId.TryParse(refusal.GetProperty("artifact").GetString(), out _));
+        Assert.Equal("BrokenExpectation", refusal.GetProperty("name").GetString());
+        Assert.Equal("Specification", refusal.GetProperty("capability").GetString());
+        Assert.Equal($"{original.Code}: {original.Message}", refusal.GetProperty("details").GetString());
     }
 }

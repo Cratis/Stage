@@ -83,6 +83,8 @@ public sealed record LoadedSemanticModel(ExecutableSemanticModel Model, Semantic
 
     internal (string Root, ImmutableDictionary<DocumentId, string> Documents)? SourceOrigin { get; init; }
 
+    internal ModelLocaleSource? LocaleSource { get; init; }
+
     /// <summary>
     /// Selects the refused specifications that fall inside the given scopes.
     /// </summary>

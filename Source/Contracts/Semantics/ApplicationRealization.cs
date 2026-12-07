@@ -152,20 +152,8 @@ public sealed record ApplicationRealization(
     /// <param name="compilation">The <see cref="SemanticCompilation"/>.</param>
     /// <param name="modelRoot">The physical root of the model, which the images of the onboarding emails are read from; omitted, there are none.</param>
     /// <returns>The <see cref="ApplicationRealization"/>.</returns>
-    public static ApplicationRealization From(SemanticCompilation compilation, string? modelRoot = null)
-    {
-        var sinks = RealizedSinks.From(compilation);
-        var realization = None;
-        if (!compilation.Environment.Keys.IsEmpty)
-        {
-            var parsed = new PlayFileCompiler().CompileFolder(compilation.Documents.Documents.Select(document => new PlayFileContent(document.DisplayPath, document.Text)));
-            realization = parsed.Result.Success
-                ? From(parsed.Result.Value!, compilation.Environment, compilation.Documents.AttachmentContents, modelRoot)
-                : None;
-        }
-
-        return sinks.IsEmpty ? realization : realization with { Sinks = sinks };
-    }
+    public static ApplicationRealization From(SemanticCompilation compilation, string? modelRoot = null) =>
+        From(compilation, modelRoot, compilation.Environment.Keys.IsEmpty ? null : ReadSyntax(compilation));
 
     /// <summary>
     /// Derives the realization of a compiled application.
@@ -211,6 +199,21 @@ public sealed record ApplicationRealization(
             Texts = files.ToImmutableSortedDictionary(StringComparer.Ordinal),
             Images = ReadImages(imagesRoot, onboarding?.ImagesFolder)
         };
+    }
+
+    internal static ApplicationSyntax? ReadSyntax(SemanticCompilation compilation)
+    {
+        var parsed = new PlayFileCompiler().CompileFolder(compilation.Documents.Documents.Select(document => new PlayFileContent(document.DisplayPath, document.Text)));
+        return parsed.Result.Success ? parsed.Result.Value : null;
+    }
+
+    internal static ApplicationRealization From(SemanticCompilation compilation, string? modelRoot, ApplicationSyntax? syntax)
+    {
+        var sinks = RealizedSinks.From(compilation);
+        var realization = syntax is null || compilation.Environment.Keys.IsEmpty
+            ? None
+            : From(syntax, compilation.Environment, compilation.Documents.AttachmentContents, modelRoot);
+        return sinks.IsEmpty ? realization : realization with { Sinks = sinks };
     }
 
     static bool TryFind(IReadOnlyDictionary<string, string> texts, string path, out string text)

@@ -1,5 +1,5 @@
 {
-  "corpusVersion": "7.2.0",
+  "corpusVersion": "7.4.0",
   "minimumVectorCount": 110,
   "excludedTypes": {
     "ClockScheduleVectors": "Raw schedule bytes only; the package carries no model for it.",

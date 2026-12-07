@@ -70,6 +70,28 @@ describe('resolving a $strings. reference at runtime', () => {
     beforeEach(() => { load = vi.fn(async (locale: string) => dictionaries[locale] ?? {}); });
     afterEach(() => vi.unstubAllGlobals());
 
+    it.each([
+        { locales: ['nb', 'en'], title: 'Fakturaer' },
+        { locales: ['en', 'nb'], title: 'Invoices' },
+    ])('starts live preview in the first offered language ($locales)', async ({ locales, title }) => {
+        show('$strings.invoice.listTitle', createStageDictionaryLocale(locales, load));
+
+        expect(await screen.findByRole('heading', { name: title })).toBeDefined();
+    });
+
+    it('prefers a requested regional language or its parent, then the live default before English', async () => {
+        const labels: Record<string, Record<string, string>> = {
+            nb: { 'invoice.listTitle': 'Fakturaer' },
+            fr: { 'invoice.note': 'Brouillon' },
+            en: { 'invoice.listTitle': 'Invoices', 'invoice.note': 'Draft' },
+        };
+        const locale = createStageDictionaryLocale(['nb', 'en', 'fr'], async tag => labels[tag] ?? {});
+
+        expect(await locale?.setLanguage('fr-CA')).toBe(true);
+        expect(locale?.getSnapshot().t?.('app.invoice.note')).toBe('Brouillon');
+        expect(locale?.getSnapshot().t?.('app.invoice.listTitle')).toBe('Fakturaer');
+    });
+
     it('shows the text of the Arc locale root, not the literal token', async () => {
         show('$strings.invoice.listTitle', createStageDictionaryLocale(['en'], load));
 

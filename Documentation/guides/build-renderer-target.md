@@ -209,10 +209,18 @@ Accepted input bytes must be parsed or copied deterministically wherever they af
 
 ### Localized Cratis validation messages
 
-Screenplay retains `$strings.<key>` in the ESM as a **key**, not display text. If a model uses these messages on command or concept validation rules or command `require` guards, pass its companion `.strings` file contents to the additive `CratisRendering.CreateProfile(applicationName, options, scene, stringsFiles, defaultLocale)` overload. `stringsFiles` maps relative `<base>.<locale>.strings` paths (using `/`, not `\`) to original file contents; choose an explicit `defaultLocale` present in that set. Locale tags are checked syntactically without consulting the planner host's installed culture data. The generated application must run with culture data (such as ICU) that supports the selected locales; it resolves them at startup. The caller reads files **before** planning; the planner only consumes validated, hashed profile bytes. Without the optional catalog, `STAGE-ESM-002`/`STAGE-ESM-005` still reject these messages.
+Screenplay retains `$strings.<key>` in the ESM as a **key**, not display text. For command or concept validation rules and command `require` guards that use these keys, pass the companion `.strings` file contents as `stringsFiles`: a map from relative `<base>.<locale>.strings` paths (using `/`, not `\`) to original file contents.
+
+When the model declares `default locale nb`, pass the merged `ApplicationSyntax` from the same compilation as the first argument to `CratisRendering.CreateProfile`. Omit `defaultLocale` unless the host needs to assert the same default. A missing catalog for the declared locale (`PLAY1174`) or a conflicting host default (`PLAY1175`) throws `ModelDefaultLocaleRefused` with the diagnostic at the declaration. When the model is silent, catalog contents and an explicit default must still be supplied together. The original overload without syntax still requires that pair and cannot infer a declaration from the ESM.
+
+Source-backed `CratisRendering.PlanFrom` returns the same located diagnostics and no artifacts on refusal. If the caller supplies a profile catalog, Stage checks it against the declaration. Otherwise, Stage uses the companion `.strings` files captured under the selected model root at load time (the parent directory for a single-file model load). Live preview puts the admitted default first in `/stage/locales`, which is the language the preview starts in; a missing declared locale prevents the model from becoming ready. Models that do not declare a locale retain their existing behavior.
+
+Locale tags are checked syntactically without consulting the planner host's installed culture data. The generated application needs culture data (such as ICU) that supports the selected locales. The artifact planner only consumes validated, hashed profile bytes. Without a catalog, `STAGE-ESM-002`/`STAGE-ESM-005` still reject these validation messages.
 
 ```csharp
+// The compiled source declares `default locale nb`.
 var profile = CratisRendering.CreateProfile(
+    applicationSyntax,
     model.Application.Name,
     new CratisRenderingOptions("Invoices", "Invoices"),
     scene: null,
@@ -220,8 +228,7 @@ var profile = CratisRendering.CreateProfile(
     {
         ["invoicing.en.strings"] = "invoices.reasonRequired = \"Reason is required\"\n",
         ["invoicing.nb.strings"] = "invoices.reasonRequired = \"Begrunnelse kreves\"\n"
-    },
-    defaultLocale: "en");
+    });
 var request = new ArtifactRenderRequest(
     model,
     executionPlan,

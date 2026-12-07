@@ -66,7 +66,8 @@ internal static class SemanticHost
         ExtensionPackageHosting.UseContracts(modelPath, packages);
 
         // A package that is refused stops the model being loaded at all: nothing it names may be compiled against, let alone run.
-        var (loaded, scene) = packages.Refusals.Count > 0 ? (null, null) : await LoadModel(modelPath, issues, notes, package?.Manifest.ApplicationName);
+        var strings = new StageStrings(modelPath);
+        var (loaded, scene) = packages.Refusals.Count > 0 ? (null, null) : await LoadModel(modelPath, issues, notes, package?.Manifest.ApplicationName, strings);
         var authentication = mode == StageHostMode.Published ? published ?? PublishedOptions.From(builder.Configuration) : null;
         authentication?.EnsureComplete();
         var development = SandboxActingUserAccess.Configure(builder, mode);
@@ -198,7 +199,7 @@ internal static class SemanticHost
             MapReadModelBrowserPage(app);
         }
         LogRenderedAround(app, admission);
-        MapSceneIfLoaded(app, scene, modelPath, loaded?.Model);
+        MapSceneIfLoaded(app, scene, loaded?.Model, strings);
 
         if (surface is null && published is not null)
         {
@@ -309,13 +310,13 @@ internal static class SemanticHost
         }
     }
 
-    internal static async Task<(LoadedSemanticModel? Model, SceneApplication? Scene)> LoadModel(string modelPath, List<StageUnsupportedIssue> issues, List<SemanticModelLoadDiagnostic>? notes = null, string? applicationName = null)
+    internal static async Task<(LoadedSemanticModel? Model, SceneApplication? Scene)> LoadModel(string modelPath, List<StageUnsupportedIssue> issues, List<SemanticModelLoadDiagnostic>? notes = null, string? applicationName = null, StageStrings? strings = null)
     {
         var found = new List<StageLoadIssue>();
-        var result = await StageModelLoader.LoadForRunningModel(modelPath, found, notes, applicationName);
+        var (model, scene) = await StageModelLoader.LoadForRunningModel(modelPath, found, notes, applicationName);
         issues.AddRange(found.Select(issue => new StageUnsupportedIssue(issue.Capability, issue.Artifact, issue.Details)));
 
-        return result;
+        return (strings ?? new StageStrings(modelPath)).Admit(model?.LocaleSource?.Application, issues) ? (model, scene) : (null, null);
     }
 
     // Endpoint routing ignores trailing slashes. Match the exact path so the canonical URL never redirects to itself.
@@ -323,25 +324,14 @@ internal static class SemanticHost
         context => HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/read-models/",
         branch => branch.Run(context => Results.Redirect($"../read-models{context.Request.QueryString}").ExecuteAsync(context)));
 
-    internal static void MapSceneIfLoaded(WebApplication app, SceneApplication? scene, string modelPath, ExecutableSemanticModel? model)
+    internal static void MapSceneIfLoaded(WebApplication app, SceneApplication? scene, ExecutableSemanticModel? model, StageStrings strings)
     {
         if (scene is null || model is null) return;
-        MapSceneEndpoints(app, scene, modelPath, model);
+        MapSceneEndpoints(app, scene, model, strings);
     }
 
-    internal static void MapSceneEndpoints(WebApplication app, SceneApplication scene, string modelPath, ExecutableSemanticModel model)
-    {
-        var routes = new StageSceneRoutes(scene, app.Services, app.Logger);
-        var strings = new StageStrings(modelPath);
-        var stageRoutes = new StageRoutesSource(routes, model);
-
-        // The EventModel visitor names the application after its first modeled module (or EventModel
-        // when none is declared), rather than after the source folder used by the semantic compiler.
-        app.MapGet("/stage/scene", () => Results.Json(routes.Scene.ForRuntime(), StageSceneJson.Options));
-        app.MapGet("/stage/routes", () => Results.Json(stageRoutes.Build(), StageJson.Options));
-        app.MapGet("/stage/locales", () => Results.Json(strings.Locales(), StageJson.Options));
-        app.MapGet("/stage/strings/{locale}", (string locale) => Results.Json(strings.Dictionary(locale), StageJson.Options));
-    }
+    internal static void MapSceneEndpoints(WebApplication app, SceneApplication scene, string modelPath, ExecutableSemanticModel model) =>
+        MapSceneEndpoints(app, scene, model, new StageStrings(modelPath));
 
     internal static void UseReadinessGate(IApplicationBuilder app, Func<SemanticWorld?> world, List<StageUnsupportedIssue> issues) => app.Use(async (context, next) =>
     {
@@ -438,6 +428,19 @@ internal static class SemanticHost
         context.Response.Headers["Stage-Unsupported-Artifact"] = issue.Artifact;
 
         return Results.Json(new CommandResult { ExceptionMessages = issues.Select(entry => $"Unsupported({entry.Capability}) {entry.Artifact}: {entry.Details}") }, statusCode: StatusCodes.Status501NotImplemented);
+    }
+
+    static void MapSceneEndpoints(WebApplication app, SceneApplication scene, ExecutableSemanticModel model, StageStrings strings)
+    {
+        var routes = new StageSceneRoutes(scene, app.Services, app.Logger);
+        var stageRoutes = new StageRoutesSource(routes, model);
+
+        // The EventModel visitor names the application after its first modeled module (or EventModel
+        // when none is declared), rather than after the source folder used by the semantic compiler.
+        app.MapGet("/stage/scene", () => Results.Json(routes.Scene.ForRuntime(), StageSceneJson.Options));
+        app.MapGet("/stage/routes", () => Results.Json(stageRoutes.Build(), StageJson.Options));
+        app.MapGet("/stage/locales", () => Results.Json(strings.Locales(), StageJson.Options));
+        app.MapGet("/stage/strings/{locale}", (string locale) => Results.Json(strings.Dictionary(locale), StageJson.Options));
     }
 
     static bool ExtensionsEnabled(WebApplication app) => app.Services.GetRequiredService<IOptions<ExtensionOptions>>().Value.Enabled;

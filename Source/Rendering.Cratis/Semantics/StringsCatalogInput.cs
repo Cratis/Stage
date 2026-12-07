@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 using Cratis.Screenplay.Strings;
+using Cratis.Screenplay.Syntax;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming.Imports;
@@ -31,9 +32,9 @@ internal static class StringsCatalogInput
 
     static Regex KeyPattern() => _keyPattern;
 
-    internal static ArtifactRenderInput Create(IReadOnlyDictionary<string, string> files, string defaultLocale)
+    internal static ArtifactRenderInput Create(IReadOnlyDictionary<string, string> files, string? defaultLocale, ApplicationSyntax? application = null)
     {
-        if (!LocalePattern().IsMatch(defaultLocale) || files.Count == 0)
+        if (application?.DefaultLocale is null && !HasExplicitDefault(files, defaultLocale))
         {
             throw Invalid();
         }
@@ -45,7 +46,12 @@ internal static class StringsCatalogInput
             MergeFile(accumulator, path, content);
         }
 
-        if (!accumulator.Locales.ContainsKey(defaultLocale))
+        if (application is { DefaultLocale: not null })
+        {
+            defaultLocale = Resolve(application, accumulator.Locales.Keys, defaultLocale);
+        }
+
+        if (defaultLocale is null || !accumulator.Locales.ContainsKey(defaultLocale))
         {
             throw Invalid();
         }
@@ -55,6 +61,12 @@ internal static class StringsCatalogInput
             AliasFiles = FilesWithLocaleAdvice(files.Keys, LocalizationCatalogs.LocaleReplacement),
             LocaleAdvisoryFiles = FilesWithLocaleAdvice(files.Keys, LocalizationCatalogs.NorwegianLocaleSuggestion)
         })]);
+    }
+
+    internal static string? Resolve(ApplicationSyntax application, IEnumerable<string> locales, string? defaultLocale)
+    {
+        var resolution = ModelDefaultLocale.Resolve(application, locales, defaultLocale);
+        return resolution.Success ? resolution.Locale : throw new ModelDefaultLocaleRefused([.. resolution.Diagnostics]);
     }
 
     internal static bool TryRead(ArtifactRenderInput input, out Catalog? catalog)
@@ -277,6 +289,9 @@ internal static class StringsCatalogInput
             .EndBlock();
         return builder.ToString();
     }
+
+    static bool HasExplicitDefault(IReadOnlyDictionary<string, string> files, string? defaultLocale) =>
+        defaultLocale is not null && LocalePattern().IsMatch(defaultLocale) && files.Count > 0;
 
     static string PlainText(string value)
     {

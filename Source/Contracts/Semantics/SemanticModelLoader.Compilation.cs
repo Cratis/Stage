@@ -50,6 +50,7 @@ public static partial class SemanticModelLoader
 
         var root = sources?.Root;
         var modelAssets = root is null ? ModelAssets.None : ModelAssets.Read(root);
+        var syntax = ApplicationRealization.ReadSyntax(executable);
         diagnostics = [.. diagnostics, .. LocalPlanDiagnostics(plan), .. modelAssets.Diagnostics];
         var loaded = new LoadedSemanticModel(model, plan.Plan!)
         {
@@ -64,7 +65,8 @@ public static partial class SemanticModelLoader
             AttachmentDiagnostics = attachmentDiagnostics,
             ModelAssets = modelAssets,
             ReleaseBaseline = baseline,
-            Realization = ApplicationRealization.From(executable, root),
+            Realization = ApplicationRealization.From(executable, root, syntax),
+            LocaleSource = syntax is { DefaultLocale: not null } ? ModelLocaleSource.Capture(syntax, root, cancellationToken) : null,
             PassiveReadModels = executable.PassiveReadModels,
             Diagnostics = diagnostics
         };

@@ -96,7 +96,8 @@ if (engine == StageRuntimeEngine.Semantic)
 }
 
 var issues = new List<StageUnsupportedIssue>();
-var stageApplication = await EventModelHost.LoadModel(modelPath!, issues);
+var stageStrings = new StageStrings(modelPath!);
+var stageApplication = await EventModelHost.LoadModel(modelPath!, issues, strings: stageStrings);
 var model = stageApplication?.EventModel;
 var scene = stageApplication?.Scene;
 if (model is not null)
@@ -199,7 +200,6 @@ if (!ReferenceEquals(synthesized, scene))
 // application starts, so asking for them during configuration finds an empty endpoint set and every element
 // ends up without the route it is backed by.
 var sceneRoutes = new StageSceneRoutes(synthesized, app.Services, app.Logger);
-var stageStrings = new StageStrings(modelPath!);
 
 app.MapGet("/stage/status", () => new StageStatus("ready", new StageStatusModel(model.Name), WarmStageHandoff.ReadHandoffId(modelPath!))
 {

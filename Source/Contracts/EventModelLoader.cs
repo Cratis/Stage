@@ -37,13 +37,8 @@ public static class EventModelLoader
     /// <param name="path">An existing <c language="csharp">.play</c> file or directory containing Screenplay files.</param>
     /// <returns>The two Stage views of the same compiled application.</returns>
     /// <exception cref="InvalidEventModel">Thrown when the input is missing, unsupported, empty, or fails to compile.</exception>
-    public static async Task<StageApplication> LoadStageApplicationFromPathAsync(string path)
-    {
-        var application = await CompilePath(path);
-        return new StageApplication(
-            new ScreenplayEventModelVisitor().Visit(application),
-            VisitScene(application));
-    }
+    public static async Task<StageApplication> LoadStageApplicationFromPathAsync(string path) =>
+        VisitStageApplication(await CompilePath(path));
 
     /// <summary>
     /// Discovers and compiles every <c language="csharp">.play</c> file beneath the given directory (using the <c language="csharp">**/*.play</c> glob) and
@@ -64,13 +59,8 @@ public static class EventModelLoader
     /// <param name="directory">The directory to search for <c language="csharp">.play</c> files.</param>
     /// <returns>The two Stage views of the same compiled application.</returns>
     /// <exception cref="InvalidEventModel">Thrown when the directory is missing, empty, or fails to compile.</exception>
-    public static async Task<StageApplication> LoadStageApplicationFromDirectoryAsync(string directory)
-    {
-        var merged = await CompileDirectory(directory);
-        return new StageApplication(
-            new ScreenplayEventModelVisitor().Visit(merged),
-            VisitScene(merged));
-    }
+    public static async Task<StageApplication> LoadStageApplicationFromDirectoryAsync(string directory) =>
+        VisitStageApplication(await CompileDirectory(directory));
 
     /// <summary>
     /// Discovers and compiles every <c language="csharp">.play</c> file beneath the given directory (using the <c language="csharp">**/*.play</c> glob), merges
@@ -127,6 +117,12 @@ public static class EventModelLoader
     }
 
     // The converters run without a collector, so report the members that are admitted but not translated yet (a form field's picker).
+    static StageApplication VisitStageApplication(ApplicationSyntax application) =>
+        new(new ScreenplayEventModelVisitor().Visit(application), VisitScene(application))
+        {
+            LocaleAuthority = application.DefaultLocale is null ? null : application
+        };
+
     static SceneApplication VisitScene(ApplicationSyntax application)
     {
         var scene = StageSceneConversion.Visit(application);

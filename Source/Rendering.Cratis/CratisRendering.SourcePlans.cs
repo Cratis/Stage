@@ -54,7 +54,7 @@ public static partial class CratisRendering
 
         return prepared.Diagnostic is not null
             ? CratisPlanResult.Create(options.ApplicationName, [], [prepared.Diagnostic], loaded.Model.Revision)
-            : PlanLoaded(loaded, selection, options, prepared.Profile!);
+            : PlanLoaded(loaded, selection, options, prepared.Profile!, loaded.LocaleSource is null ? default : loaded.Diagnostics);
     }
 
     /// <summary>
@@ -123,6 +123,12 @@ public static partial class CratisRendering
 
             profile = UserInterfaceDomainsInput.With(profile, domains!);
         }
+        (profile, var localeDiagnostics) = AdmitSourceLocale(profile, loaded.LocaleSource);
+        if (!localeDiagnostics.IsEmpty)
+        {
+            return CratisPlanResult.Create(options.ApplicationName, [], sourceDiagnostics.AddRange(localeDiagnostics), loaded.Model.Revision);
+        }
+
         profile = Realization.ApplicationRealizationInput.With(profile, loaded.Realization);
         profile = Realization.ModelAssetsInput.With(profile, loaded.ModelAssets);
         profile = PassiveReadModelsInput.With(profile, loaded.PassiveReadModels);
@@ -163,6 +169,43 @@ public static partial class CratisRendering
         }
 
         return CratisPlanResult.Create(plan.ApplicationName, plan.Artifacts, diagnostics, plan.SemanticRevision, plan);
+    }
+
+    static (ArtifactRenderProfile Profile, ImmutableArray<CratisPlanDiagnostic> Diagnostics) AdmitSourceLocale(ArtifactRenderProfile profile, ModelLocaleSource? source)
+    {
+        if (source is null) return (profile, []);
+
+        try
+        {
+            var catalogs = profile.Inputs.Where(input => input.Name == StringsCatalogInput.Name).ToArray();
+            if (catalogs.Length > 0)
+            {
+                // Invalid or duplicate inputs are reported by normal profile admission.
+                if (catalogs.Length == 1 && StringsCatalogInput.TryRead(catalogs[0], out var catalog))
+                {
+                    StringsCatalogInput.Resolve(source.Application, catalog!.Locales.Keys, catalog.DefaultLocale);
+                }
+
+                return (profile, []);
+            }
+
+            if (source.ReadFailure is { } failure)
+            {
+                return (profile, [new(failure.Code, RenderSeverity(failure.Severity), failure.Message, default, failure.Source)]);
+            }
+
+            var input = StringsCatalogInput.Create(source.Files, null, source.Application);
+            return (ArtifactRenderProfile.Create(profile.Target, profile.TargetVersion, profile.Renderer, profile.RendererVersion, [.. profile.Inputs, input]), []);
+        }
+        catch (ModelDefaultLocaleRefused exception)
+        {
+            return (profile, [.. exception.Diagnostics.Select(diagnostic => new CratisPlanDiagnostic(
+                diagnostic.Code, RenderSeverity(diagnostic.Severity), diagnostic.Message, default, ModelDefaultLocaleRefused.DiagnosticSource(diagnostic)))]);
+        }
+        catch (InvalidCratisBackendApplicationScaffold exception)
+        {
+            return (profile, [ProfileError(exception.Message)]);
+        }
     }
 
     static ArtifactRenderDiagnosticSeverity RenderSeverity(DiagnosticSeverity severity) => severity switch

@@ -1,0 +1,14 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+layout Workbench
+  category "Shells"
+  header
+  nav pane
+  main page routed primary
+  content
+  outlet sidebar of navigation in nav
+
+ui profile Desk
+  target platform web
+  root template Workbench

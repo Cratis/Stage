@@ -1,0 +1,55 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+import { PrimeReactProvider } from '@primereact/core/config';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from './App';
+import rootedFlow from './fixtures/authored-layouts/rendered/rooted-flow.stage-scene.json';
+import rootedFlowWithoutPrimary from './fixtures/authored-layouts/rendered/rooted-flow-without-primary.stage-scene.json';
+import rootedUnarranged from './fixtures/authored-layouts/rendered/rooted-unarranged.stage-scene.json';
+import unrootedFlow from './fixtures/authored-layouts/rendered/unrooted-flow.stage-scene.json';
+import { stageTheme } from './stageTheme';
+import { queryResult } from './testing/queries';
+import { cleanup, render, screen } from './testing/render';
+
+// Every scene is the one when_rendering_an_authored_layout emits for the model in fixtures/authored-layouts/authored.
+function show(scene: unknown, route: string) {
+    globalThis.history.replaceState(null, '', `#/${route}`);
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === 'stage/scene') return { ok: true, json: async () => scene };
+        if (url === 'stage/routes') return { ok: true, json: async () => ({ commands: {}, queries: {} }) };
+        return { ok: true, json: async () => queryResult({ data: [] }) };
+    }));
+    return render(<PrimeReactProvider theme={stageTheme}><App /></PrimeReactProvider>);
+}
+
+describe('when the model authors its own layout', () => {
+    afterEach(() => {
+        cleanup();
+        globalThis.history.replaceState(null, '', '#/');
+        globalThis.localStorage?.clear();
+        vi.unstubAllGlobals();
+    });
+
+    it.each([
+        ['is the root template and arranges its slots', rootedFlow],
+        ['is the root template and declares no arrangement', rootedUnarranged],
+        ['arranges its slots and no profile names it', unrootedFlow],
+    ])('should show each screen when the layout %s', async (_, scene) => {
+        for (const [route, column] of [['ParcelList', 'Parcel label'], ['CarrierList', 'Carrier name']]) {
+            show(scene, route);
+
+            expect(await screen.findByText(column)).toBeDefined();
+            expect(document.body.textContent).not.toContain('Unresolved component');
+            cleanup();
+        }
+    });
+
+    it('should say which layout cannot be drawn when its arrangement leaves the primary slot out', async () => {
+        show(rootedFlowWithoutPrimary, 'ParcelList');
+
+        expect(await screen.findByText(/Workbench/)).toBeDefined();
+        expect(screen.queryByText('Parcel label')).toBeNull();
+    });
+});

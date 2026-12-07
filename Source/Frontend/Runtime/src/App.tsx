@@ -46,6 +46,7 @@ import '@cratis/components/Dropdown/styles';
 import '@cratis/components/Common/styles';
 import '@cratis/components/Display/styles';
 import '@cratis/scene.blueprint.default/styles.css';
+import { withAuthoredLayouts } from './authoredLayouts';
 import { useStageRouteState } from './stageRoutes';
 import { StageDataProvider, useStageData } from './stageData';
 import { useComponentOutputsPublisher } from './stageComponentOutputs';
@@ -258,7 +259,7 @@ export function App({ components, packageCatalog, screenTemplates, dialogTemplat
     const source = useStageSource();
     const [scene, setScene] = useState<StageSceneApplication>();
     const [error, setError] = useState('');
-    const registry = useMemo(() => stageApplicationRegistry(components), [components, scene]);
+    const registry = useMemo(() => withAuthoredLayouts(stageApplicationRegistry(components), scene?.layouts), [components, scene]);
     // Routes and strings are read alongside the scene, not after it, so a command is registered by the time it is first used.
     const routeState = useStageRouteState();
     const strings = useStageStrings();

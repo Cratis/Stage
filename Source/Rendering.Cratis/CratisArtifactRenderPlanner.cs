@@ -17,6 +17,7 @@ using Cratis.Stage.Rendering.Cratis.Semantics.Graphs;
 using Cratis.Stage.Rendering.Cratis.Semantics.Lifecycles;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
 using Cratis.Stage.Rendering.Cratis.Semantics.Validation;
+using UndrawnLayouts = Cratis.Stage.Contracts.Scene.UndrawnLayouts;
 
 namespace Cratis.Stage.Rendering.Cratis;
 
@@ -517,6 +518,11 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
                 : new UnsupportedGuardedScreenAction("scene.json", location);
             diagnostics.Add(Error(code, refusal.Message, request.Model.Application.Id));
         }
+
+        // The rest of the application renders; the layout is reported because the browser cannot show a screen in it.
+        using var document = System.Text.Json.JsonDocument.Parse(sceneJson);
+        diagnostics.AddRange(UndrawnLayouts.In(document.RootElement).Select(layout =>
+            new ArtifactRenderDiagnostic(UndrawnLayouts.DiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, layout.Message, request.Model.Application.Id)));
 
         return sceneJson;
     }

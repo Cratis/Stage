@@ -75,7 +75,7 @@ internal static class SemanticHost
         var bodySettings = SemanticBodyWorkerOptions.From(builder.Configuration);
         var bodies = loaded is null ? null : await SemanticBodyWorkerHosting.Start(loaded, modelPath, bodySettings, notes);
         var admission = CreateAdmission(loaded, bodies, issues);
-        var refusals = DescribeRefusals(loaded, admission);
+        var refusals = DescribeRefusals(loaded, admission, scene);
         var surface = loaded is not null && issues.Count == 0 ? StageHttpSurface.Create(loaded.Model, routeOptions) : null;
         builder.AddStageCratis(eventStore, $"Cratis Stage ({eventStore})", routeOptions, authentication);
         if (surface is not null)
@@ -373,7 +373,7 @@ internal static class SemanticHost
             diagnostics = specification.Diagnostics.Select(diagnostic => new { code = diagnostic.Code, message = diagnostic.Message })
         })];
 
-    internal static IReadOnlyList<StageRefusal>? DescribeRefusals(LoadedSemanticModel? loaded, SemanticRuntimeAdmission? admission)
+    internal static IReadOnlyList<StageRefusal>? DescribeRefusals(LoadedSemanticModel? loaded, SemanticRuntimeAdmission? admission, SceneApplication? scene = null)
     {
         if (loaded is null || admission is null) return null;
 
@@ -392,6 +392,7 @@ internal static class SemanticHost
             {
                 Name = specification.Origin?.Effective.Name
             }))
+            .Concat(UndrawnLayoutRefusals(scene))
             .ToArray();
         return refusals.Length == 0 ? null : refusals;
     }
@@ -474,6 +475,12 @@ internal static class SemanticHost
             "specification" => plan.Specifications.GetValueOrDefault(id)?.Name,
             _ => null
         } : null;
+
+    // A layout the frontend cannot draw hides every screen in it, while the model itself still runs.
+    static IEnumerable<StageRefusal> UndrawnLayoutRefusals(SceneApplication? scene) => scene is null
+        ? []
+        : UndrawnLayouts.In(System.Text.Json.JsonSerializer.SerializeToElement(scene, StageSceneJson.Options))
+            .Select(layout => new StageRefusal("layout", layout.Name, "Layout", $"{UndrawnLayouts.DiagnosticCode}: {layout.Message}") { Name = layout.Name });
 
     static void MapSceneEndpoints(WebApplication app, SceneApplication scene, ExecutableSemanticModel model, StageStrings strings)
     {

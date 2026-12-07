@@ -129,11 +129,20 @@ conversion diagnostics before creating a profile; warnings alone do not refuse i
 | `STAGE-SCENE-ARRANGEMENT-002` | Error | Unsupported container kind |
 | `STAGE-SCENE-ARRANGEMENT-003` | Render finding | Unsupported Scene arrangement type |
 | `STAGE-SCENE-ARRANGEMENT-004` | Error | Invalid placement size or unknown size class |
+| `STAGE-SCENE-LAYOUT-001` | Warning | Own layout the Stage frontend cannot draw |
 
 `ArrangementSelector.TrySelect` returns `false` for an unsupported arrangement type. `RenderPlanner` reports
 `ArrangementUnsupported` (value `20`) with `STAGE-SCENE-ARRANGEMENT-003` instead of throwing. A known freeform
 arrangement missing the target size-class variant remains a separate missing-variant finding. Package catalog
 failures continue to use the existing render findings.
+
+The Stage frontend draws a layout the application declares itself from its slots. A layout without an `arrangement` leaves
+placement to the renderer, and Stage stacks its slots in declaration order. A layout with a flow arrangement is drawn as
+written. The default blueprint's shells (`AppShell`, `DashboardShell`, `MinimalShell`, `FullPage`) and components a host
+registers under the layout's name take precedence. A layout whose flow arrangement does not place its primary slot, or
+whose arrangement is not a flow, cannot show a screen: the browser shows `Unresolved component: <layout>` in its place.
+Stage reports each such layout that screens are shown in with `STAGE-SCENE-LAYOUT-001`: as a warning on the render
+plan, and as a `layout` entry in `refusals` on `/stage/status` while the state stays `ready`.
 
 ## Projection event-context mappings
 

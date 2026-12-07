@@ -28,7 +28,7 @@ public class when_reporting_a_layout_the_frontend_cannot_draw : given.a_model_pa
 
     [Theory]
     [InlineData("rooted-flow-without-primary", "unresolved component")]
-    [InlineData("rooted-flow-compact-without-primary", "at width compact")]
+    [InlineData("rooted-flow-compact-without-primary", "width compact, height compact; width compact, height regular")]
     [InlineData("rootless-web-beside-rooted-phone", "unresolved component")]
     public async Task should_stay_ready_and_name_only_the_layout_the_rendered_profile_hides_screens_in(string variant, string consequence)
     {
@@ -44,9 +44,15 @@ public class when_reporting_a_layout_the_frontend_cannot_draw : given.a_model_pa
     public async Task should_not_name_a_root_layout_no_screen_is_shown_in() =>
         Assert.Empty(await LayoutRefusals("rooted-flow-without-primary", scene => scene with { Screens = [.. scene.Screens.Select(screen => screen with { Layout = "FullPage" })] }));
 
-    [Fact]
-    public async Task should_not_name_a_layout_an_approved_package_draws() =>
-        Assert.Empty(await LayoutRefusals("rooted-flow-without-primary", approvedPackages: [new ScenePackage("Acme", "1.0.0", PackageKind.ComponentLibrary, [], ["Workbench"], [], [], [], [])]));
+    [Theory]
+    [InlineData("rooted-flow-without-primary", 1)]
+    [InlineData("rooted-flow-with-package", 0)]
+    public async Task should_name_the_layout_unless_the_rendered_profile_lists_its_approved_package(string variant, int expectedRefusals)
+    {
+        var package = new ScenePackage("Acme", "1.0.0", PackageKind.ComponentLibrary, [], ["Workbench"], [], [], [], []);
+
+        Assert.Equal(expectedRefusals, (await LayoutRefusals(variant, approvedPackages: [package])).Length);
+    }
 
     static string RepositoryRoot()
     {

@@ -29,6 +29,8 @@ public class when_rendering_an_authored_layout : Specification
     [InlineData("unrooted-flow")]
     [InlineData("rooted-flow-without-primary")]
     [InlineData("rooted-flow-compact-without-primary")]
+    [InlineData("rooted-flow-shadowed-overrides")]
+    [InlineData("rooted-flow-with-package")]
     [InlineData("rootless-web-beside-rooted-phone")]
     void should_emit_the_scene_used_in_the_runtime_spec(string variant)
     {
@@ -42,12 +44,13 @@ public class when_rendering_an_authored_layout : Specification
     [InlineData("rooted-flow")]
     [InlineData("rooted-unarranged")]
     [InlineData("unrooted-flow")]
+    [InlineData("rooted-flow-shadowed-overrides")]
     void should_not_warn_about_a_layout_that_shows_its_screens(string variant) =>
         Assert.DoesNotContain(Plan(variant).Diagnostics, diagnostic => diagnostic.Code == UndrawnLayouts.DiagnosticCode);
 
     [Theory]
     [InlineData("rooted-flow-without-primary", "'Workbench'", "unresolved component")]
-    [InlineData("rooted-flow-compact-without-primary", "'Workbench'", "at width compact")]
+    [InlineData("rooted-flow-compact-without-primary", "'Workbench'", "width compact, height compact; width compact, height regular")]
     [InlineData("rootless-web-beside-rooted-phone", "'Workbench'", "unresolved component")]
     void should_warn_once_about_the_layout_the_rendered_profile_cannot_show_a_screen_in(string variant, string layout, string consequence)
     {

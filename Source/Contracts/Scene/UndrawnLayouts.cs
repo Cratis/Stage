@@ -19,8 +19,8 @@ namespace Cratis.Stage.Contracts.Scene;
 /// This reads the Scene document the frontend reads and follows what it renders: the first web profile, else the first
 /// profile, and for each screen the shell that profile gives it - the root template, or the screen's own layout when the
 /// profile has no root or the screen opts out with the full-page layout. A layout only another profile uses is not reported.
-/// A layout an approved package declares a component for is left to that component. A component the host registers in the
-/// browser is not known here, which is why a report speaks of the fallback rather than of the layout.
+/// A layout an approved package in that profile declares a component for is left to that component. A component the host
+/// registers in the browser is not known here, which is why a report speaks of the fallback rather than of the layout.
 /// </para>
 /// </remarks>
 public static class UndrawnLayouts
@@ -35,25 +35,30 @@ public static class UndrawnLayouts
 
     // The layouts the default blueprint draws with its own shell components, whatever the application declares under the name.
     static readonly HashSet<string> _blueprintShells = ["AppShell", "DashboardShell", "MinimalShell", FullPage];
-    static readonly string[] _dimensions = ["width", "height"];
+    static readonly string[] _sizeClasses = ["Compact", "Regular"];
     static readonly JsonElement _none = JsonSerializer.SerializeToElement(Array.Empty<string>());
 
     /// <summary>
     /// Finds the layouts of a Scene document the fallback cannot draw in full.
     /// </summary>
     /// <param name="scene">The Scene document, as the frontend reads it.</param>
-    /// <param name="approvedPackages">The packages the application approved, whose components the frontend registers; null for none.</param>
+    /// <param name="approvedPackages">The packages the application approved; null for none. Only those listed by the rendered profile suppress a finding.</param>
     /// <returns>One entry per layout a screen is shown in and the fallback cannot draw in full, in declaration order.</returns>
     public static IReadOnlyList<UndrawnLayout> In(JsonElement scene, IEnumerable<ScenePackage>? approvedPackages = null)
     {
         if (scene.ValueKind != JsonValueKind.Object) return [];
-        var shown = Shown(scene);
-        var supplied = (approvedPackages ?? []).SelectMany(package => package.Components).ToHashSet(StringComparer.Ordinal);
+        var (layouts, packages) = Shown(scene);
+
+        // Scene's resolveComponentName only considers active packages for a bare name. Here only the existence of a match matters.
+        var supplied = (approvedPackages ?? [])
+            .Where(package => packages.Contains(package.Name))
+            .SelectMany(package => package.Components)
+            .ToHashSet(StringComparer.Ordinal);
         return
         [
             .. Members(scene, "layouts")
                 .Select(layout => (Name: Text(layout, "name"), Layout: layout))
-                .Where(_ => _.Name is not null && shown.Contains(_.Name) && !_blueprintShells.Contains(_.Name) && !supplied.Contains(_.Name))
+                .Where(_ => _.Name is not null && layouts.Contains(_.Name) && !_blueprintShells.Contains(_.Name) && !supplied.Contains(_.Name))
                 .Select(_ => (_.Name, Finding: FindingFor(_.Layout)))
                 .Where(_ => _.Finding is not null)
                 .Select(_ => new UndrawnLayout(_.Name!, Message(_.Name!, _.Finding!.Value.Problem, _.Finding!.Value.Consequence)))
@@ -64,7 +69,7 @@ public static class UndrawnLayouts
         $"Stage's fallback for a layout the application declares cannot draw '{name}' in full: {problem} Unless the host registers a component named '{name}', {consequence}";
 
     // The shell of each screen under the profile the frontend renders with: Scene's previewProfile and effectiveShellOf.
-    static HashSet<string> Shown(JsonElement scene)
+    static (HashSet<string> Layouts, HashSet<string> Packages) Shown(JsonElement scene)
     {
         var profiles = Members(scene, "uiProfiles").ToList();
         var profile = profiles.Find(candidate => Text(candidate, "targetPlatform") == "web");
@@ -72,11 +77,15 @@ public static class UndrawnLayouts
         var root = profile.ValueKind == JsonValueKind.Object && profile.TryGetProperty("root", out var declared) ? declared : default;
         var hasRoot = root.ValueKind == JsonValueKind.Object;
         var rootLayout = hasRoot ? RootLayout(root) : null;
-        return Members(scene, "screens")
+        var layouts = Members(scene, "screens")
             .Select(screen => Text(screen, "layout"))
             .Select(layout => hasRoot && layout != FullPage ? rootLayout : layout)
-            .Where(name => name is not null)
-            .ToHashSet(StringComparer.Ordinal)!;
+            .OfType<string>()
+            .ToHashSet(StringComparer.Ordinal);
+        var packages = profile.ValueKind == JsonValueKind.Object
+            ? Members(profile, "packages").Where(package => package.ValueKind == JsonValueKind.String).Select(package => package.GetString()!).ToHashSet(StringComparer.Ordinal)
+            : [];
+        return (layouts, packages);
     }
 
     // A root names one of the application's own layouts unless it names a blueprint's, which the blueprint draws.
@@ -99,7 +108,7 @@ public static class UndrawnLayouts
             return ($"its flow arrangement does not place the primary slot '{primary}'.", "every screen shown in it is replaced by an unresolved component.");
         }
 
-        var sizes = SizesWithout(arrangement, primary);
+        var sizes = SizesWithout(arrangement, root, primary);
         return sizes.Count == 0
             ? null
             : ($"its flow arrangement does not place the primary slot '{primary}' at {string.Join("; ", sizes)}.", "the layout is drawn without its screen at those sizes.");
@@ -111,24 +120,37 @@ public static class UndrawnLayouts
             .Select(slot => Text(slot, "name"))
             .FirstOrDefault() ?? DefaultPrimarySlot;
 
-    // Scene draws the override matching the size class in place of the default tree.
-    static List<string> SizesWithout(JsonElement arrangement, string slot) =>
+    static List<string> SizesWithout(JsonElement arrangement, JsonElement root, string slot) =>
         [
-            .. Members(arrangement, "overrides")
-                .Where(candidate => !candidate.TryGetProperty("root", out var tree) || !Places(tree, slot))
-                .Select(SizeOf)
-                .Distinct(StringComparer.Ordinal)
+            .. from width in _sizeClasses
+               from height in _sizeClasses
+               where !Places(FlowTreeAt(arrangement, root, width, height), slot)
+               select $"width {width.ToLowerInvariant()}, height {height.ToLowerInvariant()}"
         ];
 
-    static string SizeOf(JsonElement candidate)
+    // Scene's evaluateFlowArrangement picks the most specific matching override, with the last one winning ties.
+    static JsonElement FlowTreeAt(JsonElement arrangement, JsonElement root, string width, string height)
     {
-        var dimensions = _dimensions
-            .Select(dimension => (Dimension: dimension, Class: Text(candidate, dimension)))
-            .Where(_ => _.Class is not null)
-            .Select(_ => $"{_.Dimension} {_.Class!.ToLowerInvariant()}")
-            .ToList();
-        return dimensions.Count == 0 ? "every size" : string.Join(", ", dimensions);
+        var best = root;
+        var bestSpecificity = -1;
+        foreach (var candidate in Members(arrangement, "overrides"))
+        {
+            var hasWidth = candidate.TryGetProperty("width", out var candidateWidth);
+            var hasHeight = candidate.TryGetProperty("height", out var candidateHeight);
+            if (!MatchesSize(candidateWidth, width) || !MatchesSize(candidateHeight, height)) continue;
+
+            var specificity = (hasWidth ? 1 : 0) + (hasHeight ? 1 : 0);
+            if (specificity < bestSpecificity) continue;
+
+            bestSpecificity = specificity;
+            best = candidate.TryGetProperty("root", out var tree) && tree.ValueKind != JsonValueKind.Null ? tree : root;
+        }
+
+        return best;
     }
+
+    static bool MatchesSize(JsonElement dimension, string size) =>
+        dimension.ValueKind == JsonValueKind.Undefined || (dimension.ValueKind == JsonValueKind.String && dimension.ValueEquals(size));
 
     static bool Places(JsonElement node, string slot) =>
         node.ValueKind == JsonValueKind.Object && (Text(node, "slotName") == slot || Members(node, "children").Any(child => Places(child, slot)));

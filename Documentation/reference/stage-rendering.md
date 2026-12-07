@@ -145,15 +145,16 @@ The fallback shows a screen only where the flow tree in effect places the layout
 
 - When the default tree leaves the primary slot out, or the arrangement is not a flow, the fallback does not draw the
   layout and the browser shows `Unresolved component: <layout>`.
-- When only a size override leaves it out, the layout is drawn without its screen at that size.
+- When the winning override leaves it out, the layout is drawn without its screen at that size. An override matching both
+  dimensions wins over one matching only one; the last declared override wins among equally specific matches.
 
-Stage reports each such layout with `STAGE-SCENE-LAYOUT-001`, naming the affected sizes: as a warning on the render plan,
-and as a `layout` entry in `refusals` on `/stage/status` while the state stays `ready`. Only layouts the rendered profile
-shows a screen in are reported. That is the first `web` profile, or the first profile when none targets `web`; its root
-template for every screen except one that names `FullPage`, and each screen's own layout when it has no root. A layout an
-approved package declares a component for is not reported. A component the host registers in the browser is not known
-when rendering or admitting, so the diagnostic describes the fallback and says the report does not apply when such a
-component is registered.
+Stage reports each such layout with `STAGE-SCENE-LAYOUT-001`, naming the affected width and height classes. It appears as
+a warning on the render plan and as a `layout` entry in `refusals` on `/stage/status` while the state stays `ready`.
+Only layouts the rendered profile shows a screen in are reported. That is the first `web` profile, or the first profile
+when none targets `web`; its root template for every screen except one that names `FullPage`, and each screen's own
+layout when it has no root. A layout is not reported if an approved package listed by that profile declares a component
+of the same name. A component the host registers in the browser is not known when rendering or admitting, so the
+diagnostic describes the fallback and says the report does not apply when such a component is registered.
 
 ## Projection event-context mappings
 

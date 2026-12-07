@@ -259,7 +259,9 @@ export function App({ components, packageCatalog, screenTemplates, dialogTemplat
     const source = useStageSource();
     const [scene, setScene] = useState<StageSceneApplication>();
     const [error, setError] = useState('');
-    const registry = useMemo(() => withAuthoredLayouts(stageApplicationRegistry(components), scene?.layouts), [components, scene]);
+    const registry = useMemo(
+        () => withAuthoredLayouts(stageApplicationRegistry(components), scene?.layouts, stageProfile(scene?.uiProfiles), stageCatalogWith(packageCatalog)),
+        [components, scene, packageCatalog]);
     // Routes and strings are read alongside the scene, not after it, so a command is registered by the time it is first used.
     const routeState = useStageRouteState();
     const strings = useStageStrings();

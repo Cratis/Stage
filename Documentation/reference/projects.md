@@ -116,6 +116,24 @@ a folder with a duplicate slice, is reported under the `Plan` capability with on
 curl http://localhost:9090/stage/status
 ```
 
+In sandbox and published mode, `refusals` lists individual artifacts the semantic runtime does not execute, including
+specifications left out during loading. These refusals do not block the rest of the model: a project can report
+`ready` with `refusals`. The response omits `refusals` when none exist and omits an entry's `name` when unavailable.
+
+```json
+{
+  "refusals": [
+    {
+      "kind": "command",
+      "artifact": "sem1:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "capability": "IdentityAllocation",
+      "details": "A produced fact requires an allocated destination.",
+      "name": "RegisterProject"
+    }
+  ]
+}
+```
+
 `cratis run` reads the same endpoint for you. It waits through `warm` and `loading`, and when Stage reports
 `unsupported` it prints the refusal grouped by kind, stops the container and exits with code `5`. Pass `--verbose`
 to list every issue and stream the container's output.

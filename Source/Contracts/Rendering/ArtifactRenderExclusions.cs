@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -33,9 +34,30 @@ static class ArtifactRenderExclusions
             new(
                 ArtifactRenderDegradationCodes.UnsupportedConstruct,
                 ArtifactRenderDiagnosticSeverity.Warning,
-                $"{exclusion.Kind} '{exclusion.Address}' excluded from the executable model ({string.Join(", ", exclusion.Diagnostics.Select(diagnostic => diagnostic.Code).Distinct().Order(StringComparer.Ordinal))}).",
+                Message(exclusion),
                 Parent(exclusion, application)),
             Remedy))];
+
+    /// <summary>
+    /// Describes why an exclusion happened on one line: a root names its first diagnostic and source location, a dependent names what it depends on.
+    /// </summary>
+    /// <param name="exclusion">The normalized exclusion.</param>
+    /// <returns>The single-line warning message.</returns>
+    internal static string Message(SemanticExclusion exclusion)
+    {
+        var codes = string.Join(", ", exclusion.Diagnostics.Select(diagnostic => diagnostic.Code).Distinct().Order(StringComparer.Ordinal));
+        var subject = $"{exclusion.Kind} '{exclusion.Address}' excluded from the executable model ({codes})";
+        if (exclusion.Cause == SemanticExclusionCause.Dependent && !exclusion.DependsOn.IsEmpty)
+        {
+            var roots = string.Join(", ", exclusion.DependsOn.Select(dependency => $"{dependency.Kind} '{dependency.Address}'"));
+            return SingleLine($"{subject} because {roots} {(exclusion.DependsOn.Length == 1 ? "is" : "are")} excluded.");
+        }
+
+        var first = exclusion.Diagnostics[0];
+        var more = exclusion.Diagnostics.Length - 1;
+        var others = more == 0 ? string.Empty : $" (+{more.ToString(CultureInfo.InvariantCulture)} more in UNSUPPORTED.md)";
+        return SingleLine($"{subject}: {first.Code}: {first.Message} at {Location(first.Location)}{others}.");
+    }
 
     internal static string Digest(string original, ImmutableArray<SemanticExclusion> exclusions)
     {
@@ -48,6 +70,11 @@ static class ArtifactRenderExclusions
         writer.Flush();
         return Convert.ToHexStringLower(SHA256.HashData(stream.ToArray()));
     }
+
+    static string Location(SourceLocation location) =>
+        $"{(string.IsNullOrWhiteSpace(location.Path) ? "source unavailable" : location.Path)}:{location.Line.ToString(CultureInfo.InvariantCulture)}:{location.Column.ToString(CultureInfo.InvariantCulture)}";
+
+    static string SingleLine(string text) => new([.. text.Select(character => char.IsControl(character) || character is '\u2028' or '\u2029' ? ' ' : character)]);
 
     static void Validate(SemanticExclusion exclusion, SemanticApplication application)
     {

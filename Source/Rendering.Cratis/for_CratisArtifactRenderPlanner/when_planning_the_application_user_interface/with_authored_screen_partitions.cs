@@ -63,7 +63,8 @@ public class with_authored_screen_partitions : a_partitioned_screen_plan
     // Re-frozen for Cratis/Stage#1242: Arc 25.18.1, Chronicle 19.208.0 and their pins; the frontend shell mounts an Arc locale and src/stage.ts no longer carries the strings.
     // Re-frozen for Cratis/Stage#1247: only the Arc 25.20.1 and Components 4.83.0 pins change, which publish language packs.
     // Recomputed for Cratis/Stage#1255: only the Scene 6.3.0 npm pins in package.json change.
-    const string Before = "b380b0635684d1951dcd833ffce38f88a1bdd824d129d63d35e1af7e0cce2950";
+    // Recomputed for Cratis/Stage#1264: only the Scene 6.3.1 npm pins in package.json change.
+    const string Before = "ed938edf060935b680655b01d89a311ddd28a46532b2a5b5f29552bfa383fb89";
 
     void Because() => _application = AppPlan(_profile);
 

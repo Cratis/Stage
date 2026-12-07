@@ -28,6 +28,8 @@ public class when_rendering_an_authored_layout : Specification
     [InlineData("rooted-unarranged")]
     [InlineData("unrooted-flow")]
     [InlineData("rooted-flow-without-primary")]
+    [InlineData("rooted-flow-compact-without-primary")]
+    [InlineData("rootless-web-beside-rooted-phone")]
     void should_emit_the_scene_used_in_the_runtime_spec(string variant)
     {
         var rendered = Assert.Single(Plan(variant).Artifacts, artifact => artifact.RelativePath == StageSceneDocument.RelativePath);
@@ -37,20 +39,23 @@ public class when_rendering_an_authored_layout : Specification
     }
 
     [Theory]
-    [InlineData("rooted-flow", 0)]
-    [InlineData("rooted-unarranged", 0)]
-    [InlineData("unrooted-flow", 0)]
-    [InlineData("rooted-flow-without-primary", 1)]
-    void should_warn_only_about_a_layout_that_hides_its_screens(string variant, int expected)
-    {
-        var warnings = Plan(variant).Diagnostics.Where(diagnostic => diagnostic.Code == UndrawnLayouts.DiagnosticCode).ToArray();
+    [InlineData("rooted-flow")]
+    [InlineData("rooted-unarranged")]
+    [InlineData("unrooted-flow")]
+    void should_not_warn_about_a_layout_that_shows_its_screens(string variant) =>
+        Assert.DoesNotContain(Plan(variant).Diagnostics, diagnostic => diagnostic.Code == UndrawnLayouts.DiagnosticCode);
 
-        Assert.Equal(expected, warnings.Length);
-        Assert.All(warnings, warning =>
-        {
-            Assert.Equal(ArtifactRenderDiagnosticSeverity.Warning, warning.Severity);
-            Assert.Contains("'Workbench'", warning.Message, StringComparison.Ordinal);
-        });
+    [Theory]
+    [InlineData("rooted-flow-without-primary", "'Workbench'", "unresolved component")]
+    [InlineData("rooted-flow-compact-without-primary", "'Workbench'", "at width compact")]
+    [InlineData("rootless-web-beside-rooted-phone", "'Workbench'", "unresolved component")]
+    void should_warn_once_about_the_layout_the_rendered_profile_cannot_show_a_screen_in(string variant, string layout, string consequence)
+    {
+        var warning = Assert.Single(Plan(variant).Diagnostics, diagnostic => diagnostic.Code == UndrawnLayouts.DiagnosticCode);
+
+        Assert.Equal(ArtifactRenderDiagnosticSeverity.Warning, warning.Severity);
+        Assert.Contains(layout, warning.Message, StringComparison.Ordinal);
+        Assert.Contains(consequence, warning.Message, StringComparison.Ordinal);
     }
 
     static ArtifactRenderPlan Plan(string variant)

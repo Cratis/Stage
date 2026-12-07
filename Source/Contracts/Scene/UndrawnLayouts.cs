@@ -2,76 +2,132 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
+using ScenePackage = Cratis.Scene.Model.Packages.ScenePackage;
 
 namespace Cratis.Stage.Contracts.Scene;
 
 /// <summary>
-/// Finds the layouts an application declares and shows its screens in that the Stage frontend cannot draw.
+/// Finds the layouts an application declares and shows its screens in that the Stage frontend's own fallback cannot draw in full.
 /// </summary>
 /// <remarks>
-/// The Stage frontend draws an application's own layout from its slots: stacked when the layout leaves the arrangement to
-/// the renderer, and by its flow arrangement when that places the primary slot. Any other own layout stays an unresolved
-/// component in the browser, with every screen in it hidden. This reads the Scene document the frontend reads, so what is
-/// reported when rendering and when admitting a model is what the browser will fail to show.
+/// <para>
+/// The Stage frontend draws an application's own layout from its slots when no component is registered for it: stacked when
+/// the layout leaves the arrangement to the renderer, and by its flow arrangement otherwise. A screen is shown only where the
+/// flow tree in effect - the default one, or the override for the current size class - places the primary slot.
+/// </para>
+/// <para>
+/// This reads the Scene document the frontend reads and follows what it renders: the first web profile, else the first
+/// profile, and for each screen the shell that profile gives it - the root template, or the screen's own layout when the
+/// profile has no root or the screen opts out with the full-page layout. A layout only another profile uses is not reported.
+/// A layout an approved package declares a component for is left to that component. A component the host registers in the
+/// browser is not known here, which is why a report speaks of the fallback rather than of the layout.
+/// </para>
 /// </remarks>
 public static class UndrawnLayouts
 {
     /// <summary>
-    /// The diagnostic code for a layout the Stage frontend cannot draw.
+    /// The diagnostic code for a layout the Stage frontend's fallback cannot draw in full.
     /// </summary>
     public const string DiagnosticCode = "STAGE-SCENE-LAYOUT-001";
 
     const string DefaultPrimarySlot = "content";
+    const string FullPage = "FullPage";
 
     // The layouts the default blueprint draws with its own shell components, whatever the application declares under the name.
-    static readonly HashSet<string> _blueprintShells = ["AppShell", "DashboardShell", "MinimalShell", "FullPage"];
+    static readonly HashSet<string> _blueprintShells = ["AppShell", "DashboardShell", "MinimalShell", FullPage];
+    static readonly string[] _dimensions = ["width", "height"];
     static readonly JsonElement _none = JsonSerializer.SerializeToElement(Array.Empty<string>());
 
     /// <summary>
-    /// Finds the undrawable layouts of a Scene document.
+    /// Finds the layouts of a Scene document the fallback cannot draw in full.
     /// </summary>
     /// <param name="scene">The Scene document, as the frontend reads it.</param>
-    /// <returns>One entry per layout that is shown and cannot be drawn, in declaration order.</returns>
-    public static IReadOnlyList<UndrawnLayout> In(JsonElement scene)
+    /// <param name="approvedPackages">The packages the application approved, whose components the frontend registers; null for none.</param>
+    /// <returns>One entry per layout a screen is shown in and the fallback cannot draw in full, in declaration order.</returns>
+    public static IReadOnlyList<UndrawnLayout> In(JsonElement scene, IEnumerable<ScenePackage>? approvedPackages = null)
     {
         if (scene.ValueKind != JsonValueKind.Object) return [];
         var shown = Shown(scene);
+        var supplied = (approvedPackages ?? []).SelectMany(package => package.Components).ToHashSet(StringComparer.Ordinal);
         return
         [
             .. Members(scene, "layouts")
                 .Select(layout => (Name: Text(layout, "name"), Layout: layout))
-                .Where(_ => _.Name is not null && shown.Contains(_.Name) && !_blueprintShells.Contains(_.Name))
-                .Select(_ => (_.Name, Reason: ReasonFor(_.Layout)))
-                .Where(_ => _.Reason is not null)
-                .Select(_ => new UndrawnLayout(_.Name!, $"Layout '{_.Name}' cannot be drawn: {_.Reason} Every screen shown in it is replaced by an unresolved component."))
+                .Where(_ => _.Name is not null && shown.Contains(_.Name) && !_blueprintShells.Contains(_.Name) && !supplied.Contains(_.Name))
+                .Select(_ => (_.Name, Finding: FindingFor(_.Layout)))
+                .Where(_ => _.Finding is not null)
+                .Select(_ => new UndrawnLayout(_.Name!, Message(_.Name!, _.Finding!.Value.Problem, _.Finding!.Value.Consequence)))
         ];
     }
 
-    // A root template is the shell of every screen; without one each screen is shown in the layout it names.
+    static string Message(string name, string problem, string consequence) =>
+        $"Stage's fallback for a layout the application declares cannot draw '{name}' in full: {problem} Unless the host registers a component named '{name}', {consequence}";
+
+    // The shell of each screen under the profile the frontend renders with: Scene's previewProfile and effectiveShellOf.
     static HashSet<string> Shown(JsonElement scene)
     {
-        var roots = Members(scene, "uiProfiles")
-            .Where(profile => profile.TryGetProperty("root", out var root) && root.ValueKind == JsonValueKind.Object)
-            .Select(profile => profile.GetProperty("root"))
-            .ToList();
-        var names = roots.Count == 0
-            ? Members(scene, "screens").Select(screen => Text(screen, "layout"))
-            : roots
-                .Where(root => root.TryGetProperty("template", out var template) && string.Equals(Text(template, "source"), "Own", StringComparison.OrdinalIgnoreCase))
-                .Select(root => Text(root.GetProperty("template"), "id"));
-        return names.Where(name => name is not null).ToHashSet(StringComparer.Ordinal)!;
+        var profiles = Members(scene, "uiProfiles").ToList();
+        var profile = profiles.Find(candidate => Text(candidate, "targetPlatform") == "web");
+        if (profile.ValueKind != JsonValueKind.Object && profiles.Count > 0) profile = profiles[0];
+        var root = profile.ValueKind == JsonValueKind.Object && profile.TryGetProperty("root", out var declared) ? declared : default;
+        var hasRoot = root.ValueKind == JsonValueKind.Object;
+        var rootLayout = hasRoot ? RootLayout(root) : null;
+        return Members(scene, "screens")
+            .Select(screen => Text(screen, "layout"))
+            .Select(layout => hasRoot && layout != FullPage ? rootLayout : layout)
+            .Where(name => name is not null)
+            .ToHashSet(StringComparer.Ordinal)!;
     }
 
-    static string? ReasonFor(JsonElement layout)
+    // A root names one of the application's own layouts unless it names a blueprint's, which the blueprint draws.
+    static string? RootLayout(JsonElement root) =>
+        root.TryGetProperty("template", out var template) && !string.Equals(Text(template, "source"), "Blueprint", StringComparison.OrdinalIgnoreCase)
+            ? Text(template, "id")
+            : null;
+
+    static (string Problem, string Consequence)? FindingFor(JsonElement layout)
     {
         if (!layout.TryGetProperty("arrangement", out var arrangement) || arrangement.ValueKind != JsonValueKind.Object) return null;
-        if (!arrangement.TryGetProperty("root", out var root)) return "Stage draws an application's own layout from a flow arrangement or from none, and this one declares another kind.";
+        if (!arrangement.TryGetProperty("root", out var root))
+        {
+            return ("it draws a flow arrangement or none, and this layout declares another kind.", "every screen shown in it is replaced by an unresolved component.");
+        }
 
-        var primary = Members(layout, "slots")
+        var primary = PrimarySlot(layout);
+        if (!Places(root, primary))
+        {
+            return ($"its flow arrangement does not place the primary slot '{primary}'.", "every screen shown in it is replaced by an unresolved component.");
+        }
+
+        var sizes = SizesWithout(arrangement, primary);
+        return sizes.Count == 0
+            ? null
+            : ($"its flow arrangement does not place the primary slot '{primary}' at {string.Join("; ", sizes)}.", "the layout is drawn without its screen at those sizes.");
+    }
+
+    static string PrimarySlot(JsonElement layout) =>
+        Members(layout, "slots")
             .Where(slot => slot.TryGetProperty("primary", out var flag) && flag.ValueKind == JsonValueKind.True)
             .Select(slot => Text(slot, "name"))
             .FirstOrDefault() ?? DefaultPrimarySlot;
-        return Places(root, primary) ? null : $"its flow arrangement does not place the primary slot '{primary}'.";
+
+    // Scene draws the override matching the size class in place of the default tree.
+    static List<string> SizesWithout(JsonElement arrangement, string slot) =>
+        [
+            .. Members(arrangement, "overrides")
+                .Where(candidate => !candidate.TryGetProperty("root", out var tree) || !Places(tree, slot))
+                .Select(SizeOf)
+                .Distinct(StringComparer.Ordinal)
+        ];
+
+    static string SizeOf(JsonElement candidate)
+    {
+        var dimensions = _dimensions
+            .Select(dimension => (Dimension: dimension, Class: Text(candidate, dimension)))
+            .Where(_ => _.Class is not null)
+            .Select(_ => $"{_.Dimension} {_.Class!.ToLowerInvariant()}")
+            .ToList();
+        return dimensions.Count == 0 ? "every size" : string.Join(", ", dimensions);
     }
 
     static bool Places(JsonElement node, string slot) =>

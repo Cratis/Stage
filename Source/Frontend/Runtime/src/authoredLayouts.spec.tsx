@@ -5,6 +5,7 @@ import { PrimeReactProvider } from '@primereact/core/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import rootedFlow from './fixtures/authored-layouts/rendered/rooted-flow.stage-scene.json';
+import rootedFlowCompactWithoutPrimary from './fixtures/authored-layouts/rendered/rooted-flow-compact-without-primary.stage-scene.json';
 import rootedFlowWithoutPrimary from './fixtures/authored-layouts/rendered/rooted-flow-without-primary.stage-scene.json';
 import rootedUnarranged from './fixtures/authored-layouts/rendered/rooted-unarranged.stage-scene.json';
 import unrootedFlow from './fixtures/authored-layouts/rendered/unrooted-flow.stage-scene.json';
@@ -51,5 +52,25 @@ describe('when the model authors its own layout', () => {
 
         expect(await screen.findByText(/Workbench/)).toBeDefined();
         expect(screen.queryByText('Parcel label')).toBeNull();
+    });
+
+    // What STAGE-SCENE-LAYOUT-001 reports for a size override: the layout is drawn as authored, without the screen at that size.
+    it('should draw the layout without its screen only at the size whose override leaves the primary slot out', async () => {
+        const width = globalThis.innerWidth;
+        try {
+            const regular = show(rootedFlowCompactWithoutPrimary, 'ParcelList');
+            expect(await screen.findByText('Parcel label')).toBeDefined();
+            expect(regular.container.querySelector('[data-slot="main"]')).not.toBeNull();
+            cleanup();
+
+            globalThis.innerWidth = 400;
+            const { container } = show(rootedFlowCompactWithoutPrimary, 'ParcelList');
+            await vi.waitFor(() => expect(container.querySelector('.scene-template')).not.toBeNull());
+            expect(container.querySelector('[data-slot="main"]')).toBeNull();
+            expect(screen.queryByText('Parcel label')).toBeNull();
+            expect(document.body.textContent).not.toContain('Unresolved component');
+        } finally {
+            globalThis.innerWidth = width;
+        }
     });
 });

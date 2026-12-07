@@ -2,6 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
+using Cratis.Scene.Model.Packages;
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Scene;
 using Cratis.Stage.Semantics;
@@ -18,21 +20,54 @@ namespace Cratis.Stage.Host.for_SemanticHost;
 public class when_reporting_a_layout_the_frontend_cannot_draw : given.a_model_path
 {
     [Theory]
-    [InlineData("rooted-flow", false)]
-    [InlineData("rooted-unarranged", false)]
-    [InlineData("unrooted-flow", false)]
-    [InlineData("rooted-flow-without-primary", true)]
-    public async Task should_stay_ready_and_name_only_a_layout_that_hides_its_screens(string variant, bool isRefused)
+    [InlineData("rooted-flow")]
+    [InlineData("rooted-unarranged")]
+    [InlineData("unrooted-flow")]
+    public async Task should_stay_ready_without_naming_a_layout_that_shows_its_screens(string variant) =>
+        Assert.Empty(await LayoutRefusals(variant));
+
+    [Theory]
+    [InlineData("rooted-flow-without-primary", "unresolved component")]
+    [InlineData("rooted-flow-compact-without-primary", "at width compact")]
+    [InlineData("rootless-web-beside-rooted-phone", "unresolved component")]
+    public async Task should_stay_ready_and_name_only_the_layout_the_rendered_profile_hides_screens_in(string variant, string consequence)
+    {
+        var refusal = Assert.Single(await LayoutRefusals(variant));
+
+        Assert.Equal("Workbench", refusal.GetProperty("artifact").GetString());
+        var details = refusal.GetProperty("details").GetString();
+        Assert.StartsWith($"{UndrawnLayouts.DiagnosticCode}:", details);
+        Assert.Contains(consequence, details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task should_not_name_a_root_layout_no_screen_is_shown_in() =>
+        Assert.Empty(await LayoutRefusals("rooted-flow-without-primary", scene => scene with { Screens = [.. scene.Screens.Select(screen => screen with { Layout = "FullPage" })] }));
+
+    [Fact]
+    public async Task should_not_name_a_layout_an_approved_package_draws() =>
+        Assert.Empty(await LayoutRefusals("rooted-flow-without-primary", approvedPackages: [new ScenePackage("Acme", "1.0.0", PackageKind.ComponentLibrary, [], ["Workbench"], [], [], [], [])]));
+
+    static string RepositoryRoot()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "Stage.slnx"))) root = Path.GetDirectoryName(root)!;
+        return root;
+    }
+
+    async Task<JsonElement[]> LayoutRefusals(string variant, Func<SceneApplication, SceneApplication>? shown = null, IEnumerable<ScenePackage>? approvedPackages = null)
     {
         var authored = Path.Combine(RepositoryRoot(), "Source", "Frontend", "Runtime", "src", "fixtures", "authored-layouts", "authored");
         await File.WriteAllTextAsync(_path, await File.ReadAllTextAsync(Path.Combine(authored, $"{variant}.layout.play")) + await File.ReadAllTextAsync(Path.Combine(authored, "Depot.play")));
         var issues = new List<StageUnsupportedIssue>();
         var (loaded, scene) = await SemanticHost.LoadModel(_path, issues);
         Assert.NotNull(loaded);
+        Assert.NotNull(scene);
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddSingleton(Substitute.For<ISemanticRuntime>());
         await using var app = builder.Build();
-        SemanticHost.MapStatus(app, () => SemanticHost.RegistrationStatus(SemanticWorld.Empty, issues, app.Services, "Depot", _path), refusals: SemanticHost.DescribeRefusals(loaded, new SemanticRuntimeAdmission(loaded.Plan), scene));
+        var refusals = SemanticHost.DescribeRefusals(loaded, new SemanticRuntimeAdmission(loaded.Plan), shown?.Invoke(scene) ?? scene, approvedPackages);
+        SemanticHost.MapStatus(app, () => SemanticHost.RegistrationStatus(SemanticWorld.Empty, issues, app.Services, "Depot", _path), refusals: refusals);
 
         var endpoint = Assert.Single(((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints));
         await using var body = new MemoryStream();
@@ -45,21 +80,8 @@ public class when_reporting_a_layout_the_frontend_cannot_draw : given.a_model_pa
         var status = document.RootElement;
 
         Assert.Equal("ready", status.GetProperty("state").GetString());
-        var layouts = status.TryGetProperty("refusals", out var refusals)
-            ? refusals.EnumerateArray().Where(refusal => refusal.GetProperty("kind").GetString() == "layout").ToArray()
+        return status.TryGetProperty("refusals", out var all)
+            ? [.. all.EnumerateArray().Where(refusal => refusal.GetProperty("kind").GetString() == "layout").Select(refusal => refusal.Clone())]
             : [];
-        Assert.Equal(isRefused ? 1 : 0, layouts.Length);
-        if (isRefused)
-        {
-            Assert.Equal("Workbench", layouts[0].GetProperty("artifact").GetString());
-            Assert.StartsWith($"{UndrawnLayouts.DiagnosticCode}:", layouts[0].GetProperty("details").GetString());
-        }
-    }
-
-    static string RepositoryRoot()
-    {
-        var root = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(root, "Stage.slnx"))) root = Path.GetDirectoryName(root)!;
-        return root;
     }
 }

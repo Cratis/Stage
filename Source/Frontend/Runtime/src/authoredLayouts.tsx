@@ -16,8 +16,12 @@ function placesSlot(node: unknown, slot: string): boolean {
 
 /**
  * Whether the Stage can draw a layout the application declares from its slots alone. A layout that leaves the arrangement to the
- * renderer is stacked in the order it declares its slots; a flow arrangement is drawn as written, which shows a screen only when
- * it places the primary slot. Any other arrangement is not drawn here.
+ * renderer is stacked in the order it declares its slots; a flow arrangement is drawn as written, when its default tree places
+ * the primary slot. Any other arrangement is not drawn here.
+ *
+ * A size override is drawn as written too, so one that leaves the primary slot out shows the layout without its screen at that
+ * size. That is the author's arrangement, not something to redraw differently; Stage reports those sizes when it renders and
+ * admits the model (STAGE-SCENE-LAYOUT-001).
  */
 export function canDrawAuthoredLayout(layout: Layout): boolean {
     const arrangement = layout.arrangement as { root?: unknown } | undefined;

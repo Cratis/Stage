@@ -28,6 +28,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
+using ScenePackage = Cratis.Scene.Model.Packages.ScenePackage;
 
 namespace Cratis.Stage.Host;
 
@@ -75,7 +76,7 @@ internal static class SemanticHost
         var bodySettings = SemanticBodyWorkerOptions.From(builder.Configuration);
         var bodies = loaded is null ? null : await SemanticBodyWorkerHosting.Start(loaded, modelPath, bodySettings, notes);
         var admission = CreateAdmission(loaded, bodies, issues);
-        var refusals = DescribeRefusals(loaded, admission, scene);
+        var refusals = DescribeRefusals(loaded, admission, scene, StagePackageEndpoints.Read(builder.Configuration)?.Set.Catalog);
         var surface = loaded is not null && issues.Count == 0 ? StageHttpSurface.Create(loaded.Model, routeOptions) : null;
         builder.AddStageCratis(eventStore, $"Cratis Stage ({eventStore})", routeOptions, authentication);
         if (surface is not null)
@@ -373,7 +374,7 @@ internal static class SemanticHost
             diagnostics = specification.Diagnostics.Select(diagnostic => new { code = diagnostic.Code, message = diagnostic.Message })
         })];
 
-    internal static IReadOnlyList<StageRefusal>? DescribeRefusals(LoadedSemanticModel? loaded, SemanticRuntimeAdmission? admission, SceneApplication? scene = null)
+    internal static IReadOnlyList<StageRefusal>? DescribeRefusals(LoadedSemanticModel? loaded, SemanticRuntimeAdmission? admission, SceneApplication? scene = null, IEnumerable<ScenePackage>? approvedPackages = null)
     {
         if (loaded is null || admission is null) return null;
 
@@ -392,7 +393,7 @@ internal static class SemanticHost
             {
                 Name = specification.Origin?.Effective.Name
             }))
-            .Concat(UndrawnLayoutRefusals(scene))
+            .Concat(UndrawnLayoutRefusals(scene, approvedPackages))
             .ToArray();
         return refusals.Length == 0 ? null : refusals;
     }
@@ -476,10 +477,10 @@ internal static class SemanticHost
             _ => null
         } : null;
 
-    // A layout the frontend cannot draw hides every screen in it, while the model itself still runs.
-    static IEnumerable<StageRefusal> UndrawnLayoutRefusals(SceneApplication? scene) => scene is null
+    // A layout the frontend's fallback cannot draw in full hides screens in it, while the model itself still runs.
+    static IEnumerable<StageRefusal> UndrawnLayoutRefusals(SceneApplication? scene, IEnumerable<ScenePackage>? approvedPackages) => scene is null
         ? []
-        : UndrawnLayouts.In(System.Text.Json.JsonSerializer.SerializeToElement(scene, StageSceneJson.Options))
+        : UndrawnLayouts.In(System.Text.Json.JsonSerializer.SerializeToElement(scene, StageSceneJson.Options), approvedPackages)
             .Select(layout => new StageRefusal("layout", layout.Name, "Layout", $"{UndrawnLayouts.DiagnosticCode}: {layout.Message}") { Name = layout.Name });
 
     static void MapSceneEndpoints(WebApplication app, SceneApplication scene, ExecutableSemanticModel model, StageStrings strings)

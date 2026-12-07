@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Rendering;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
@@ -64,8 +65,14 @@ internal static class SemanticVersionFeatureAdmission
         var original = new ArtifactRenderDiagnostic(feature.Code, ArtifactRenderDiagnosticSeverity.Error, feature.Message, feature.Artifact);
         if (feature.Code != SemanticVersionFeatures.PendingCommandHandler) return original;
         if (!context.Commands.TryGetValue(feature.Artifact, out var command)) return original;
-        if (SemanticCommandHandlerAdmission.Classify(command, context.Request) is not { Kind: SemanticCommandHandlerAdmission.HandlerKind.Foreign, Requirement: { } requirement }) return original;
-        return SemanticImplementationBodySelector.LanguageDiagnostic(requirement, command.Id, $"Command handler for '{command.Name}'") ?? original;
+        if (SemanticCommandHandlerAdmission.Classify(command, context.Request) is { Kind: SemanticCommandHandlerAdmission.HandlerKind.Foreign, Requirement: { } requirement } &&
+            SemanticImplementationBodySelector.LanguageDiagnostic(requirement, command.Id, $"Command handler for '{command.Name}'") is { } language)
+        {
+            return language;
+        }
+
+        var shape = SemanticCommandHandlerShape.Describe(command, context, includeAlternative: true);
+        return original with { Message = $"{feature.Message} {BodyDiagnostics.DescribedCommandHandler} {shape}".ReplaceLineEndings(" ") };
     }
 
     // Render-only: the execution runtime still sees PendingCommandHandler as unsupported.

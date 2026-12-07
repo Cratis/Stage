@@ -98,7 +98,18 @@ public class with_an_attachment_boundary
     [InlineData("return (new OrderEchoed(context.Command.Name), new OrderPlaced(context.Command.Name));")]
     [InlineData("return new OrderPlaced(context.Command.Name);")]
     [InlineData("return (new OrderPlaced(context.Command.Name), new OrderEchoed(context.Command.Name), new OrderEchoed(context.Command.Name));")]
-    public void should_reject_wrong_tuple_order_and_arity(string body) => AssertBlocked(handler_model.Request(body, handler_model.MultiSource), "STAGE-ESM-019");
+    public void should_describe_the_required_tuple_when_the_body_returns_the_wrong_shape(string body)
+    {
+        var plan = handler_model.Plan(handler_model.Request(body, handler_model.MultiSource));
+        Assert.Empty(plan.Artifacts);
+        var diagnostic = Assert.Single(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-019");
+        Assert.Equal(ArtifactRenderDiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.StartsWith("The command handler does not satisfy its typed event return contract:", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("PlaceOrderContext context", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("return a (global::Orders.Orders.Ordering.Place.OrderPlaced, global::Orders.Orders.Ordering.Place.OrderEchoed) tuple in produces order", diagnostic.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain('\n', diagnostic.Message);
+        Assert.DoesNotContain('\r', diagnostic.Message);
+    }
 
     [Fact]
     public void should_return_a_bare_handler_result_without_a_pass_through_local()

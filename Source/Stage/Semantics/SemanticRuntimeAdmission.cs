@@ -159,7 +159,7 @@ internal sealed class SemanticRuntimeAdmission
                 "command",
                 "unsupported",
                 nameof(SemanticExecutionCapability.ImplementationBody),
-                $"STAGE-IMPL-002: Command '{command.Name}' is described but not implemented (requirement {handler.RequirementId}); its handler body requires a target. {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}"), false);
+                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}".ReplaceLineEndings(" ")), false);
         }
 
         return (CommandDestinationEntry(command), false);

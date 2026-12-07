@@ -596,13 +596,19 @@ normal outcomes. Only a reached handler body reports `Unsupported(Implementation
 reaction-invoked handler. Its declarative `produces` clauses are not executed and no handler facts are appended.
 An unsupported body cannot select an invocation refusal branch. The Host lists the handler command as unsupported
 without blocking the live model. Executor details use `STAGE-IMPL-002:`; live Host details retain Screenplay's
-message without that prefix. Both name the command and RequirementId.
+message without that prefix. Both name the command and RequirementId. `STAGE-IMPL-002` explains that Stage
+never executes a prose handler: use a verified C# body in the generated app, or remove the handler and use
+declarative `produces` mappings.
 
 Generated application specifications execute verified synchronous C# command handlers through the command
 scenario and assert the authored `then` outcomes, not the declarative `produces` mappings. These specifications
 no longer receive `STAGE-ESM-011` merely because they reach a C# handler. Existing body admission still applies:
-only the immutable `Command` snapshot is available; ambient context reads remain refused with `STAGE-ESM-015`.
-Specifications reaching unsupported handler kinds retain `STAGE-ESM-011`. This does not enable handler-body
+handlers can read only the immutable `context.Command` snapshot. Stage does not supply the `CommandContext`
+members `Tenant`, `Identity`, `Occurred`, `CausedBy`, or `Causation`, or declared `provide` values.
+`STAGE-ESM-015` and `STAGE-ESM-019` show the expected C# handler shape where a body is supported: the
+context parameter and snapshot properties, and either one event instance or a tuple in `produces` order.
+Commands with conditional or undeclared outputs or composite snapshots must use declarative `produces`
+mappings instead. Specifications reaching unsupported handler kinds retain `STAGE-ESM-011`. This does not enable handler-body
 execution in the semantic Host or reference specification executor.
 
 The `stage-spec-run/1` report schema is unchanged, but its capability names now include `ImplementationBody`.

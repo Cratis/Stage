@@ -19,6 +19,12 @@ public static partial class BodyDiagnostics
     /// <summary>The worker failed or is unavailable.</summary>
     public const string WorkerFailed = "STAGE-IMPL-009";
 
+    internal const string DescribedCommandHandler = "A described (prose) handler is not executed.";
+    internal const string CommandHandlerUnavailableMembers = "Stage does not supply Tenant, Identity, Occurred, CausedBy, Causation or declared provide values to command handlers.";
+    internal const string DeclarativeCommandProductions = "Alternatively, remove the handler and use declarative produces mappings.";
+    internal const string ExpectedCommandHandler = "Expected C# handler shape in a generated Cratis app (CommandContext, result v1): the context parameter exposes only the immutable context.Command snapshot; return a single declared event instance or a tuple in produces order. " + CommandHandlerUnavailableMembers;
+    internal const string DescribedCommandHandlerGuidance = DescribedCommandHandler + " " + ExpectedCommandHandler + " " + DeclarativeCommandProductions;
+
     const int MaxDiagnosticLength = 240;
     const int MaxLocationLength = 120;
 
@@ -40,8 +46,13 @@ public static partial class BodyDiagnostics
 
     /// <summary>Names the unexecuted body kind and its planned delivery slice.</summary>
     /// <param name="role">The body role that has no executor yet.</param>
-    public static string NotExecuted(SemanticImplementationRole role) =>
-        $"{role} is not executed by `cratis run` yet (Stage#891 slice {_slices.GetValueOrDefault(role, "not scheduled")}).";
+    public static string NotExecuted(SemanticImplementationRole role)
+    {
+        var message = $"{role} is not executed by `cratis run` yet (Stage#891 slice {_slices.GetValueOrDefault(role, "not scheduled")}).";
+        return role == SemanticImplementationRole.CommandHandler
+            ? $"{message} {DescribedCommandHandlerGuidance}"
+            : message;
+    }
 
     /// <summary>Formats one sanitized line without file paths or stack frames.</summary>
     /// <param name="code">The stable diagnostic code.</param>

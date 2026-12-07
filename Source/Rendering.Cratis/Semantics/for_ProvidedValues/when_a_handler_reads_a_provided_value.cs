@@ -36,6 +36,15 @@ public class when_a_handler_reads_a_provided_value : Specification
     }
 
     [Fact] void should_render_a_handler_that_ignores_the_provided_values() => Assert.True(_ignoring.Success, string.Join("; ", _ignoring.Diagnostics));
-    [Fact] void should_refuse_a_handler_that_reads_one_as_ambient_context() => _reading.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-ESM-015").ShouldBeTrue();
+
+    [Fact]
+    void should_show_the_readable_snapshot_instead_of_provided_or_ambient_values()
+    {
+        var message = _reading.Diagnostics.Single(diagnostic => diagnostic.Code == "STAGE-ESM-015").Message;
+        message.ShouldContain("PlaceOrderContext context");
+        message.ShouldContain("instance; read only the immutable context.Command snapshot");
+        message.ShouldContain("string Name");
+        message.ShouldContain("Tenant, Identity, Occurred, CausedBy, Causation or declared provide values");
+    }
 }
 #endif

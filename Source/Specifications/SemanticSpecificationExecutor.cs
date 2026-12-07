@@ -15,6 +15,7 @@ using Cratis.Chronicle.Testing.EventSequences;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Api;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Contracts.Specifications.Semantic;
 using Cratis.Stage.Rendering.Cratis.Semantics;
@@ -257,7 +258,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
             failure = Unsupported(run.Slice, run.Expected, new(
                 StageExecutionCapability.ImplementationBody,
                 command.Id.ToString(),
-                $"STAGE-IMPL-002: Command '{command.Name}' is described but not implemented (requirement {handler.RequirementId}); its handler body requires a target."));
+                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}".ReplaceLineEndings(" ")));
         }
         var refusal = collectRefusalDetails && !allowed && !result.HasExceptions && !result.IsAuthorized && context.Facts.Count == priorFacts
             ? new SemanticInvocationRefusalOutcome("authorization", [], SemanticRejection.Unauthorized.Message) : null;

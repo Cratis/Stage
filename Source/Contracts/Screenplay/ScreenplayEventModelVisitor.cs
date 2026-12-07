@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Syntax;
+using Cratis.Stage.Contracts.Execution;
 
 namespace Cratis.Stage.Contracts.Screenplay;
 
@@ -76,7 +77,7 @@ public sealed class ScreenplayEventModelVisitor : IApplicationSyntaxVisitor<Even
             {
                 throw new InvalidEventModel(
                     command.Location.Path ?? "<source>",
-                    [$"STAGE-IMPL-002: Command '{command.Name}' has a described command handler; Stage does not implement that body yet."]);
+                    [$"STAGE-IMPL-002: Command '{command.Name}'. {BodyDiagnostics.DescribedCommandHandlerGuidance}".ReplaceLineEndings(" ")]);
             }
         }
     }

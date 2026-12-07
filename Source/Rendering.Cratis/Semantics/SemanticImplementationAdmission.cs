@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 
@@ -198,7 +199,7 @@ internal static class SemanticImplementationAdmission
             diagnostics.Add(new(
                 SemanticVersionFeatures.PendingCommandHandler,
                 ArtifactRenderDiagnosticSeverity.Error,
-                $"Pending command handler requirement '{requirementId}' is not implemented by Stage yet; no body can be verified.",
+                $"Pending command handler requirement '{requirementId}': {BodyDiagnostics.DescribedCommandHandlerGuidance}".ReplaceLineEndings(" "),
                 owner));
             return false;
         }

@@ -16,7 +16,14 @@ public class when_refusing_unimplemented_behavior : Specification
         var source = boundary + "module Billing\n  feature Invoices\n    feature Fees\n      slice StateChange ApplyFee\n        command ApplyFee\n" + handler + "          produces FeeApplied\n        event FeeApplied";
         var exception = Catch.Exception(() => EventModelLoader.LoadFromSource(source));
         exception.ShouldBeOfExactType<InvalidEventModel>();
-        exception.Message.ShouldContain(code + ":");
+        var diagnostic = exception.Message.Split(Environment.NewLine).Single(line => line.StartsWith(code + ":", StringComparison.Ordinal));
+        if (code == "STAGE-IMPL-002")
+        {
+            diagnostic.ShouldContain("described (prose) handler is not executed");
+            diagnostic.ShouldContain("immutable context.Command snapshot");
+            diagnostic.ShouldContain("return a single declared event instance or a tuple in produces order");
+            diagnostic.ShouldContain("declarative produces mappings");
+        }
     }
 
     [Fact]

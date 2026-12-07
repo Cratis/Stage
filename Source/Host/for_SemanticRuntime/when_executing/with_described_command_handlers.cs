@@ -110,7 +110,8 @@ public class with_described_command_handlers : Specification
                     unsupported.Capability.ShouldEqual(SemanticExecutionCapability.ImplementationBody);
                     host.Unsupported!.Capability.ShouldEqual(StageExecutionCapability.ImplementationBody);
                     unsupported.Details.ShouldEqual($"Command 'ApplyLateFee' handler body requires a target (requirement {_command.Handler!.RequirementId}); the reference executor does not run implementation bodies.");
-                    host.Unsupported.Details.ShouldEqual($"STAGE-IMPL-002: Command 'ApplyLateFee' is described but not implemented (requirement {_command.Handler!.RequirementId}); its handler body requires a target.");
+                    host.Unsupported.Details.ShouldContain($"STAGE-IMPL-002: Command 'ApplyLateFee' (requirement {_command.Handler!.RequirementId})");
+                    host.Unsupported.Details.ShouldContain("immutable context.Command snapshot");
                 }
                 else if (reference.Execution is SemanticRejected rejected)
                 {

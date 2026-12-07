@@ -15,6 +15,9 @@ internal static class SemanticCommandHandlerRendering
     internal static string Suffix(SemanticCommand command) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(command.Handler!.RequirementId)))[..12];
     internal static string Method(SemanticCommand command, SemanticApplicationContext context) => context.InlineNames.HandlerBody(command);
     internal static string ContextType(SemanticCommand command, SemanticApplicationContext context) => context.InlineNames.HandlerContext(command);
+    internal static string ContextParameter(SemanticCommand command, SemanticApplicationContext context) => $"{ContextType(command, context)} context";
+    internal static string SnapshotPropertyType(SemanticProperty property, SemanticTypeSystem types) => types.Type(property.Type, reducerInput: true);
+
     internal static string ReturnType(SemanticCommand command, SemanticApplicationContext context)
     {
         var types = new SemanticTypeSystem(context);
@@ -28,7 +31,7 @@ internal static class SemanticCommandHandlerRendering
         RenderContext(builder, command, context);
         var inline = SemanticInlineCodeRendering.CommandBody(command, context);
         if (inline.Refused) throw UnsupportedSemanticRendering.For("command handler", string.Join(Environment.NewLine, inline.Diagnostics.Select(diagnostic => diagnostic.Message)));
-        builder.OpenBlock($"private static {ReturnType(command, context)} {Method(command, context)}({ContextType(command, context)} context)")
+        builder.OpenBlock($"private static {ReturnType(command, context)} {Method(command, context)}({ContextParameter(command, context)})")
             .Inline(context.RetainInlineInput(inline), inline.Placement, reportDegradation: diagnostic => context.InlineDiagnostics.Add(new(diagnostic.Code, Contracts.Rendering.ArtifactRenderDiagnosticSeverity.Warning, diagnostic.Message, command.Id)))
             .EndBlock().BlankLine();
     }
@@ -36,12 +39,11 @@ internal static class SemanticCommandHandlerRendering
     internal static void RenderContext(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context)
     {
         var types = new SemanticTypeSystem(context);
-        string PropertyType(SemanticProperty property) => types.Type(property.Type, reducerInput: true);
-        var parameters = string.Join(", ", command.Properties.Select(property => $"{PropertyType(property)} {Identifiers.EscapeKeyword(Identifiers.ToCamelCase(property.Name))}"));
+        var parameters = string.Join(", ", command.Properties.Select(property => $"{SnapshotPropertyType(property, types)} {Identifiers.EscapeKeyword(Identifiers.ToCamelCase(property.Name))}"));
         builder.OpenBlock($"private sealed class {SnapshotType(command, context)}({parameters})");
         foreach (var property in command.Properties)
         {
-            builder.Line($"public {PropertyType(property)} {context.MemberNames.Property(property)} {{ get; }} = {Identifiers.EscapeKeyword(Identifiers.ToCamelCase(property.Name))};");
+            builder.Line($"public {SnapshotPropertyType(property, types)} {context.MemberNames.Property(property)} {{ get; }} = {Identifiers.EscapeKeyword(Identifiers.ToCamelCase(property.Name))};");
         }
         builder.EndBlock().BlankLine()
             .OpenBlock($"private sealed class {ContextType(command, context)}({SnapshotType(command, context)} command)")

@@ -12,11 +12,13 @@ namespace Cratis.Stage.Host;
 internal static class EventModelHost
 {
     internal static async Task<StageApplication?> LoadModel(
-        string modelPath, List<StageUnsupportedIssue> issues, Func<string, Task<StageApplication>>? load = null)
+        string modelPath, List<StageUnsupportedIssue> issues, Func<string, Task<StageApplication>>? load = null, StageStrings? strings = null)
     {
         try
         {
             var application = await (load ?? EventModelLoader.LoadStageApplicationFromPathAsync)(modelPath);
+            if (!(strings ?? new StageStrings(modelPath)).Admit(application.LocaleAuthority, issues)) return null;
+
             ProtectedCommandReadsAdmission.EnsureExecutableBy(application.EventModel, modelPath, "eventmodel");
             EventModelRuleAdmission.EnsureExecutable(application.EventModel, modelPath);
             if (application.Scene.RuntimeIssues.All(SafeSceneApplication.CanServeWithoutUnsafeBehavior))

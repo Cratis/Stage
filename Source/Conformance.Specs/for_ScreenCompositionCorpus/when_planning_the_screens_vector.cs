@@ -39,17 +39,21 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     // Re-frozen for Choreography 2.2.0 with Chronicle 19.124.0 and Arc 22.165.2: the scaffold uses the renamed hosting APIs.
     // Re-frozen for Cratis/Stage#1209 and #1128 (Arc 24.8.0, Chronicle 19.187.0, Choreography 2.11.0): Directory.Packages.props pins DiagnosticSource 11 and the project tells the proxy generator to roll forward onto it.
     // Re-frozen for Cratis/Stage#970: only Program.cs gains the Diagnostics import and defaults event-source id tracing to Omitted.
-    const string Digest = "0a4c0ad8a37582115248f2c731ec9974407492636cdb240341a6ee3de7efc639";
+    // Re-frozen for Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
+    // Re-frozen for Cratis/Stage#1242: only Workspaces.csproj excludes frontend localization catalogs from backend content.
+    // Re-frozen for Cratis/Stage#1242: the frontend shell mounts an Arc locale and generates the catalog loaders, and src/stage.ts no longer carries the strings.
+    const string Digest = "8aa0d197cb5f17b98252d668e200a5f6d3c61119f22472fe7f6c2e913d08a2b4";
 
+    // Arc#3975 changes only Program.cs: before 502d23cf522c85ee2e4bd302bbe604112ed3f65614c814a52f127a251d8456c1, 2183 bytes.
     const string Manifest = """
         .editorconfig 0071ecdc7a762e5966d5f6e6c72cc6b53d96c918c2e32dbe74059ffbc792859f 741
         .frontend/index.css c43098e7d8431ead00fe49644e97b14cbdb4e97a994850e810acb8a801bc24b2 436
         .frontend/index.html 4b88419fe62ae4b9ef8582d1fc203dd9084959d875964031018175ed24cc856a 329
-        .frontend/main.tsx 257ace67a590a8f34d1dd3ee6cf9dded7a5ed824cca27347bcd8ebd771e7ed4b 2107
-        .frontend/tsconfig.json b9167d1994863900fb2d66de275f33c37580839d752e802765b429d0bfb95469 982
+        .frontend/main.tsx 613b4df2ce7e012e4c8ce8ef045efae5318da8a5d35014c4e9de469558654796 2833
+        .frontend/tsconfig.json cbf6551880a089be2d961ad25591f9932b8121d31e541a2d2b447dc865cef4ed 1017
         .frontend/tsconfig.node.json 3b2517722082109462da51cbd66142f937bfcbf3f7ce89aeab9991ff12140342 290
         .frontend/vite-env.d.ts 65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5 38
-        .frontend/vite.config.ts 5daf7f13caaa4595c83ba8909b745687c932893405b4941bd55a4b16f1ee0361 1113
+        .frontend/vite.config.ts 0a981eb51e17e13c274bbf68b65b675277193e1ae8a536cab39e8ed3c7aae25c 1586
         .gitignore cfff10c57387b861a42002754373868d7167021fa46ee762ec879c5cb0275b6a 260
         .yarnrc.yml 90be03827dbdc6c1875cdf7c57ea44b1eb5bc71e6692f46dab07dcec2a288b37 65
         Common/CommentId.cs b09abdd1ae5570070ca8c6c49323ff1077789fccdbeba5dcdeaf19a68af03103 857
@@ -57,16 +61,16 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
         Common/WorkStatus.cs 39e8088132ed10030ab679cbd735db36c75cd2dfc5c9650596aa9c285458cce3 282
         Directory.Build.props b074ad4117a0d8e81466865fbb69d5d57a9c9cb7c0d3886d2575c1009322597a 1167
         Directory.Build.targets 17284cb74605517cbec8a8153505da71a685b28694b67b5ef80608cd79b1c0ea 12
-        Directory.Packages.props 87ad35f09b85afc4031516d18b6f7eef2733a9a484e2187ced53a5cb6ee443d3 2081
+        Directory.Packages.props 084e55be706c52abfaea8720ec5bdb1a31460b609eb893cb75fe3921625da3ad 2160
         GeneratedAuthentication.cs ed09e251946fc352764a02a5b0ba94af3f465c824458b163fc4dc0fd958d7d29 5225
         GeneratedAuthenticationPerimeter.cs 81cd5b2cf77e385a07fcd4ff6d413be8e79436b1226242e9aa9ac461d6b6e960 9693
         GeneratedAvailabilityRegistration.cs dc174770528fcb1ca88dfceff35dca3b6522e17d822e71007084ada45950a53a 632
         GeneratedPolicyRegistration.cs 7962c40dc5f71ab971cf01ae185b06e584594e03161c3db0fed18363ca166100 593
         GeneratedProvideRegistration.cs 555e9abc6df7e08445cec29299a70dcbad34b5409f9dd28254d1527c918862f3 598
         GlobalUsings.cs 74b2438fda9d5bc192e6fcd6b44837b6129b532faa99555d77013f62f1ec3f8e 137
-        Program.cs 502d23cf522c85ee2e4bd302bbe604112ed3f65614c814a52f127a251d8456c1 2183
+        Program.cs d19bf1f55d094e7975f4795ed0165cc0edfdffdd87d2fa50725197a2b6cf5ff3 2281
         README.md aa64c1ef6846ab9796feb390c9aa112864126aaac54c9c81c0e50fea02d38e74 2392
-        Workspaces.csproj bdb41f19477a8c99f76b03355c38d056a7bff10e5fb82d5cdc0b079532cde36e 3762
+        Workspaces.csproj 9cd2e1b6cfc6374842249494bca9c2c53dc884161735b66ddf4b9f193dfbf31a 4245
         Workspaces.slnx f74d3ddcde0097a4bdb2ce376128f76d0ed516c309d01f273f9b92c394ba2166 62
         Workspaces/Tracking/AddComment/AddComment.cs 8ca9724697e5cbf55e8c5245c666a43d94e1a63eb322b36651e6d9500ce89c67 944
         Workspaces/Tracking/AddComment/when_adding_a_comment.cs 5f692eef442134983246c572182e653f6775912ed3154134f4c62ddd45f9b56b 1525
@@ -88,7 +92,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
         scene.json ebb374ed2550f019cbd51055f7498fdf87e51db7a0d85479f7c65274fce7d55e 3894
         src/bindings.ts 03e22a6c7526dfaeb680dbb58a79f3e49399c615debcfd8e2eafa86e8e6150bb 2325
         src/stage-scene.json f295e8fd70f788d651c363b00357f0a678c2fbabcdd10039994fc1fa9697038b 4435
-        src/stage.ts 3cb9a0d8518ac80881390dcb5706a82c50a3e75706653e4762735586c0249ebe 1081
+        src/stage.ts 8c00b1981919218ec78cad1d5e4a9f8845a9e0e773b145d396089897869bf68c 1048
         tsconfig.json d52a81eda975fa981b1cda931dfec65026821a2a753f29e643e5247bb0a312bb 47
         """;
 
@@ -108,7 +112,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
         Common/WorkStatus.cs 94c14a6093b208dfe5065c1320725638b94db7a004b164fef1cc4765e967f36a 431
         Directory.Build.props fb4abdf22956b96063dbf033d57b65bb965ad5679faeccbd0cbcd8947e7c0f99 1115
         Directory.Build.targets 17284cb74605517cbec8a8153505da71a685b28694b67b5ef80608cd79b1c0ea 12
-        Directory.Packages.props 87ad35f09b85afc4031516d18b6f7eef2733a9a484e2187ced53a5cb6ee443d3 2081
+        Directory.Packages.props 084e55be706c52abfaea8720ec5bdb1a31460b609eb893cb75fe3921625da3ad 2160
         GeneratedAuthentication.cs ff86455b7f123bb85d611a5fabc40fd3e124ea6e6724ba9cca9d0b730e105ac2 5374
         GeneratedAuthenticationPerimeter.cs aef7e8ae1697056711fe37948080bbda478ba5bf26cbccdf8614c6578b96041b 9842
         GeneratedAvailabilityRegistration.cs 44ae7da0bcb5886f92195b70f11fb3a4b1a46c548d235d22413aaecf6355fe92 781
@@ -200,7 +204,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
                     PreviousNames(PreviousPins(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))),
                     previous_slice_sources.Of(artifact, planned.Model))
                 : artifact)],
-            plan.Diagnostics).ShouldEqual("1b11662ef7e8b5bb002322bcf4cb69ca0771823d9be85c22006afc5f0268035a"); // Re-frozen for #741 (.gitignore gains the .yarn/ line), Scene 4.86.0, Cratis/Stage#120 merged with train 10 and #937 (only Directory.Packages.props pins Pkcs and documents Xml runtime servicing).
+            plan.Diagnostics).ShouldEqual("e67a6a1978e02ff2a4c408b2d711250871b5c64b18fcd16b5ff0ff27d2a0d94e"); // Re-frozen for #741 (.gitignore gains the .yarn/ line), Scene 4.86.0, Cratis/Stage#120 merged with train 10 and #937 (only Directory.Packages.props pins Pkcs and documents Xml runtime servicing).
     }
 
     [Theory]
@@ -222,7 +226,12 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
 
     static string[] Pinned(string manifest) => [.. manifest.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Trim())];
 
+    // Restore only Arc#3975's exact Program.cs host-order change when proving the older Common/using and runtime-only boundaries.
     static IEnumerable<PlannedArtifact> Legacy(IEnumerable<PlannedArtifact> artifacts) => SeparateSpecificationsLayout.RestoreWithLicenseHeader(artifacts, ApplicationName, ApplicationName)
+        .Select(artifact => AvailabilityRegistrationOrder.Restore(artifact, ApplicationName))
+
+        // Cratis/Stage#1242 hands the strings to Arc's localization: restore only the frontend shell and Stage module edits that does.
+        .Select(ArcLocalizedFrontend.Restore)
         .Select(artifact => artifact.Kind == PlannedArtifactKind.Text
             ? PlannedArtifact.CreateText(
                 artifact.RelativePath,

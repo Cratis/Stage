@@ -30,7 +30,13 @@ an application plan adds the following to the application:
 
 By default the identity headers are not signed. Arc ignores them unless `TrustForwardedIdentityHeaders` is on, and AuthProxy removes every identity header a client sends and writes its own, so the setting is right only when every request reaches the application through AuthProxy. Never expose a rendered application with authentication directly. The plan reports this as the warning `STAGE-AUTH-003`; to have Arc verify the forwarded identity by its signature, opt in to [signed forwarded identity](#signed-forwarded-identity-opt-in).
 
-The policies the commands and queries already carry need nothing else. A caller AuthProxy forwarded satisfies `require authenticated`, `require role` and `require claim` through the roles and claims in the forwarded principal; an anonymous caller satisfies none of them, and an `authorize Anyone` policy still renders as `[AllowAnonymous]`.
+The policies the commands and queries already carry need nothing else. A caller AuthProxy forwarded satisfies `require authenticated`, `require role` and `require claim` through the roles and claims in the forwarded principal; an anonymous caller satisfies none of them.
+
+## Anonymous authorization
+
+A command or query with no authorization renders as `[AllowAnonymous]`. An explicit `authorize Anyone`, where the named policy declares `require anonymous`, instead keeps the named policy: Stage emits `[Authorize(Policy = "Anyone")]` (qualified by the domain placement, when configured), a generated `AnyonePolicy` whose predicate returns literal `true`, and registration with `evaluatesAnonymous: true`.
+
+Both anonymous and authenticated callers may invoke that explicitly anonymous operation; `require anonymous` does not mean guest-only. The declaration and reference remain represented in the generated C# for recovery, rather than treating explicit authorization as absent. This does not open protected policies or change which policy compositions Stage admits.
 
 ## The files a runtime reads
 

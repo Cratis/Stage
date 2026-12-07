@@ -8,6 +8,7 @@ using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Screenplay.Syntax;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Scene;
 using Cratis.Stage.Contracts.Semantics;
@@ -478,12 +479,44 @@ public static partial class CratisRendering
         ApprovedPackageSet? approvedPackages,
         bool usesPrimeReact,
         string? scaffoldProfileVersion)
-    {
-        var scaffoldProfile = CratisBackendApplicationScaffoldProfile.ForVersion(scaffoldProfileVersion)
-            ?? throw new InvalidCratisBackendApplicationScaffold(
-                $"The scaffold profile version '{scaffoldProfileVersion}' is not supported. Supported versions are {string.Join(", ", CratisBackendApplicationScaffoldProfile.SupportedVersions.Select(version => $"'{version}'"))}.");
-        return CreateProfile(applicationName, options, scene, stringsFiles, defaultLocale, approvedPackages, usesPrimeReact, scaffoldProfile);
-    }
+        => CreateProfile(applicationName, options, scene, stringsFiles, defaultLocale, approvedPackages, usesPrimeReact, RequireScaffoldProfile(scaffoldProfileVersion));
+
+    /// <summary>
+    /// Creates a render profile whose catalog honors the compiled source's default locale declaration, if any.
+    /// </summary>
+    /// <param name="application">The merged syntax from the same model compilation.</param>
+    /// <param name="applicationName">The semantic application name used for persistent stores.</param>
+    /// <param name="options">The explicit project and root namespace choices.</param>
+    /// <param name="scene">The optional composed Scene.</param>
+    /// <param name="stringsFiles">Relative file names and original contents of companion .strings files, or null for no catalog.</param>
+    /// <param name="defaultLocale">The host default, if supplied. It must agree with any model declaration.</param>
+    /// <param name="approvedPackages">The custom runtime packages the application approved, or null for none.</param>
+    /// <param name="usesPrimeReact">Whether the ui profile lists PrimeReact, inferred from the Scene when omitted.</param>
+    /// <param name="scaffoldProfileVersion">The scaffold profile version, or null for the default.</param>
+    /// <returns>The immutable Cratis render profile.</returns>
+    /// <exception cref="ModelDefaultLocaleRefused">The declared locale has no catalog or conflicts with the host default.</exception>
+    /// <exception cref="InvalidCratisBackendApplicationScaffold">The scaffold options, strings input or approved packages are invalid.</exception>
+    /// <exception cref="InvalidArtifactRenderContract">The Scene contains conversion errors.</exception>
+    public static ArtifactRenderProfile CreateProfile(
+        ApplicationSyntax application,
+        string applicationName,
+        CratisRenderingOptions options,
+        SceneApplication? scene = null,
+        IReadOnlyDictionary<string, string>? stringsFiles = null,
+        string? defaultLocale = null,
+        ApprovedPackageSet? approvedPackages = null,
+        bool? usesPrimeReact = null,
+        string? scaffoldProfileVersion = null) =>
+        CreateProfile(
+            applicationName,
+            options,
+            scene,
+            stringsFiles,
+            defaultLocale,
+            approvedPackages,
+            usesPrimeReact ?? ListsPrimeReact(scene?.UiProfiles.SelectMany(profile => profile.Packages)),
+            RequireScaffoldProfile(scaffoldProfileVersion),
+            application);
 
     internal static ArtifactRenderProfile CreateProfile(
         string applicationName,
@@ -493,7 +526,8 @@ public static partial class CratisRendering
         string? defaultLocale,
         ApprovedPackageSet? approvedPackages,
         bool usesPrimeReact,
-        CratisBackendApplicationScaffoldProfile scaffoldProfile)
+        CratisBackendApplicationScaffoldProfile scaffoldProfile,
+        ApplicationSyntax? application = null)
     {
         if (options is null)
         {
@@ -530,13 +564,13 @@ public static partial class CratisRendering
         var backend = new CratisBackendApplicationScaffold().Create(request);
         var frontend = new CratisFrontendApplicationScaffold().Create(request);
         var composed = ComposedSceneInputs(scene, scaffoldProfile);
-        if ((stringsFiles is null) != (defaultLocale is null))
+        if (application?.DefaultLocale is null && (stringsFiles is null) != (defaultLocale is null))
         {
             throw new InvalidCratisBackendApplicationScaffold("Both strings files and a default locale are required together.");
         }
 
-        var strings = stringsFiles is null ? Enumerable.Empty<ArtifactRenderInput>() :
-            [StringsCatalogInput.Create(stringsFiles, defaultLocale!)];
+        var strings = stringsFiles is null && application?.DefaultLocale is null ? Enumerable.Empty<ArtifactRenderInput>() :
+            [StringsCatalogInput.Create(stringsFiles ?? ImmutableDictionary<string, string>.Empty, defaultLocale, application)];
         var inputs = backend
             .Concat(frontend)
             .Concat(composed)
@@ -547,6 +581,10 @@ public static partial class CratisRendering
         var profile = SignedForwardedIdentityInput.With(ArtifactRenderProfile.Create(TargetId, TargetVersion, RendererId, RendererVersion, inputs), options.SignedForwardedIdentity);
         return FileHeaderInput.With(ServiceLayoutInput.With(profile, options), options.FileHeader);
     }
+
+    static CratisBackendApplicationScaffoldProfile RequireScaffoldProfile(string? version) =>
+        CratisBackendApplicationScaffoldProfile.ForVersion(version) ?? throw new InvalidCratisBackendApplicationScaffold(
+            $"The scaffold profile version '{version}' is not supported. Supported versions are {string.Join(", ", CratisBackendApplicationScaffoldProfile.SupportedVersions.Select(version => $"'{version}'"))}.");
 
     static void RequireValidScene(SceneApplication? scene)
     {

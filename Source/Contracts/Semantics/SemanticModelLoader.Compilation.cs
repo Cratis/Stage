@@ -19,7 +19,7 @@ public static partial class SemanticModelLoader
     /// </summary>
     internal const string FreeScreenRefusalCode = "STAGE-SCENE-FREE-001";
 
-    internal static SemanticModelLoadResult FinishCompilation(CompilationResult<SemanticCompilation> compiled, ImmutableArray<Diagnostic> attachmentDiagnostics, ReleaseBaselineAssessment baseline, CancellationToken cancellationToken, string? root = null, bool allowRefusedSpecifications = false)
+    internal static SemanticModelLoadResult FinishCompilation(CompilationResult<SemanticCompilation> compiled, ImmutableArray<Diagnostic> attachmentDiagnostics, ReleaseBaselineAssessment baseline, CancellationToken cancellationToken, PhysicalSources? sources = null, bool allowRefusedSpecifications = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var diagnostics = compiled.Diagnostics.Select(diagnostic => new SemanticModelLoadDiagnostic(diagnostic.Code, diagnostic.Message, $"{diagnostic.Location.Path}({diagnostic.Location.Line},{diagnostic.Location.Column})") { Severity = diagnostic.Severity }).ToImmutableArray();
@@ -48,10 +48,13 @@ public static partial class SemanticModelLoader
             return new(null, [.. diagnostics, .. plan.Issues.Select(issue => new SemanticModelLoadDiagnostic("STAGE-PLAN-004", $"{issue.Artifact}: {issue.Details}"))]);
         }
 
+        var root = sources?.Root;
         var modelAssets = root is null ? ModelAssets.None : ModelAssets.Read(root);
+        var syntax = ApplicationRealization.ReadSyntax(executable);
         diagnostics = [.. diagnostics, .. LocalPlanDiagnostics(plan), .. modelAssets.Diagnostics];
         var loaded = new LoadedSemanticModel(model, plan.Plan!)
         {
+            SourceOrigin = sources?.OriginFor(executable.Documents),
             SpecificationOrigins = executable.SpecificationOrigins,
             RefusedSpecifications = executable.RefusedSpecifications,
             SemanticIdentities = executable.Documents.IdentityCatalog.Semantics,
@@ -62,7 +65,8 @@ public static partial class SemanticModelLoader
             AttachmentDiagnostics = attachmentDiagnostics,
             ModelAssets = modelAssets,
             ReleaseBaseline = baseline,
-            Realization = ApplicationRealization.From(executable, root),
+            Realization = ApplicationRealization.From(executable, root, syntax),
+            LocaleSource = syntax is { DefaultLocale: not null } ? ModelLocaleSource.Capture(syntax, root, cancellationToken) : null,
             PassiveReadModels = executable.PassiveReadModels,
             Diagnostics = diagnostics
         };

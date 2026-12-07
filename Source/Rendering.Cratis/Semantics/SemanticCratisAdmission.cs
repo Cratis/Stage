@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
+using Cratis.Screenplay.Strings;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
@@ -53,6 +54,7 @@ internal static partial class SemanticCratisAdmission
         ValidatePassiveReadModels(context, slices, diagnostics);
         ValidatePolicyBindings(context, diagnostics);
         Collect(() => ValidateStrings(context, slices, diagnostics), context.Application.Id, diagnostics, context);
+        Collect(() => LocalizationCatalogs.Validate(context, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => ValidateMatchPatterns(context, slices, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => ValidateTypes(context, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => ValidateCompliance(context, diagnostics), context.Application.Id, diagnostics, context);
@@ -301,14 +303,58 @@ internal static partial class SemanticCratisAdmission
             return;
         }
 
-        if (strings.Locales.Values.Any(locale => locale.TryGetValue(key, out var value) &&
-            value.Any(IsUnpreservable)))
+        if (HasUnpreservableTranslation(strings, key))
         {
             diagnostics.Add(Error("STAGE-ESM-018", $"String key '{message}' contains formatting or control characters the Cratis validator cannot preserve.", artifact));
         }
+
+        foreach (var (locale, entries) in strings.Locales)
+        {
+            if (!entries.TryGetValue(key, out var value)) continue;
+            if (FirstValidationPlaceholder(value) is not { } placeholder) continue;
+
+            var position = FirstPlaceholderPosition(value);
+            diagnostics.Add(Error(LocalizationCatalogs.ValidationPlaceholder, $"The strings key '{key}' in locale '{locale}' uses placeholder '{{{placeholder.Name}}}' at position {position}. Validation messages do not take placeholder arguments.", artifact));
+        }
     }
 
-    static bool IsUnpreservable(char character) => character is '{' or '}' || char.IsControl(character) || char.IsSurrogate(character);
+    static bool HasUnpreservableTranslation(StringsCatalogInput.Catalog strings, string key) =>
+        strings.Locales.Values.Any(locale => locale.TryGetValue(key, out var value) && value.Any(IsUnpreservable));
+
+    static bool IsUnpreservable(char character) => char.IsControl(character) || char.IsSurrogate(character);
+
+    static StringsPlaceholder? FirstValidationPlaceholder(string value)
+    {
+        try
+        {
+            return StringsValue.Parse(value).OfType<StringsPlaceholder>().FirstOrDefault();
+        }
+        catch (InvalidStringsValue)
+        {
+            // Localization admission reports malformed messages separately.
+            return null;
+        }
+    }
+
+    // StringsValue does not expose offsets. Scan the already parsed value for an unquoted
+    // opening brace; a valid placeholder cannot start at the final character.
+    static int FirstPlaceholderPosition(string value)
+    {
+        var quoted = false;
+        for (var index = 0; index < value.Length - 1; index++)
+        {
+            if (value[index] == '{' && !quoted) return index;
+            if (value[index] != '\'') continue;
+
+            var next = value[index + 1];
+            if (next == '\'') index++;
+            else quoted = !quoted && StartsQuotedText(next);
+        }
+
+        return -1;
+    }
+
+    static bool StartsQuotedText(char next) => next is '{' or '}';
 
     static void ValidateEventSourceRoutes(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices, List<ArtifactRenderDiagnostic> diagnostics)
     {

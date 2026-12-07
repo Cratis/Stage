@@ -62,7 +62,7 @@ internal static partial class PureValidationAdmission
         {
             var code = SemanticValidationContextRuntime.RenderBodies(context, [(descriptor, body)], analysis: true).Content;
             var options = new CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Latest);
-            var tree = CSharpSyntaxTree.ParseText(code, options);
+            var tree = CSharpSyntaxTree.ParseText(code, options, context.WorkerTree(0));
             var declarations = "global using System; global using System.Collections.Generic; global using System.Linq; global using System.IO; global using System.Net.Http; global using System.Threading; global using System.Threading.Tasks;\n" + SemanticValidationContextRuntime.AnalysisDeclarations(context);
             var compilation = CSharpCompilation.Create(
                 "PureValidationAnalysis",
@@ -133,8 +133,10 @@ internal static partial class PureValidationAdmission
             var location = CSharpInlineIndentation.Locate(code, body, method.Body!.OpenBraceToken.Span.End);
             var detail = $"{error.Id}: {error.GetMessage(CultureInfo.InvariantCulture)}";
             if (location is null || error.Location.SourceTree != method.SyntaxTree || error.Location.SourceSpan.Start < location.Start || error.Location.SourceSpan.Start > location.Start + location.Length)
-                return Reject("STAGE-ESM-021", $"Internal validation analysis compilation error: {detail}");
-            return Reject("STAGE-ESM-019", $"Validation body {PureTransitionAdmission.SourceLocation(requirement, body, location.ToBody(error.Location.SourceSpan.Start - location.Start))}: {detail}");
+                return Reject("STAGE-ESM-021", $"Internal validation analysis compilation error: {detail}") with { WorkerDiagnostic = context.CompilerDiagnostic(error, "Internal validation analysis compilation error") };
+            var offset = location.ToBody(error.Location.SourceSpan.Start - location.Start);
+            var source = $"Validation body {PureTransitionAdmission.SourceLocation(requirement, body, offset)}";
+            return Reject("STAGE-ESM-019", $"{source}: {detail}") with { WorkerDiagnostic = context.CompilerDiagnostic(error, source) };
         }
 
         // Keep original-body purity and source locations, then compile the exact invariant rewrite that will be emitted.
@@ -146,9 +148,9 @@ internal static partial class PureValidationAdmission
                 content = SemanticValidationContextRuntime.RenderBodies(context, [(descriptor, body)]).Content;
             }
 
-            var rendered = CSharpSyntaxTree.ParseText(content, (CSharpParseOptions)original.Options);
+            var rendered = CSharpSyntaxTree.ParseText(content, (CSharpParseOptions)original.Options, context.WorkerTree(0));
             var error = FirstError(compilation.ReplaceSyntaxTree(original, rendered));
-            return error is null ? null : Reject("STAGE-ESM-019", $"Invariant validation rewrite {error.Id}: {error.GetMessage(CultureInfo.InvariantCulture)}");
+            return error is null ? null : Reject("STAGE-ESM-019", $"Invariant validation rewrite {error.Id}: {error.GetMessage(CultureInfo.InvariantCulture)}") with { WorkerDiagnostic = context.CompilerDiagnostic(error, "Invariant validation rewrite") };
         }
     }
 }

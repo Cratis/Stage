@@ -9,7 +9,7 @@ import { StageSourceProvider, staticStageSource, type StageSource } from '../sta
 import { changeSandboxActingUser, readSandboxActingUser, writeSandboxActingUser, type SandboxActingUserState } from '../sandboxActingUser';
 
 const selection: SandboxActingUserState = { enabled: true, users: [{ name: 'alice', displayName: 'Alice Example', personas: ['Editor'] }], current: 'alice' };
-const base = staticStageSource({ scene: {} as never, routes: {} as never, strings: {} });
+const base = staticStageSource({ scene: {} as never, routes: {} as never });
 const view = (source: StageSource) => render(<StageSourceProvider source={source}><SandboxActingUser /></StageSourceProvider>);
 
 describe('when using the sandbox acting-user selection', () => {

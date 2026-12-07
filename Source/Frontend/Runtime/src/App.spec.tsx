@@ -59,7 +59,7 @@ describe('the Stage frontend', () => {
     });
 
     it('renders content a generated application built in without requesting the Stage endpoints', async () => {
-        const source = staticStageSource({ scene, routes: { commands: {}, queries: {} }, strings: { en: { greeting: 'Hello' } } });
+        const source = staticStageSource({ scene, routes: { commands: {}, queries: {} } });
 
         render(<PrimeReactProvider theme={stageTheme}><StageSourceProvider source={source}><App /></StageSourceProvider></PrimeReactProvider>);
 
@@ -67,12 +67,4 @@ describe('the Stage frontend', () => {
         expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('answers locales and dictionaries from built-in strings', async () => {
-        const source = staticStageSource({ scene, routes: { commands: {}, queries: {} }, strings: { en: { greeting: 'Hello' }, nb: {} } });
-        const signal = new AbortController().signal;
-
-        expect(await source.locales(signal)).toEqual(['en', 'nb']);
-        expect(await source.strings('en', signal)).toEqual({ greeting: 'Hello' });
-        expect(await source.strings('de', signal)).toEqual({});
-    });
 });

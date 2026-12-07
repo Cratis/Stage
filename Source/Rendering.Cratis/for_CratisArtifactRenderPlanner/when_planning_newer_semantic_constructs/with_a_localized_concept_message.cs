@@ -11,5 +11,5 @@ public class with_a_localized_concept_message : given.an_invoice_model
     void Because() => Plan("concept Display : String\n  validate\n    not empty message $strings.display.required\n" + Invoices);
 
     [Fact] void should_not_plan_any_artifacts() => _plan.Artifacts.ShouldBeEmpty();
-    [Fact] void should_reject_the_unresolved_string_key() => ErrorCodes.ShouldContainOnly(["STAGE-ESM-002"]);
+    [Fact] void should_reject_the_unresolved_string_key() => ErrorCodes.ShouldContainOnly(["STAGE-ESM-002", "STAGE-ESM-082"]);
 }

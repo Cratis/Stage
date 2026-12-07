@@ -209,10 +209,18 @@ Accepted input bytes must be parsed or copied deterministically wherever they af
 
 ### Localized Cratis validation messages
 
-Screenplay retains `$strings.<key>` in the ESM as a **key**, not display text. If a model uses these messages on command or concept validation rules or command `require` guards, pass its companion `.strings` file contents to the additive `CratisRendering.CreateProfile(applicationName, options, scene, stringsFiles, defaultLocale)` overload. `stringsFiles` maps relative `<base>.<locale>.strings` paths (using `/`, not `\`) to original file contents; choose an explicit `defaultLocale` present in that set. Locale tags are checked syntactically without consulting the planner host's installed culture data. The generated application must run with culture data (such as ICU) that supports the selected locales; it resolves them at startup. The caller reads files **before** planning; the planner only consumes validated, hashed profile bytes. Without the optional catalog, `STAGE-ESM-002`/`STAGE-ESM-005` still reject these messages.
+Screenplay retains `$strings.<key>` in the ESM as a **key**, not display text. For command or concept validation rules and command `require` guards that use these keys, pass the companion `.strings` file contents as `stringsFiles`: a map from relative `<base>.<locale>.strings` paths (using `/`, not `\`) to original file contents.
+
+When the model declares `default locale nb`, pass the merged `ApplicationSyntax` from the same compilation as the first argument to `CratisRendering.CreateProfile`. Omit `defaultLocale` unless the host needs to assert the same default. A missing catalog for the declared locale (`PLAY1174`) or a conflicting host default (`PLAY1175`) throws `ModelDefaultLocaleRefused` with the diagnostic at the declaration. When the model is silent, catalog contents and an explicit default must still be supplied together. The original overload without syntax still requires that pair and cannot infer a declaration from the ESM.
+
+Source-backed `CratisRendering.PlanFrom` returns the same located diagnostics and no artifacts on refusal. If the caller supplies a profile catalog, Stage checks it against the declaration. Otherwise, Stage uses the companion `.strings` files captured under the selected model root at load time (the parent directory for a single-file model load). Live preview puts the admitted default first in `/stage/locales`, which is the language the preview starts in; a missing declared locale prevents the model from becoming ready. Models that do not declare a locale retain their existing behavior.
+
+Locale tags are checked syntactically without consulting the planner host's installed culture data. The generated application needs culture data (such as ICU) that supports the selected locales. The artifact planner only consumes validated, hashed profile bytes. Without a catalog, `STAGE-ESM-002`/`STAGE-ESM-005` still reject these validation messages.
 
 ```csharp
+// The compiled source declares `default locale nb`.
 var profile = CratisRendering.CreateProfile(
+    applicationSyntax,
     model.Application.Name,
     new CratisRenderingOptions("Invoices", "Invoices"),
     scene: null,
@@ -220,8 +228,7 @@ var profile = CratisRendering.CreateProfile(
     {
         ["invoicing.en.strings"] = "invoices.reasonRequired = \"Reason is required\"\n",
         ["invoicing.nb.strings"] = "invoices.reasonRequired = \"Begrunnelse kreves\"\n"
-    },
-    defaultLocale: "en");
+    });
 var request = new ArtifactRenderRequest(
     model,
     executionPlan,
@@ -230,7 +237,49 @@ var request = new ArtifactRenderRequest(
 var plan = new CratisArtifactRenderPlanner().Plan(request);
 ```
 
-The profile validates file names and assignments with Screenplay's `StringsFile.Parse`, merges keys by locale, and accepts a key repeated across files only when every file gives it the same value. A key with conflicting values throws `InvalidCratisBackendApplicationScaffold` naming the key, the locale and both files; one value never silently overwrites another. Locale tags that differ only by case are rejected rather than depending on discovery order. It emits `GeneratedStrings.cs` from the catalog contents. With a catalog, generated `Program.cs` enables ASP.NET Core request localization before Arc, so the request's `Accept-Language` UI culture reaches validators while the formatting culture remains invariant. Generated validators resolve text at **validation time** using `CultureInfo.CurrentUICulture`: first the requested locale, then its parent locales, then the declared default. A missing translation in a non-default locale falls back; a referenced key absent from the default locale blocks planning with `STAGE-ESM-018` and **zero artifacts**. Referenced values containing braces (FluentValidation message placeholders) fail with `STAGE-ESM-018` instead of silently changing the text. Control characters and surrogate code units in **any** catalog value cause `CreateProfile` to throw `InvalidCratisBackendApplicationScaffold`, even if no rule references the key; this also excludes emoji represented by surrogate pairs. Line separators (U+2028 and U+2029) and other non-printable characters that the catalog accepts are escaped in generated C# string literals. Arc's validation-result `Message` contains localized text; `State` retains the original `$strings.<key>`. Generated `then error "$strings.<key>"` specifications assert `State`, matching the reference evaluator's key comparison rather than pinning a process locale. Literal and generated-default messages remain unchanged. This is a backend validation-message realization, not a general-purpose strings resolver for screen labels or constraint errors.
+The profile validates file names and assignments with Screenplay's `StringsFile.Parse`, merges keys by locale, and accepts a key repeated across files only when every file gives it the same value. A key with conflicting values throws `InvalidCratisBackendApplicationScaffold` naming the key, the locale and both files; one value never silently overwrites another. Locale tags that differ only by case are rejected rather than depending on discovery order. It emits `GeneratedStrings.cs` from the catalog contents. For multiple languages, Stage writes `Cratis:Arc:Localization` in the generated `appsettings.json` using the supported language tags and default from `localization.json`. Each tag must be a canonical .NET culture name recognized by Arc at startup. Arc selects the request's UI culture from `Accept-Language`, sends the selected tag in `Content-Language`, and keeps number and date formatting invariant. Stage does not add a second request localization middleware. Single-language scaffolds keep their existing behavior. Generated validators resolve text at **validation time** using `CultureInfo.CurrentUICulture`: first the requested locale, then its parent locales, then the declared default. A missing translation in a non-default locale falls back; a referenced key absent from the default locale blocks planning with `STAGE-ESM-018` and **zero artifacts**. Backend validation and requirement messages use plain text: doubled apostrophes become single apostrophes, and ICU-quoted braces are printed literally. Because these messages do not take arguments, an unquoted ICU placeholder in any locale for a referenced validation or requirement key blocks planning with `STAGE-ESM-090` and **zero artifacts**. Control characters and surrogate code units in **any** catalog value cause `CreateProfile` to throw `InvalidCratisBackendApplicationScaffold`, even if no rule references the key; this also excludes emoji represented by surrogate pairs. Line separators (U+2028 and U+2029) and other non-printable characters that the catalog accepts are escaped in generated C# string literals. Arc's validation-result `Message` contains localized text; `State` retains the original `$strings.<key>`. Generated `then error "$strings.<key>"` specifications assert `State`, matching the reference evaluator's key comparison rather than pinning a process locale. Literal and generated-default messages remain unchanged. This is a backend validation-message realization, not a general-purpose strings resolver for screen labels or constraint errors.
+
+#### Localization catalogs
+
+With a catalog that has English strings, an application-scope plan also contains the catalogs Arc's localization reads. Values are copied unchanged; a value that parses with Screenplay's `StringsValue.Parse` is already an ICU MessageFormat 1 message.
+
+| Artifact | Contents |
+| --- | --- |
+| `<slice folder>/messages.en.json` | The English messages of the keys only that slice uses. |
+| `Shell/messages.en.json` | The English messages of every other key: used by several slices, by the application outside a slice, or by nothing. |
+| `locales/<tag>/<namespace>.json` | The translations of one locale, one file per namespace. `<tag>` is the locale in BCP 47 casing, such as `nb-NO`. |
+| `localization.json` | The model's languages and the default language. |
+
+A message ID is `app.<key>`, and the namespace is the first segment of the key: `hours.title` becomes `app.hours.title` in the namespace `hours`. A single-segment key becomes `app.common.<key>`. IDs come from the keys alone, so moving a `.play` or `.strings` file changes none of them. A translation of a key that English does not define is not emitted. Only a whole string value like `$strings.hours.title` is a reference. A mention of the token inside literal text is not.
+
+When `localization.json` lists more than one language, the frontend also shows the text Cratis Components draws itself, such as dialog buttons, date pickers and table chrome, in the active language. The language selector in the topbar switches that text together with the application's own and sets the document `lang`. `package.json` then depends on `@cratis/arc.locale.<tag>` and `@cratis/components.locale.<tag>` for each language a pack is published for, currently Norwegian Bokmål (`nb`, which also covers `nb-NO`). A language without a pack shows that platform text in English. An application with one language gets none of this.
+
+An inline notification such as `notify info $strings.workItem.closed` can bind a named placeholder such as `{title}` with an indented `with title from item.title`. Scene resolves the named bindings, and Arc formats the message in the active language of that application root, falling back through its catalogs if a translation is missing or cannot be formatted. If no catalog can format it, Stage shows a finding with the key and no bound values. This does not change static `$strings` references, such as labels. Re-render an existing application to adopt the updated runtime and Scene packages.
+
+Render the whole application when adding or changing a catalog, or when a slice stops owning a catalog. Publishing only a scoped plan can otherwise leave the same English message ID in both the slice and Shell catalogs.
+
+The plan fails, with no artifacts, for the errors below. Warnings do not stop rendering.
+
+| Code | Cause |
+| --- | --- |
+| `STAGE-ESM-082` | The model or one of its screens uses `$strings` and the catalog has no `en` strings, or uses a key that another locale defines and `en` does not. English is the source every other locale translates. |
+| `STAGE-ESM-083` | Two keys map to one message ID, such as `title` and `common.title`. |
+| `STAGE-ESM-084` | A key's first segment cannot name a catalog. `overrides` is reserved for overrides of platform messages. |
+| `STAGE-ESM-085` | A value is not a valid message. The diagnostic names the key, the locale and the position. |
+| `STAGE-ESM-086` | A translation lacks a placeholder of the English message, or has one English lacks. The diagnostic names the key, the locale and the placeholder. |
+| `STAGE-ESM-087` | Two catalogs would have the same path on a case-insensitive filesystem, such as `Project.json` and `project.json` in one locale. The diagnostic names both paths. |
+| `STAGE-ESM-088` | A `.strings` filename uses a deprecated locale tag. The diagnostic names the file and its canonical replacement. |
+| `STAGE-ESM-089` | A `.strings` filename uses a locale that is not a language tag Arc's localization accepts, such as `en-US-GB`. A tag is a language, then an optional script, region and variants in alphabetical order. Also reported when two filenames spell one language, such as `en` and `eng`; the diagnostic names both. |
+| `STAGE-ESM-090` | A localized validation, requirement, or clock-validation message uses an ICU placeholder, but the message takes no arguments. The diagnostic names the key, the locale and the zero-based position in the value. Quote braces with apostrophes if they are meant to be literal. |
+| `STAGE-ESM-091` | **Warning:** A `.strings` filename uses `no` or `no-NO`. The diagnostic names the file and recommends `nb` or `nb-NO`, respectively. |
+
+Locale casing is normalized automatically. Rename files that use `iw`, `in`, `ji`, `jw`, `mo`, `sh`, `tl`, or `cmn` to use `he`, `id`, `yi`, `jv`, `ro`, `sr-Latn`, `fil`, or `zh`, respectively. The renderer also rejects `art-lojban`, `en-GB-oed`, `no-bok`, `no-nyn`, `zh-guoyu`, `zh-hakka`, `zh-min-nan`, and `zh-xiang` and suggests their modern tags.
+
+The diagnostic also covers the region aliases `UK` → `GB`, `YU` → `RS`, `DD` → `DE`, `ZR` → `CD`, `BU` → `MM`, and `TP` → `TL`, plus `SU` → `RU` in Russian tags. The replacement for `SU` can depend on the language and script, so Stage does not recommend `RU` for other languages.
+
+Use `nb` (or `nb-NO` for Norway) in catalog filenames to load the Norwegian Bokmål platform packs for Arc and Cratis Components. Stage warns about `no` and `no-NO` but does not rename catalogs or change the rendered locale.
+
+The scaffolded application project keeps these files out of the web content. `GeneratedStrings.cs` and the `strings` literal in `src/stage.ts` are still emitted.
 
 :::caution[Renaming events]
 An event's Chronicle id is its stored name: the `id` pin, otherwise the name. Its generated class follows the current name. ESM v16 carries a differing pin as `storedName`, rendered as `[EventType("Original")]`; unpinned events retain argument-free `[EventType]`.
@@ -567,11 +616,13 @@ Cratis scoped plans target an already-scaffolded repository. They do not include
 
 **Before your first scoped render after upgrading from the aggregate policy layout, render the entire application.** The old `GeneratedPolicies/Policies.cs` contains every generated policy class and registration. A scoped render replaces that file but creates new policy files only for its selected operations, silently removing unselected operations' policy classes and registrations. An application-scope render migrates every operation and opaque use site to the split layout before subsequent scoped renders.
 
-The pure planner does not inspect destination files. Before writing a scoped Cratis plan, publishers must call `CratisRendering.CheckPublication(plan, readExistingFile)`. The reader receives an application-root-relative path and returns its text, or null only when the file is confirmed absent; a read failure must throw so the check fails closed. The typed `CratisPublicationCheck.Compatible` result permits this policy-layout replacement; `CratisPublicationCheck.RequiresApplicationScope` carries the offending `Paths` and a `Reason`. On the latter, refuse publication or render the entire application first.
+The pure planner does not inspect destination files. Before writing a scoped Cratis plan, publishers must call `CratisRendering.CheckPublication(plan, readExistingFile)`. The reader receives an application-root-relative path and returns its text, or null only when the file is confirmed absent; a read failure must throw so the check fails closed. The typed `CratisPublicationCheck.Compatible` result means the destination passed these checks; `CratisPublicationCheck.RequiresApplicationScope` carries the offending `Paths` and a `Reason`. On the latter, refuse publication or render the entire application first.
 
 The policy-layout check reads only `GeneratedPolicies/Policies.cs`, `GeneratedPolicies/PolicyBodies.cs` and `TypedContexts/PolicyContext.cs` paths that the plan itself would overwrite, using their planned placement. It checks content, not mere file presence: the split layout keeps these legacy paths. Identical planned text (after newline normalization) is compatible; otherwise C# declarations must identify the selection-independent registry and shared declarations, without aggregate `StagePolicy_*` classes, per-site bodies or `TypedContext_*` wrappers. Unrecognized content requires application scope. Application-scope plans always pass the policy-layout check. A scaffold-only plan never contains policy files, so there is no policy layout to check. Event-identity and removal checks still apply at every scope.
 
-This check does not replace the publisher's destination ownership, concurrency, recovery or write-failure checks. See [publication checks](../reference/plan-from-sources.md#publication-check) for the signature and caller flow.
+The localization check compares planned catalogs and `localization.json` against the destination. It also checks for an English catalog in each selected slice folder that no longer has one in the plan. A new, changed, or obsolete catalog requires an application-scope render.
+
+These checks do not replace the publisher's destination ownership, concurrency, recovery or write-failure checks. See [publication checks](../reference/plan-from-sources.md#publication-check) for the signature and caller flow.
 
 ### Resolve command capability refusals
 

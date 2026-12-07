@@ -1,7 +1,6 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-#if DEBUG
 using System.Text.RegularExpressions;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
@@ -82,14 +81,18 @@ internal static partial class round_trip_fixtures
     // The names of every fixture that is eligible for the round trip, before the ledger's exclusions.
     public static IReadOnlyList<string> EligibleNames(expected_conformance_table table) =>
     [
-        .. canonical_corpus_vectors.All.Where(vector => IsRendererSupported(table, vector.Name)).Select(vector => vector.Name),
+        .. canonical_corpus_vectors.All.Where(vector =>
+        {
+            var outcome = RendererOutcome(table, vector);
+            return outcome == "supported" || outcome?.StartsWith("superseded-by:", StringComparison.Ordinal) == true;
+        }).Select(vector => vector.Name),
         .. InlineNames
     ];
 
     public static IEnumerable<round_trip_fixture> Fixtures(expected_conformance_table table, IEnumerable<string> excluded)
     {
         var skipped = excluded.ToHashSet(StringComparer.Ordinal);
-        foreach (var vector in canonical_corpus_vectors.All.Where(vector => IsRendererSupported(table, vector.Name) && !skipped.Contains(vector.Name)))
+        foreach (var vector in canonical_corpus_vectors.All.Where(vector => RendererOutcome(table, vector) == "supported" && !skipped.Contains(vector.Name)))
         {
             yield return Corpus(vector);
         }
@@ -100,8 +103,24 @@ internal static partial class round_trip_fixtures
         }
     }
 
-    static bool IsRendererSupported(expected_conformance_table table, string vector) =>
-        table.Vectors.TryGetValue(vector, out var cells) && cells.TryGetValue(conformance_surface.Renderer, out var cell) && cell.Outcome == "supported";
+    internal static void VerifyRendererCell(expected_conformance_table table, round_trip_fixture fixture)
+    {
+        if (InlineNames.Contains(fixture.Name)) return;
+
+        var expected = table.Vectors[fixture.Name][conformance_surface.Renderer];
+        var rendered = fixture.Plan;
+        Assert.True(rendered.Success, string.Join(Environment.NewLine, rendered.Diagnostics));
+        Assert.NotEmpty(rendered.Artifacts);
+
+        // The matrix fingerprints typed refusals in successful plans by code and full artifact identity.
+        var actual = rendered.Refusals.SelectMany(refusal => refusal.Codes.Select(code => new refusal_fingerprint(code, null, refusal.Artifact.ToString()))).ToHashSet();
+        Assert.Equal(
+            expected.Refusals.Select(record => record.Fingerprint).OrderBy(fingerprint => fingerprint.ToString(), StringComparer.Ordinal),
+            actual.OrderBy(fingerprint => fingerprint.ToString(), StringComparer.Ordinal));
+    }
+
+    static string? RendererOutcome(expected_conformance_table table, conformance_vector vector) =>
+        table.Vectors.TryGetValue(vector.Name, out var cells) && cells.TryGetValue(conformance_surface.Renderer, out var cell) ? cell.Outcome : null;
 
     // Plans the vector the way the conformance matrix's renderer surface does, so both agree on what 'supported' rendered.
     static round_trip_fixture Corpus(conformance_vector vector)
@@ -135,4 +154,3 @@ internal static partial class round_trip_fixtures
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$", RegexOptions.ExplicitCapture, 1000)]
     private static partial Regex IdentifierName { get; }
 }
-#endif

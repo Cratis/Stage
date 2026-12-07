@@ -10,6 +10,8 @@
   href: render-plans.md
 - name: Concept compliance rendering
   href: compliance-rendering.md
+- name: Concept compliance metadata
+  href: concept-compliance.md
 - name: Default generated Scene
   href: default-scene-composition.md
 - name: Custom runtime packages
@@ -18,6 +20,8 @@
   href: stage-rendering.md
 - name: Cratis renderer compatibility
   href: renderer-compatibility.md
+- name: Scaffold package pins
+  href: scaffold-package-pins.md
 - name: ESM versions and features
   href: esm-feature-matrix.md
 - name: Generated values and command responses

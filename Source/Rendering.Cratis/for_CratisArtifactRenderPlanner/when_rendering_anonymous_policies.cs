@@ -1,15 +1,15 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Text;
 using Cratis.Screenplay.CanonicalCorpus;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Serialization;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
-using Cratis.Stage.Rendering.Cratis.Naming.Imports;
+using Cratis.Stage.Rendering.Cratis.for_CratisRenderer;
 using Xunit;
+using static Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_rendering_anonymous_policies_controls;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 
@@ -23,7 +23,7 @@ public class when_rendering_anonymous_policies : Specification
 
     [Fact] void should_admit_the_corpus() => _plan.Success.ShouldBeTrue();
     [Fact] void should_remain_publishable() => _plan.CanPublishArtifacts.ShouldBeTrue();
-    [Fact] void should_not_emit_policy_artifacts() => _plan.Artifacts.ShouldNotContain(artifact => artifact.RelativePath.Contains("GeneratedPolicies", StringComparison.Ordinal) && !artifact.RelativePath.EndsWith("Registration.cs", StringComparison.Ordinal));
+    [Fact] void should_emit_the_authored_anyone_policy() => _plan.Artifacts.Count(artifact => artifact.RelativePath.EndsWith("/AnyonePolicy.cs", StringComparison.Ordinal)).ShouldEqual(1);
 
     [Fact]
     void should_explain_each_explicitly_anonymous_operation_once()
@@ -66,14 +66,41 @@ public class when_rendering_anonymous_policies : Specification
         plan.Artifacts.ShouldNotContain(artifact => artifact.Sources.Contains(specification.Id));
     }
 
-    [Fact]
-    void should_render_short_allow_anonymous_attributes()
+    [Theory]
+    [InlineData("AnonymousPoliciesCorpus.V31")]
+    [InlineData("EsmGoldenVectors.V31")]
+    public void should_preserve_the_authored_named_anonymous_declaration_and_operation_reference(string fixture)
     {
-        var sources = _plan.Artifacts.Where(artifact => artifact.RelativePath.EndsWith(".cs", StringComparison.Ordinal))
-            .Select(artifact => Encoding.UTF8.GetString(artifact.Bytes.AsSpan())).Where(source => source.Contains("[AllowAnonymous]", StringComparison.Ordinal)).ToArray();
-        sources.ShouldNotBeEmpty();
-        FrameworkNameCatalog.Current.GlobalUsings(GeneratedProjects.Application).ShouldContain("Cratis.Arc.Authorization");
-        sources.ShouldEachConformTo(source => !source.Contains("[global::Cratis.Arc.Authorization.AllowAnonymous", StringComparison.Ordinal) &&
-            !source.Contains("[Authorize", StringComparison.Ordinal));
+        var model = Model(fixture);
+        var command = model.Application.Modules.Single().Features.Single().Slices.Single().Commands.Single();
+        var files = Files(invoice_model.Plan(model));
+        files.Count(file => file.RelativePath.EndsWith("/AnyonePolicy.cs", StringComparison.Ordinal)).ShouldEqual(1);
+        var assembly = RenderedOutput.Load(files);
+        var policy = model.Application.Policies.Single();
+
+        Assert.IsType<SemanticAnonymousCondition>(policy.Condition);
+        Assert.Equal(policy.Name, Assert.IsType<SemanticPolicyReference>(command.Authorization).Name);
+        var named = Registrations(assembly).Single(registration => registration.PolicyType.Name == "AnyonePolicy");
+        named.Name.Split('.')[^1].ShouldEqual(policy.Name);
+        named.EvaluatesAnonymous.ShouldBeTrue();
+        CommandPolicyName(assembly, "RegisterInterest").ShouldEqual(named.Name);
+    }
+
+    [Theory]
+    [InlineData("AnonymousPoliciesCorpus.V31")]
+    [InlineData("EsmGoldenVectors.V31")]
+    public void should_preserve_the_same_anonymous_metadata_in_a_self_contained_slice(string fixture)
+    {
+        var model = Model(fixture);
+        var slice = model.Application.Modules.Single().Features.Single().Slices.Single();
+        var application = Files(invoice_model.Plan(model));
+        var scoped = Files(invoice_model.Plan(model, new(ArtifactRenderScopeKind.Slice, slice.Id)));
+        var declaration = application.Single(file => file.RelativePath.EndsWith("/AnyonePolicy.cs", StringComparison.Ordinal));
+        scoped.Single(file => file.RelativePath == declaration.RelativePath).Content.ShouldEqual(declaration.Content);
+        var registration = application.Single(file => file.RelativePath == "GeneratedPolicyRegistration.cs");
+        var assembly = RenderedOutput.Load(scoped.Append(registration));
+
+        Registrations(assembly).Single().EvaluatesAnonymous.ShouldBeTrue();
+        CommandPolicyName(assembly, "RegisterInterest").ShouldEqual(CommandPolicyName(RenderedOutput.Load(application), "RegisterInterest"));
     }
 }

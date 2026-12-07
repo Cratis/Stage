@@ -47,7 +47,8 @@ internal static class SemanticRequirementRendering
         var parameters = clock is null ? "command" : "(command, _, validation)";
         if (message.StartsWith("$strings.", StringComparison.Ordinal))
         {
-            builder.Line($"RuleFor(_ => _).Must({parameters} => {condition}).WithMessage(_ => global::{context.RootNamespace}.GeneratedStrings.Resolve({CSharpCodeBuilder.StringLiteral(message)})).WithState({CSharpCodeBuilder.StringLiteral(message)}){severitySuffix};");
+            var localized = SemanticValidationRendering.LocalizedMessage($"global::{context.RootNamespace}.GeneratedStrings", message);
+            builder.Line($"RuleFor(_ => _).Must({parameters} => {condition}){localized}{severitySuffix};");
         }
         else
         {

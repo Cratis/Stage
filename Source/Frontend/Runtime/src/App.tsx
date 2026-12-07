@@ -51,7 +51,7 @@ import { StageDataProvider, useStageData } from './stageData';
 import { useComponentOutputsPublisher } from './stageComponentOutputs';
 import { withBoardSelection } from './stageBoardSelection';
 import { StageSliceDialog, stageCommandFormComponent, stageComponents } from './stageComponents';
-import { useStrings } from './useStrings';
+import { useStageStrings, type StageStrings } from './stageLocale';
 import { StageQueryBindings } from './stageQueryBindings';
 import { StageScreenTables } from './stageScreenTables';
 import { ColorSchemeMirror, StageChromeProvider, stageActivityComponent, stageChromeComponents } from './StageChrome';
@@ -73,7 +73,8 @@ import { asDialogScreens } from './stageDialogScreens';
 import { StageRouteShapeContext, createStageSceneRouting, stageRouteShapeOf, useStageSceneRouter } from './stageSceneRouting';
 import { StageOutletsScope } from './stageOutlets';
 import { stageIconAdapters } from './stageIcons';
-import { ScreenAvailabilityGuard, ScreenRoutesReady, useScreenAvailability } from './screenAvailability';
+import type { StageRoutes } from './stageRoutes';
+import { ScreenAvailabilityGuard, ScreenRoutesReady, StageAvailabilityProvider, useScreenAvailability } from './screenAvailability';
 import { availableNavigationScene } from './availableNavigationScene';
 import './app.css';
 
@@ -260,7 +261,7 @@ export function App({ components, packageCatalog, screenTemplates, dialogTemplat
     const registry = useMemo(() => stageApplicationRegistry(components), [components, scene]);
     // Routes and strings are read alongside the scene, not after it, so a command is registered by the time it is first used.
     const routeState = useStageRouteState();
-    const strings = useStrings();
+    const strings = useStageStrings();
 
     useEffect(() => {
         const abort = new AbortController();
@@ -277,7 +278,17 @@ export function App({ components, packageCatalog, screenTemplates, dialogTemplat
 
     if (error) return <main className='stage-message'><h1>Unable to render this Stage</h1><p>{error}</p></main>;
     if (!scene) return <main className='stage-message'><h1>Preparing the Stage</h1></main>;
-    return <ScreenRoutesReady ready={routeState.ready}><StageApplication scene={scene} registry={registry} routing={routing} routeState={routeState} strings={strings} packageCatalog={packageCatalog} screenTemplates={screenTemplates} isVisible={isVisible} /></ScreenRoutesReady>;
+    return <ScreenRoutesReady ready={routeState.ready}>
+        <GatedAvailability routes={routeState.routes}>
+            <StageApplication scene={scene} registry={registry} routing={routing} routeState={routeState} strings={strings} packageCatalog={packageCatalog} screenTemplates={screenTemplates} isVisible={isVisible} />
+        </GatedAvailability>
+    </ScreenRoutesReady>;
+}
+
+/** Observes Arc's availability only for an application with a gated screen or element; an application without gates needs no request and everything is available. */
+function GatedAvailability({ routes, children }: { routes: StageRoutes | undefined; children: ReactNode }) {
+    const gated = Object.keys(routes?.screens ?? {}).length > 0 || Object.keys(routes?.elements ?? {}).length > 0;
+    return gated ? <StageAvailabilityProvider>{children}</StageAvailabilityProvider> : children;
 }
 
 interface StageApplicationProps {
@@ -285,7 +296,7 @@ interface StageApplicationProps {
     routing: StageRouting;
     registry: ComponentRegistry;
     routeState: ReturnType<typeof useStageRouteState>;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     packageCatalog?: PackageCatalog;
     screenTemplates?: ScreenTemplate[];
     isVisible?: (item: EffectiveNavItem) => boolean;
@@ -402,7 +413,7 @@ interface StageScopeProps {
     scene: StageSceneApplication;
     notes: StageNotesState;
     routeState: ReturnType<typeof useStageRouteState>;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     navigation: SceneNavigationContextValue;
     profile: UiProfile | undefined;
     prefersDark: boolean;
@@ -476,7 +487,7 @@ interface StageInteractionsProps {
     routesReady: boolean;
     scene: StageSceneApplication;
     setActivity: (activity: string) => void;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     children: ReactNode;
 }
 
@@ -540,11 +551,18 @@ function StageInteractions({ activity, notesEnabled, routesReady, scene, setActi
     const reportFindings = (findings: InteractionFinding[]) =>
         setActivity(findings.map(finding => finding.detail).join(' '));
 
+    const interactionContext = {
+        resolve: data.resolveBinding,
+        localize: (key: string) => strings.dictionary[key] ?? key,
+        responseContracts: stageResponseContracts(scene.responseContracts),
+        ...(strings.resolveString && { resolveString: strings.resolveString }),
+    };
+
     return (
         <StageChromeProvider state={{ locales: strings.locales, locale: strings.locale, setLocale: strings.setLocale, activity, notesEnabled }}>
             <SliceInvokerProvider invoker={invoker}>
                 <SliceCommandFieldsProvider fieldsFor={fieldsFor}>
-                    <InteractionScope dispatcher={dispatcher} context={{ resolve: data.resolveBinding, localize: key => strings.dictionary[key] ?? key, responseContracts: stageResponseContracts(scene.responseContracts) }} attachments={[]} onFindings={reportFindings}>
+                    <InteractionScope dispatcher={dispatcher} context={interactionContext} attachments={[]} onFindings={reportFindings}>
                         {children}
                     </InteractionScope>
                 </SliceCommandFieldsProvider>
@@ -585,7 +603,7 @@ interface StageDialogProps {
     template: DialogTemplate;
     content: SceneElement;
     registry: ComponentRegistry;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     close: () => void;
 }
 

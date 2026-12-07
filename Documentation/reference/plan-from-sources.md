@@ -64,15 +64,28 @@ var scoped = CratisRendering.PlanFrom(loaded, selection, options with { Profile 
 For the same compiled model, attachments, names, profile inputs, and domain, every
 artifact in a successful scoped plan is byte-identical to the artifact at the same
 path in a full application plan. Scoped plans still exclude application scaffolding
-and application-only Scene and strings artifacts. A null `Profile` keeps the existing
-defaults and bytes; Stage does not automatically add authored documentation or strings.
+and application-only Scene and strings artifacts. A null `Profile` never adds authored
+documentation. For a model without a `default locale` declaration, it also leaves strings
+unchanged: Stage uses a catalog only when the caller supplied one.
+
+For a model with a declaration, both source-backed overloads honor it. If the caller's
+profile carries a valid catalog, the catalog must contain the declared locale and its
+default must agree with the declaration. Otherwise Stage uses the companion `.strings`
+files captured under the selected model root (the parent directory for a single `.play`
+file load). Planning an already loaded model does not re-read the files. A missing declared
+catalog (`PLAY1174`) or a conflicting default (`PLAY1175`) returns no artifacts and a
+`path(line,column)` diagnostic at the declaration. Planning an executable model without
+its source, or planning only a scaffold, cannot infer the declaration.
 
 The caller profile uses the same admission as the public artifact planner. Invalid,
 stale, duplicate, or unrecognized inputs and mismatched project or namespace names
 produce `STAGE-CRATIS-001`, not a planning exception. The package-owned scaffold roster
 cannot be replaced. Omit domain placement from the supplied profile and use `Domain`
 instead: `PlanFrom` owns that input and refuses a caller-supplied domain input.
-Pass the same `Profile` to `PlanScaffold` and `PlanFrom`. The scaffold supplies
+Pass the same `Profile` to `PlanScaffold` and `PlanFrom`. For a model with a
+`default locale` declaration, build this shared profile using the
+[syntax-aware `CreateProfile` overload](../guides/build-renderer-target.md#localized-cratis-validation-messages)
+with the merged `ApplicationSyntax` and companion catalog. The scaffold supplies
 `GeneratedStrings.cs` and configures `Program.cs` for its strings catalog, so scoped
 code that references localized messages compiles with that scaffold. Documentation
 is checked against the model by `PlanFrom`; scaffold planning does not consume it.

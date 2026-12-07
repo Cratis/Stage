@@ -39,17 +39,17 @@ internal static partial class BodyUnitAdmission
         }
         var descriptor = descriptors[0];
         var error = RendererError(context, owner);
-        if (error is not null) return (null, null, Refuse(requirement, error.Code, error.Message));
+        if (error is not null) return (null, null, Refuse(requirement, error.Code, error.Message, error.WorkerDiagnostic));
         return Analyze(context, requirement, descriptor, body!);
     }
 
-    internal static BodyUnitEntry Refuse(SemanticImplementationRequirement requirement, string code, string message) => new(requirement.RequirementId, requirement.Role.ToString(), false, code, BodyDiagnostics.Format(code, message));
+    internal static BodyUnitEntry Refuse(SemanticImplementationRequirement requirement, string code, string message, BodyCompilerDiagnostic? diagnostic = null) => new(requirement.RequirementId, requirement.Role.ToString(), false, code, diagnostic is null ? BodyDiagnostics.Format(code, message) : BodyDiagnostics.Format(code, diagnostic));
 
     static (SemanticTypedContextDescriptor? Descriptor, string? Body, BodyUnitEntry? Refusal) Analyze(
         SemanticApplicationContext context, SemanticImplementationRequirement requirement, SemanticTypedContextDescriptor descriptor, string body)
     {
         var verdict = PureValidationAdmission.Analyze(body, context, descriptor, requirement);
-        return verdict.Accepted ? (descriptor, body, null) : (null, null, Refuse(requirement, verdict.Code!, verdict.Reason!));
+        return verdict.Accepted ? (descriptor, body, null) : (null, null, Refuse(requirement, verdict.Code!, verdict.Reason!, verdict.WorkerDiagnostic));
     }
 
     static bool ValidBinding(SemanticApplicationContext context, SemanticId owner, SemanticImplementationRequirement requirement) =>

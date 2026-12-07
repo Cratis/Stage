@@ -141,6 +141,12 @@ placement to the renderer, and Stage stacks its slots in declaration order. A la
 written, including its size overrides. The default blueprint's shells (`AppShell`, `DashboardShell`, `MinimalShell`,
 `FullPage`) and a component registered under the layout's name take precedence over this fallback.
 
+The fallback draws the application's navigation in the slot an outlet of navigation names, for example
+`outlet sidebar of navigation in nav`. An outlet named `topbar` holds the topbar. The first other outlet holds the
+application's mark and the menu of screens. Breadcrumbs and the footer are not drawn in a layout of the application, nor
+is the topbar with its locale and theme switchers unless an outlet named `topbar` places it, and a layout that places no outlet of navigation has no way to reach its other screens
+(Cratis/Scene#358).
+
 The fallback shows a screen only where the flow tree in effect places the layout's primary slot:
 
 - When the default tree leaves the primary slot out, or the arrangement is not a flow, the fallback does not draw the

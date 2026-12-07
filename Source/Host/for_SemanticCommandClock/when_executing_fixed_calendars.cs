@@ -35,6 +35,17 @@ public class when_executing_fixed_calendars : Specification
         await AssertAccepted(Prefix("Europe/Berlin", "", "at Date", rule, rule), date, instant);
 
     [Fact]
+    public async Task should_accept_a_due_date_fourteen_days_after_today() =>
+        await AssertAccepted(Prefix(string.Empty, string.Empty, "at Date", "at == today + 14 days", "at == today + 14 days"), "2026-04-11", "2026-03-28T10:00:00Z");
+
+    [Fact]
+    public async Task should_refuse_a_due_date_that_is_not_fourteen_days_after_today()
+    {
+        var result = await Execute(Prefix(string.Empty, string.Empty, "at Date", "at == today + 14 days", "at == today + 14 days"), "2026-04-12", "2026-03-28T10:00:00Z");
+        Assert.IsType<SemanticRejected>(result).Category.ShouldEqual(SemanticRejectionCategory.Validation);
+    }
+
+    [Fact]
     public async Task should_project_an_offset_bearing_datetime_concept() =>
         await AssertAccepted(Prefix("Europe/Berlin", "", "at Moment", "require date of at == today", "date of at == today"), "2026-03-28T18:30:00.0000000-05:00", "2026-03-28T23:30:00Z");
 
@@ -51,6 +62,13 @@ public class when_executing_fixed_calendars : Specification
 
     static async Task AssertAccepted(string source, string at, string instant)
     {
+        var result = await Execute(source, at, instant);
+        var fact = Assert.IsType<SemanticAccepted>(result).Facts.Single();
+        fact.Values.Single().Value.ShouldEqual(SemanticValue.Text(DateTimeOffset.Parse(instant, CultureInfo.InvariantCulture).UtcDateTime.ToString("O", CultureInfo.InvariantCulture)));
+    }
+
+    static async Task<SemanticExecutionResult> Execute(string source, string at, string instant)
+    {
         var plan = Compile(source);
         var command = plan.Commands.Values.Single();
         var moment = DateTimeOffset.Parse(instant, CultureInfo.InvariantCulture);
@@ -62,9 +80,7 @@ public class when_executing_fixed_calendars : Specification
             ["id"] = JsonSerializer.SerializeToElement("window"),
             ["at"] = JsonSerializer.SerializeToElement(at)
         };
-        var result = await runtime.Execute(command, properties, new ClaimsPrincipal(), occurrence, true);
-        var fact = Assert.IsType<SemanticAccepted>(result).Facts.Single();
-        fact.Values.Single().Value.ShouldEqual(SemanticValue.Text(moment.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)));
+        return await runtime.Execute(command, properties, new ClaimsPrincipal(), occurrence, true);
     }
 
     static SemanticExecutionPlan Compile(string source)

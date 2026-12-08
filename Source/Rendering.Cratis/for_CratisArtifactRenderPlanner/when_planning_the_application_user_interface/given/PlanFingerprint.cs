@@ -4,6 +4,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 using Cratis.Stage.Rendering.Cratis.Scaffolding;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_planning_the_application_user_interface.given;
@@ -19,11 +20,13 @@ public static class PlanFingerprint
     /// Computes the fingerprint.
     /// </summary>
     /// <param name="plan">The plan.</param>
+    /// <param name="restoreSceneIndentation">Whether to restore the compact scene JSON used by previous pins.</param>
     /// <returns>The lowercase hexadecimal SHA-256 of the canonical listing.</returns>
-    public static string Of(ArtifactRenderPlan plan)
+    public static string Of(ArtifactRenderPlan plan, bool restoreSceneIndentation = false)
     {
         var listing = new StringBuilder();
-        foreach (var artifact in plan.Artifacts.OrderBy(artifact => artifact.RelativePath, StringComparer.Ordinal))
+        var artifacts = restoreSceneIndentation ? plan.Artifacts.Select(SceneJsonIndentation.Restore) : plan.Artifacts;
+        foreach (var artifact in artifacts.OrderBy(artifact => artifact.RelativePath, StringComparer.Ordinal))
         {
             listing.Append(artifact.RelativePath).Append('\0').Append(ArtifactHash(artifact)).Append('\0')
                 .AppendJoin(',', artifact.Sources.Select(source => source.ToString()).Order(StringComparer.Ordinal)).Append('\n');

@@ -9,6 +9,7 @@ using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Scene;
+using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 using Cratis.Stage.Rendering.Cratis.Naming.Imports.for_FrameworkNameCatalog.given;
 using Cratis.Stage.Rendering.Cratis.Scene;
 using Xunit;
@@ -34,7 +35,8 @@ public class when_rendering_an_authored_layout : Specification
     [InlineData("rootless-web-beside-rooted-phone")]
     void should_emit_the_scene_used_in_the_runtime_spec(string variant)
     {
-        var rendered = Assert.Single(Plan(variant).Artifacts, artifact => artifact.RelativePath == StageSceneDocument.RelativePath);
+        // Keep the browser fixtures compact; every JSON token must still match the emitted runtime scene.
+        var rendered = SceneJsonIndentation.Restore(Assert.Single(Plan(variant).Artifacts, artifact => artifact.RelativePath == StageSceneDocument.RelativePath));
         var path = Path.Combine(_fixture, "rendered", $"{variant}.stage-scene.json");
         if (Environment.GetEnvironmentVariable("STAGE_UPDATE_VECTORS") == "1") File.WriteAllBytes(path, [.. rendered.Bytes]);
         Assert.Equal(SHA256.HashData(File.ReadAllBytes(path)), SHA256.HashData(rendered.Bytes.AsSpan()));

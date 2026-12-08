@@ -1,8 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text.Json;
 using System.Text.RegularExpressions;
-
 using Cratis.Specifications;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 using Cratis.Stage.Rendering.Cratis.Scene;
@@ -41,8 +41,13 @@ public class when_planning_a_composed_application : a_composed_register_project_
         Text(Artifact(SceneBindingsRenderer.RelativePath)).ShouldContain($"registerQueryIdentity(\"ProjectById\", \"{_projectLookup.Queries.Single().Id}\", __sceneQuery0);");
 
     [Fact]
-    void should_preserve_the_authored_scene_bytes_instead_of_adding_a_default_lookup() =>
-        Text(Artifact(SceneCompositionInput.RelativePath)).ShouldEqual(CanonicalSceneJson.Serialize(_scene));
+    void should_write_the_authored_scene_as_indented_json_without_changing_its_content()
+    {
+        var json = Text(Artifact(SceneCompositionInput.RelativePath));
+        json.ShouldContain("\n  \"");
+        json.ShouldNotContain("\r");
+        JsonElement.DeepEquals(JsonElement.Parse(json), JsonElement.Parse(CanonicalSceneJson.Serialize(_scene))).ShouldBeTrue();
+    }
 
     [Fact]
     void should_not_duplicate_identity_bindings_in_the_legacy_registry() =>

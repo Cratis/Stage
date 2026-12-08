@@ -113,7 +113,7 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
     [Fact] void should_not_camel_case_an_enumeration_name() => Encoding.UTF8.GetString(_bytes).ShouldNotContain("\"kind\":\"doubleClick\"");
     [Fact] void should_plan_the_authored_scene_with_its_guards() => _refusal.ShouldBeNull();
     [Fact] void should_plan_without_warnings_or_errors() => _plan.Diagnostics.Where(diagnostic => diagnostic.Severity != ArtifactRenderDiagnosticSeverity.Information).ShouldBeEmpty();
-    [Fact] void should_reassemble_the_canonical_scene_byte_identically() => _plan.Artifacts.Single(artifact => artifact.RelativePath == "scene.json").Bytes.ShouldEqual(_bytes);
+    [Fact] void should_reassemble_the_canonical_scene_without_changing_its_tokens() => SceneJsonIndentation.Restore(_plan.Artifacts.Single(artifact => artifact.RelativePath == "scene.json")).Bytes.ShouldEqual(_bytes);
 
     // Re-frozen for Cratis/Stage#707: the default scaffold is React Aria; only the PrimeReact removal and the Scene 4.80.0 / Components 4.34.0 pins change.
     // Re-frozen for #437: only the Matching package pin and host reference are added.
@@ -146,7 +146,9 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
     // Re-frozen for Cratis/Stage#1242: the application project excludes frontend localization catalogs from backend content.
     // Re-frozen for Cratis/Stage#1242: the frontend shell mounts an Arc locale and generates the catalog loaders, and src/stage.ts no longer carries the strings.
     // Re-frozen for Cratis/Stage#1265: forms keep their populate declaration: only the scene, src/stage-scene.json and the WorkItemDetails screen fragment change.
-    [Fact] void should_pin_the_partitioned_artifact_digest() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("cf170230ea5edadcdb86284a3198923fd6ed6077429a14f98a422b4f910e7736");
+    // Re-frozen for Cratis/Stage#1279: indented scene JSON
+    [Fact] void should_pin_the_partitioned_artifact_digest() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("27220175b9fe15f6fc166f185d0b2f033c17d77e27c1d7b503a539a671a54aa9");
+    [Fact] void should_change_only_scene_indentation() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(SceneJsonIndentation.Restore)).ShouldEqual("cf170230ea5edadcdb86284a3198923fd6ed6077429a14f98a422b4f910e7736");
 
     // The #209 restoration removed 34 details bytes and 273 list bytes on Scene 4.86.0.
     // Train 11 adds the authored submit navigation: details 9773 -> 9929; list 6402 -> 6555; comments is unchanged.
@@ -164,6 +166,7 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
 
         // Cratis/Stage#1242 hands the strings to Arc's localization: restore only the frontend shell and Stage module edits that does.
         .Select(ArcLocalizedFrontend.Restore)
+        .Select(SceneJsonIndentation.Restore)
         .Select(artifact => artifact.Kind == PlannedArtifactKind.Text
             ? PlannedArtifact.CreateText(
                 artifact.RelativePath,
@@ -180,7 +183,7 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
         var form = ScreenCompositionCorpus.V1.SourceForms.Single(form => form.Name == name);
         var plan = Plan(form.Documents, form.IdentityCatalogBytes.AsSpan(), carryScene: true).Plan;
         Fragments(plan).ShouldEqual(Fragments(_plan));
-        plan.Artifacts.Single(artifact => artifact.RelativePath == "scene.json").Bytes.ShouldEqual(Encoding.UTF8.GetBytes(CanonicalSceneJson.Serialize(SceneOf(form.Documents))));
+        SceneJsonIndentation.Restore(plan.Artifacts.Single(artifact => artifact.RelativePath == "scene.json")).Bytes.ShouldEqual(Encoding.UTF8.GetBytes(CanonicalSceneJson.Serialize(SceneOf(form.Documents))));
     }
 
     static IEnumerable<string> Fragments(ArtifactRenderPlan plan) => plan.Artifacts.Where(artifact => artifact.RelativePath.EndsWith("/Screens.scene.json", StringComparison.Ordinal))

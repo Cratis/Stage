@@ -4,6 +4,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using Cratis.Scene.Model.Forms;
 using Cratis.Scene.Screenplay.Forward;
 using Cratis.Stage.Contracts.Scene;
 
@@ -30,6 +32,7 @@ public static class CanonicalSceneJson
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DictionaryKeyPolicy = null,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { PreserveFormPopulation } },
 
         // Each enumeration is spelled as the TypeScript Scene model spells it; see SceneEnumerationNaming.
         Converters = { new SceneEnumerationNaming() }
@@ -93,6 +96,17 @@ public static class CanonicalSceneJson
     /// <param name="document">The scene document.</param>
     /// <returns>True when one does.</returns>
     internal static bool NamesSlices(JsonNode document) => UsesSlices(document);
+
+    // The form declaration types its source as the abstract base; retain the descriptor without a discriminator.
+    static void PreserveFormPopulation(JsonTypeInfo type)
+    {
+        if (type.Type != typeof(PopulateSource)) return;
+        type.PolymorphismOptions = new JsonPolymorphismOptions
+        {
+            UnknownDerivedTypeHandling = JsonUnknownDerivedTypeHandling.FallBackToBaseType,
+            DerivedTypes = { new JsonDerivedType(typeof(PopulateFromItem)), new JsonDerivedType(typeof(PopulateViaQuery)) }
+        };
+    }
 
     // An application that declares no exposures and no instance values serializes exactly as it did before the
     // composition ABI existed. Otherwise every released plan digest would move for an application that uses none of

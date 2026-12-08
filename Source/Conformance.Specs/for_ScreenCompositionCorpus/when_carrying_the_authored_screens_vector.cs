@@ -56,10 +56,12 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
     // Train 11 carries their authored submit navigation: +156 bytes for details and +153 for list.
     // Re-frozen for Screenplay 6 and Scene 5: the toolbar is an outlet of compact buttons, the navigation outlets and the structure are carried.
     // Re-frozen for Scene 5.1.0: the icon-only toolbar item carries "display":"icon" (+17 bytes).
-    [Fact] void should_pin_the_authored_scene_bytes() => Convert.ToHexStringLower(SHA256.HashData(_bytes)).ShouldEqual("613791f7e8caa4eb46babdafa8ab77b4f5f6d582695c082a404aaabbb8fcc97f");
+    // Re-frozen for Cratis/Stage#1265: forms keep their populate declaration (the details form carries its item binding).
+    [Fact] void should_pin_the_authored_scene_bytes() => Convert.ToHexStringLower(SHA256.HashData(_bytes)).ShouldEqual("8a1a4fc917301bbfebb61916a35b8c1c764ce5f9b583ec94834f52102a4581b2");
 
     // Re-frozen after train 11: the restored native guards plus the two authored submit continuations (23693 + 309 bytes).
-    [Fact] void should_pin_the_authored_scene_length() => _bytes.Length.ShouldEqual(23952);
+    // Re-frozen for Cratis/Stage#1265: forms keep their populate declaration: +29 bytes for the details form's item binding.
+    [Fact] void should_pin_the_authored_scene_length() => _bytes.Length.ShouldEqual(23981);
     [Fact] void should_show_the_icon_only_toolbar_item_as_its_icon() => Encoding.UTF8.GetString(_bytes).ShouldContain("\"display\":\"icon\"");
     [Fact] void should_carry_the_guarded_close_action() => Encoding.UTF8.GetString(_bytes).ShouldContain("\"alternatives\"");
     [Fact]
@@ -125,7 +127,8 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
     // Re-frozen for Screenplay 6 and Scene 5: only the scene and the WorkItemList screen fragment change.
     // Re-frozen for Scene 5.1.0: only the scene and the WorkItemList screen fragment change (the icon-only toolbar item).
     // Re-frozen for Cratis/Stage#970: only Program.cs gains the Diagnostics import and defaults event-source id tracing to Omitted.
-    [Fact] void should_confine_changes_to_common_and_using_placement() => FrozenScaffoldPins.Digest(_plan, Legacy(_qualified)).ShouldEqual("9b75107962d0e7f32b8e961c40278bb22a06060b83b35d36d6efa92ef04385d9");
+    // Re-frozen for Cratis/Stage#1265: forms keep their populate declaration: only the scene, src/stage-scene.json and the WorkItemDetails screen fragment change.
+    [Fact] void should_confine_changes_to_common_and_using_placement() => FrozenScaffoldPins.Digest(_plan, Legacy(_qualified)).ShouldEqual("69cb305f6b8f02f4309a778dacf50b8c2d2b70c29866c5c39a36985815118931");
 
     // Re-frozen when the license header became the caller's choice and specifications moved into the application project.
     // Re-frozen for #424: generated C# uses short type names and using directives above the namespace.
@@ -142,14 +145,16 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
     // Re-frozen for Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
     // Re-frozen for Cratis/Stage#1242: the application project excludes frontend localization catalogs from backend content.
     // Re-frozen for Cratis/Stage#1242: the frontend shell mounts an Arc locale and generates the catalog loaders, and src/stage.ts no longer carries the strings.
-    [Fact] void should_pin_the_partitioned_artifact_digest() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("69927337ae2863e2096da066ce3d72a5e0922361697d0b214863f084fa6f49ad");
+    // Re-frozen for Cratis/Stage#1265: forms keep their populate declaration: only the scene, src/stage-scene.json and the WorkItemDetails screen fragment change.
+    [Fact] void should_pin_the_partitioned_artifact_digest() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("cf170230ea5edadcdb86284a3198923fd6ed6077429a14f98a422b4f910e7736");
 
     // The #209 restoration removed 34 details bytes and 273 list bytes on Scene 4.86.0.
     // Train 11 adds the authored submit navigation: details 9773 -> 9929; list 6402 -> 6555; comments is unchanged.
     // Screenplay 6 and Scene 5: the list's toolbar is an outlet of compact buttons, 6555 -> 5670.
+    // Re-frozen for Cratis/Stage#1265: forms keep their populate declaration: details 9929 -> 9958 for its form's item binding.
     [Fact] void should_pin_the_screen_fragments() => string.Join('\n', _plan.Artifacts.Where(artifact => artifact.RelativePath.EndsWith("/Screens.scene.json", StringComparison.Ordinal)).Select(artifact => $"{artifact.RelativePath} {artifact.Sha256} {artifact.Bytes.Length}")).ShouldEqual("""
         Workspaces/Tracking/WorkItemComments/Screens.scene.json acd7f05ae339201f3867044a5a7ae3e7f3501e0ae90aac9b9742fa24cc0b98da 2270
-        Workspaces/Tracking/WorkItemDetails/Screens.scene.json c8a74e3f707a26878d1e3edcfe7348bd18e7df5dd9d199625abc5a018c96d36a 9929
+        Workspaces/Tracking/WorkItemDetails/Screens.scene.json 98a9a75670e1d65aab2bb6e13b12e67fa527a890c1a5517155d221045f21821b 9958
         Workspaces/Tracking/WorkItemList/Screens.scene.json ae527ba9604dad7cb784ab3fbd63fe05b81290ec07f9058c986224811947edb6 5687
         """);
 

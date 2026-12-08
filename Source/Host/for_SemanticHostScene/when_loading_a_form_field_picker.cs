@@ -1,10 +1,11 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text.Json.Nodes;
+using Cratis.Scene.Model.Elements;
 using Cratis.Scene.Screenplay.Forward;
 using Cratis.Specifications;
 using Cratis.Stage.Api;
-using Cratis.Stage.Contracts.Scene;
 using Cratis.Stage.Host.for_SemanticRuntime.given;
 using Xunit;
 
@@ -20,9 +21,8 @@ public class when_loading_a_form_field_picker : Specification
         Directory.CreateDirectory(_directory);
     }
 
-    // A form field's picker is not translated yet - Scene's form field has no place for it - so the field stays a plain input and the scene carries a warning.
     [Fact]
-    public void should_return_a_host_scene_with_a_warning()
+    public void should_include_the_picker_on_the_action_in_a_synthesized_screen()
     {
         const string source = """
             module Work
@@ -36,6 +36,7 @@ public class when_loading_a_form_field_picker : Specification
                     owner Uuid
                     produces Assigned
                       for id
+                      owner = owner
                   event Assigned
                     owner Uuid
                 slice StateView Owners
@@ -45,22 +46,18 @@ public class when_loading_a_form_field_picker : Specification
                   query AllOwners => OwnerRow[]
             """;
 
-        // Host loads presentation from source separately; the admitted backend model has no screens.
-        var plan = compiled_plan.From("""
-            module Work
-              feature Items
-                slice StateChange Update
-                  command Update
-                    id Uuid identifier
-                    produces event Updated
-            """);
+        var plan = compiled_plan.From(source);
         var path = Path.Combine(_directory, "Navigation.play");
         File.WriteAllText(path, source);
         var scene = SemanticHostScene.Load(path, plan.Model);
-        var warning = scene.ConversionDiagnostics.Single(diagnostic => diagnostic.Code == UiSyntaxAdmission.PickerDiagnosticCode);
-        warning.Severity.ShouldEqual(Cratis.Screenplay.Diagnostics.DiagnosticSeverity.Warning);
-        warning.Path.ShouldEqual("owner");
-        warning.Location.Line.ShouldEqual(3);
+        scene.ConversionDiagnostics.ShouldNotContain(diagnostic => diagnostic.Code == UiSyntaxAdmission.PickerDiagnosticCode);
+        var action = scene.Screens.Single(screen => screen.Name == "Assign").SlotContent.Values.SelectMany(elements => elements)
+            .OfType<ExternalComponent>().Single(element => element.ComponentName == "core:action");
+        var schema = JsonNode.Parse((string)action.Properties[SceneSynthesizer.SchemaProperty]!)!;
+        var reference = schema["properties"]!["owner"]!["x-reference"]!;
+        reference["query"]!.GetValue<string>().ShouldEqual("AllOwners");
+        reference["value"]!.GetValue<string>().ShouldEqual("id");
+        reference["label"]!.GetValue<string>().ShouldEqual("name");
     }
 
     void Destroy() => Directory.Delete(_directory, recursive: true);

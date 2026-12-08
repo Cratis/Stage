@@ -9,6 +9,7 @@ import { stageComponents } from './stageComponents';
 import { StageDataProvider } from './stageData';
 import { element } from './testElements';
 import { commandResult } from './testing/commands';
+import { queryResult, registerTestQueries } from './testing/queries';
 
 const StageSliceDialog = stageComponents['core:sliceDialog'];
 const checkOut = JSON.stringify({
@@ -31,9 +32,13 @@ const addToBasket = JSON.stringify({
 });
 const rename = JSON.stringify({ type: 'object', required: ['name'], properties: { name: { type: 'string' } } });
 const routes = {
-    commands: { CheckOut: '/api/checkout', AddToBasket: '/api/basket/add', Rename: '/api/rename' },
-    queries: {},
-    commandSchemas: { CheckOut: checkOut, AddToBasket: addToBasket, Rename: rename },
+    commands: { CheckOut: '/api/checkout', AddToBasket: '/api/basket/add', Rename: '/api/rename', LendBook: '/api/lend' },
+    queries: { ListBooks: '/api/books' },
+    commandSchemas: { CheckOut: checkOut, AddToBasket: addToBasket, Rename: rename, LendBook: JSON.stringify({
+        type: 'object', required: ['bookId'], properties: {
+            bookId: { type: 'string', format: 'uuid', 'x-concept': 'BookId', 'x-identity': true, 'x-reference': { query: 'ListBooks', value: 'bookId', label: 'title' } },
+        },
+    }) },
 };
 const submitted = (fetched: ReturnType<typeof vi.fn>, route: string): Record<string, unknown> | undefined => {
     const call = fetched.mock.calls.find(([url]) => String(url).includes(route));
@@ -73,6 +78,19 @@ describe('the task dialog of a toolbar slice button', () => {
         // The method is required and has not been chosen, so nothing is submitted yet.
         expect((await screen.findAllByText(/method is required/i)).length).toBeGreaterThan(0);
         expect(fetched).not.toHaveBeenCalled();
+    });
+
+    it('shows the authored picker even when the dialog only asks for its command identifier', async () => {
+        const fetched = vi.fn((url: RequestInfo | URL, _init?: RequestInit) => Promise.resolve({ ok: true, json: async () =>
+            String(url).includes('/api/books') ? queryResult({ data: [{ bookId: 'b1', title: 'The Hobbit' }] }) : commandResult() }));
+        vi.stubGlobal('fetch', fetched);
+        registerTestQueries(routes.queries);
+        dialog('LendBook');
+
+        await screen.findByRole('option', { name: 'The Hobbit' });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Book id' }), { target: { value: 'b1' } });
+        fireEvent.click(screen.getByRole('button', { name: 'LendBook' }));
+        await waitFor(() => expect(submitted(fetched, '/api/lend')).toEqual({ bookId: 'b1' }));
     });
 
     it('asks for a required reference to another entity that nothing supplies', () => {

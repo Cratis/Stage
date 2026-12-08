@@ -234,7 +234,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         if (userInterface is not null)
         {
-            AddUserInterface(request, context, userInterface, sceneJson, artifacts);
+            AddUserInterface(request, context, userInterface, sceneJson, artifacts, diagnostics);
         }
 
         var shared = request.Scope.Kind == ArtifactRenderScopeKind.Application
@@ -408,7 +408,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         SemanticApplicationContext context,
         IReadOnlyList<LocatedSemanticSlice> userInterface,
         string? sceneJson,
-        List<PlannedArtifact> artifacts)
+        List<PlannedArtifact> artifacts,
+        List<ArtifactRenderDiagnostic> diagnostics)
     {
         // A caller that authored screens carries its own composition in the profile. A caller that did not
         // gets one composed from the model here, so a generated application is usable without a hand-written
@@ -431,7 +432,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             [context.Application.Id]));
         artifacts.Add(PlannedArtifact.CreateText(
             StageSceneDocument.RelativePath,
-            StageSceneDocument.Render(documentJson, context),
+            StageSceneDocument.Render(documentJson, context, diagnostics),
             [context.Application.Id]));
         artifacts.Add(PlannedArtifact.CreateText(
             StageModuleRenderer.RelativePath,

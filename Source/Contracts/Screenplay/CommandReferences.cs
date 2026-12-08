@@ -13,6 +13,8 @@ namespace Cratis.Stage.Contracts.Screenplay;
 /// </summary>
 internal sealed class CommandReferences
 {
+    internal const string UnusableChoiceCode = "STAGE-SCENE-REFERENCE-002";
+
     static readonly string[] _labelNames = ["name", "title", "displayName"];
 
     readonly SemanticApplication _application;
@@ -22,13 +24,17 @@ internal sealed class CommandReferences
     readonly global::Cratis.Scene.Screenplay.ConversionDiagnostics? _diagnostics;
     readonly string _path;
     readonly SourceLocation _location;
+    readonly IReadOnlyDictionary<string, (string Query, string Show)>? _choices;
+    readonly Func<SemanticProperty, string> _choiceMemberName;
 
-    internal CommandReferences(SemanticApplication application, global::Cratis.Scene.Screenplay.ConversionDiagnostics? diagnostics, string path, SourceLocation location)
+    internal CommandReferences(SemanticApplication application, global::Cratis.Scene.Screenplay.ConversionDiagnostics? diagnostics, string path, SourceLocation location, IReadOnlyDictionary<string, (string Query, string Show)>? choices = null, Func<SemanticProperty, string>? choiceMemberName = null)
     {
         _application = application;
         _diagnostics = diagnostics;
         _path = path;
         _location = location;
+        _choices = choices;
+        _choiceMemberName = choiceMemberName ?? (property => MemberName(property.Name));
         var slices = application.Modules.SelectMany(module => Slices(module.Features)).ToArray();
         _models = [.. slices.SelectMany(slice => slice.ReadModels)];
         _queries = [.. slices.SelectMany(slice => slice.Queries)];
@@ -40,6 +46,11 @@ internal sealed class CommandReferences
 
     internal JsonObject? For(PropertySyntax property)
     {
+        if (_choices?.TryGetValue(property.Name, out var choice) == true)
+        {
+            return Explicit(property, choice);
+        }
+
         if (property.IsIdentifier || property.Type.IsCollection) return null;
         var concept = _application.Concepts.SingleOrDefault(concept => concept.Name == property.Type.Name);
         if (concept is null || !_identifiers.Contains(concept.Id)) return null;
@@ -67,6 +78,46 @@ internal sealed class CommandReferences
     static string MemberName(string name) => char.ToLowerInvariant(name[0]) + name[1..];
 
     static IEnumerable<SemanticSlice> Slices(IEnumerable<SemanticFeature> features) => features.SelectMany(feature => feature.Slices.Concat(Slices(feature.Features)));
+
+    JsonObject? Explicit(PropertySyntax property, (string Query, string Show) choice)
+    {
+        var queries = _queries.Where(query => query.Name == choice.Query).ToArray();
+        if (!property.Type.IsCollection && queries is [var query] && CanList(query) &&
+            ResolveChoice(property, query, choice.Show) is { } reference)
+        {
+            return reference;
+        }
+
+        _diagnostics?.Report(new(
+            UnusableChoiceCode,
+            DiagnosticSeverity.Warning,
+            "reference picker",
+            $"{_path}.{property.Name}",
+            _location,
+            $"Query '{choice.Query}' cannot supply a reference picker for '{property.Name}'. Keeping the text field."));
+        return null;
+    }
+
+    JsonObject? ResolveChoice(PropertySyntax property, SemanticKeyedQuery query, string show)
+    {
+        var model = _models.FirstOrDefault(model => model.Id == query.ReadModel);
+        if (model is null || ChoiceKey(model, property, query) is not { } key) return null;
+        var label = model.Properties.FirstOrDefault(property => string.Equals(property.Name, show, StringComparison.OrdinalIgnoreCase));
+        return new JsonObject
+        {
+            ["query"] = query.Name,
+            ["value"] = _choiceMemberName(key),
+            ["label"] = label is null ? MemberName(show) : _choiceMemberName(label)
+        };
+    }
+
+    SemanticProperty? ChoiceKey(SemanticReadModel model, PropertySyntax property, SemanticKeyedQuery query)
+    {
+        var concept = _application.Concepts.SingleOrDefault(concept => concept.Name == property.Type.Name);
+        if (concept is not null) return Keys(model, concept.Id) is [var match] ? match : null;
+        return model.Properties.FirstOrDefault(property => property.Id == query.KeyProperty && !property.Type.IsCollection)
+            ?? (model.Properties.Where(property => property.IsIdentifier && !property.Type.IsCollection).ToArray() is [var key] ? key : null);
+    }
 
     SemanticReadModel[] ModelsFor(SemanticConcept concept)
     {

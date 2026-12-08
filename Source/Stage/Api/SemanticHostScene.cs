@@ -30,10 +30,10 @@ internal static class SemanticHostScene
         var syntax = result.Value!;
         var scene = SceneSynthesizer.Synthesize(StageSceneConversion.Visit(syntax), model);
 
-        // The converters run without a collector here, so report the members that are admitted but not translated yet (a form field's picker).
+        // Stage translates form field choices into command schemas; keep any other Scene admission diagnostics.
         var admitted = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
         new UiSyntaxAdmission(admitted).VisitApplication(syntax);
 
-        return scene with { ConversionDiagnostics = [.. scene.ConversionDiagnostics, .. admitted.All] };
+        return scene with { ConversionDiagnostics = [.. scene.ConversionDiagnostics, .. admitted.All.Where(diagnostic => diagnostic.Code != UiSyntaxAdmission.PickerDiagnosticCode)] };
     }
 }

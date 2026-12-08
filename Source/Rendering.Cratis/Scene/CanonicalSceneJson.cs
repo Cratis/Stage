@@ -54,6 +54,7 @@ public static class CanonicalSceneJson
         var node = JsonSerializer.SerializeToNode(application, _readOptions) ?? new JsonObject();
         PreserveLiteralNullValues(node);
         OmitEmptyComposition(node);
+        CommandFieldChoices.Write(application, node.AsObject());
         return Write(node);
     }
 

@@ -30,33 +30,33 @@ static class ArtifactRenderExclusions
         exclusion.ParentId is { IsSet: true } parent ? parent : application.Id;
 
     internal static ImmutableArray<ArtifactRenderDegradation> Evidence(ImmutableArray<SemanticExclusion> exclusions, SemanticApplication application) =>
-        [.. exclusions.Select(exclusion => new ArtifactRenderDegradation(
+        [.. exclusions.Where(exclusion => !IsDependent(exclusion)).Concat(exclusions.Where(IsDependent)).Select(exclusion => new ArtifactRenderDegradation(
             new(
                 ArtifactRenderDegradationCodes.UnsupportedConstruct,
                 ArtifactRenderDiagnosticSeverity.Warning,
-                Message(exclusion),
+                Message(exclusion, exclusions),
                 Parent(exclusion, application)),
             Remedy))];
 
     /// <summary>
-    /// Describes why an exclusion happened on one line: a root names its first diagnostic and source location, a dependent names what it depends on.
+    /// Describes why an exclusion happened on one line: a root names its first diagnostic and source location, a dependent names the root exclusions it ultimately depends on and their codes.
     /// </summary>
     /// <param name="exclusion">The normalized exclusion.</param>
+    /// <param name="exclusions">Every normalized exclusion of the render, used to find the roots of a dependent.</param>
     /// <returns>The single-line warning message.</returns>
-    internal static string Message(SemanticExclusion exclusion)
+    internal static string Message(SemanticExclusion exclusion, ImmutableArray<SemanticExclusion> exclusions)
     {
-        var codes = string.Join(", ", exclusion.Diagnostics.Select(diagnostic => diagnostic.Code).Distinct().Order(StringComparer.Ordinal));
-        var subject = $"{exclusion.Kind} '{exclusion.Address}' excluded from the executable model ({codes})";
-        if (exclusion.Cause == SemanticExclusionCause.Dependent && !exclusion.DependsOn.IsEmpty)
+        if (IsDependent(exclusion))
         {
-            var roots = string.Join(", ", exclusion.DependsOn.Select(dependency => $"{dependency.Kind} '{dependency.Address}'"));
-            return SingleLine($"{subject} because {roots} {(exclusion.DependsOn.Length == 1 ? "is" : "are")} excluded.");
+            var roots = Roots(exclusion, exclusions);
+            return SingleLine($"{exclusion.Kind} '{exclusion.Address}' excluded from the executable model because it depends on {string.Join(", ", roots.Select(Describe))}.");
         }
 
+        var codes = string.Join(", ", exclusion.Diagnostics.Select(diagnostic => diagnostic.Code).Distinct().Order(StringComparer.Ordinal));
         var first = exclusion.Diagnostics[0];
         var more = exclusion.Diagnostics.Length - 1;
         var others = more == 0 ? string.Empty : $" (+{more.ToString(CultureInfo.InvariantCulture)} more in UNSUPPORTED.md)";
-        return SingleLine($"{subject}: {first.Code}: {first.Message} at {Location(first.Location)}{others}.");
+        return SingleLine($"{exclusion.Kind} '{exclusion.Address}' excluded from the executable model ({codes}): {first.Code}: {first.Message} at {Location(first.Location)}{others}.");
     }
 
     internal static string Digest(string original, ImmutableArray<SemanticExclusion> exclusions)
@@ -69,6 +69,35 @@ static class ArtifactRenderExclusions
         writer.Write(JsonSerializer.Serialize(exclusions));
         writer.Flush();
         return Convert.ToHexStringLower(SHA256.HashData(stream.ToArray()));
+    }
+
+    static bool IsDependent(SemanticExclusion exclusion) => exclusion.Cause == SemanticExclusionCause.Dependent && !exclusion.DependsOn.IsEmpty;
+
+    static string Describe((SemanticExclusionKind Kind, string Address, string Codes) root) =>
+        root.Codes.Length == 0 ? $"{root.Kind} '{root.Address}'" : $"{root.Kind} '{root.Address}' ({root.Codes})";
+
+    // Follows dependents to the exclusions that are not themselves waiting on another exclusion; a dependency outside the set is named as it is.
+    static List<(SemanticExclusionKind Kind, string Address, string Codes)> Roots(SemanticExclusion exclusion, ImmutableArray<SemanticExclusion> exclusions)
+    {
+        var roots = new List<(SemanticExclusionKind, string, string)>();
+        var visited = new HashSet<(SemanticExclusionKind, string)> { (exclusion.Kind, exclusion.Address) };
+        var pending = new Queue<SemanticExclusionReference>(exclusion.DependsOn);
+        while (pending.Count > 0)
+        {
+            var dependency = pending.Dequeue();
+            if (!visited.Add((dependency.Kind, dependency.Address))) continue;
+            var target = exclusions.FirstOrDefault(candidate => candidate.Kind == dependency.Kind && candidate.Address == dependency.Address);
+            if (target is not null && IsDependent(target))
+            {
+                foreach (var next in target.DependsOn) pending.Enqueue(next);
+                continue;
+            }
+
+            var codes = target is null ? string.Empty : string.Join(", ", target.Diagnostics.Select(diagnostic => diagnostic.Code).Distinct().Order(StringComparer.Ordinal));
+            roots.Add((dependency.Kind, dependency.Address, codes));
+        }
+
+        return [.. roots.OrderBy(root => root.Item1.ToString(), StringComparer.Ordinal).ThenBy(root => root.Item2, StringComparer.Ordinal)];
     }
 
     static string Location(SourceLocation location) =>

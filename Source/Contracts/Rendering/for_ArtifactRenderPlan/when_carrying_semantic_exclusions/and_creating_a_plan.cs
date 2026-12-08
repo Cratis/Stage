@@ -15,7 +15,8 @@ public class and_creating_a_plan : given.a_request_with_exclusions
     [Fact] void should_own_warnings_on_the_retained_parent() => _result.Diagnostics.All(diagnostic => diagnostic.Artifact == _slice.ParentId).ShouldBeTrue();
     [Fact] void should_list_all_original_codes() => Warning(_slice).Contains("PLAY0053, PLAY0070", StringComparison.Ordinal).ShouldBeTrue();
     [Fact] void should_name_the_root_cause_with_its_location() => Warning(_slice).Contains("PLAY0053: Unknown event. at model.play:6:3 (+1 more in UNSUPPORTED.md)", StringComparison.Ordinal).ShouldBeTrue();
-    [Fact] void should_name_the_root_a_dependent_waits_on() => Warning(_specification).EndsWith("because Slice 'Projects/Registration/Broken' is excluded.", StringComparison.Ordinal).ShouldBeTrue();
+    [Fact] void should_name_the_root_and_its_codes_a_dependent_waits_on() => Warning(_specification).EndsWith("because it depends on Slice 'Projects/Registration/Broken' (PLAY0053, PLAY0070).", StringComparison.Ordinal).ShouldBeTrue();
+    [Fact] void should_not_list_the_dependents_own_codes() => Warning(_specification).Contains("(PLAY0053)", StringComparison.Ordinal).ShouldBeFalse();
     [Fact] void should_emit_unsupported_plan_evidence() => _result.PlanEvidence.All(evidence => evidence.Diagnostic.Code == ArtifactRenderDegradationCodes.UnsupportedConstruct && evidence.Remedy.Contains("recompile", StringComparison.Ordinal)).ShouldBeTrue();
     [Fact] void should_not_invent_leaf_evidence() => _result.Degradations.IsEmpty.ShouldBeTrue();
     [Fact] void should_be_degraded() => _result.Outcome.ShouldEqual(ArtifactRenderOutcome.Degraded);

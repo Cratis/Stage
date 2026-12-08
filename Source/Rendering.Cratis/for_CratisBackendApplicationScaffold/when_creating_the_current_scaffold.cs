@@ -84,6 +84,11 @@ public class when_creating_the_current_scaffold : a_current_scaffold
     [Fact] void should_explain_how_to_opt_in_to_identifier_tracing() => Content("Program.cs").ShouldContain("Opt in with Raw, or Hashed with an EventSourceIdHashKey of at least 32 characters from a secret store.");
     [Fact] void should_activate_cratis_and_the_health_endpoint_before_running() => ProgramSemantics().ShouldEqual("True|True|True");
     [Fact] void should_emit_the_exact_arc_chronicle_and_mongodb_settings() => AppSettingsSemantics().ShouldEqual("api|False|1|MyApp|chronicle://chronicle-dev-client:chronicle-dev-secret@localhost:35000|mongodb://localhost:27017|MyApp");
+    [Fact] void should_run_the_backend_in_development() => Content("README.md").ShouldContain("dotnet run --project MyApp.csproj -e ASPNETCORE_ENVIRONMENT=Development");
+    [Fact] void should_name_the_local_settings_file() => Content("README.md").ShouldContain("`appsettings.Development.json`");
+    [Fact] void should_leave_local_settings_unmanaged() => _first.Concat(new CratisFrontendApplicationScaffold().Create(_request))
+        .Select(PathOf)
+        .Any(path => path.Equals("appsettings.Development.json", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
     [Fact] void should_wait_for_a_healthy_chronicle_before_starting_the_backend() => Content("README.md").ShouldContain("docker compose up -d --wait\ndotnet run --project MyApp.csproj");
     [Fact] void should_require_compose_with_wait_support() => Content("README.md").ShouldContain("Docker Compose v2 supporting `--wait`");
     [Fact] void should_probe_chronicle_over_tls_before_reporting_healthy() => Content("docker-compose.yml").ShouldContain("healthcheck:\n      # The development image uses a self-signed TLS certificate on localhost.\n      test: [\"CMD\", \"curl\", \"--fail\", \"--silent\", \"--show-error\", \"--insecure\", \"--http2\", \"https://localhost:35000/health\"]\n      interval: 5s\n      timeout: 5s\n      retries: 30\n      start_period: 10s");

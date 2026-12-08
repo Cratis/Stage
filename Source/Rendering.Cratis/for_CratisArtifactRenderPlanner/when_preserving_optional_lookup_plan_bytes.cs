@@ -55,7 +55,14 @@ public class when_preserving_optional_lookup_plan_bytes : Specification
     // Re-frozen for Cratis/Stage#1242: Screenplay 7.2.0 pins and the localization catalog exclusion in the application project.
     // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
     // Re-frozen for Cratis/Stage#1242: the frontend shell mounts an Arc locale and src/stage.ts no longer carries the strings.
-    [Fact] void should_emit_the_frozen_plan_bytes() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("d3f4e29b64bf78fd733b2678446493decbd58745e7926cfff0c0b5fd1256a0d4");
+    // Re-frozen for Cratis/Stage#1266: only main.tsx adds the optional frontend customization hook.
+    // Re-frozen for Cratis/Stage#1266: only README.md documents the local settings file and Development run command.
+    // Re-frozen for Cratis/Stage#1279: indented scene JSON
+    [Fact] void should_emit_the_frozen_plan_bytes() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("9e5eeb622866641f81c6cfd76926239f34b53ee0a9b47a9f46af24cea74da509");
+    [Fact] void should_change_only_the_local_settings_instructions_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore)).ShouldEqual("246da75a3222e940e86db236b098b870fdc575445ff5ccf718e96cf7abfda538");
+    [Fact] void should_change_only_the_customizations_hook_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("e3bf76274bbb8300823d4dc66655fd3cbd2d27c60729272bb5c65864fe1f012f");
+    [Fact] void should_change_only_scene_indentation() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(SceneJsonIndentation.Restore)).ShouldEqual("58b403e6939ec1a34baefef5be4cbd0b709d0e4a330b2fb50bc4682519b0884b");
+    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("d3f4e29b64bf78fd733b2678446493decbd58745e7926cfff0c0b5fd1256a0d4");
     [Fact] void should_change_only_concept_query_arguments_runtime_pins_slice_sources_and_optional_stage_import_from_the_previous_frozen_plan() => PreviousRealizationDigest().ShouldEqual("6e82af06698b78ca2d48e1a695e0e4d2add26c6658c21c918b123b2f86af405a");
 
     [Fact]
@@ -76,11 +83,11 @@ public class when_preserving_optional_lookup_plan_bytes : Specification
 
         // Undo only the exact Arc#3975 Program.cs order change when proving these older telemetry/Yarn-only boundaries.
         // Cratis/Stage#1242 also hands the strings to Arc's localization; restore those frontend edits with it.
-        FrozenScaffoldPins.Digest(_plan, beforeTelemetry.Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))).ShouldEqual("0e3636fa200881e3c4c2441635d1564df116f8e83599bb207b1169a07955e683");
+        FrozenScaffoldPins.Digest(_plan, beforeTelemetry.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))).ShouldEqual("0e3636fa200881e3c4c2441635d1564df116f8e83599bb207b1169a07955e683");
         var beforeYarn = beforeTelemetry.Select(artifact => artifact.RelativePath == ".gitignore"
             ? PlannedArtifact.CreateText(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()).Replace(".yarn/\n", string.Empty, StringComparison.Ordinal), artifact.Sources)
             : artifact).ToImmutableArray();
-        FrozenScaffoldPins.Digest(_plan, beforeYarn.Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))).ShouldEqual("961b585fe9e57dcc050c40ef2bb6bd9466281cb051c727f53b9708e6838489a3");
+        FrozenScaffoldPins.Digest(_plan, beforeYarn.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))).ShouldEqual("961b585fe9e57dcc050c40ef2bb6bd9466281cb051c727f53b9708e6838489a3");
     }
 
     string PreviousRealizationDigest() => ArtifactRenderPlan.ComputeDigest(
@@ -102,7 +109,9 @@ public class when_preserving_optional_lookup_plan_bytes : Specification
     // Arc#3975 changes the host scaffold, not the historical Common/using/query-argument boundaries: restore only that exact Program.cs change.
     // Cratis/Stage#1242 hands the strings to Arc's localization: restore only the frontend shell and Stage module edits that does.
     static IEnumerable<PlannedArtifact> Legacy(IEnumerable<PlannedArtifact> artifacts) => SeparateSpecificationsLayout.RestoreWithLicenseHeader(artifacts, "InvoiceApp", "Invoices")
-        .Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")));
+        .Select(SceneJsonIndentation.Restore)
+        .Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))
+        .Select(LocalSettingsReadme.Restore);
 
     // CPM keeps the backend Arc pins in Directory.Packages.props; frontend files may use the same version independently.
     static string PreviousRealization(string relativePath, string text)

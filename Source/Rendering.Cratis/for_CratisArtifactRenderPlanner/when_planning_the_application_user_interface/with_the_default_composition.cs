@@ -65,7 +65,9 @@ public class with_the_default_composition : a_register_project_render_request
     // Re-frozen for Cratis/Stage#1247: only the Arc 25.20.1 and Components 4.83.0 pins change, which publish language packs.
     // Recomputed for Cratis/Stage#1255: only the Scene 6.3.0 npm pins in package.json change.
     // Recomputed for Cratis/Stage#1264: only the Scene 6.3.1 npm pins in package.json change.
-    const string Before = "8b321796d31b8557a24802af869c082665e3b7157295d5df053e3369b3772cd3";
+    // Re-frozen for Cratis/Stage#1266: optional frontend customization hook and local settings instructions.
+    // Re-frozen for Cratis/Stage#1279: indented scene JSON
+    const string Indented = "ff26f313d3ba3cb6c86ccce707efaa3a4bb65940c727bec7d4f0c28e58b8f3c0";
 
     ArtifactRenderPlan _plan = null!;
 
@@ -73,5 +75,8 @@ public class with_the_default_composition : a_register_project_render_request
 
     [Fact] void should_plan_the_application() => _plan.Diagnostics.Any(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error).ShouldBeFalse();
     [Fact] void should_compose_the_shared_user_interface() => _plan.Artifacts.Select(artifact => artifact.RelativePath).ShouldContain("src/bindings.ts");
-    [Fact] void should_plan_the_same_bytes_as_before() => PlanFingerprint.Of(_plan).ShouldEqual(Before);
+    [Fact] void should_plan_the_pinned_bytes() => PlanFingerprint.Of(_plan).ShouldEqual(Indented);
+    [Fact] void should_change_only_scene_indentation() => PlanFingerprint.Of(_plan, restoreSceneIndentation: true).ShouldEqual("897c5107282220b0ba08139e025a64ba26702dac1637e77af5e55e35111e2cc2");
+    [Fact] void should_change_only_the_customizations_hook_and_local_settings_instructions() => PlanFingerprint.Of(_plan, restoreLocalSettingsAndCustomizations: true).ShouldEqual("ff6f100858f754236dcce294fe642d6f58278c1aca397473cb4f4a864bb3b356");
+    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => PlanFingerprint.Of(_plan, restoreSceneIndentation: true, restoreLocalSettingsAndCustomizations: true).ShouldEqual("8b321796d31b8557a24802af869c082665e3b7157295d5df053e3369b3772cd3");
 }

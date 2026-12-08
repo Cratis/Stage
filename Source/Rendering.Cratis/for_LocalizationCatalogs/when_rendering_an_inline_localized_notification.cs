@@ -3,6 +3,7 @@
 
 using System.Security.Cryptography;
 using System.Text.Json;
+using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 using Cratis.Stage.Rendering.Cratis.Naming.Imports.for_FrameworkNameCatalog.given;
 using Cratis.Stage.Rendering.Cratis.Scene;
 using Xunit;
@@ -61,7 +62,7 @@ public class when_rendering_an_inline_localized_notification : given.a_localized
     [InlineData("localization.json")]
     void should_emit_the_artifact_used_in_the_runtime_spec(string path)
     {
-        var rendered = Assert.Single(_plan.Artifacts, artifact => artifact.RelativePath == path);
+        var rendered = SceneJsonIndentation.Restore(Assert.Single(_plan.Artifacts, artifact => artifact.RelativePath == path));
         var fixture = File.ReadAllBytes(Path.Combine(_fixture, "rendered", path));
         Assert.Equal(SHA256.HashData(rendered.Bytes.AsSpan()), SHA256.HashData(fixture));
     }

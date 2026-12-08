@@ -58,7 +58,7 @@ public sealed partial class CratisBackendApplicationScaffold
 
         ```bash
         docker compose up -d --wait
-        dotnet run --project {{request.ProjectName}}.csproj
+        dotnet run --project {{request.ProjectName}}.csproj -e ASPNETCORE_ENVIRONMENT=Development
         ```
 
         In another terminal, install frontend dependencies and start Vite:
@@ -86,6 +86,12 @@ public sealed partial class CratisBackendApplicationScaffold
 
         Put adapters, partial `Program` hooks, dependency imports, and styles in
         `Customizations/`. Stage does not generate files there.
+        Use `Customizations/index.ts` (or `.tsx`) for frontend behavior.
+
+        Put local development overrides, such as a different Chronicle endpoint or event
+        store or MongoDB server, in `appsettings.Development.json`. The run command above
+        sets `Development`, so this file loads after `appsettings.json`. No Stage plan
+        writes it. Keep secrets in user secrets or environment variables.
 
         Scaffold files belong to you after first run: preserve them by excluding the
         scaffold from subsequent plans. An application-scope plan includes it again;

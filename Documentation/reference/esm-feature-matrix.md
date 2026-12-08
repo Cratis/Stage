@@ -38,11 +38,13 @@ the single command, trigger, reaction or specification that needs it, and the re
 | Feature | Sandbox | Renderer | Diagnostic |
 | --- | --- | --- | --- |
 | Application triggers and the reactions they start | Refused individually, not executed; the rest of the model runs | Refused | `STAGE-ESM-024` |
-| `now`, `today` and `date of` in scalar command conditions and property validation rules, with default UTC, a fixed application time zone or a literal command calendar | Runs using the supplied operation instant and fixed calendar | Renders using the captured command receipt instant and fixed calendar | — |
-| Configurable or context calendars, concept clock rules and reaction-where clock conditions | The commands or reactions that use them are refused; other commands run | Refused | `STAGE-ESM-016` |
+| `now`, `today` and `date of` in scalar command conditions and property validation rules | Runs using the supplied operation instant, with UTC, an application time zone or a literal command calendar | Renders using the captured command receipt instant and a fixed calendar | — |
+| Configurable application time zone | Uses the declared default; no deployment override | Refused | `STAGE-ESM-016` (renderer) |
+| Context calendars | The commands that use them are refused; other commands run | Refused | `STAGE-ESM-016` |
 | Specification with a canonical offset-bearing `given clock` for an admitted command | Runs using that instant, not an options clock | Renders using that instant | — |
-| Specification that sets a time zone or advances the clock | Specifications in that slice are refused | Refused | `STAGE-ESM-016` |
-| Configurable application time zone, context members and declared read model property order | Commands and queries run, with properties ordered canonically; specifications in the affected scope are refused | The model is refused | `STAGE-ESM-016` |
+| Specification with `given time zone` | Pins the application-tier zone for that specification; a literal command calendar still wins | Refused | `STAGE-ESM-016` (renderer) |
+| Specification that advances the clock | Specifications in that slice are refused | Refused | `STAGE-ESM-016` |
+| Declared context members or declared read model property order | Commands and queries without unsupported constructs run, with properties ordered canonically; specifications in the affected scope are refused | The model is refused | `STAGE-ESM-016` |
 | Graph queries (ESM 40) | Run against Neo4j | Refused | `STAGE-ESM-068` |
 | Graph queries that collect nested rows (ESM 54) | Read as Chronicle graph views through Arc's graph session | Refused | `STAGE-ESM-068` |
 | Screen `available` (ESM 53) | Publishes screen part keys; backend availability registration is required | Publishes exact-name marker parts and a client navigation/route guard; server enforcement stays on commands and queries | — |
@@ -52,7 +54,7 @@ the single command, trigger, reaction or specification that needs it, and the re
 | Unaudited ESM pair or unknown version | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 | Any other unaudited member, including security-relevant ones | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 
-The fixed-calendar subset requires no declared context members. A literal command calendar overrides the fixed application time zone; otherwise the calendar defaults to UTC. Zone identifiers must be valid IANA names: an invalid name never falls back to UTC. `today` projects the captured instant into the calendar and offsets that date by whole days. `now` offsets are signed whole minutes, hours or elapsed 24-hour days; `date of now + 1 day` applies the elapsed offset before projecting the date. `date of` also projects required scalar DateTime command properties, including concepts, into the calendar. Conditions admit required scalar Date/DateTime properties and matching concepts; property validation rules also admit optional scalar properties and use only `==`, `!=`, `<`, `<=`, `>` and `>=`. Configurable/context calendars, collection properties and non-command clock owners remain refused. A command specification must supply its occurrence with an offset-bearing `given clock`, even for an explicit command calendar without clock operands; an expected contract error can test a missing occurrence.
+The supported command clock subset requires no declared context members. Stage uses a literal command calendar first, then the specification's `given time zone` when present, then the declared application time zone. If none is set, it uses UTC. Zone identifiers must be valid IANA names: an invalid name never falls back to UTC. `today` projects the captured instant into the calendar and offsets that date by whole days. `now` offsets are signed whole minutes, hours or elapsed 24-hour days; `date of now + 1 day` applies the elapsed offset before projecting the date. `date of` also projects required scalar DateTime command properties, including concepts, into the calendar. Conditions admit required scalar Date/DateTime properties and matching concepts; property validation rules also admit optional scalar properties and use only `==`, `!=`, `<`, `<=`, `>` and `>=`. Context calendars, collection properties and non-command clock owners remain refused. Screenplay 7.4.0 rejects concept clock rules and reaction `where` clock conditions before the model reaches Stage. A command specification must supply its occurrence with an offset-bearing `given clock`, even for an explicit command calendar without clock operands; an expected contract error can test a missing occurrence.
 
 ### Application triggers
 
@@ -62,13 +64,13 @@ tracked in [Cratis/Stage#957](https://github.com/Cratis/Stage/issues/957).
 
 ### The command clock
 
-Stage runs the fixed-calendar command subset above (ESM 37). Unsupported clock owners or configurable/context
-calendars remain refused individually with `STAGE-ESM-016`; other commands run. Specifications cannot run with unsupported clock members in their
-scope: a clock member in a slice refuses every specification in that slice. The renderer renders the same
-fixed-calendar command subset and refuses a model with any other clock member.
+Stage runs the command clock subset above (ESM 37). Unsupported clock owners and context
+calendars remain refused individually with `STAGE-ESM-016`; other commands run. An unsupported clock member
+in a slice refuses every specification in that slice. The renderer supports only fixed application time zones and
+literal command calendars and does not render specifications that use `given time zone`.
 
-Configurable application time zones and context members are application-wide, so every specification is refused while they
-are present. A declared read model property order refuses the specifications in that read model's slice.
+Declared context members refuse every specification in the application. A declared read model property
+order refuses the specifications in that read model's slice.
 
 ### Unaudited members
 

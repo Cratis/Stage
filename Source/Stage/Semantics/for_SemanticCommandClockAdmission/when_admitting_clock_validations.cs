@@ -39,7 +39,8 @@ public class when_admitting_clock_validations : Specification
     [InlineData(ClockCase.DateOfNow)]
     [InlineData(ClockCase.Calendar)]
     [InlineData(ClockCase.NonUtc)]
-    public void should_admit_only_the_indexed_fixed_calendar_command_rule(ClockCase scenario)
+    [InlineData(ClockCase.Configurable)]
+    public void should_admit_only_the_indexed_calendar_command_rule(ClockCase scenario)
     {
         foreach (var kind in new[] { SemanticValidationRuleKind.Equal, SemanticValidationRuleKind.NotEqual, SemanticValidationRuleKind.GreaterThan, SemanticValidationRuleKind.GreaterThanOrEqual, SemanticValidationRuleKind.LessThan, SemanticValidationRuleKind.LessThanOrEqual })
         {
@@ -49,12 +50,10 @@ public class when_admitting_clock_validations : Specification
         }
     }
 
-    [Theory]
-    [InlineData(ClockCase.Configurable)]
-    [InlineData(ClockCase.ContextMember)]
-    public void should_keep_unsupported_clock_scopes_refused(ClockCase scenario)
+    [Fact]
+    public void should_keep_context_calendars_refused()
     {
-        var plan = Compile(scenario);
+        var plan = Compile(ClockCase.ContextMember);
         SemanticRunAdmission.RunStanding(plan.Model, new HashSet<SemanticId>()).UnknownMembers.ShouldNotBeEmpty();
         SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single()).ShouldNotBeNull();
     }

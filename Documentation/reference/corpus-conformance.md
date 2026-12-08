@@ -20,7 +20,7 @@ A guessed event-source id would change the reference runner's null identity, so 
 surfaces do not synthesize one for an observable source. Explicitly sourced givens
 and source-unobserved givens retain their existing admission.
 
-`ClockOperandsCorpus.V37` and the ESM v37 calendar golden remain refused on the executor, host and renderer. They declare configurable non-UTC time zones and context members. Supporting fixed-calendar command `today` and `date of` does not admit configurable/context calendars, concept clock rules or reaction-where clocks, so those vectors and their refusal records remain unchanged. The supported command subset and its limits are listed in the [ESM feature matrix](esm-feature-matrix.md).
+`ClockOperandsCorpus.V37` and the ESM v37 calendar golden remain refused on the executor, host and renderer because they declare context members. The executor and host can use a configurable time zone's declared default without context members, but the renderer still refuses configurable application time zones. The supported command subset and its limits are listed in the [ESM feature matrix](esm-feature-matrix.md).
 
 ## What each column measures
 

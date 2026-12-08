@@ -8,7 +8,7 @@ using Cratis.Screenplay.Semantics;
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 /// <summary>
-/// Removes only recognized clock members whose exact path and owner identify an audited fixed-calendar command rule.
+/// Removes only recognized clock members whose exact path and owner identify an audited calendar or command rule.
 /// </summary>
 internal static class SemanticCommandClockAdmission
 {
@@ -47,16 +47,31 @@ internal static class SemanticCommandClockAdmission
     }
 
     internal static EsmSupportStanding Known(EsmSupportStanding standing, ExecutableSemanticModel model) =>
-        standing with { UnknownMembers = [.. standing.UnknownMembers.Where(member => !Admits(model, member))] };
+        Known(standing, model.Application, runtime: false);
 
-    static bool Admits(ExecutableSemanticModel model, SemanticUnknownMember member)
+    internal static EsmSupportStanding KnownAtRuntime(EsmSupportStanding standing, ExecutableSemanticModel model) =>
+        Known(standing, model.Application, runtime: true);
+
+    static EsmSupportStanding Known(EsmSupportStanding standing, SemanticApplication application, bool runtime) =>
+        standing with { UnknownMembers = [.. standing.UnknownMembers.Where(member => !Admits(application, member, runtime))] };
+
+    static bool Admits(SemanticApplication application, SemanticUnknownMember member, bool runtime)
     {
         if (string.IsNullOrEmpty(member.Path)) return false;
-        if (_applicationPaths.TryGetValue(member.Member, out var applicationPath)) return IsApplicationMember(model.Application, member, applicationPath);
+        if (_applicationPaths.TryGetValue(member.Member, out var applicationPath)) return IsApplicationMember(application, member, applicationPath, runtime);
+        if (runtime && member.Member == "SemanticSpecification.GivenTimeZone") return AdmitsGivenTimeZone(application, member);
         if (!_clockPaths.TryGetValue(member.Member, out var suffix)) return false;
-        var owner = new FindingPath(member.Path.Split('.'), suffix, Root(member.Member), member.Member).Resolve(model.Application);
-        return owner is not null && MatchesOwner(owner, member.Owner) && SemanticCommandClockSupport.Supports(model.Application, owner.Command);
+        var owner = new FindingPath(member.Path.Split('.'), suffix, Root(member.Member), member.Member).ResolveCommand(application);
+        return owner is not null && MatchesOwner(owner, member.Owner) && SupportsCommand(application, owner.Command, runtime);
     }
+
+    static bool SupportsCommand(SemanticApplication application, SemanticCommand command, bool runtime) => runtime
+        ? SemanticCommandClockSupport.SupportsAtRuntime(application, command)
+        : SemanticCommandClockSupport.Supports(application, command);
+
+    static bool AdmitsGivenTimeZone(SemanticApplication application, SemanticUnknownMember member) =>
+        SemanticCommandClockSupport.RuntimeCalendar(application) &&
+        new FindingPath(member.Path.Split('.'), string.Empty, ClockRoot.Either, member.Member).MatchesGivenTimeZone(application, member.Owner);
 
     static ClockRoot Root(string member) => member switch
     {
@@ -67,8 +82,10 @@ internal static class SemanticCommandClockAdmission
         _ => ClockRoot.Either
     };
 
-    static bool IsApplicationMember(SemanticApplication application, SemanticUnknownMember member, string path) =>
-        member.Owner == application.Id && string.Equals(member.Path, path, StringComparison.Ordinal) && SemanticCommandClockSupport.FixedCalendar(application);
+    static bool IsApplicationMember(SemanticApplication application, SemanticUnknownMember member, string path, bool runtime) =>
+        member.Owner == application.Id && string.Equals(member.Path, path, StringComparison.Ordinal) && (runtime
+            ? SemanticCommandClockSupport.RuntimeCalendar(application)
+            : SemanticCommandClockSupport.FixedCalendar(application));
 
     static bool MatchesOwner(CommandOwner owner, SemanticId identity) => identity == owner.Command.Id || identity == owner.Slice.Id;
 
@@ -83,12 +100,15 @@ internal static class SemanticCommandClockAdmission
     /// <param name="member">The exact audited member, including an enum value when applicable.</param>
     sealed class FindingPath(string[] segments, string suffix, ClockRoot root, string member)
     {
-        internal CommandOwner? Resolve(SemanticApplication application)
+        internal CommandOwner? ResolveCommand(SemanticApplication application) =>
+            ResolveSlice(application) is { } owner ? InSlice(owner.Slice, owner.Position) : null;
+
+        internal bool MatchesGivenTimeZone(SemanticApplication application, SemanticId identity)
         {
-            if (!Has(0, "Application")) return null;
-            var module = At(application.Modules, 1, "Modules");
-            var feature = module is null ? null : At(module.Features, 2, "Features");
-            return feature is null ? null : InFeature(feature, 3);
+            if (ResolveSlice(application) is not { } owner || owner.Slice.Id != identity) return false;
+            var specification = At(owner.Slice.Specifications, owner.Position, "Specifications");
+            var leaf = owner.Position + 1;
+            return Has(leaf, "GivenTimeZone") && segments.Length == leaf + 1 && SemanticCommandClockSupport.Iana(specification?.GivenTimeZone);
         }
 
         static bool Index(string segment, string name, out int index)
@@ -99,12 +119,20 @@ internal static class SemanticCommandClockAdmission
             return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out index) && (digits.Length == 1 || digits[0] != '0');
         }
 
-        CommandOwner? InFeature(SemanticFeature feature, int position)
+        (SemanticSlice Slice, int Position)? ResolveSlice(SemanticApplication application)
+        {
+            if (!Has(0, "Application")) return null;
+            var module = At(application.Modules, 1, "Modules");
+            var feature = module is null ? null : At(module.Features, 2, "Features");
+            return feature is null ? null : InFeature(feature, 3);
+        }
+
+        (SemanticSlice Slice, int Position)? InFeature(SemanticFeature feature, int position)
         {
             var nested = At(feature.Features, position, "Features");
             if (nested is not null) return InFeature(nested, position + 1);
             var slice = At(feature.Slices, position, "Slices");
-            return slice is null ? null : InSlice(slice, position + 1);
+            return slice is null ? null : (slice, position + 1);
         }
 
         CommandOwner? InSlice(SemanticSlice slice, int position)

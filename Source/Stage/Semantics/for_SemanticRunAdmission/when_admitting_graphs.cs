@@ -20,7 +20,7 @@ public class when_admitting_graphs : Specification
         {
             Graphs = [new("Organization", [new("Person", [new("personId", SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.Uuid), true)])], [])]
         });
-        _clock = a_model_at_an_esm_pair.From(38, 0, application => application with { TimeZone = new("Europe/Oslo", true) });
+        _clock = a_model_at_an_esm_pair.From(38, 0, application => application with { ContextMembers = ["tenant"] });
         _plain = a_model_at_an_esm_pair.From(38, 0);
     }
 

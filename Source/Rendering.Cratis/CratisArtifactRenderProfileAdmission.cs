@@ -82,6 +82,37 @@ static class CratisArtifactRenderProfileAdmission
         }
     }
 
+    // The approved package set is read first because the frontend that installs and loads those packages is generated
+    // from it: the expected scaffold can only be regenerated once the document is known to be well formed.
+    internal static bool TryGetApprovedPackages(ArtifactRenderProfile profile, out ApprovedPackageSet? approvedPackages, out string mismatch)
+    {
+        approvedPackages = null;
+        mismatch = string.Empty;
+        var inputs = profile.Inputs.Where(input => string.Equals(input.Name, $"{ProjectInputPrefix}{CratisFrontendApplicationScaffold.ApprovedPackagesDocument}", StringComparison.Ordinal)).ToArray();
+        if (inputs.Length == 0)
+        {
+            return true;
+        }
+
+        try
+        {
+            var read = ApprovedPackageSetJson.Read(new UTF8Encoding(false, true).GetString(inputs[0].Bytes.AsSpan()), CratisRendering.ShippedPackageNames);
+            if (!read.Succeeded || read.Set!.IsEmpty)
+            {
+                mismatch = $"The Cratis profile carries an invalid approved package set: {string.Join(' ', read.Diagnostics.DefaultIfEmpty("it approves no package."))}";
+                return false;
+            }
+
+            approvedPackages = read.Set;
+            return true;
+        }
+        catch (DecoderFallbackException)
+        {
+            mismatch = "The Cratis profile carries an approved package set that is not valid UTF-8.";
+            return false;
+        }
+    }
+
     static bool TryAdmitExpectedProfile(ProfileAdmissionTarget target, CratisRenderingOptions options, out ArtifactRenderProfile? expected, out string mismatch)
     {
         var profile = target.Profile;
@@ -350,37 +381,6 @@ static class CratisArtifactRenderProfileAdmission
 
         admittedOptions = options with { ServiceLayout = serviceLayout, SignedForwardedIdentity = SignedForwardedIdentityInput.IsCarriedBy(profile) };
         return true;
-    }
-
-    // The approved package set is read first because the frontend that installs and loads those packages is generated
-    // from it: the expected scaffold can only be regenerated once the document is known to be well formed.
-    static bool TryGetApprovedPackages(ArtifactRenderProfile profile, out ApprovedPackageSet? approvedPackages, out string mismatch)
-    {
-        approvedPackages = null;
-        mismatch = string.Empty;
-        var inputs = profile.Inputs.Where(input => string.Equals(input.Name, $"{ProjectInputPrefix}{CratisFrontendApplicationScaffold.ApprovedPackagesDocument}", StringComparison.Ordinal)).ToArray();
-        if (inputs.Length == 0)
-        {
-            return true;
-        }
-
-        try
-        {
-            var read = ApprovedPackageSetJson.Read(new UTF8Encoding(false, true).GetString(inputs[0].Bytes.AsSpan()), CratisRendering.ShippedPackageNames);
-            if (!read.Succeeded || read.Set!.IsEmpty)
-            {
-                mismatch = $"The Cratis profile carries an invalid approved package set: {string.Join(' ', read.Diagnostics.DefaultIfEmpty("it approves no package."))}";
-                return false;
-            }
-
-            approvedPackages = read.Set;
-            return true;
-        }
-        catch (DecoderFallbackException)
-        {
-            mismatch = "The Cratis profile carries an approved package set that is not valid UTF-8.";
-            return false;
-        }
     }
 
     // The composed Scene is application content, so whether the application opted in to PrimeReact is read from the ui profiles it declares.

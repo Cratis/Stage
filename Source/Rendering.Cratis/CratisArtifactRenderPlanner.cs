@@ -2,10 +2,12 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Text.Json;
 using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Scene;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Realization;
@@ -234,7 +236,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         if (userInterface is not null)
         {
-            AddUserInterface(request, context, userInterface, sceneJson, artifacts);
+            diagnostics.AddRange(AddUserInterface(request, context, userInterface, sceneJson, artifacts));
         }
 
         var shared = request.Scope.Kind == ArtifactRenderScopeKind.Application
@@ -403,7 +405,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     // document and module the emitted Stage runtime renders it from. An application plan composes it over every slice;
     // a scoped plan carrying the user interface input composes it over exactly the slices whose proxies are present,
     // so the bindings never import a proxy that has not been generated.
-    static void AddUserInterface(
+    static IReadOnlyList<ArtifactRenderDiagnostic> AddUserInterface(
         ArtifactRenderRequest request,
         SemanticApplicationContext context,
         IReadOnlyList<LocatedSemanticSlice> userInterface,
@@ -421,7 +423,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         if (documentJson is null)
         {
-            return;
+            return [];
         }
 
         artifacts.Add(PlannedArtifact.CreateText(SceneCompositionInput.RelativePath, documentJson, [context.Application.Id]));
@@ -429,14 +431,16 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             SceneBindingsRenderer.RelativePath,
             SceneBindingsRenderer.Render(context, userInterface),
             [context.Application.Id]));
-        artifacts.Add(PlannedArtifact.CreateText(
-            StageSceneDocument.RelativePath,
-            StageSceneDocument.Render(documentJson, context),
-            [context.Application.Id]));
+        var runtimeDocument = StageSceneDocument.Render(documentJson, context);
+        artifacts.Add(PlannedArtifact.CreateText(StageSceneDocument.RelativePath, runtimeDocument, [context.Application.Id]));
         artifacts.Add(PlannedArtifact.CreateText(
             StageModuleRenderer.RelativePath,
             StageModuleRenderer.Render(context, userInterface),
             [context.Application.Id]));
+
+        using var runtimeScene = JsonDocument.Parse(runtimeDocument);
+        return [.. UnpopulatedItemForms.In(runtimeScene.RootElement, context.ReadModels.Values, context.Queries.Values, context.MemberNames.WireProperty)
+            .Select(message => new ArtifactRenderDiagnostic(UnpopulatedItemForms.DiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, message, context.Application.Id))];
     }
 
     // Application plans carry the UI of every slice. A scoped plan carries shared UI only when the caller names the

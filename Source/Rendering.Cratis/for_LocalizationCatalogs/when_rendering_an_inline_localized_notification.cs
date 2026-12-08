@@ -3,9 +3,9 @@
 
 using System.Security.Cryptography;
 using System.Text.Json;
+using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 using Cratis.Stage.Rendering.Cratis.Naming.Imports.for_FrameworkNameCatalog.given;
 using Cratis.Stage.Rendering.Cratis.Scene;
-using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_LocalizationCatalogs;

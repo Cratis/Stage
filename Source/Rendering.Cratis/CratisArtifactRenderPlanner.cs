@@ -43,6 +43,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     /// </summary>
     public const string RendererVersion = CratisRendering.RendererVersion;
 
+    static readonly JsonSerializerOptions _indentedSceneJson = new() { WriteIndented = true, NewLine = "\n" };
+
     /// <summary>
     /// Gets the exact supported Cratis integration target version.
     /// </summary>
@@ -426,20 +428,21 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             return [];
         }
 
-        artifacts.Add(PlannedArtifact.CreateText(SceneCompositionInput.RelativePath, documentJson, [context.Application.Id]));
+        // Keep profile and partition identity compact; indent only the published documents without reordering their members.
+        using var document = JsonDocument.Parse(documentJson);
+        artifacts.Add(PlannedArtifact.CreateText(SceneCompositionInput.RelativePath, JsonSerializer.Serialize(document.RootElement, _indentedSceneJson), [context.Application.Id]));
         artifacts.Add(PlannedArtifact.CreateText(
             SceneBindingsRenderer.RelativePath,
             SceneBindingsRenderer.Render(context, userInterface),
             [context.Application.Id]));
         var diagnostics = new List<ArtifactRenderDiagnostic>();
-        var runtimeDocument = StageSceneDocument.Render(documentJson, context, diagnostics);
-        artifacts.Add(PlannedArtifact.CreateText(StageSceneDocument.RelativePath, runtimeDocument, [context.Application.Id]));
+        using var runtimeScene = JsonDocument.Parse(StageSceneDocument.Render(documentJson, context, diagnostics));
+        artifacts.Add(PlannedArtifact.CreateText(StageSceneDocument.RelativePath, JsonSerializer.Serialize(runtimeScene.RootElement, _indentedSceneJson), [context.Application.Id]));
         artifacts.Add(PlannedArtifact.CreateText(
             StageModuleRenderer.RelativePath,
             StageModuleRenderer.Render(context, userInterface),
             [context.Application.Id]));
 
-        using var runtimeScene = JsonDocument.Parse(runtimeDocument);
         return [.. diagnostics, .. UnpopulatedItemForms.In(runtimeScene.RootElement, context.ReadModels.Values, context.Queries.Values, context.MemberNames.WireProperty)
             .Select(message => new ArtifactRenderDiagnostic(UnpopulatedItemForms.DiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, message, context.Application.Id))];
     }

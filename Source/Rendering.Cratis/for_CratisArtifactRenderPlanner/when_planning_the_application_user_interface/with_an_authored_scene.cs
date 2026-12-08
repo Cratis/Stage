@@ -63,7 +63,9 @@ public class with_an_authored_scene : a_screen_composition_render
     // Recomputed for Cratis/Stage#1255: only the Scene 6.3.0 npm pins in package.json change.
     // Recomputed for Cratis/Stage#1264: only the Scene 6.3.1 npm pins in package.json change.
     // Re-frozen for Cratis/Stage#1265: forms keep their populate declaration.
-    const string Before = "acb3d84a3cf0cdd42be25041628fed6b0663cdc902ca4eee3431e1b2b696f6c2";
+    // Re-frozen for Cratis/Stage#1266: optional frontend customization hook and local settings instructions.
+    // Re-frozen for Cratis/Stage#1279: indented scene JSON
+    const string Indented = "4697690f22e2a5453ae2f827cb25efb1cef00ece4efa635eee50b7df66cf2fb4";
 
     ArtifactRenderPlan _plan = null!;
 
@@ -71,5 +73,8 @@ public class with_an_authored_scene : a_screen_composition_render
 
     [Fact] void should_plan_the_application() => _plan.Success.ShouldBeTrue();
     [Fact] void should_compose_the_shared_user_interface() => _plan.Artifacts.Select(artifact => artifact.RelativePath).ShouldContain("src/stage.ts");
-    [Fact] void should_plan_the_same_bytes_as_before() => PlanFingerprint.Of(_plan).ShouldEqual(Before);
+    [Fact] void should_plan_the_pinned_bytes() => PlanFingerprint.Of(_plan).ShouldEqual(Indented);
+    [Fact] void should_change_only_scene_indentation() => PlanFingerprint.Of(_plan, restoreSceneIndentation: true).ShouldEqual("cdb7cf715b392989d3297d7c0600d1cd90c5942e08418a1eaf4c3cec7f11f652");
+    [Fact] void should_change_only_the_customizations_hook_and_local_settings_instructions() => PlanFingerprint.Of(_plan, restoreLocalSettingsAndCustomizations: true).ShouldEqual("97788e858a23d99f263079529bbbd81937479d7a788184496c154ebce349c275");
+    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => PlanFingerprint.Of(_plan, restoreSceneIndentation: true, restoreLocalSettingsAndCustomizations: true).ShouldEqual("acb3d84a3cf0cdd42be25041628fed6b0663cdc902ca4eee3431e1b2b696f6c2");
 }

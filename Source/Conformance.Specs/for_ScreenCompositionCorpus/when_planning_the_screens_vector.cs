@@ -44,11 +44,13 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     // Re-frozen for Cratis/Stage#1242: the frontend shell mounts an Arc locale and generates the catalog loaders, and src/stage.ts no longer carries the strings.
     // Re-frozen for Cratis/Stage#1266: only main.tsx adds the optional frontend customization hook.
     // Re-frozen for Cratis/Stage#1266: only README.md documents the local settings file and Development run command.
-    const string Digest = "d42ea8376c0c9fd6af217e8bfb17169ae0a6b1384619cc06c26a88d0a1d5e0b7";
+    // Re-frozen for Cratis/Stage#1279: indented scene JSON
+    const string Digest = "5abc59ad59dd11de92cf5a7cfa853538eef6a4a134ec11a89d318583a2e0ea71";
 
     // Arc#3975 changes only Program.cs: before 502d23cf522c85ee2e4bd302bbe604112ed3f65614c814a52f127a251d8456c1, 2183 bytes.
     // Re-frozen for Cratis/Stage#1266: only the main.tsx hash and length change.
     // Re-frozen for Cratis/Stage#1266: only the README.md hash and length change.
+    // Re-frozen for Cratis/Stage#1279: indented scene JSON
     const string Manifest = """
         .editorconfig 0071ecdc7a762e5966d5f6e6c72cc6b53d96c918c2e32dbe74059ffbc792859f 741
         .frontend/index.css c43098e7d8431ead00fe49644e97b14cbdb4e97a994850e810acb8a801bc24b2 436
@@ -93,9 +95,9 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
         appsettings.json 43edcdf830ab948374c5c6ca2a700b2eed65134267d1830119cb803620cfd9cf 442
         docker-compose.yml a92e4b00e441d43ea07066f158322c0d02a7e1cc1f2c5853b3547b21567fba4a 559
         package.json 6721bf9a25ecc656687e186e6c152d5be23fe554a121ce944777b306c8f7ef2d 1343
-        scene.json ebb374ed2550f019cbd51055f7498fdf87e51db7a0d85479f7c65274fce7d55e 3894
+        scene.json d28f6dcd87ddc5a33ea2aecc251aec7ca455732d04e1476d95d7fd5c7c299435 7586
         src/bindings.ts 03e22a6c7526dfaeb680dbb58a79f3e49399c615debcfd8e2eafa86e8e6150bb 2325
-        src/stage-scene.json f295e8fd70f788d651c363b00357f0a678c2fbabcdd10039994fc1fa9697038b 4435
+        src/stage-scene.json 8361415695328f247298049357a5b7d1e6e0f787987479bf2708e3320adefb54 8614
         src/stage.ts 8c00b1981919218ec78cad1d5e4a9f8845a9e0e773b145d396089897869bf68c 1048
         tsconfig.json d52a81eda975fa981b1cda931dfec65026821a2a753f29e643e5247bb0a312bb 47
         """;
@@ -189,7 +191,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     public void should_change_only_the_local_settings_instructions_from_the_previous_frozen_plan(string form)
     {
         var plan = PlanOf(form);
-        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(LocalSettingsReadme.Restore)).ShouldEqual("9b7d66f7e5a38559986e59ec9618fd1cc760603ff6d4afe2fe5a7bde020c770f");
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore)).ShouldEqual("9b7d66f7e5a38559986e59ec9618fd1cc760603ff6d4afe2fe5a7bde020c770f");
     }
 
     [Theory]
@@ -197,7 +199,23 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     public void should_change_only_the_customizations_hook_from_the_previous_frozen_plan(string form)
     {
         var plan = PlanOf(form);
-        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("8aa0d197cb5f17b98252d668e200a5f6d3c61119f22472fe7f6c2e913d08a2b4");
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("77edbe6f5bd5b3001bda8d801f74c0bb687454c645abb5d90039105076a45311");
+    }
+
+    [Theory]
+    [MemberData(nameof(Forms))]
+    public void should_change_only_scene_indentation(string form)
+    {
+        var plan = PlanOf(form);
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(SceneJsonIndentation.Restore)).ShouldEqual("d42ea8376c0c9fd6af217e8bfb17169ae0a6b1384619cc06c26a88d0a1d5e0b7");
+    }
+
+    [Theory]
+    [MemberData(nameof(Forms))]
+    public void should_recover_the_previous_frozen_plan_after_restoring_both_changes(string form)
+    {
+        var plan = PlanOf(form);
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("8aa0d197cb5f17b98252d668e200a5f6d3c61119f22472fe7f6c2e913d08a2b4");
     }
 
     [Theory]
@@ -252,6 +270,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
 
         // Cratis/Stage#1242 hands the strings to Arc's localization: restore only the frontend shell and Stage module edits that does.
         .Select(ArcLocalizedFrontend.Restore)
+        .Select(SceneJsonIndentation.Restore)
         .Select(artifact => artifact.Kind == PlannedArtifactKind.Text
             ? PlannedArtifact.CreateText(
                 artifact.RelativePath,

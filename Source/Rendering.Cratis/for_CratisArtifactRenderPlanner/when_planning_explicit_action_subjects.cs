@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Text;
+using System.Text.Json;
 using Cratis.Scene.Model.Elements;
 using Cratis.Scene.Screenplay.Forward;
 using Cratis.Specifications;
@@ -29,7 +29,8 @@ public class when_planning_explicit_action_subjects : given.a_register_project_r
         var plan = _planner.Plan(_request with { Profile = profile });
 
         plan.Diagnostics.ShouldBeEmpty();
-        var scene = Encoding.UTF8.GetString(plan.Artifacts.Single(artifact => artifact.RelativePath == "src/stage-scene.json").Bytes.AsSpan());
-        scene.ShouldContain($"\"actionSubject\":\"{subject}\"");
+        var scene = JsonElement.Parse(plan.Artifacts.Single(artifact => artifact.RelativePath == StageSceneDocument.RelativePath).Bytes.AsSpan());
+        scene.GetProperty("screens")[0].GetProperty("slotContent").GetProperty("content")[0]
+            .GetProperty("properties").GetProperty("actionSubject").GetString().ShouldEqual(subject);
     }
 }

@@ -54,8 +54,8 @@ public class when_planning_the_screen_composition_application : a_screen_composi
     [Fact] void should_carry_the_navigation_contribution() => Screens().All(screen => screen.GetProperty("contributions").EnumerateArray().Any(_ => _.GetProperty("contributionPointName").GetString() == "Navigation")).ShouldBeTrue();
     [Fact] void should_place_the_authored_forms_as_native_command_forms() => FormCommands().ShouldContainOnly("CreateWorkItem", "RenameWorkItem");
     [Fact] void should_give_every_form_and_action_its_command_schema() => CommandElements().All(_ => _.GetProperty("properties").GetProperty("metadataStatus").GetString() == "available" && _.GetProperty("properties").TryGetProperty("schema", out _)).ShouldBeTrue();
-    [Fact] void should_bind_the_row_click_navigation() => _allText.ShouldContain("\"navigateOnRowClickToScreen\":\"WorkItemDetails\"");
-    [Fact] void should_bind_scoped_query_arguments() => Text(_first, "src/stage-scene.json").ShouldContain("\"query\":\"CommentsForWorkItem\"");
+    [Fact] void should_bind_the_row_click_navigation() => StringProperties(_document.RootElement, "navigateOnRowClickToScreen").ShouldContain("WorkItemDetails");
+    [Fact] void should_bind_scoped_query_arguments() => StringProperties(_document.RootElement, "query").ShouldContain("CommentsForWorkItem");
     [Fact] void should_read_every_route_from_the_generated_proxies() => Text(_first, "src/stage.ts").ShouldContain("\"AddComment\": new __stageCommand0().route,");
     [Fact] void should_not_guess_any_route() => Text(_first, "src/stage-scene.json").ShouldNotContain("/api/");
     [Fact] void should_carry_the_guarded_close_action() => GuardedActions().Select(_ => _.GetProperty("properties").GetProperty("label").GetString()).ShouldContainOnly("Close");
@@ -63,7 +63,7 @@ public class when_planning_the_screen_composition_application : a_screen_composi
     [Fact]
     void should_give_the_close_guard_a_single_item_to_evaluate() => Elements(Screens().Single(_ => _.GetProperty("name").GetString() == "WorkItemDetails"))
         .Any(_ => _.GetProperty("componentName").GetString() == "core:data" && !_.GetProperty("properties").GetProperty("isCollection").GetBoolean()).ShouldBeTrue();
-    [Fact] void should_carry_the_guarded_double_click_as_its_branches() => Text(_first, "src/stage-scene.json").ShouldContain("\"subject\":\"item.status\"");
+    [Fact] void should_carry_the_guarded_double_click_as_its_branches() => StringProperties(_document.RootElement, "subject").ShouldContain("item.status");
     [Fact] void should_not_carry_a_timestamp() => HasTimestamp(_allText).ShouldBeFalse();
     [Fact] void should_check_the_guids_the_corpus_specifications_declare() => Guids(_allText).ShouldContain("3fa85f64-5717-4562-b3fc-2c963f66afa6");
     [Fact] void should_not_carry_a_guid_the_corpus_does_not_declare() => UndeclaredGuids().ShouldBeEmpty();
@@ -95,6 +95,15 @@ public class when_planning_the_screen_composition_application : a_screen_composi
         JsonValueKind.Object => (value.TryGetProperty("componentName", out _) ? [value] : Enumerable.Empty<JsonElement>())
             .Concat(value.EnumerateObject().SelectMany(property => Elements(property.Value))),
         JsonValueKind.Array => value.EnumerateArray().SelectMany(Elements),
+        _ => []
+    };
+
+    static IEnumerable<string?> StringProperties(JsonElement value, string name) => value.ValueKind switch
+    {
+        JsonValueKind.Object => value.EnumerateObject().SelectMany(property => property.NameEquals(name) && property.Value.ValueKind == JsonValueKind.String
+            ? [property.Value.GetString()]
+            : StringProperties(property.Value, name)),
+        JsonValueKind.Array => value.EnumerateArray().SelectMany(item => StringProperties(item, name)),
         _ => []
     };
 

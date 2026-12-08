@@ -46,7 +46,7 @@ public class when_admitting_malformed_scene_inputs : a_register_project_render_r
     [Fact] void should_report_the_typed_profile_diagnostic_for_every_rejection() => _rejected.Values.All(plan => plan.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-CRATIS-001" && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error)).ShouldBeTrue();
     [Fact] void should_return_no_candidate_artifacts_for_any_rejection() => _rejected.Values.All(plan => plan.Artifacts.IsEmpty).ShouldBeTrue();
     [Fact] void should_keep_a_well_formed_composition_admitted() => _accepted.Success.ShouldBeTrue();
-    [Fact] void should_preserve_the_authored_scene_bytes() => System.Text.Encoding.UTF8.GetString(_accepted.Artifacts.Single(artifact => artifact.RelativePath == "scene.json").Bytes.AsSpan()).ShouldEqual(ValidScene);
+    [Fact] void should_preserve_the_authored_scene_tokens() => SceneJsonIndentation.Compact(System.Text.Encoding.UTF8.GetString(_accepted.Artifacts.Single(artifact => artifact.RelativePath == "scene.json").Bytes.AsSpan())).ShouldEqual(ValidScene);
 
     ArtifactRenderPlan Plan(ArtifactRenderInput scene)
     {

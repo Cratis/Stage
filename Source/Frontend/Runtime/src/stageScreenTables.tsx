@@ -4,8 +4,9 @@
 import { createContext, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { ExternalComponent, SceneElement } from '@cratis/scene.model';
-import { selectableRowsOf, selectedRowsOf } from './StageCommandForm';
+import { selectableRowsOf, selectedRowsOf, shownRecordRowsOf } from './StageCommandForm';
 import { useStageData } from './stageData';
+import { dataComponent } from './stageDataSources';
 import { isBoardComponent } from './stageBoardSelection';
 import { isRowMenuAction } from './stageRowMenuActions';
 import { ScreenRowMenuActionsContext, useRowMenuSubject } from './stageRowMenuContext';
@@ -37,7 +38,28 @@ function rowScopesOf(component: ExternalComponent): string[] {
     return [component.id, ...query];
 }
 
+/**
+ * The scope of the one record a screen shows - a `data` declaration that reads a single record, as a record page does - so an action on the screen
+ * acts on that record. Two such declarations name no single record, and a screen that reads a collection shows none.
+ *
+ * @param element The composed screen.
+ * @returns The scope the record's query publishes its rows under, or nothing when the screen does not show exactly one record.
+ */
+export function screenRecordOf(element: SceneElement): string | undefined {
+    const scopes = new Set<string>();
+    const visit = (node: SceneElement): void => {
+        const component = node as ExternalComponent;
+        if (component.componentName === 'core:slot') return;
+        const typeName = component.properties?.typeName;
+        if (component.componentName === dataComponent && component.properties?.isCollection === false && typeof typeName === 'string' && typeName.length > 0) scopes.add(`data:${typeName}`);
+        for (const children of Object.values(component.slots ?? {})) children.forEach(visit);
+    };
+    visit(element);
+    return scopes.size === 1 ? [...scopes][0] : undefined;
+}
+
 const ScreenTablesContext = createContext<ReadonlySet<string> | undefined>(undefined);
+const ScreenRecordContext = createContext<string | undefined>(undefined);
 /** Groups actions only when their row source is unambiguous; otherwise preserves the inline fallback. */
 export function screenRowMenuActionsOf(element: SceneElement): ExternalComponent[] {
     const components = screenComponentsOf(element);
@@ -55,27 +77,31 @@ function screenComponentsOf(element: SceneElement): ExternalComponent[] {
 export function StageScreenTables({ element, outputScope, children }: { element: SceneElement; outputScope?: string; children: ReactNode }) {
     const tables = useMemo(() => new Set(screenTablesOf(element).flatMap(source => outputScope ? [source, `${outputScope}:${source}`] : [source])), [element, outputScope]);
     const actions = useMemo(() => screenRowMenuActionsOf(element), [element]);
-    return <ScreenTablesContext.Provider value={tables}><ScreenRowMenuActionsContext.Provider value={actions}>{children}</ScreenRowMenuActionsContext.Provider></ScreenTablesContext.Provider>;
+    const record = useMemo(() => screenRecordOf(element), [element]);
+    return <ScreenTablesContext.Provider value={tables}><ScreenRecordContext.Provider value={record}><ScreenRowMenuActionsContext.Provider value={actions}>{children}</ScreenRowMenuActionsContext.Provider></ScreenRecordContext.Provider></ScreenTablesContext.Provider>;
 }
 
 /** Preserves the page-wide selection of a confirmation decision and its form after leaving the list screen. */
 export function StagePageRows({ children }: { children: ReactNode }) {
-    return <ScreenTablesContext.Provider value={undefined}><ScreenRowMenuActionsContext.Provider value={[]}>{children}</ScreenRowMenuActionsContext.Provider></ScreenTablesContext.Provider>;
+    return <ScreenTablesContext.Provider value={undefined}><ScreenRecordContext.Provider value={undefined}><ScreenRowMenuActionsContext.Provider value={[]}>{children}</ScreenRowMenuActionsContext.Provider></ScreenRecordContext.Provider></ScreenTablesContext.Provider>;
 }
 
 /**
  * The rows a person could select and has selected in this screen's tables and boards, each carrying the entity keys the command form recognizes.
  * Only a board's card query admits a `binding:` source; unrelated bindings, `data:` declarations and other screens cannot gate an action or fill its identifier.
- * Without a screen provider, direct consumers retain the page-wide behavior.
+ * Without a screen provider, direct consumers retain the page-wide behavior. On a screen that shows one record, the record is the selection until a row is selected.
  */
 export function useScreenRows(): { selectableRows: Record<string, unknown>[]; selectedRows: Record<string, unknown>[] } {
     const tables = useContext(ScreenTablesContext);
+    const record = useContext(ScreenRecordContext);
     const { queries, selections } = useStageData();
     const row = useRowMenuSubject();
     return useMemo(() => {
         if (row) return { selectableRows: [row], selectedRows: [row] };
-        const scopedQueries = tables ? Object.fromEntries(Object.entries(queries).filter(([scope]) => tables.has(scope))) : queries;
+        const scopedQueries = tables ? Object.fromEntries(Object.entries(queries).filter(([scope]) => tables.has(scope) || scope === record)) : queries;
         const scopedSelections = tables ? Object.fromEntries(Object.entries(selections).filter(([scope]) => tables.has(scope))) : selections;
-        return { selectableRows: selectableRowsOf(scopedQueries), selectedRows: selectedRowsOf(scopedSelections, scopedQueries) };
-    }, [queries, selections, tables, row]);
+        const selected = selectedRowsOf(scopedSelections, scopedQueries);
+        // Nothing selected on a screen that shows one record: the action is about that record, as if it were the one row selected.
+        return { selectableRows: selectableRowsOf(scopedQueries), selectedRows: selected.length === 0 && record ? shownRecordRowsOf(queries[record]) : selected };
+    }, [queries, selections, tables, record, row]);
 }

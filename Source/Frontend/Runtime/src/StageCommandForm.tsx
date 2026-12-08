@@ -385,8 +385,8 @@ function referenceFieldsToAsk(fields: FormField[], supplied: StageCommandContent
 
 /**
  * Whether a task dialog leaves an identifier out of what it asks: the identifier the command acts on (`x-identity`) - the shopper's basket,
- * which the session supplies or creates - or one the address or the session already supplies. Every other identifier is a reference to
- * another entity - the product an add to basket is for - and is the person's to choose.
+ * which the session supplies or creates unless a picker was authored - or one the address or the session already supplies. Every other
+ * identifier is a reference to another entity - the product an add to basket is for - and is the person's to choose.
  *
  * @param property The property of the command.
  * @param parameters The screen's address parameters.
@@ -394,7 +394,7 @@ function referenceFieldsToAsk(fields: FormField[], supplied: StageCommandContent
  */
 export function suppliedWithoutAsking(property: SchemaProperty, parameters: Record<string, string>): boolean {
     if (!property.identifier || !property.required) return false;
-    return property.identity === true || suppliedIdentifier(property, parameters) !== undefined;
+    return (property.identity === true && !property.reference) || suppliedIdentifier(property, parameters) !== undefined;
 }
 
 /**

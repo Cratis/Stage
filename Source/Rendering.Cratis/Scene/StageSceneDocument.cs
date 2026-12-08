@@ -51,8 +51,13 @@ internal static class StageSceneDocument
     /// <param name="context">The indexed semantic application the commands come from.</param>
     /// <returns>The canonical runtime document.</returns>
     /// <exception cref="InvalidArtifactRenderContract">A command schema cannot be converted faithfully.</exception>
-    public static string Render(string sceneJson, SemanticApplicationContext context)
+    public static string Render(string sceneJson, SemanticApplicationContext context) => Render(sceneJson, context, null);
+
+    internal static string Render(string sceneJson, SemanticApplicationContext context, ICollection<ArtifactRenderDiagnostic>? warnings)
     {
+        var document = JsonNode.Parse(sceneJson)!.AsObject();
+        var choices = CommandFieldChoices.Read(document);
+        document.Remove(CommandFieldChoices.PropertyName);
         var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
         var creation = new SemanticListCreation(context.Application);
         var schemas = context.Commands.Values
@@ -64,8 +69,11 @@ internal static class StageSceneDocument
 
                 // Contracts serves semantic Host names. Only this generated application's transport uses CLR escapes.
                 var names = properties.ToDictionary(property => property.Name, context.MemberNames.WireProperty, StringComparer.Ordinal);
-                var schema = CommandFormSchemas.For(context.Application, properties.Select(property => property with { Name = names[property.Name] }), new global::Cratis.Scene.Screenplay.ConversionDiagnostics(), group.Key, SourceLocation.Start);
-                var fieldSchema = CommandFormSchemas.For(context.Application, properties, diagnostics, group.Key, SourceLocation.Start);
+                var commandChoices = choices.GetValueOrDefault(group.Key);
+                var wireChoices = commandChoices?.Where(choice => names.ContainsKey(choice.Key))
+                    .ToDictionary(choice => names[choice.Key], choice => choice.Value, StringComparer.Ordinal);
+                var schema = CommandFormSchemas.For(context.Application, properties.Select(property => property with { Name = names[property.Name] }), new global::Cratis.Scene.Screenplay.ConversionDiagnostics(), group.Key, SourceLocation.Start, wireChoices, context.MemberNames.WireProperty);
+                var fieldSchema = CommandFormSchemas.For(context.Application, properties, diagnostics, group.Key, SourceLocation.Start, commandChoices);
                 var creates = creation.Creates(group.First(), diagnostics, group.Key);
                 return (Name: group.Key, Schema: SchemaSynthesizer.WithCreationIntent(schema!, creates), FieldSchema: fieldSchema, Names: names, Creates: creates);
             })
@@ -73,6 +81,10 @@ internal static class StageSceneDocument
         if (diagnostics.HasErrors)
         {
             throw new InvalidArtifactRenderContract(string.Join(Environment.NewLine, diagnostics.All.Select(error => $"{error.Code}: {error.Message}")));
+        }
+        foreach (var warning in diagnostics.All.Where(diagnostic => diagnostic.Code == CommandReferences.UnusableChoiceCode))
+        {
+            warnings?.Add(new(warning.Code, ArtifactRenderDiagnosticSeverity.Warning, warning.Message, context.Application.Id));
         }
         var commands = schemas.ToDictionary(
             entry => entry.Name,
@@ -84,7 +96,6 @@ internal static class StageSceneDocument
             },
             StringComparer.Ordinal);
 
-        var document = JsonNode.Parse(sceneJson)!.AsObject();
         StripSampleData(document);
         EnrichColumns(document, context);
 

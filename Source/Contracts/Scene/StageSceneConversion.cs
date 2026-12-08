@@ -38,7 +38,7 @@ public static class StageSceneConversion
     /// <returns>The converted <see cref="SceneApplication"/>, its profiles carrying the design system.</returns>
     /// <exception cref="UnsupportedUiSyntax">A construct the application uses cannot be converted faithfully.</exception>
     public static SceneApplication Visit(ApplicationSyntax application) =>
-        WithDesignSystem(new ScreenplaySceneVisitor().Visit(application), application, null);
+        CommandFieldChoices.Attach(WithDesignSystem(new ScreenplaySceneVisitor().Visit(application), application, null), application);
 
     /// <summary>
     /// Converts a compiled application into the Scene application Stage renders, reporting what Scene cannot say rather than refusing it.
@@ -51,7 +51,11 @@ public static class StageSceneConversion
         var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
         var converted = WithDesignSystem(scene, application, diagnostics);
 
-        return converted with { ConversionDiagnostics = [.. converted.ConversionDiagnostics, .. diagnostics.All] };
+        var supported = converted with
+        {
+            ConversionDiagnostics = [.. converted.ConversionDiagnostics.Where(diagnostic => diagnostic.Code != UiSyntaxAdmission.PickerDiagnosticCode), .. diagnostics.All]
+        };
+        return CommandFieldChoices.Attach(supported, application);
     }
 
     static SceneApplication WithDesignSystem(SceneApplication scene, ApplicationSyntax application, global::Cratis.Scene.Screenplay.ConversionDiagnostics? diagnostics)

@@ -60,9 +60,11 @@ is filled by the tabs, and a panel is never routed, so neither gets one. Navigat
 
 `show <Screen> by <param> from <element>.selection` becomes the `core:slot` of the template slot it stands in, with
 that slot's role and routing, `shows`, `showsBy`, `showsFrom` and `showsFromElement` (the id of the table or component
-whose selection it shows). A form field's `choose from` picker is not translated yet - Scene 5's form field has no
-place for it - so the field is kept as a plain input and the gap is reported as the warning
-`STAGE-SCENE-FORM-004`.
+whose selection it shows). In the semantic sandbox and rendered apps, `choose from query <Query> show <member>`
+under a form field supplies a picker, including for command identifiers. The selected row's key is submitted and the
+`show` member is displayed. This choice overrides inference. A query that cannot supply the picker leaves the field
+as a plain input and reports `STAGE-SCENE-REFERENCE-002`. The legacy `eventmodel` sandbox still leaves the field as a
+plain input and reports `STAGE-SCENE-FORM-004`.
 
 ## Addresses of routed slots, tabs and filters
 

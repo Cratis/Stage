@@ -84,10 +84,11 @@ public static class SceneSynthesizer
         var slices = SemanticModelWalker.Slices(model).ToArray();
         var readModels = slices.SelectMany(located => located.Slice.ReadModels).ToDictionary(readModel => readModel.Id);
         var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
+        var choices = CommandFieldChoices.Read(scene);
         var commands = slices
             .SelectMany(located => located.Slice.Commands)
             .GroupBy(command => command.Name, StringComparer.Ordinal)
-            .Select(group => (Name: group.Key, Schema: CommandFormSchemas.For(model.Application, group.First().Properties.Where(property => !property.IsGenerated), diagnostics, group.Key, SourceLocation.Start)))
+            .Select(group => (Name: group.Key, Schema: CommandFormSchemas.For(model.Application, group.First().Properties.Where(property => !property.IsGenerated), diagnostics, group.Key, SourceLocation.Start, choices.GetValueOrDefault(group.Key))))
             .Where(entry => entry.Schema is not null)
             .ToDictionary(entry => entry.Name, entry => CommandFormRuntimeMetadata.FromSchema(entry.Name, entry.Schema!), StringComparer.Ordinal);
         scene = ResponseMemberNames.Apply(scene, ResponseMember);

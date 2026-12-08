@@ -48,7 +48,7 @@ the single command, trigger, reaction or specification that needs it, and the re
 | Screen `available` (ESM 53) | Publishes screen part keys; backend availability registration is required | Publishes exact-name marker parts and a client navigation/route guard; server enforcement stays on commands and queries | — |
 | Free screens and their adoptions (ESM 56) | Rendered as Scene screens bound to the query the adopting slice provides; an unprovided need is refused | Rendered by the slice that adopts the screen; refused with the same reason when a need is unprovided | `STAGE-SCENE-*` finding, Screenplay `PLAY1155` |
 | Specification event tag expectations (ESM 55) | The specification is refused | The specification is refused | `STAGE-ESM-016` |
-| Form field `choose from query` | Kept as a plain input; the gap is reported as a warning | Kept as a plain input; the gap is reported as a warning | `STAGE-SCENE-FORM-004` |
+| Form field `choose from query` | Picker in the semantic sandbox; plain input in the legacy `eventmodel` sandbox | Picker | `STAGE-SCENE-REFERENCE-002` for an unusable choice; `STAGE-SCENE-FORM-004` in the legacy sandbox |
 | Unaudited ESM pair or unknown version | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 | Any other unaudited member, including security-relevant ones | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 
@@ -79,9 +79,11 @@ whose meaning it cannot check.
 
 ### Form pickers
 
-A form field that uses `choose from query` becomes a plain input, because the Scene form field has no place for
-the picker yet. When a diagnostics collector is supplied, Stage reports the gap as the warning
-`STAGE-SCENE-FORM-004`. The model is not refused.
+In the semantic sandbox and rendered apps, `choose from query <Query> show <member>` overrides reference
+inference, even for a command identifier. The picker displays the `show` member and submits the row's key.
+If the query cannot supply choices, for example because it requires an argument, Stage keeps the plain input
+and reports the warning `STAGE-SCENE-REFERENCE-002`. The legacy `eventmodel` sandbox keeps the plain input
+and reports `STAGE-SCENE-FORM-004`.
 
 ## Set-once mappings and ordered children (ESM 43)
 

@@ -431,7 +431,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             SceneBindingsRenderer.RelativePath,
             SceneBindingsRenderer.Render(context, userInterface),
             [context.Application.Id]));
-        var runtimeDocument = StageSceneDocument.Render(documentJson, context);
+        var diagnostics = new List<ArtifactRenderDiagnostic>();
+        var runtimeDocument = StageSceneDocument.Render(documentJson, context, diagnostics);
         artifacts.Add(PlannedArtifact.CreateText(StageSceneDocument.RelativePath, runtimeDocument, [context.Application.Id]));
         artifacts.Add(PlannedArtifact.CreateText(
             StageModuleRenderer.RelativePath,
@@ -439,7 +440,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             [context.Application.Id]));
 
         using var runtimeScene = JsonDocument.Parse(runtimeDocument);
-        return [.. UnpopulatedItemForms.In(runtimeScene.RootElement, context.ReadModels.Values, context.Queries.Values, context.MemberNames.WireProperty)
+        return [.. diagnostics, .. UnpopulatedItemForms.In(runtimeScene.RootElement, context.ReadModels.Values, context.Queries.Values, context.MemberNames.WireProperty)
             .Select(message => new ArtifactRenderDiagnostic(UnpopulatedItemForms.DiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, message, context.Application.Id))];
     }
 

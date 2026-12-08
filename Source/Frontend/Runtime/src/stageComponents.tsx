@@ -423,6 +423,10 @@ export function StageSliceDialog(props: Partial<RegisteredProps>) {
     return <DialogSlice slice={text(element, 'slice') || opened?.slice || text(element, 'command') || opened?.command}><StageSliceDialogContent {...props} /></DialogSlice>;
 }
 
+function needsStageField(property: SchemaProperty) {
+    return property.options || property.members || property.item || property.reference;
+}
+
 function StageSliceDialogContent(props: Partial<RegisteredProps>) {
     const element = props.element ?? syntheticElement('slice-dialog', {});
     const navigation = useOptionalSceneNavigation();
@@ -443,7 +447,7 @@ function StageSliceDialogContent(props: Partial<RegisteredProps>) {
 
     // A key the row the person selected carries is not asked for: the form fills it from that row (the command acts on it).
     const fromSelectedRow = (property: SchemaProperty) => property.identifier && property.required && carriedBy(property, selectableRows) && selectedIdentifier(property, selectedRows) !== undefined;
-    if (!schema || !(own || properties.some(property => property.options || property.members || property.item) || properties.some(fromSelectedRow))) return props.element ? <CoreSliceDialog element={props.element} slots={props.slots ?? {}} /> : <SliceDialogView />;
+    if (!schema || !(own || properties.some(needsStageField) || properties.some(fromSelectedRow))) return props.element ? <CoreSliceDialog element={props.element} slots={props.slots ?? {}} /> : <SliceDialogView />;
 
     const asked = properties.filter(property => !suppliedWithoutAsking(property, parameters) && !fromSelectedRow(property));
     const askedNames = new Set(asked.map(property => property.name));

@@ -129,8 +129,46 @@ public class when_synthesizing_reference_fields : Specification
         diagnostics.All.ShouldBeEmpty();
     }
 
-    static JsonObject Schema(SemanticApplication application, SemanticProperty[] properties, global::Cratis.Scene.Screenplay.ConversionDiagnostics? diagnostics = null) =>
-        JsonNode.Parse(CommandFormSchemas.For(application, properties, diagnostics ?? new(), "RegisterOpportunity", Location)).AsObject();
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void should_use_the_authored_query_and_label_even_when_inference_is_ambiguous_or_skips_the_identifier(bool identifier)
+    {
+        var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
+        var unchosen = Reference with { Name = "otherOrganisation" };
+        var schema = Schema(
+            Application(queries: [Query, Query with { Name = "SearchOrganisations" }]),
+            [Reference with { IsIdentifier = identifier }, unchosen],
+            diagnostics,
+            new Dictionary<string, (string, string)> { [Reference.Name] = ("SearchOrganisations", Key.Name) });
+        var properties = schema["properties"]!;
+        var reference = properties[Reference.Name]!["x-reference"]!;
+        reference["query"]!.GetValue<string>().ShouldEqual("SearchOrganisations");
+        reference["value"]!.GetValue<string>().ShouldEqual(Key.Name);
+        reference["label"]!.GetValue<string>().ShouldEqual(Key.Name);
+        properties[unchosen.Name]!["x-reference"].ShouldBeNull();
+        diagnostics.All.Single().Code.ShouldEqual("STAGE-SCENE-REFERENCE-001");
+        diagnostics.All.Single().Path.ShouldEqual("RegisterOpportunity.otherOrganisation");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void should_warn_and_keep_the_text_field_without_falling_back_to_inference(bool missing)
+    {
+        var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
+        var required = Query with { Name = "SearchOrganisations", Argument = new(default, "region", Name.Type) };
+        var choices = new Dictionary<string, (string, string)> { [Reference.Name] = (required.Name, Name.Name) };
+        var schema = Schema(Application(queries: missing ? [Query] : [Query, required]), [Reference], diagnostics, choices);
+        schema["properties"]![Reference.Name]!["x-reference"].ShouldBeNull();
+        var warning = diagnostics.All.Single();
+        warning.Code.ShouldEqual("STAGE-SCENE-REFERENCE-002");
+        warning.Severity.ShouldEqual(DiagnosticSeverity.Warning);
+        warning.Path.ShouldEqual("RegisterOpportunity.organisationId");
+    }
+
+    static JsonObject Schema(SemanticApplication application, SemanticProperty[] properties, global::Cratis.Scene.Screenplay.ConversionDiagnostics? diagnostics = null, IReadOnlyDictionary<string, (string Query, string Show)>? choices = null) =>
+        JsonNode.Parse(CommandFormSchemas.For(application, properties, diagnostics ?? new(), "RegisterOpportunity", Location, choices)).AsObject();
 
     static SemanticApplication Application(SemanticReadModel[]? models = null, SemanticKeyedQuery[]? queries = null)
     {

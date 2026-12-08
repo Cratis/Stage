@@ -284,6 +284,13 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
         foreach (var property in instance.Values)
         {
             var definition = _model.Properties.Single(candidate => candidate.Id == property.TargetProperty);
+
+            // The row's Id already serializes as "id"; extension data would write the same key again.
+            if (definition.IsIdentifier && definition.Name == "id")
+            {
+                continue;
+            }
+
             result.Values[definition.Name] = JsonSerializer.SerializeToElement(SemanticJsonValues.ToObject(property.Value, definition.Type, _runtime.Plan.Model.Application));
         }
 

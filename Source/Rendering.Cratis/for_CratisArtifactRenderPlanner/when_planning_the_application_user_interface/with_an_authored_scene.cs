@@ -62,7 +62,8 @@ public class with_an_authored_scene : a_screen_composition_render
     // Re-frozen for Cratis/Stage#1247: only the Arc 25.20.1 and Components 4.83.0 pins change, which publish language packs.
     // Recomputed for Cratis/Stage#1255: only the Scene 6.3.0 npm pins in package.json change.
     // Recomputed for Cratis/Stage#1264: only the Scene 6.3.1 npm pins in package.json change.
-    const string Before = "b4d57530640f722b4c86b650463b4dcf339db66d5d0838302adc2179934b1b5e";
+    // Re-frozen for Cratis/Stage#1265: forms keep their populate declaration.
+    const string Before = "acb3d84a3cf0cdd42be25041628fed6b0663cdc902ca4eee3431e1b2b696f6c2";
 
     ArtifactRenderPlan _plan = null!;
 

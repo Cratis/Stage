@@ -1,9 +1,11 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text.Json;
 using Cratis.Arc.Commands;
 using Cratis.Chronicle;
 using Cratis.Scene.Screenplay.Forward;
+using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Extensions;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
@@ -319,7 +321,16 @@ internal static class SemanticHost
         var (model, scene) = await StageModelLoader.LoadForRunningModel(modelPath, found, notes, applicationName);
         issues.AddRange(found.Select(issue => new StageUnsupportedIssue(issue.Capability, issue.Artifact, issue.Details)));
 
-        return (strings ?? new StageStrings(modelPath)).Admit(model?.LocaleSource?.Application, issues) ? (model, scene) : (null, null);
+        if (!(strings ?? new StageStrings(modelPath)).Admit(model?.LocaleSource?.Application, issues)) return (null, null);
+        if (notes is not null && model is not null && scene is not null)
+        {
+            var slices = SemanticModelWalker.Slices(model.Model).Select(located => located.Slice).ToArray();
+            var document = JsonSerializer.SerializeToElement(scene, StageSceneJson.Options);
+            notes.AddRange(UnpopulatedItemForms.In(document, slices.SelectMany(slice => slice.ReadModels), slices.SelectMany(slice => slice.Queries), property => property.Name)
+                .Select(message => new SemanticModelLoadDiagnostic(UnpopulatedItemForms.DiagnosticCode, message) { Severity = DiagnosticSeverity.Warning }));
+        }
+
+        return (model, scene);
     }
 
     // Endpoint routing ignores trailing slashes. Match the exact path so the canonical URL never redirects to itself.

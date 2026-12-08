@@ -1,11 +1,12 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { actionCreatesEntity, subjectFormOf, type ScreenRows } from './stageActionSubject';
+import { actionCreatesEntity, actionSubjectOf, subjectFormOf, subjectRowOf, type ScreenRows } from './stageActionSubject';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ComponentProps, CSSProperties, ReactNode, RefObject } from 'react';
-import type { CommandFormLayout, ExternalComponent, FormColumn, FormField, FormFieldPlacement, FormWidth } from '@cratis/scene.model';
+import type { BindingExpression, CommandFormLayout, ExternalComponent, FormColumn, FormField, FormFieldPlacement, FormWidth, SceneElement, Screen } from '@cratis/scene.model';
+import { isExternalComponent } from '@cratis/scene.engine';
 import { FormGenerationMode, FormWidthUnit } from '@cratis/scene.model';
 import { ArcContext } from '@cratis/arc.react';
 import { DateOnly } from '@cratis/fundamentals';
@@ -24,6 +25,7 @@ import { useScreenRows } from './stageScreenTables';
 import { withReferenceField } from './StageReferenceField';
 import { useInteractionScope } from '@cratis/scene.react';
 import { formContinuation } from './stageFormContinuation';
+import { useStageScreens } from './stageStructure';
 
 export { schemaPropertiesOf };
 export type { SchemaProperty };
@@ -84,12 +86,13 @@ export function StageCommandForm({ element, cancellable }: StageCommandFormProps
     const commandType = form ? registeredCommand(form.command, text(element, 'typeName'), text(element, 'route')) : undefined;
     const submitLabel = submitLabelOf(element, form);
     const argumentValues = useArgumentValues(element, fields, data.resolveArgument);
-    const answered = usePopulatedValues(element, schema, data);
+    const rows = useScreenRows();
+    const item = subjectRowOf(actionSubjectOf(element), rows.selectedRows);
+    const answered = usePopulatedValues(element, schema, data, item);
 
     // The answer is a new object each time the query is read again; only a different answer is a different starting point for the form.
     const populationKey = JSON.stringify(answered ?? null);
     const populated = useMemo(() => answered, [populationKey]);
-    const rows = useScreenRows();
     const { selectableRows, selectedRows, rowAction, subjectValues } = commandFormSubject(element, rows, schemaText);
     const suppliedReferences = useMemo(() => suppliedReferenceValues(schema, data.parameters, selectedRows, subjectValues), [schema, selectedRows, data.parameters, subjectValues]);
     const askedFields = useMemo(() => referenceFieldsToAsk(fields, suppliedReferences), [fields, suppliedReferences]);
@@ -481,12 +484,38 @@ export function identifiersAwaitingSelection(schema: SchemaProperty[], parameter
 interface PopulateSource {
     queryName?: string;
     parameterBindings?: Record<string, { path?: string }>;
-    itemBinding?: { path?: string };
+    itemBinding?: BindingExpression;
 }
 
-function populateSourceOf(element: ExternalComponent): PopulateSource | undefined {
-    const source = element.properties.populateSource;
-    return isRecord(source) ? source as PopulateSource : undefined;
+function usablePopulateSource(source: unknown): PopulateSource | undefined {
+    if (!isRecord(source)) return undefined;
+    if (typeof source.queryName === 'string' && source.queryName) return source as PopulateSource;
+    if (isRecord(source.itemBinding) && typeof source.itemBinding.path === 'string') return source as PopulateSource;
+    return undefined;
+}
+
+function populateSourceOf(element: ExternalComponent, screen: Screen | undefined): PopulateSource | undefined {
+    const formName = text(element, 'form');
+    if (screen && formName) {
+        // Scene resolves nested bindings before the action has a subject (Cratis/Scene#359). Read the declaration instead.
+        const source = usablePopulateSource(screen.forms?.find(form => form.name === formName)?.populateSource);
+        if (source) return source;
+        // Stage's enriched documents place the form metadata on the original action and clear the forms collection.
+        const content = [...Object.values(screen.slotContent ?? {}).flat(), ...(screen.contributions ?? []).map(contribution => contribution.content)];
+        const carried = usablePopulateSource(actionIn(content, element.id)?.properties.populateSource);
+        if (carried) return carried;
+    }
+    return usablePopulateSource(element.properties.populateSource);
+}
+
+function actionIn(elements: readonly SceneElement[], id: string): ExternalComponent | undefined {
+    for (const element of elements) {
+        if (!isExternalComponent(element)) continue;
+        if (element.id === id && element.componentName === 'core:action') return element;
+        const nested = actionIn(Object.values(element.slots ?? {}).flat(), id);
+        if (nested) return nested;
+    }
+    return undefined;
 }
 
 /**
@@ -496,8 +525,9 @@ function populateSourceOf(element: ExternalComponent): PopulateSource | undefine
  * and every member of the command that the answer carries is where the form starts, the members the form does not list included: a review step
  * submits what the earlier steps gathered. An enumeration the read model stored by position is brought to the name the command takes.
  */
-function usePopulatedValues(element: ExternalComponent, schema: SchemaProperty[], data: StageDataState): StageCommandContent | undefined {
-    const source = populateSourceOf(element);
+function usePopulatedValues(element: ExternalComponent, schema: SchemaProperty[], data: StageDataState, subject: Record<string, unknown> | undefined): StageCommandContent | undefined {
+    const screen = useStageScreens().find(candidate => candidate.name === data.screen);
+    const source = populateSourceOf(element, screen);
     const queryName = source?.queryName;
     const bindings = Object.entries(source?.parameterBindings ?? {});
     const resolved = bindings.map(([parameter, binding]) => [parameter, populationParameter(parameter, binding?.path ?? parameter, schema, data)] as const);
@@ -511,7 +541,7 @@ function usePopulatedValues(element: ExternalComponent, schema: SchemaProperty[]
         ready,
         publish: false,
     });
-    const item = source?.itemBinding ? (data.resolveBinding(source.itemBinding as never) ?? data.selected) : undefined;
+    const item = itemToPopulate(source?.itemBinding, data, subject);
     const row = queryName ? query.rows[0] : (isRecord(item) ? item : undefined);
 
     return useMemo(() => {
@@ -525,6 +555,12 @@ function usePopulatedValues(element: ExternalComponent, schema: SchemaProperty[]
 
         return Object.keys(values).length > 0 ? values : undefined;
     }, [row, schema]);
+}
+
+function itemToPopulate(binding: BindingExpression | undefined, data: StageDataState, subject: Record<string, unknown> | undefined): unknown {
+    if (!binding) return undefined;
+    if (binding.path === 'item' && subject) return subject;
+    return data.resolveBinding(binding) ?? data.selected;
 }
 
 function populationParameter(parameter: string, path: string, schema: SchemaProperty[], data: StageDataState): unknown {

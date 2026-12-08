@@ -275,6 +275,7 @@ internal sealed class SemanticRunReactions(
         return new(context.Specification.Id, context.Specification.Name, [], [], new(command.Id, [.. inputs]) { GeneratedValues = [.. generated] }, [], [], [], [])
         {
             GivenClock = cause.Occurred?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),
+            GivenTimeZone = context.Specification.GivenTimeZone,
             GivenCaller = reaction.RunsAs is { Kind: SemanticReactionIdentityKind.System, Roles.IsDefault: false } identity ? new(true, identity.Roles, []) : null
         };
     }

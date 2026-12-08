@@ -21,20 +21,15 @@ internal static class SemanticProductionComparison
             [SemanticComparisonOperator.LessThanOrEqual] = (left, right) => left <= right
         };
 
-    internal static ImmutableArray<SemanticProducedEvent> Taken(SemanticApplication application, SemanticCommand command, SemanticSpecification specification)
-    {
-        if (specification.When is not { } when) return command.Produces;
-        if (!SemanticCommandClockSupport.Supports(application, command)) return command.Produces;
-        if (!SemanticSpecificationClock.TryGetOccurrence(specification, out var instant) && SemanticCommandClockSupport.Uses(command)) return command.Produces;
-        var grouped = when.Values.Concat(when.GeneratedValues).GroupBy(value => value.TargetProperty).ToArray();
-        if (grouped.Any(group => group.Count() != 1)) return command.Produces;
-        var values = grouped.ToDictionary(group => group.Key, group => group.Single().Value);
+    internal static ImmutableArray<SemanticProducedEvent> Taken(SemanticApplication application, SemanticCommand command, SemanticSpecification specification) =>
+        SemanticCommandClockSupport.Supports(application, command)
+            ? Taken(application, command, specification, SemanticCommandClockSupport.Zone(application, command))
+            : command.Produces;
 
-        // Let execution report missing inputs (including generated fixtures) rather than guessing at reachability.
-        if (command.Produces.Any(produced => HasMissingOperand(produced.When, values))) return command.Produces;
-
-        return EvaluateProductions(application, command, values, instant);
-    }
+    internal static ImmutableArray<SemanticProducedEvent> TakenAtRuntime(SemanticApplication application, SemanticCommand command, SemanticSpecification specification) =>
+        SemanticCommandClockSupport.SupportsAtRuntime(application, command)
+            ? Taken(application, command, specification, SemanticCommandClockSupport.Zone(application, command, specification.GivenTimeZone))
+            : command.Produces;
 
     internal static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (Func<Exception> Nonnumeric, Func<Exception> Unknown) errors, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes = null) =>
         Compare(comparison, values, errors, (dateTypes, null));
@@ -61,15 +56,28 @@ internal static class SemanticProductionComparison
         return CompareValues(comparison.Operator, left, right, errors);
     }
 
-    static ImmutableArray<SemanticProducedEvent> EvaluateProductions(SemanticApplication application, SemanticCommand command, IReadOnlyDictionary<SemanticId, SemanticValue> values, DateTimeOffset instant)
+    static ImmutableArray<SemanticProducedEvent> Taken(SemanticApplication application, SemanticCommand command, SemanticSpecification specification, string zone)
     {
+        if (specification.When is not { } when) return command.Produces;
+        if (!SemanticSpecificationClock.TryGetOccurrence(specification, out var instant) && SemanticCommandClockSupport.Uses(command)) return command.Produces;
+        var grouped = when.Values.Concat(when.GeneratedValues).GroupBy(value => value.TargetProperty).ToArray();
+        if (grouped.Any(group => group.Count() != 1)) return command.Produces;
+        var values = grouped.ToDictionary(group => group.Key, group => group.Single().Value);
+
+        // Let execution report missing inputs (including generated fixtures) rather than guessing at reachability.
+        if (command.Produces.Any(produced => HasMissingOperand(produced.When, values))) return command.Produces;
+
         var dates = SemanticDateComparisons.Participants(application, command);
-        var zone = command.Calendar?.TimeZone ?? application.TimeZone?.Id ?? "UTC";
+        return EvaluateProductions(command, values, (dates, instant, zone));
+    }
+
+    static ImmutableArray<SemanticProducedEvent> EvaluateProductions(SemanticCommand command, IReadOnlyDictionary<SemanticId, SemanticValue> values, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> Dates, DateTimeOffset Clock, string Zone) inputs)
+    {
         try
         {
-            return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, values, (dates, instant, zone)))];
+            return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, values, (inputs.Dates, inputs.Clock, inputs.Zone)))];
         }
-        catch (InvalidSemanticContract) when (SemanticCommandClockSupport.OffsetOverflows(application, command, instant))
+        catch (InvalidSemanticContract) when (SemanticCommandClockSupport.OffsetOverflows(command, inputs.Clock, inputs.Zone))
         {
             // Reachability is only an admission check; evaluation reports an out-of-range occurrence.
             return command.Produces;

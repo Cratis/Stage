@@ -8,7 +8,7 @@ using Cratis.Stage.Rendering.Cratis.Semantics;
 
 namespace Cratis.Stage.Specifications.Commands;
 
-/// <summary>Evaluates a command's fixed calendar from its authored receipt instant.</summary>
+/// <summary>Evaluates a command's calendar from its authored receipt instant.</summary>
 internal sealed class SemanticCommandClock
 {
     static readonly Dictionary<SemanticComparisonOperator, Func<int, bool>> _comparisons = new()
@@ -34,8 +34,8 @@ internal sealed class SemanticCommandClock
     {
         if (!SemanticCommandClockSupport.Uses(command)) return null;
         var instant = SemanticRunContext.OccurrenceOf(specification) ?? throw new InvalidSemanticContract(SemanticUtcNow.MissingOccurrence);
-        if (command.Calendar?.ContextMember is not null || application.TimeZone is { Configurable: true }) throw new UnsupportedSemanticMapping();
-        return new(instant, command.Calendar?.TimeZone ?? application.TimeZone?.Id ?? "UTC");
+        if (command.Calendar?.ContextMember is not null || !application.ContextMembers.IsEmpty) throw new UnsupportedSemanticMapping();
+        return new(instant, SemanticCommandClockSupport.Zone(application, command, specification.GivenTimeZone));
     }
 
     internal SemanticValue Value(SemanticClockOperand clock)

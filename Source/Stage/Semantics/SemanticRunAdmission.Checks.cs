@@ -154,7 +154,7 @@ public static partial class SemanticRunAdmission
         // Projections never run for expected rejection/denial, whether the command rejects or reports an acceptance mismatch.
         var specification = check.Specification;
         var produced = specification.ThenErrors.IsEmpty && !specification.ThenDenied
-            ? SemanticProductionComparison.Taken(check.Plan.Model.Application, command, specification).Select(produce => produce.EventContract) : [];
+            ? SemanticProductionComparison.TakenAtRuntime(check.Plan.Model.Application, command, specification).Select(produce => produce.EventContract) : [];
         var reachableEvents = check.GivenContracts.Concat(produced).ToHashSet();
 
         return SemanticRunReactionAdmission.CheckProjections(check.Plan, specification, reachableEvents);
@@ -195,7 +195,7 @@ public static partial class SemanticRunAdmission
         var specification = check.Specification;
         var when = specification.When!;
         var requiresDestination = specification.ThenErrors.IsEmpty && command.Route is null && when.EventSource is null && command.Destination?.Value is null &&
-            SemanticProductionComparison.Taken(check.Plan.Model.Application, command, specification).Any(produced => produced.Destination is null);
+            SemanticProductionComparison.TakenAtRuntime(check.Plan.Model.Application, command, specification).Any(produced => produced.Destination is null);
 
         return requiresDestination ? Block(StageExecutionCapability.IdentityAllocation, command.Id, "An accepted command requires an explicit destination.") : null;
     }

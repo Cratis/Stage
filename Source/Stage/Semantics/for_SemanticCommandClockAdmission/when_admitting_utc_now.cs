@@ -27,13 +27,11 @@ public class when_admitting_utc_now
         SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single()).ShouldBeNull();
     }
 
-    [Theory]
-    [InlineData("configurable")]
-    [InlineData("context")]
-    public void should_refuse_unsupported_clock_configuration_at_admission(string boundary)
+    [Fact]
+    public void should_refuse_declared_context_at_admission()
     {
         var model = Compile("at >= now");
-        var application = Blocked(model.Application, boundary);
+        var application = model.Application with { ContextMembers = ["tenant"] };
         var changed = ExecutableSemanticModel.Create(model.LanguageVersion, model.SemanticVersion, application);
         SemanticRunAdmission.RunStanding(changed, new HashSet<SemanticId>()).UnknownMembers.ShouldNotBeEmpty();
         var plan = SemanticExecutionPlan.Compile(changed).Plan!;
@@ -43,12 +41,20 @@ public class when_admitting_utc_now
     [Theory]
     [InlineData("nonUtc")]
     [InlineData("calendar")]
-    public void should_admit_fixed_calendar_configuration(string boundary)
+    [InlineData("configurable")]
+    public void should_admit_declared_calendar_configuration(string boundary)
     {
         var model = Compile("at >= now");
-        var application = Blocked(model.Application, boundary);
+        var application = WithCalendar(model.Application, boundary);
         var changed = ExecutableSemanticModel.Create(model.LanguageVersion, model.SemanticVersion, application);
         SemanticRunAdmission.RunStanding(changed, new HashSet<SemanticId>()).UnknownMembers.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void should_not_use_utc_for_an_invalid_configurable_default()
+    {
+        var application = Compile("at >= now").Application with { TimeZone = new("Invalid/Zone", true) };
+        SemanticCommandClockSupport.RuntimeCalendar(application).ShouldBeFalse();
     }
 
     [Theory]
@@ -89,11 +95,10 @@ public class when_admitting_utc_now
         SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single(command => command.Name == "Unsupported")).ShouldNotBeNull();
     }
 
-    static SemanticApplication Blocked(SemanticApplication application, string boundary) => boundary switch
+    static SemanticApplication WithCalendar(SemanticApplication application, string boundary) => boundary switch
     {
         "nonUtc" => application with { TimeZone = new("Europe/Oslo", false) },
         "configurable" => application with { TimeZone = new("UTC", true) },
-        "context" => application with { ContextMembers = ["tenant"] },
         "calendar" => Replace(application, Command(application) with { Calendar = new("UTC", null) }),
         _ => throw new InvalidOperationException()
     };

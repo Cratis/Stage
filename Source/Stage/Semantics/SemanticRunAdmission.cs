@@ -203,7 +203,7 @@ public static partial class SemanticRunAdmission
     /// <returns>The refusal, or null when the command does not use the clock.</returns>
     internal static SemanticUnsupportedCapability? CommandRangeRefusal(SemanticExecutionPlan plan, SemanticCommand command) =>
         ScopedClockMembers(plan.Model).FirstOrDefault(scoped => scoped.Command?.Id == command.Id) is { } clock
-            ? new(StageExecutionCapability.Command, command.Id.ToString(), $"STAGE-ESM-016: Command '{command.Name}' uses a command clock construct Stage does not run (ESM member {clock.Member.Member}). Stage runs 'now', 'today' and 'date of' in command rules with UTC, a fixed application time zone or a literal command calendar; configurable and context calendars are refused (Cratis/Stage#1043). Other commands run.")
+            ? new(StageExecutionCapability.Command, command.Id.ToString(), $"STAGE-ESM-016: Command '{command.Name}' uses a command clock construct Stage does not run (ESM member {clock.Member.Member}). Stage runs 'now', 'today' and 'date of' in command rules with UTC, a fixed or configurable application time zone (its declared default) or a literal command calendar; context calendars are refused (Cratis/Stage#1043). Other commands run.")
             : null;
 
     internal static bool HasReadModelProvider(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticId readModel) =>
@@ -223,7 +223,7 @@ public static partial class SemanticRunAdmission
             {
                 var owners = SemanticVersionFeatures.Slices(state.Model.Application).Select(slice => slice.Id).Append(state.Model.Application.Id).ToHashSet();
                 var standing = EsmSupportStanding.Evaluate(CratisEsmSupport.Descriptor, state.Model, EsmRangeSurface.Known, EsmRangeSurface.Scope(owners, state.Excluded));
-                return SemanticCommandClockAdmission.Known(standing, state.Model);
+                return SemanticCommandClockAdmission.KnownAtRuntime(standing, state.Model);
             },
             (Model: model, Excluded: excluded));
     }

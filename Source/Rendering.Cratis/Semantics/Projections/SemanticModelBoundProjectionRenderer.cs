@@ -197,6 +197,7 @@ internal static class SemanticModelBoundProjectionRenderer
             return false;
         }
 
+        mapping = SemanticScopedProjectionSupport.LowerUnitTotal(mapping);
         switch (mapping.Operation)
         {
             case SemanticProjectionOperation.Set:
@@ -229,6 +230,7 @@ internal static class SemanticModelBoundProjectionRenderer
             return null;
         }
 
+        mapping = SemanticScopedProjectionSupport.LowerUnitTotal(mapping);
         var eventProperty = mapping.Source is SemanticProjectionEventProperty source ? EventProperty(source, @event) : null;
         return mapping.Operation switch
         {

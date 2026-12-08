@@ -5,6 +5,7 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Specifications.Semantic;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 
 namespace Cratis.Stage.Semantics;
@@ -82,6 +83,9 @@ internal sealed class SemanticRuntimeAdmission
                 entries.Add(new(reaction.Id.ToString(), "reaction", "supported", null, null));
             }
         }
+
+        entries.AddRange(SemanticProjectionAdmission.LiteralRefusals(plan).Select(refusal =>
+            new SemanticAdmissionEntry(refusal.Key.ToString(), "projection", "unsupported", nameof(StageExecutionCapability.Projection), refusal.Value)));
 
         foreach (var readModel in plan.ReadModels.Values)
         {

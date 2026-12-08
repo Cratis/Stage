@@ -28,9 +28,12 @@ internal static class SemanticPlanAdmission
         }
         issue ??= issues.FirstOrDefault(issue => plan.Projections.TryGetValue(issue.Artifact, out var projection) && projection.ReadModel == readModel);
 
-        return issue is null
+        var reason = issue is null
+            ? SemanticProjectionAdmission.LiteralRefusalFor(plan, artifact, readModel)
+            : $"STAGE-PLAN-004: {issue.Artifact}: {issue.Details}";
+        return reason is null
             ? SemanticProjectionAdmission.CheckProductions(plan, artifact)
-            : new(capability, artifact.ToString(), $"STAGE-PLAN-004: {issue.Artifact}: {issue.Details}");
+            : new(capability, artifact.ToString(), reason);
     }
 
     internal static SemanticExecutionPlanCompilation Compilation(SemanticExecutionPlan plan) =>

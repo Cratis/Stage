@@ -17,6 +17,7 @@ public class when_running_scoped_mapping_operations : Specification
     [InlineData("subtract", "8", "9", "draft", true)]
     [InlineData("increment", "11", "11.5", "draft", true)]
     [InlineData("decrement", "9", "9.5", "draft", true)]
+    [InlineData("literal-counter", "11", "9.5", "draft", true)]
     [InlineData("zero", "0", "0", "draft", true)]
     [InlineData("every", "2", "1.5", "fixed", true)]
     [InlineData("ordered", "16", "15", "draft", true)]
@@ -56,6 +57,7 @@ public class when_running_scoped_mapping_operations : Specification
             "product" => "add whole by whole * whole\nadd amount by amount * amount",
             "zero" => "add whole by 0\nsubtract amount by 0",
             "increment" or "decrement" => $"{operation} whole\n{operation} amount",
+            "literal-counter" => "add whole by 1\nadd amount by -1",
             _ => $"{(operation == "ordered" || operation == "concept-add" ? "add" : operation)} whole by whole\n{(operation == "ordered" || operation == "concept-add" ? "add" : operation)} amount by amount"
         };
         var initialization = operation == "zero" ? "add whole by 0\nsubtract amount by 0" : "whole = 10\namount = 10.5";

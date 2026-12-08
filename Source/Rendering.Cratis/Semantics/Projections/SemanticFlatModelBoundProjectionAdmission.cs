@@ -53,6 +53,7 @@ internal static class SemanticFlatModelBoundProjectionAdmission
         if (mapping.Target.Length != 1) return false;
         var property = readModel.Properties.Single(candidate => candidate.Id == mapping.Target[0]);
         if (mapping.Factor is not null) return ProductSupported(mapping, property, @event, context);
+        mapping = SemanticScopedProjectionSupport.LowerUnitTotal(mapping);
         return mapping.Operation switch
         {
             SemanticProjectionOperation.Set => SetSupported(mapping.Source, property, context),

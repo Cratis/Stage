@@ -236,8 +236,8 @@ public sealed class CratisFrontendApplicationScaffold
             "const approved = await loadApprovedComponents();\n\n// A lazy CSS import orders",
             StringComparison.Ordinal)
         .Replace(
-            "<App components={cratisComponentsRuntimePackage.components} />",
-            "<App components={{ ...approved.components, ...cratisComponentsRuntimePackage.components }} packageCatalog={approved.catalog} screenTemplates={approved.screenTemplates} dialogTemplates={approved.dialogTemplates} />",
+            "<App components={{ ...cratisComponentsRuntimePackage.components, ...customizations.components }} isVisible={customizations.isVisible} />",
+            "<App components={{ ...approved.components, ...cratisComponentsRuntimePackage.components, ...customizations.components }} isVisible={customizations.isVisible} packageCatalog={approved.catalog} screenTemplates={approved.screenTemplates} dialogTemplates={approved.dialogTemplates} />",
             StringComparison.Ordinal);
 
     static string MainModuleSource(bool usesPrimeReact) => usesPrimeReact ? PrimeReactMainModuleSource() : DefaultMainModuleSource();
@@ -257,6 +257,7 @@ public sealed class CratisFrontendApplicationScaffold
             App,
             StageSourceProvider,
             createStageLocale,
+            loadStageCustomizations,
             staticStageSource,
             type StageCatalogLoaders,
             type StageLocalizationPolicy,
@@ -288,12 +289,16 @@ public sealed class CratisFrontendApplicationScaffold
         const customStyles = import.meta.glob('../Customizations/styles.css');
         await Object.values(customStyles)[0]?.();
 
+        // Customizations/index.ts (or .tsx) is the user-owned frontend behavior hook.
+        // No Stage plan writes this file.
+        const customizations = await loadStageCustomizations(import.meta.glob('../Customizations/index.{ts,tsx}'));
+
         ReactDOM.createRoot(document.getElementById('root')!).render(
             <React.StrictMode>
                 <CratisComponentsProvider>
                     <Arc locale={locale}>
                         <StageSourceProvider source={source}>
-                            <App components={cratisComponentsRuntimePackage.components} />
+                            <App components={{ ...cratisComponentsRuntimePackage.components, ...customizations.components }} isVisible={customizations.isVisible} />
                         </StageSourceProvider>
                     </Arc>
                 </CratisComponentsProvider>
@@ -319,6 +324,7 @@ public sealed class CratisFrontendApplicationScaffold
             App,
             StageSourceProvider,
             createStageLocale,
+            loadStageCustomizations,
             registerStageLibrary,
             staticStageSource,
             type StageCatalogLoaders,
@@ -356,6 +362,10 @@ public sealed class CratisFrontendApplicationScaffold
         const customStyles = import.meta.glob('../Customizations/styles.css');
         await Object.values(customStyles)[0]?.();
 
+        // Customizations/index.ts (or .tsx) is the user-owned frontend behavior hook.
+        // No Stage plan writes this file.
+        const customizations = await loadStageCustomizations(import.meta.glob('../Customizations/index.{ts,tsx}'));
+
         registerStageLibrary('PrimeReact', primeReactLibrary);
 
         ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -364,7 +374,7 @@ public sealed class CratisFrontendApplicationScaffold
                     <CratisComponentsProvider>
                         <Arc locale={locale}>
                             <StageSourceProvider source={source}>
-                                <App components={cratisComponentsRuntimePackage.components} />
+                                <App components={{ ...cratisComponentsRuntimePackage.components, ...customizations.components }} isVisible={customizations.isVisible} />
                             </StageSourceProvider>
                         </Arc>
                     </CratisComponentsProvider>

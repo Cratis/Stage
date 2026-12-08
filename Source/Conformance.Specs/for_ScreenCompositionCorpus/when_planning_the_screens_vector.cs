@@ -42,14 +42,16 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     // Re-frozen for Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
     // Re-frozen for Cratis/Stage#1242: only Workspaces.csproj excludes frontend localization catalogs from backend content.
     // Re-frozen for Cratis/Stage#1242: the frontend shell mounts an Arc locale and generates the catalog loaders, and src/stage.ts no longer carries the strings.
-    const string Digest = "8aa0d197cb5f17b98252d668e200a5f6d3c61119f22472fe7f6c2e913d08a2b4";
+    // Re-frozen for Cratis/Stage#1266: only main.tsx adds the optional frontend customization hook.
+    const string Digest = "9b7d66f7e5a38559986e59ec9618fd1cc760603ff6d4afe2fe5a7bde020c770f";
 
     // Arc#3975 changes only Program.cs: before 502d23cf522c85ee2e4bd302bbe604112ed3f65614c814a52f127a251d8456c1, 2183 bytes.
+    // Re-frozen for Cratis/Stage#1266: only the main.tsx hash and length change.
     const string Manifest = """
         .editorconfig 0071ecdc7a762e5966d5f6e6c72cc6b53d96c918c2e32dbe74059ffbc792859f 741
         .frontend/index.css c43098e7d8431ead00fe49644e97b14cbdb4e97a994850e810acb8a801bc24b2 436
         .frontend/index.html 4b88419fe62ae4b9ef8582d1fc203dd9084959d875964031018175ed24cc856a 329
-        .frontend/main.tsx 613b4df2ce7e012e4c8ce8ef045efae5318da8a5d35014c4e9de469558654796 2833
+        .frontend/main.tsx e80310d925d0dc35a6637437be2e6e6b16c6fb42cf3dfddc87565d91c534a8df 3159
         .frontend/tsconfig.json cbf6551880a089be2d961ad25591f9932b8121d31e541a2d2b447dc865cef4ed 1017
         .frontend/tsconfig.node.json 3b2517722082109462da51cbd66142f937bfcbf3f7ce89aeab9991ff12140342 290
         .frontend/vite-env.d.ts 65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5 38
@@ -179,6 +181,14 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     [Theory]
     [MemberData(nameof(Forms))]
     public void should_plan_the_pinned_digest(string form) => FrozenScaffoldPins.Digest(PlanOf(form)).ShouldEqual(Digest);
+
+    [Theory]
+    [MemberData(nameof(Forms))]
+    public void should_change_only_the_customizations_hook_from_the_previous_frozen_plan(string form)
+    {
+        var plan = PlanOf(form);
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(CustomizationsHook.Restore)).ShouldEqual("8aa0d197cb5f17b98252d668e200a5f6d3c61119f22472fe7f6c2e913d08a2b4");
+    }
 
     [Theory]
     [MemberData(nameof(Forms))]

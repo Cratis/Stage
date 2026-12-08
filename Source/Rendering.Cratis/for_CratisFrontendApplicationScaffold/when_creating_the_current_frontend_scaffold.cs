@@ -66,6 +66,9 @@ public class when_creating_the_current_frontend_scaffold : a_current_frontend_sc
     [Fact] void should_not_apply_a_product_theme_implicitly() => Content(".frontend/index.css").ShouldNotContain("@cratis/components/theme");
     [Fact] void should_discover_optional_unmanaged_styles_before_rendering() => Content(".frontend/main.tsx").ShouldContain("import.meta.glob('../Customizations/styles.css');");
     [Fact] void should_wait_for_the_optional_unmanaged_styles() => Content(".frontend/main.tsx").ShouldContain("await Object.values(customStyles)[0]?.();");
+    [Fact] void should_discover_the_unmanaged_behavior_hook() => Content(".frontend/main.tsx").ShouldContain("await loadStageCustomizations(import.meta.glob('../Customizations/index.{ts,tsx}'))");
+    [Fact] void should_apply_unmanaged_components_and_navigation() => Content(".frontend/main.tsx").ShouldContain("...customizations.components }} isVisible={customizations.isVisible}");
+    [Fact] void should_leave_customizations_unmanaged() => _first.Any(input => PathOf(input).StartsWith("Customizations/", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
     [Fact] void should_await_unmanaged_styles_before_rendering() => Content(".frontend/main.tsx").IndexOf("await Object.values(customStyles)[0]?.();", StringComparison.Ordinal).ShouldBeLessThan(Content(".frontend/main.tsx").IndexOf("ReactDOM.createRoot", StringComparison.Ordinal));
 
     /// <summary>
@@ -78,7 +81,7 @@ public class when_creating_the_current_frontend_scaffold : a_current_frontend_sc
     [Fact] void should_render_the_composed_screen_through_the_stage_runtime() => Content(".frontend/main.tsx").ShouldContain("} from '@cratis/stage.runtime';");
     [Fact] void should_read_the_content_the_planner_emitted() => Content(".frontend/main.tsx").ShouldContain("import.meta.glob<StageStaticContent>('../src/stage.ts', { eager: true, import: 'stage' })");
     [Fact] void should_serve_the_runtime_from_the_built_in_content() => Content(".frontend/main.tsx").ShouldContain("const source = staticStageSource(stage);");
-    [Fact] void should_resolve_components_through_the_cratis_package_registry() => Content(".frontend/main.tsx").ShouldContain("<App components={cratisComponentsRuntimePackage.components} />");
+    [Fact] void should_resolve_components_through_the_cratis_package_registry() => Content(".frontend/main.tsx").ShouldContain("<App components={{ ...cratisComponentsRuntimePackage.components, ...customizations.components }} isVisible={customizations.isVisible} />");
     [Fact] void should_load_the_runtime_only_components_entry() => Content(".frontend/main.tsx").ShouldContain("import { cratisComponentsRuntimePackage } from '@cratis/scene.components/runtime';");
     [Fact] void should_not_load_the_design_time_components_package() => Content(".frontend/main.tsx").ShouldNotContain("import { cratisComponentsPackage }");
     [Fact] void should_not_mount_a_prime_provider_by_default() => Content(".frontend/main.tsx").ShouldNotContain("PrimeReactProvider");

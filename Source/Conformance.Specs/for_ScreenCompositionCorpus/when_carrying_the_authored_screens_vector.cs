@@ -146,7 +146,9 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
     // Re-frozen for Cratis/Stage#1242: the application project excludes frontend localization catalogs from backend content.
     // Re-frozen for Cratis/Stage#1242: the frontend shell mounts an Arc locale and generates the catalog loaders, and src/stage.ts no longer carries the strings.
     // Re-frozen for Cratis/Stage#1265: forms keep their populate declaration: only the scene, src/stage-scene.json and the WorkItemDetails screen fragment change.
-    [Fact] void should_pin_the_partitioned_artifact_digest() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("cf170230ea5edadcdb86284a3198923fd6ed6077429a14f98a422b4f910e7736");
+    // Re-frozen for Cratis/Stage#1266: only main.tsx adds the optional frontend customization hook.
+    [Fact] void should_pin_the_partitioned_artifact_digest() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("4beefca64bcfdfada8b915c18c3c864c673c3b14e2a1587e167decf1dfc2392d");
+    [Fact] void should_change_only_the_customizations_hook_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(CustomizationsHook.Restore)).ShouldEqual("cf170230ea5edadcdb86284a3198923fd6ed6077429a14f98a422b4f910e7736");
 
     // The #209 restoration removed 34 details bytes and 273 list bytes on Scene 4.86.0.
     // Train 11 adds the authored submit navigation: details 9773 -> 9929; list 6402 -> 6555; comments is unchanged.

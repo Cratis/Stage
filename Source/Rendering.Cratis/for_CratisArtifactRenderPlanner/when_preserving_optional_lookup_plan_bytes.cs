@@ -55,7 +55,9 @@ public class when_preserving_optional_lookup_plan_bytes : Specification
     // Re-frozen for Cratis/Stage#1242: Screenplay 7.2.0 pins and the localization catalog exclusion in the application project.
     // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
     // Re-frozen for Cratis/Stage#1242: the frontend shell mounts an Arc locale and src/stage.ts no longer carries the strings.
-    [Fact] void should_emit_the_frozen_plan_bytes() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("d3f4e29b64bf78fd733b2678446493decbd58745e7926cfff0c0b5fd1256a0d4");
+    // Re-frozen for Cratis/Stage#1266: only main.tsx adds the optional frontend customization hook.
+    [Fact] void should_emit_the_frozen_plan_bytes() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("246da75a3222e940e86db236b098b870fdc575445ff5ccf718e96cf7abfda538");
+    [Fact] void should_change_only_the_customizations_hook_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(CustomizationsHook.Restore)).ShouldEqual("d3f4e29b64bf78fd733b2678446493decbd58745e7926cfff0c0b5fd1256a0d4");
     [Fact] void should_change_only_concept_query_arguments_runtime_pins_slice_sources_and_optional_stage_import_from_the_previous_frozen_plan() => PreviousRealizationDigest().ShouldEqual("6e82af06698b78ca2d48e1a695e0e4d2add26c6658c21c918b123b2f86af405a");
 
     [Fact]

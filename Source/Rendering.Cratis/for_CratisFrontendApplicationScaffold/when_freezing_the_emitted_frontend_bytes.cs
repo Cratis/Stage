@@ -16,11 +16,13 @@ public class when_freezing_the_emitted_frontend_bytes : a_current_frontend_scaff
 {
     string _digest = null!;
     string _beforeLocalization = null!;
+    string _beforeCustomizations = null!;
 
     void Because()
     {
         _first = new CratisFrontendApplicationScaffold().Create(_request.WithPrimeReact());
         _digest = Digest(Text);
+        _beforeCustomizations = Digest(input => CustomizationsHook.Restore(PathOf(input), Text(input)));
         _beforeLocalization = Digest(input => ArcLocalizedFrontend.Restore(PathOf(input), Text(input)));
     }
 
@@ -38,7 +40,9 @@ public class when_freezing_the_emitted_frontend_bytes : a_current_frontend_scaff
     }
 
     // Re-frozen for Cratis/Stage#1242: the shell mounts an Arc locale, generates the catalog loaders and type checks the catalogs.
-    [Fact] void should_freeze_the_complete_frontend_shell_independently_of_package_releases() => _digest.ShouldEqual("e42935802e3673d7396344cc74cb1a54ed86ad2db8644941d316f59677a639f7");
+    // Re-frozen for Cratis/Stage#1266: main.tsx discovers and applies the optional frontend customization hook.
+    [Fact] void should_freeze_the_complete_frontend_shell_independently_of_package_releases() => _digest.ShouldEqual("7934b8d8c648d71c0e9e6028c7c69689a81cf780b951ef14481577da4215cb13");
+    [Fact] void should_change_only_the_customizations_hook_from_the_previous_frozen_shell() => _beforeCustomizations.ShouldEqual("e42935802e3673d7396344cc74cb1a54ed86ad2db8644941d316f59677a639f7");
     [Fact] void should_change_only_the_arc_localization_from_the_previous_frozen_shell() => _beforeLocalization.ShouldEqual("ef95b1d07b2ba132e3e9a78a078986591a03e3a334602ec029b5f39c91ccd2be");
 
     [Fact]

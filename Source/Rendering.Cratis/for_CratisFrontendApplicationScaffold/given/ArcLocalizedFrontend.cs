@@ -38,7 +38,9 @@ internal static class ArcLocalizedFrontend
         ? PlannedArtifact.CreateText(artifact.RelativePath, Restore(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan())), artifact.Sources)
         : artifact;
 
-    public static string Restore(string path, string text) => path switch
+    public static string Restore(string path, string text) => RestoreLocalization(path, CustomizationsHook.Restore(path, text));
+
+    static string RestoreLocalization(string path, string text) => path switch
     {
         ".frontend/main.tsx" => text
             .Replace("    createStageLocale,\n", string.Empty, StringComparison.Ordinal)

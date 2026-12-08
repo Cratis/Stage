@@ -42,14 +42,18 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     // Re-frozen for Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
     // Re-frozen for Cratis/Stage#1242: only Workspaces.csproj excludes frontend localization catalogs from backend content.
     // Re-frozen for Cratis/Stage#1242: the frontend shell mounts an Arc locale and generates the catalog loaders, and src/stage.ts no longer carries the strings.
-    const string Digest = "8aa0d197cb5f17b98252d668e200a5f6d3c61119f22472fe7f6c2e913d08a2b4";
+    // Re-frozen for Cratis/Stage#1266: only main.tsx adds the optional frontend customization hook.
+    // Re-frozen for Cratis/Stage#1266: only README.md documents the local settings file and Development run command.
+    const string Digest = "d42ea8376c0c9fd6af217e8bfb17169ae0a6b1384619cc06c26a88d0a1d5e0b7";
 
     // Arc#3975 changes only Program.cs: before 502d23cf522c85ee2e4bd302bbe604112ed3f65614c814a52f127a251d8456c1, 2183 bytes.
+    // Re-frozen for Cratis/Stage#1266: only the main.tsx hash and length change.
+    // Re-frozen for Cratis/Stage#1266: only the README.md hash and length change.
     const string Manifest = """
         .editorconfig 0071ecdc7a762e5966d5f6e6c72cc6b53d96c918c2e32dbe74059ffbc792859f 741
         .frontend/index.css c43098e7d8431ead00fe49644e97b14cbdb4e97a994850e810acb8a801bc24b2 436
         .frontend/index.html 4b88419fe62ae4b9ef8582d1fc203dd9084959d875964031018175ed24cc856a 329
-        .frontend/main.tsx 613b4df2ce7e012e4c8ce8ef045efae5318da8a5d35014c4e9de469558654796 2833
+        .frontend/main.tsx e80310d925d0dc35a6637437be2e6e6b16c6fb42cf3dfddc87565d91c534a8df 3159
         .frontend/tsconfig.json cbf6551880a089be2d961ad25591f9932b8121d31e541a2d2b447dc865cef4ed 1017
         .frontend/tsconfig.node.json 3b2517722082109462da51cbd66142f937bfcbf3f7ce89aeab9991ff12140342 290
         .frontend/vite-env.d.ts 65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5 38
@@ -69,7 +73,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
         GeneratedProvideRegistration.cs 555e9abc6df7e08445cec29299a70dcbad34b5409f9dd28254d1527c918862f3 598
         GlobalUsings.cs 74b2438fda9d5bc192e6fcd6b44837b6129b532faa99555d77013f62f1ec3f8e 137
         Program.cs d19bf1f55d094e7975f4795ed0165cc0edfdffdd87d2fa50725197a2b6cf5ff3 2281
-        README.md aa64c1ef6846ab9796feb390c9aa112864126aaac54c9c81c0e50fea02d38e74 2392
+        README.md 3c8d0abfac12d02ba6460e85b9a7d0bc00fb1cb0297423b6a568d34d7867eaba 2804
         Workspaces.csproj 9cd2e1b6cfc6374842249494bca9c2c53dc884161735b66ddf4b9f193dfbf31a 4245
         Workspaces.slnx f74d3ddcde0097a4bdb2ce376128f76d0ed516c309d01f273f9b92c394ba2166 62
         Workspaces/Tracking/AddComment/AddComment.cs 8ca9724697e5cbf55e8c5245c666a43d94e1a63eb322b36651e6d9500ce89c67 944
@@ -182,6 +186,22 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
 
     [Theory]
     [MemberData(nameof(Forms))]
+    public void should_change_only_the_local_settings_instructions_from_the_previous_frozen_plan(string form)
+    {
+        var plan = PlanOf(form);
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(LocalSettingsReadme.Restore)).ShouldEqual("9b7d66f7e5a38559986e59ec9618fd1cc760603ff6d4afe2fe5a7bde020c770f");
+    }
+
+    [Theory]
+    [MemberData(nameof(Forms))]
+    public void should_change_only_the_customizations_hook_from_the_previous_frozen_plan(string form)
+    {
+        var plan = PlanOf(form);
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("8aa0d197cb5f17b98252d668e200a5f6d3c61119f22472fe7f6c2e913d08a2b4");
+    }
+
+    [Theory]
+    [MemberData(nameof(Forms))]
     public void should_change_only_the_runtime_pins_slice_sources_stage_import_and_runtime_copy_from_the_previous_frozen_plan(string form)
     {
         // Rebaselined for the @cratis/stage.runtime package (#499): beyond the original invariant, the previous plan's vendored
@@ -237,7 +257,8 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
                 artifact.RelativePath,
                 LegacyReadProtection.Restore(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan())),
                 artifact.Sources)
-            : artifact);
+            : artifact)
+        .Select(LocalSettingsReadme.Restore);
 
     static ArtifactRenderPlan PlanOf(string name)
     {

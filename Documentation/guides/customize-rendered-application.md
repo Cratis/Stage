@@ -3,7 +3,7 @@ title: 'Cratis Stage: customize a rendered application'
 description: Customize a Cratis Stage application with service hooks, dependencies and CSS, and check which files your publisher preserves when you render again.
 ---
 
-Use `Customizations/` at the application root to add services, external-system adapters and styling to a Cratis Stage-rendered application without editing generated slices. The scaffold loads these files through C# hooks, an MSBuild import and a CSS import. Keeping the files separate makes later renders easier to apply, but their survival still depends on how your publisher writes the plan.
+Use `Customizations/` at the application root to add services, external-system adapters, frontend behavior and styling to a Cratis Stage-rendered application without editing generated slices. The scaffold loads these files through C# hooks, an MSBuild import and Vite imports. Keeping the files separate makes later renders easier to apply, but their survival still depends on how your publisher writes the plan.
 
 Scaffold files are the starting host and project setup: `Program.cs`, the project files,
 `Directory.Packages.props` and the frontend shell. You can edit them after the first render. Module, feature and
@@ -20,6 +20,8 @@ it does not prevent a publisher from replacing or deleting them independently.
 | `Customizations/*.cs`               | Your adapters and other types                                     | The C# project compiles            |
 | `Customizations/Dependencies.props` | Project references, package references, and MSBuild properties    | MSBuild evaluates the project      |
 | `Customizations/styles.css`         | Font and `--cratis-*` token overrides for the frontend            | Vite builds or serves the frontend |
+| `Customizations/index.ts(x)`         | Frontend behavior: register components and a navigation filter   | Vite builds or serves the frontend |
+| `appsettings.Development.json`       | Local backend settings, such as a different Chronicle event store | The backend runs in `Development` |
 
 You only need the files for the changes you make. The top-level `Customizations/` directory is reserved:
 a model that would generate files there is rejected with `STAGE-CRATIS-005`, including case variants.
@@ -32,8 +34,9 @@ README. The hooks come from an application-scope `CratisRendering` plan; module,
 include `Program.cs` or the project file.
 
 Check that `Program.cs` calls `ConfigureServices(builder);` and `ConfigureApplication(app);`, and that
-`.frontend/main.tsx` discovers `Customizations/styles.css` with `import.meta.glob` and awaits its loader before
-rendering React. If those hooks are missing, plan the scaffold again and review the affected files before
+`.frontend/main.tsx` uses `import.meta.glob` to discover `Customizations/styles.css` and a second glob to discover
+`Customizations/index.ts` or `Customizations/index.tsx`. It awaits both hooks before rendering React.
+If those hooks are missing, plan the scaffold again and review the affected files before
 publishing it over your application.
 
 Before starting the backend, start the rendered development services with Docker Compose v2 supporting `--wait`:
@@ -328,6 +331,48 @@ management still require `Version` instead; check your existing `Directory.Packa
 The import is the last element of the web project body: a property you set in this file replaces the generated
 value, so set only what you mean to change. Specifications compile into the same project in Debug,
 so they see these dependencies too.
+
+## Local settings
+
+Add `appsettings.Development.json` at the application root to override non-secret settings for local development.
+Stage does not generate this file. The README's `dotnet run` command sets `ASPNETCORE_ENVIRONMENT=Development`,
+so ASP.NET Core loads it after `appsettings.json`.
+
+For example, to use a Chronicle server listening on port `35001` and an event store named `WorkspacesLocal`:
+
+```json title="appsettings.Development.json"
+{
+  "Cratis": {
+    "Chronicle": {
+      "ConnectionString": "chronicle://localhost:35001",
+      "EventStore": "WorkspacesLocal"
+    }
+  }
+}
+```
+
+Use an event store and endpoint available in your local environment. If the connection requires credentials,
+set the connection string in user secrets or the `Cratis__Chronicle__ConnectionString` environment variable
+instead of writing it to the settings file.
+
+## Add frontend behavior
+
+Create `Customizations/index.ts` at the application root and export a `customize` function:
+
+```typescript title="Customizations/index.ts"
+import type { StageCustomize } from '@cratis/stage.runtime';
+
+export const customize: StageCustomize = stage => stage.components({ Status: () => null });
+```
+
+This registers `Status` for use by Scene content. Replace the example component, which renders nothing, with your
+own implementation. Use `stage.navigation(item => …)` to filter navigation items; it does not grant or revoke
+access to the underlying operations.
+
+Use either `index.ts` or `index.tsx`, not both. Stage waits for `customize` to finish before rendering; if the
+module fails to load or the function throws, the application does not render. Your registrations can override
+other host components, but cannot replace Stage's own table, form or chrome components. The hook does not yet
+support row classes or field wrappers.
 
 ## Restyle the frontend
 

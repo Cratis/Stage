@@ -21,6 +21,7 @@ it does not prevent a publisher from replacing or deleting them independently.
 | `Customizations/Dependencies.props` | Project references, package references, and MSBuild properties    | MSBuild evaluates the project      |
 | `Customizations/styles.css`         | Font and `--cratis-*` token overrides for the frontend            | Vite builds or serves the frontend |
 | `Customizations/index.ts(x)`         | Frontend behavior: register components and a navigation filter   | Vite builds or serves the frontend |
+| `appsettings.Development.json`       | Local backend settings, such as a different Chronicle event store | The backend runs in `Development` |
 
 You only need the files for the changes you make. The top-level `Customizations/` directory is reserved:
 a model that would generate files there is rejected with `STAGE-CRATIS-005`, including case variants.
@@ -330,6 +331,29 @@ management still require `Version` instead; check your existing `Directory.Packa
 The import is the last element of the web project body: a property you set in this file replaces the generated
 value, so set only what you mean to change. Specifications compile into the same project in Debug,
 so they see these dependencies too.
+
+## Local settings
+
+Add `appsettings.Development.json` at the application root to override non-secret settings for local development.
+Stage does not generate this file. The README's `dotnet run` command sets `ASPNETCORE_ENVIRONMENT=Development`,
+so ASP.NET Core loads it after `appsettings.json`.
+
+For example, to use a Chronicle server listening on port `35001` and an event store named `WorkspacesLocal`:
+
+```json title="appsettings.Development.json"
+{
+  "Cratis": {
+    "Chronicle": {
+      "ConnectionString": "chronicle://localhost:35001",
+      "EventStore": "WorkspacesLocal"
+    }
+  }
+}
+```
+
+Use an event store and endpoint available in your local environment. If the connection requires credentials,
+set the connection string in user secrets or the `Cratis__Chronicle__ConnectionString` environment variable
+instead of writing it to the settings file.
 
 ## Add frontend behavior
 

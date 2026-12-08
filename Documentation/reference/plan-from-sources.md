@@ -180,8 +180,12 @@ explicit `[SetFrom<T>]` or `[SetFromContext<T>]` attributes on its read model in
 separate `IProjectionFor<T>` class. Version `4` adds running totals and clears to that
 shape: `add` and `subtract` by one event property render `[AddFrom<T>]` and
 `[SubtractFrom<T>]`, `increment` and `decrement` render `[Increment<T>]` and
-`[Decrement<T>]`, `clear` of an optional property renders `[ClearWith<T>]`, and a zero
-start (`add total by 0`) renders nothing. The generated application then carries no
+`[Decrement<T>]`, and `add` and `subtract` by `1` or `-1` render the same counter
+attributes according to the direction of the change. `clear` of an optional property
+renders `[ClearWith<T>]`, and a zero start (`add total by 0`) renders nothing. Sandbox
+and Cratis target admission refuse other constant amounts. Use an event property to
+supply another amount, or write `increment total` or `decrement total` for a unit change.
+The generated application then carries no
 `#pragma warning disable` for these projections. A version `4` source that uses none of
 these operators renders exactly as version `3` does.
 

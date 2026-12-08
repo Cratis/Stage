@@ -7,8 +7,8 @@ using Xunit;
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 
 /// <summary>
-/// Only a zero literal operand of a required whole or decimal total renders (nothing is emitted for it); Chronicle's Add and
-/// Subtract builders take an event property, so every other constant, and a total that may be absent, are refused.
+/// Zero on a required primitive total renders without a mapping. Unit operands use counter mappings;
+/// Chronicle's Add and Subtract builders take event properties and cannot express other constants.
 /// </summary>
 public class when_planning_literal_running_total_operands
 {
@@ -94,7 +94,7 @@ public class when_planning_literal_running_total_operands
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public async Task should_admit_only_the_zero_start_of_a_required_total(string name, string operation, string type, bool admitted)
+    public async Task should_admit_supported_literal_totals(string name, string operation, string type, bool admitted)
     {
         var source = Template.Replace("OPERATION", operation, StringComparison.Ordinal).Replace("DELIVEREDTYPE", type, StringComparison.Ordinal);
         var plan = when_rendering_a_pure_reducer.Plan(await when_rendering_a_pure_reducer.Load(source));

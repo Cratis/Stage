@@ -197,6 +197,7 @@ internal static class SemanticScopedProjectionSupport
                 MappingSupported(mapping with { Operation = SemanticProjectionOperation.Set }, targets, @event, context, identity, keyIsEventSource, fromBlock);
         }
 
+        mapping = LowerUnitTotal(mapping);
         return mapping.Operation switch
         {
             SemanticProjectionOperation.Clear => target.Type.IsOptional && mapping.Source is null,
@@ -270,10 +271,63 @@ internal static class SemanticScopedProjectionSupport
                 context.Concepts[source.Target].Values.IsEmpty && context.Concepts[target.Target].Values.IsEmpty);
     }
 
+    // Chronicle's Add/Subtract builders and attributes read event properties, not constants. The unit operations have their own API.
+    internal static SemanticProjectionMapping LowerUnitTotal(SemanticProjectionMapping mapping) => mapping switch
+    {
+        { Factor: null, Operation: SemanticProjectionOperation.Add, Source: SemanticProjectionLiteral { Value: SemanticNumberValue { Value: 1m } } } or
+        { Factor: null, Operation: SemanticProjectionOperation.Subtract, Source: SemanticProjectionLiteral { Value: SemanticNumberValue { Value: -1m } } } =>
+            mapping with { Operation = SemanticProjectionOperation.Increment, Source = null },
+        { Factor: null, Operation: SemanticProjectionOperation.Subtract, Source: SemanticProjectionLiteral { Value: SemanticNumberValue { Value: 1m } } } or
+        { Factor: null, Operation: SemanticProjectionOperation.Add, Source: SemanticProjectionLiteral { Value: SemanticNumberValue { Value: -1m } } } =>
+            mapping with { Operation = SemanticProjectionOperation.Decrement, Source = null },
+        _ => mapping
+    };
+
+    internal static string? LiteralTotalRejection(SemanticProjectionScope scope, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties) =>
+        LiteralTotalRejection(scope.From.SelectMany(from => from.Mappings).Concat(scope.Joins.SelectMany(join => join.Mappings)), context, properties) ??
+        scope.Children.Select(child => LiteralTotalRejectionAt(child.Property, child.Scope, context, properties)).FirstOrDefault(reason => reason is not null) ??
+        scope.Nested.Select(nested => LiteralTotalRejectionAt(nested.Property, nested.Scope, context, properties)).FirstOrDefault(reason => reason is not null);
+
+    static string? LiteralTotalRejectionAt(SemanticId propertyId, SemanticProjectionScope scope, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties) =>
+        properties.SingleOrDefault(property => property.Id == propertyId) is { } property
+            ? LiteralTotalRejection(scope, context, ChildProperties(property, context))
+            : null;
+
+    static string? LiteralTotalRejection(IEnumerable<SemanticProjectionMapping> mappings, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties) =>
+        mappings.Select(mapping => LiteralTotalRejection(mapping, context, properties)).FirstOrDefault(reason => reason is not null);
+
+    static string? LiteralTotalRejection(SemanticProjectionMapping mapping, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties)
+    {
+        if (mapping is not { Factor: null, Operation: SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract, Source: SemanticProjectionLiteral })
+        {
+            return null;
+        }
+
+        if (LowerUnitTotal(mapping).Source is null || IsZeroTotalStart(mapping, Target(mapping.Target, properties, context), context))
+        {
+            return null;
+        }
+
+        var target = PropertyPath(mapping.Target, properties, context);
+        return $"{mapping.Operation} does not support this literal. Use an event property for other amounts, or 'increment {target}' / 'decrement {target}' for a unit change";
+    }
+
+    static string PropertyPath(ImmutableArray<SemanticId> path, IReadOnlyList<SemanticProperty> root, SemanticApplicationContext context)
+    {
+        var names = new List<string>();
+        foreach (var id in path)
+        {
+            var property = root.SingleOrDefault(candidate => candidate.Id == id);
+            names.Add(property?.Name ?? id.ToString());
+            root = property is null ? [] : ChildProperties(property, context);
+        }
+
+        return string.Join('.', names);
+    }
+
     // 'add total by 0' (or subtract) only makes the running total exist: the reference seeds a missing total with 0 and adds nothing, and a
     // required whole or decimal number of the Chronicle read model is 0 until the first real operation, so the renderer emits nothing for it.
     // A concept is a reference type there: it stays null until set, so a concept total does not start at 0 and is refused.
-    // Chronicle's Add and Subtract builders take an event property only, so no other constant can be rendered.
     internal static bool IsZeroTotalStart(SemanticProjectionMapping mapping, SemanticProperty? target, SemanticApplicationContext context) =>
         mapping.Operation is SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract &&
         mapping.Source is SemanticProjectionLiteral { Value: SemanticNumberValue { Value: 0m } } &&
@@ -840,20 +894,8 @@ internal static class SemanticScopedProjectionSupport
             _ => "only the event source identity or a resolvable event-property path is supported"
         };
 
-        string PropertyPath(System.Collections.Immutable.ImmutableArray<SemanticId> path, IReadOnlyList<SemanticProperty> root)
-        {
-            var names = new List<string>();
-            foreach (var id in path)
-            {
-                var property = root.SingleOrDefault(candidate => candidate.Id == id);
-                names.Add(NameOf(property, id));
-                root = property is null ? [] : ChildProperties(property, context);
-            }
-
-            return string.Join('.', names);
-        }
-
-        string NameOf(SemanticProperty? property, SemanticId id) => property?.Name ?? id.ToString();
+        string PropertyPath(ImmutableArray<SemanticId> path, IReadOnlyList<SemanticProperty> root) =>
+            SemanticScopedProjectionSupport.PropertyPath(path, root, context);
 
         string MappingReason(SemanticProjectionMapping mapping, SemanticEventContract @event)
         {
@@ -887,7 +929,8 @@ internal static class SemanticScopedProjectionSupport
             SemanticProjectionEventContextValue value => $"source '$context.{value.Path}' has no admitted Chronicle mapping",
             SemanticProjectionEventProperty property => $"the source event-property path cannot be resolved: '{PropertyPath(property.Path, @event.Properties)}'",
             null => $"{mapping.Operation} requires a source value",
-            _ when mapping.Operation is SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract => $"{mapping.Operation} requires an event-property source or a supported numeric zero identity",
+            _ when mapping.Operation is SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract =>
+                LiteralTotalRejection(mapping, context, properties) ?? $"{mapping.Operation} requires an event-property source or a supported numeric zero identity",
             SemanticProjectionLiteral => "the text literal is unsafe in Chronicle's unquoted value expression",
             SemanticProjectionEventSourceIdentity => "the event source identity is incompatible with the target identity/type and the event's produced destination type",
             _ => $"source kind '{mapping.Source.Kind}' has no admitted Chronicle mapping"
@@ -897,7 +940,8 @@ internal static class SemanticScopedProjectionSupport
             child ? parentKey is not null && !KeySupported(parentKey, @event, context) : parentKey is not null;
 
         string? JoinRejection() =>
-            scope.Joins.Any(join => !JoinSupported(join)) ? "A join has an unsupported correlation key or mapping." : null;
+            LiteralTotalRejection(scope.Joins.SelectMany(join => join.Mappings), context, properties) ??
+            (scope.Joins.Any(join => !JoinSupported(join)) ? "A join has an unsupported correlation key or mapping." : null);
 
         bool JoinSupported(SemanticProjectionJoin join) =>
             context.Events.TryGetValue(join.EventContract, out var @event) &&

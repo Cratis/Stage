@@ -481,6 +481,7 @@ internal static class SemanticHost
         {
             "command" => plan.Commands.GetValueOrDefault(id)?.Name,
             "event" => plan.Events.GetValueOrDefault(id)?.Name,
+            "projection" => plan.Projections.GetValueOrDefault(id)?.Name,
             "readModel" => plan.ReadModels.GetValueOrDefault(id)?.Name,
             "query" => plan.Queries.GetValueOrDefault(id)?.Name,
             "reaction" => plan.Reactions.FirstOrDefault(reaction => reaction.Id == id)?.Name,

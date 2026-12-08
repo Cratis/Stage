@@ -29,6 +29,7 @@ internal static class SemanticFlatModelBoundProjectionAttributes
     {
         var @event = context.Events[from.EventContract];
         var eventType = new SemanticTypeSystem(context).EventType(@event);
+        mapping = SemanticScopedProjectionSupport.LowerUnitTotal(mapping);
         if (mapping.Operation == SemanticProjectionOperation.Clear) return $"{Namespace}.ClearWithAttribute<{eventType}>";
         if (mapping.Operation is SemanticProjectionOperation.Increment or SemanticProjectionOperation.Decrement) return Counter(mapping, from, eventType);
         if (mapping.Source is SemanticProjectionLiteral literal) return $"{Namespace}.SetValueAttribute<{eventType}>({SemanticFlatModelBoundProjectionValues.Literal(literal, property, context)})";

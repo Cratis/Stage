@@ -73,6 +73,7 @@ internal static class SemanticRunScopedMappings
         where TBuilder : class, IReadModelPropertiesBuilder<TReadModel, TEvent, TBuilder>
     {
         var property = Property<TReadModel, TValue>(target);
+        mapping = SemanticScopedProjectionSupport.LowerUnitTotal(mapping);
         try
         {
             switch (mapping.Operation)

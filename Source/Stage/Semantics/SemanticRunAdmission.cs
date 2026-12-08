@@ -356,7 +356,7 @@ public static partial class SemanticRunAdmission
     static string UnauditedMember(SemanticUnknownMember member) => $"STAGE-ESM-016: Unaudited ESM member {member.Member} at {member.Path}.";
 
     static SemanticUnsupportedCapability? CommandPlanRefusal(SemanticExecutionPlan plan, SemanticCommand command) =>
-        SemanticPlanAdmission.Check(plan, command.Id);
+        SemanticPlanAdmission.CheckSpecificationCommand(plan, command.Id);
 
     // Settlement matches reaction and reducer filters against concrete routes before projection reach.
     // Keep non-event triggers, opaque bodies and unsupported context mappings refused in both engines.

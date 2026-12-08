@@ -46,6 +46,8 @@ public class when_rendering_model_bound_flat_scopes : Specification
         ["join-isolation"] = new("label String optional\njoined String optional", "from Recorded key id\n  label = value\njoin details on id\n  with Changed\n    joined = value", "label = \"one\"\njoined = null", "Join<Changed>", false, "target", "Changed", FinalSource: "unrelated"),
         ["clear"] = new("label String optional", "from Recorded key id\n  label = value\nfrom Changed key id\n  clear label", string.Empty, "ClearWith<Changed>", false, "target", "Changed"),
         ["counter"] = new("total Int", "from Recorded key \"aggregate\"\n  increment total", "total = 2", "Increment<Recorded>(ConstantKey = \"aggregate\")", true, "aggregate"),
+        ["positive-unit-literals"] = new("added Int\nsubtracted Int", "from Recorded key id\n  add added by 1\n  subtract subtracted by 1", "added = 2\nsubtracted = -2", "Increment<Recorded>", true),
+        ["negative-unit-literals"] = new("added Int\nsubtracted Int", "from Recorded key id\n  add added by -1\n  subtract subtracted by -1", "added = -2\nsubtracted = 2", "Decrement<Recorded>", true),
         ["null"] = new("label String optional", "from Recorded key id\n  label = value\nfrom Changed key id\n  label = null", string.Empty, "ClearWith<Changed>", false, "target", "Changed"),
         ["zero"] = new("total Int", "from Recorded key id\n  add total by 0", "total = 0", "NotProjected", false),
         ["every"] = new("label String optional", "from Recorded key id\nevery\n  label = $eventContext.eventSourceId", "label = \"transport\"", "FromEvery(", false),
@@ -68,6 +70,8 @@ public class when_rendering_model_bound_flat_scopes : Specification
     [InlineData("constant")]
     [InlineData("context")]
     [InlineData("counter")]
+    [InlineData("positive-unit-literals")]
+    [InlineData("negative-unit-literals")]
     [InlineData("null")]
     [InlineData("once")]
     [InlineData("product")]

@@ -456,6 +456,11 @@ export function selectableRowsOf(queries: StageDataState['queries']): Record<str
     return entityRowsOf(queries).map(([, row]) => row);
 }
 
+/** The one record a query read for the screen to show, carrying its entity's key as the rows of a list do; none when the query did not read exactly one. */
+export function shownRecordRowsOf(query: StageDataState['queries'][string] | undefined): Record<string, unknown>[] {
+    return query?.rows.length === 1 ? [withEntityKeys(query.rows[0], query)] : [];
+}
+
 /** The rows the person selected on the screen, each also carrying its entity's key as the rows they came from do. */
 export function selectedRowsOf(selections: StageDataState['selections'], queries: StageDataState['queries']): Record<string, unknown>[] {
     const keyed = new Map(entityRowsOf(queries));

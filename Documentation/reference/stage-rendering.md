@@ -129,6 +129,7 @@ conversion diagnostics before creating a profile; warnings alone do not refuse i
 | `STAGE-SCENE-ARRANGEMENT-002` | Error | Unsupported container kind |
 | `STAGE-SCENE-ARRANGEMENT-003` | Render finding | Unsupported Scene arrangement type |
 | `STAGE-SCENE-ARRANGEMENT-004` | Error | Invalid placement size or unknown size class |
+| `STAGE-SCENE-FORM-001` | Warning | An item action opens a form without a populate source, although the form has fields matching the screen's table row. Stage warns when it can identify one table row source. Add `populate from item` to prefill the form. Reported in the render plan and in `/stage/status` notes. |
 
 `ArrangementSelector.TrySelect` returns `false` for an unsupported arrangement type. `RenderPlanner` reports
 `ArrangementUnsupported` (value `20`) with `STAGE-SCENE-ARRANGEMENT-003` instead of throwing. A known freeform

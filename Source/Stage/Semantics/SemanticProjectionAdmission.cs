@@ -5,14 +5,17 @@ using System.Runtime.CompilerServices;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Specifications.Semantic;
+using Cratis.Stage.Rendering.Cratis.Semantics;
+using Cratis.Stage.Rendering.Cratis.Semantics.Projections;
 
 namespace Cratis.Stage.Semantics;
 
-// Replay keeps all facts and all other behavior. Only projections refused by public scoped
-// compilation are removed from a separate plan; live admission always uses the original plan.
+// Replay keeps all facts and all other behavior. Refused projections are removed from a
+// separate plan; live admission always uses the original plan.
 internal static class SemanticProjectionAdmission
 {
     static readonly ConditionalWeakTable<SemanticExecutionPlan, SemanticExecutionPlan> _replayPlans = [];
+    static readonly ConditionalWeakTable<SemanticExecutionPlan, Dictionary<SemanticId, string>> _literalRefusals = [];
 
     internal static SemanticExecutionPlan ForReplay(SemanticExecutionPlan plan) =>
         _replayPlans.GetValue(plan, CreateReplayPlan);
@@ -41,14 +44,45 @@ internal static class SemanticProjectionAdmission
         return projection is null ? null : new(
             StageExecutionCapability.Projection,
             artifact.ToString(),
-            $"STAGE-PLAN-004: Projection '{projection.Name}' was not admitted by scoped execution-plan compilation; this artifact's productions reach it.");
+            LiteralRefusals(plan).TryGetValue(projection.Id, out var reason)
+                ? $"{reason}; this artifact's productions reach it."
+                : $"STAGE-PLAN-004: Projection '{projection.Name}' was not admitted by scoped execution-plan compilation; this artifact's productions reach it.");
+    }
+
+    internal static IReadOnlyDictionary<SemanticId, string> LiteralRefusals(SemanticExecutionPlan plan) =>
+        _literalRefusals.GetValue(plan, FindLiteralRefusals);
+
+    internal static string? LiteralRefusalFor(SemanticExecutionPlan plan, SemanticId artifact, SemanticId readModel)
+    {
+        var refusals = LiteralRefusals(plan);
+        return refusals.GetValueOrDefault(artifact) ??
+            refusals.FirstOrDefault(refusal => plan.Projections[refusal.Key].ReadModel == readModel).Value;
+    }
+
+    static Dictionary<SemanticId, string> FindLiteralRefusals(SemanticExecutionPlan plan)
+    {
+        var context = new SemanticApplicationContext(plan);
+        var refusals = new Dictionary<SemanticId, string>();
+        foreach (var projection in plan.Projections.Values.OrderBy(projection => projection.Id.ToString(), StringComparer.Ordinal))
+        {
+            if (projection.Scope is not { } scope || !plan.ReadModels.TryGetValue(projection.ReadModel, out var readModel))
+            {
+                continue;
+            }
+
+            if (SemanticScopedProjectionSupport.LiteralTotalRejection(scope, context, readModel.Properties) is { } reason)
+            {
+                refusals.Add(projection.Id, $"STAGE-ESM-017: Projection '{projection.Name}' cannot execute: {reason}");
+            }
+        }
+
+        return refusals;
     }
 
     static SemanticProjection[] Unadmitted(SemanticExecutionPlan plan) =>
-        [.. SemanticPlanAdmission.Compilation(plan).UnselectedIssues
-            .Where(issue => plan.Projections.ContainsKey(issue.Artifact))
-            .Select(issue => plan.Projections[issue.Artifact]).DistinctBy(projection => projection.Id)
-            .OrderBy(projection => projection.Id.ToString(), StringComparer.Ordinal)];
+        [.. SemanticPlanAdmission.Compilation(plan).UnselectedIssues.Select(issue => issue.Artifact)
+            .Union(LiteralRefusals(plan).Keys).Where(plan.Projections.ContainsKey)
+            .OrderBy(id => id.ToString(), StringComparer.Ordinal).Select(id => plan.Projections[id])];
 
     static bool Observes(SemanticProjection projection, SemanticId @event) =>
         projection.Transitions.Any(transition => transition.EventContract == @event) ||

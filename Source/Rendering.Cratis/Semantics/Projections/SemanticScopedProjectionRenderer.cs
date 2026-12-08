@@ -216,8 +216,9 @@ internal static class SemanticScopedProjectionRenderer
         SemanticApplicationContext context,
         string receiver)
     {
-        foreach (var mapping in mappings)
+        foreach (var original in mappings)
         {
+            var mapping = SemanticScopedProjectionSupport.LowerUnitTotal(original);
             if (SemanticScopedProjectionSupport.IsZeroTotalStart(mapping, SemanticScopedProjectionSupport.Target(mapping.Target, targets, context), context))
             {
                 continue;

@@ -19,111 +19,113 @@ namespace Cratis.Stage.Rendering.Cratis.for_GeneratedReactApplication;
 /// </summary>
 public class when_planning_a_record_page_with_a_toolbar : Specification
 {
-    const string Source = @"domain Cratis.RecordPages
+    const string Source = """
+        domain Cratis.RecordPages
 
-concept CustomerId   : Uuid
-concept CustomerName : String
-concept City         : String
+        concept CustomerId   : Uuid
+        concept CustomerName : String
+        concept City         : String
 
-policy IsAnyone
-  require role ""Anyone""
+        policy IsAnyone
+          require role "Anyone"
 
-persona Manager
-  description ""Looks after customers""
-  policy IsAnyone
+        persona Manager
+          description "Looks after customers"
+          policy IsAnyone
 
-layout AppShell
-  category Shell
-  topbar
-  navigation
-  outlet Navigation of navigation in navigation
-  content
-  footer
+        layout AppShell
+          category Shell
+          topbar
+          navigation
+          outlet Navigation of navigation in navigation
+          content
+          footer
 
-  outlet sidebar of navigation
-    default customers title ""Customers"" icon users target Customers.Customers
+          outlet sidebar of navigation
+            default customers title "Customers" icon users target Customers.Customers
 
-  arrangement flow
-    column
-      topbar height 56
-      row
-        navigation width 240
-        content grow
-      footer height 32
+          arrangement flow
+            column
+              topbar height 56
+              row
+                navigation width 240
+                content grow
+              footer height 32
 
-ui profile Desktop
-  target platform web
-  target size regular
-  packages
-    Cratis.Components
-    PrimeReact
-    Cratis.Blueprint.Default
-  root template AppShell
+        ui profile Desktop
+          target platform web
+          target size regular
+          packages
+            Cratis.Components
+            PrimeReact
+            Cratis.Blueprint.Default
+          root template AppShell
 
-module Customers
-  description ""Customers""
-  authorize IsAnyone
+        module Customers
+          description "Customers"
+          authorize IsAnyone
 
-  feature Customers
-    description ""Every customer""
+          feature Customers
+            description "Every customer"
 
-    slice StateChange RegisterCustomer
-      command RegisterCustomer
-        customerId CustomerId identifier
-        name       CustomerName
-        city       City
+            slice StateChange RegisterCustomer
+              command RegisterCustomer
+                customerId CustomerId identifier
+                name       CustomerName
+                city       City
 
-        produces CustomerRegistered
-          for customerId
-          name = name
-          city = city
+                produces CustomerRegistered
+                  for customerId
+                  name = name
+                  city = city
 
-      event CustomerRegistered
-        name CustomerName
-        city City
+              event CustomerRegistered
+                name CustomerName
+                city City
 
-    slice StateChange RenameCustomer
-      command RenameCustomer
-        customerId CustomerId identifier
-        name       CustomerName
+            slice StateChange RenameCustomer
+              command RenameCustomer
+                customerId CustomerId identifier
+                name       CustomerName
 
-        produces CustomerRenamed
-          for customerId
-          name = name
+                produces CustomerRenamed
+                  for customerId
+                  name = name
 
-      event CustomerRenamed
-        name CustomerName
+              event CustomerRenamed
+                name CustomerName
 
-      screen RenameCustomer
-        fits dialog
-        action RenameCustomer
+              screen RenameCustomer
+                fits dialog
+                action RenameCustomer
 
-    slice StateView CustomerDetail
-      readmodel CustomerRow
-        customerId CustomerId
-        name       CustomerName
-        city       City
+            slice StateView CustomerDetail
+              readmodel CustomerRow
+                customerId CustomerId
+                name       CustomerName
+                city       City
 
-      query CustomerById => CustomerRow optional
-        by customerId CustomerId
-        authorize IsAnyone
+              query CustomerById => CustomerRow optional
+                by customerId CustomerId
+                authorize IsAnyone
 
-      projection CustomerRowProjection => CustomerRow
-        from CustomerRegistered
-          customerId = $eventSourceId
-          name = name
-          city = city
+              projection CustomerRowProjection => CustomerRow
+                from CustomerRegistered
+                  customerId = $eventSourceId
+                  name = name
+                  city = city
 
-      screen CustomerPage
-        template blueprint Cratis.Blueprint.Default RecordPage version ""^1.0""
-          header
-            toolbar actions
-              button rename title ""Rename customer"" slice RenameCustomer
-          summary
-            data CustomerRow via query CustomerById by customerId
-            summary CustomerRow
-              field name label ""Name""
-";
+              screen CustomerPage
+                template blueprint Cratis.Blueprint.Default RecordPage version "^1.0"
+                  header
+                    toolbar actions
+                      button rename title "Rename customer" slice RenameCustomer
+                  summary
+                    data CustomerRow via query CustomerById by customerId
+                    summary CustomerRow
+                      field name label "Name"
+
+        """;
 
     string _folder = null!;
     JsonObject _toolbar = null!;

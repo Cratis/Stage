@@ -14,7 +14,18 @@ internal static class SemanticPlanAdmission
 {
     static readonly ConditionalWeakTable<SemanticExecutionPlan, SemanticExecutionPlanCompilation> _compilations = [];
 
-    internal static SemanticUnsupportedCapability? Check(SemanticExecutionPlan plan, SemanticId artifact)
+    internal static SemanticUnsupportedCapability? Check(SemanticExecutionPlan plan, SemanticId artifact) =>
+        CheckArtifact(plan, artifact) ?? SemanticProjectionAdmission.CheckProductions(plan, artifact, includeLiteralRefusals: true);
+
+    // The specification checks literal totals with the projections it will actually request,
+    // so a command's potential productions must not determine their admission or precedence.
+    internal static SemanticUnsupportedCapability? CheckSpecificationCommand(SemanticExecutionPlan plan, SemanticId command) =>
+        CheckArtifact(plan, command) ?? SemanticProjectionAdmission.CheckProductions(plan, command, includeLiteralRefusals: false);
+
+    internal static SemanticExecutionPlanCompilation Compilation(SemanticExecutionPlan plan) =>
+        _compilations.GetValue(plan, static plan => SemanticExecutionPlan.Compile(plan.Model, []));
+
+    static SemanticUnsupportedCapability? CheckArtifact(SemanticExecutionPlan plan, SemanticId artifact)
     {
         var compilation = Compilation(plan);
         var issues = compilation.Issues.Concat(compilation.UnselectedIssues).ToArray();
@@ -31,11 +42,6 @@ internal static class SemanticPlanAdmission
         var reason = issue is null
             ? SemanticProjectionAdmission.LiteralRefusalFor(plan, artifact, readModel)
             : $"STAGE-PLAN-004: {issue.Artifact}: {issue.Details}";
-        return reason is null
-            ? SemanticProjectionAdmission.CheckProductions(plan, artifact)
-            : new(capability, artifact.ToString(), reason);
+        return reason is null ? null : new(capability, artifact.ToString(), reason);
     }
-
-    internal static SemanticExecutionPlanCompilation Compilation(SemanticExecutionPlan plan) =>
-        _compilations.GetValue(plan, static plan => SemanticExecutionPlan.Compile(plan.Model, []));
 }

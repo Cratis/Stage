@@ -208,6 +208,7 @@
         { "code": "capability:Projection[a-composite-or-collection-value]", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000050", "issue": 721 },
         { "code": "capability:Projection[a-flat-transition-must-use]", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000050", "issue": 721 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-051", "kind": "specification", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000005f", "issue": 960 },
         { "code": "STAGE-PLAN-004", "kind": "command", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000003c", "issue": 554 },
         { "code": "STAGE-PLAN-004", "kind": "query", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000005a", "issue": 551 },
@@ -248,6 +249,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -361,6 +363,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -476,6 +479,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -591,6 +595,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -706,6 +711,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -822,6 +828,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -940,6 +947,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -1058,6 +1066,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -1178,6 +1187,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -1300,6 +1310,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -1425,6 +1436,7 @@
         { "code": "capability:Projection[a-composite-or-collection-value]", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000050", "issue": 721 },
         { "code": "capability:Projection[a-flat-transition-must-use]", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000050", "issue": 721 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-PLAN-004", "kind": "command", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000003c", "issue": 554 },
         { "code": "STAGE-PLAN-004", "kind": "query", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000005a", "issue": 551 },
         { "code": "STAGE-PLAN-004", "kind": "query", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000005b", "issue": 551 },
@@ -1465,6 +1477,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -1587,6 +1600,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -1710,6 +1724,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -1833,6 +1848,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -1960,6 +1976,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -2128,6 +2145,7 @@
         { "code": "capability:Projection[a-composite-or-collection-value]", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000050", "issue": 721 },
         { "code": "capability:Projection[a-flat-transition-must-use]", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000050", "issue": 721 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-IMPL-003", "kind": "command", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000082d", "issue": 891 },
         { "code": "STAGE-IMPL-003", "kind": "specification", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000005f", "issue": 891 },
         { "code": "STAGE-IMPL-003", "kind": "specification", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000060", "issue": 891 },
@@ -2258,6 +2276,7 @@
         { "code": "capability:Projection[a-composite-or-collection-value]", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000050", "issue": 721 },
         { "code": "capability:Projection[a-flat-transition-must-use]", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000050", "issue": 721 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-IMPL-003", "kind": "command", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000082d", "issue": 891 },
         { "code": "STAGE-IMPL-003", "kind": "specification", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000005f", "issue": 891 },
         { "code": "STAGE-IMPL-003", "kind": "specification", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000060", "issue": 891 },
@@ -2397,6 +2416,7 @@
         { "code": "capability:Projection[a-composite-or-collection-value]", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000050", "issue": 721 },
         { "code": "capability:Projection[a-flat-transition-must-use]", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000050", "issue": 721 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-IMPL-003", "kind": "command", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000082d", "issue": 891 },
         { "code": "STAGE-IMPL-003", "kind": "specification", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000005f", "issue": 891 },
         { "code": "STAGE-IMPL-003", "kind": "specification", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000060", "issue": 891 },
@@ -2635,6 +2655,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -2727,6 +2748,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -2798,6 +2820,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },
@@ -2892,6 +2915,7 @@
       "executor": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-024", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 } ] },
       "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-017", "kind": "projection", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000017c", "issue": 1271 },
         { "code": "STAGE-ESM-024", "kind": "capture", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001c2a", "issue": 79 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bee", "issue": 343 },
         { "code": "STAGE-ESM-024", "kind": "reaction", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000001bf8", "issue": 343 },

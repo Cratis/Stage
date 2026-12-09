@@ -69,7 +69,13 @@ interface TableColumn {
     // The number each option carries, parallel to options. Absent for an implicitly numbered enumeration,
     // whose members are numbered by position.
     optionValues?: readonly number[];
+
+    // A status column shows the words of a query tone; tones maps each of its words to success, warning or danger.
+    kind?: string;
+    tones?: Readonly<Record<string, string>>;
 }
+
+const toneIcons: Readonly<Record<string, string>> = { danger: 'pi-exclamation-circle', warning: 'pi-clock', success: 'pi-check-circle' };
 
 function tableValue(value: unknown, options?: readonly string[], optionValues?: readonly number[]): string {
     const member = typeof value === 'number' && Number.isInteger(value)
@@ -106,6 +112,8 @@ function columnsFor(element: ExternalComponent, rows: Record<string, unknown>[])
             label: typeof properties.label === 'string' ? properties.label : '',
             options: Array.isArray(properties.options) && properties.options.every(option => typeof option === 'string') ? properties.options : undefined,
             optionValues: Array.isArray(properties.optionValues) && properties.optionValues.every(option => typeof option === 'number') ? properties.optionValues : undefined,
+            kind: typeof properties.kind === 'string' ? properties.kind : undefined,
+            tones: isRecord(properties.tones) ? properties.tones as Record<string, string> : undefined,
         };
     }).filter(column => column.property.length > 0);
 
@@ -113,6 +121,18 @@ function columnsFor(element: ExternalComponent, rows: Record<string, unknown>[])
     // themselves state what is there, and showing what came back beats showing an empty header over real data.
     const discovered = [...new Set(rows.flatMap(row => Object.keys(row)))].map(property => ({ property, label: property }));
     return modeled.length > 0 ? modeled : discovered;
+}
+
+function statusValue(value: unknown, column: TableColumn, rowTone: unknown) {
+    if (value === null || value === undefined || value === '') return null;
+    const words = String(value);
+    const tone = column.tones?.[words] ?? (typeof rowTone === 'string' ? rowTone : undefined);
+    return (
+        <span className='stage-status' data-tone={tone}>
+            {tone && toneIcons[tone] && <i className={`pi ${toneIcons[tone]}`} aria-hidden='true' />}
+            {words}
+        </span>
+    );
 }
 
 function rowIdentity(row: Record<string, unknown>, dataKey: string): unknown {
@@ -141,6 +161,7 @@ export function StageTable({ element, slots }: RegisteredProps) {
     const gate = useElementGate('data', text(element, 'query'), queryArguments.values);
     const { rows, error, loading, awaitingCommand } = useStageQuery({ scope: element.id, name: queryName, route: route || undefined, arguments: queryArguments.values, ready: queryArguments.ready && gate.kind === 'available' });
     const columns = columnsFor(element, rows);
+    const toneField = text(element, 'toneField');
     const rowMenuActions = useScreenRowMenuActions();
     const columnCount = columns.length + rowMenuColumnCount(rowMenuActions);
     const navigateTo = text(element, 'navigateOnRowClickToScreen');
@@ -223,8 +244,10 @@ export function StageTable({ element, slots }: RegisteredProps) {
                 <tbody>
                     {rows.map((row, index) => {
                         const isSelected = selected === row;
+                        const rowTone = toneField ? row[toneField] : undefined;
                         return (
                             <tr
+                                data-tone={typeof rowTone === 'string' ? rowTone : undefined}
                                 key={String(rowIdentity(row, dataKey) ?? index)}
                                 aria-selected={isSelected}
                                 tabIndex={0}
@@ -235,7 +258,7 @@ export function StageTable({ element, slots }: RegisteredProps) {
                                     event.preventDefault();
                                     select(row);
                                 }}>
-                                {columns.map(column => <td key={column.property}>{tableValue(row[column.property], column.options, column.optionValues)}</td>)}
+                                {columns.map(column => <td key={column.property}>{column.kind === 'status' ? statusValue(row[column.property], column, toneField ? row[toneField] : undefined) : tableValue(row[column.property], column.options, column.optionValues)}</td>)}
                                 <StageRowMenuCell row={row} label={rowMenuLabel(row, columns)} actions={rowMenuActions} renderAction={action => <StageAction key={action.id} element={action} slots={{}} />} />
                             </tr>
                         );

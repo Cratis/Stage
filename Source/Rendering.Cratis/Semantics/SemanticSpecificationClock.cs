@@ -38,6 +38,19 @@ internal static class SemanticSpecificationClock
     }
 
     /// <summary>
+    /// Reads the authored clock of a scenario that only asserts query results, which has no action to occur at.
+    /// </summary>
+    /// <param name="specification">The specification with query expectations and no action or capture fixtures.</param>
+    /// <param name="instant">The canonical UTC clock, at or after the Unix epoch with millisecond precision.</param>
+    /// <returns>Whether the query scenario supplies an admitted clock; absence never supplies the current time.</returns>
+    internal static bool TryGetQueryClock(SemanticSpecification specification, out DateTimeOffset instant)
+    {
+        instant = default;
+        return Actions(specification) == 0 && !specification.ThenQueries.IsDefaultOrEmpty &&
+            specification.GivenCaptures.IsDefaultOrEmpty && TryParse(specification.GivenClock, out instant);
+    }
+
+    /// <summary>
     /// Validates a single trigger action or a canonical clock advance, without admitting captures.
     /// </summary>
     /// <param name="specification">The automatic action fixture.</param>

@@ -99,7 +99,7 @@ internal static class SemanticExpectationComparer
         for (var index = 0; index < expected.ThenQueries.Length; index++)
         {
             var query = expected.ThenQueries[index];
-            var rows = SemanticRunQueries.Select(plan, query, projected);
+            var rows = SemanticRunQueries.Select(plan, query, projected, expected);
             if (rows.Length != query.Results.Length || query.Results.Any(result => !MatchesState(result, rows, plan, query.Exactly)))
             {
                 failures.Add($"Query result at index {index} expected {query.Results.Length} row(s) with matching values, got {rows.Length}.");
@@ -208,11 +208,14 @@ internal static class SemanticExpectationComparer
         (!expected.Unrouted || actual.Route is null) &&
         (expected.EventSource is null || (actual.EventSource is not null && expected.EventSource.Type == actual.EventSource.Type && AreEqual(expected.EventSource.Value, actual.EventSource.Value)));
 
+    // Query tone words and tone are result fields without a read-model property, so they compare as plain values.
     static bool MatchesState(SemanticSpecificationReadModel state, IReadOnlyList<SemanticRunProjections.Projected> rows, SemanticExecutionPlan plan, bool exactly = false) =>
         rows.Any(row => row.ReadModel == state.ReadModel && AreEqual(row.Key, state.Key) &&
             (!(state.Exactly || exactly) || state.Values.Length == row.Values.Length) &&
             state.Values.All(expected => row.Values.Any(actual => actual.TargetProperty == expected.TargetProperty &&
-                AreEqual(actual.Value, expected.Value, plan.ReadModels[row.ReadModel].Properties.Single(property => property.Id == actual.TargetProperty).Type, plan))));
+                plan.ReadModels[row.ReadModel].Properties.SingleOrDefault(property => property.Id == actual.TargetProperty) is { } declared
+                    ? AreEqual(actual.Value, expected.Value, declared.Type, plan)
+                    : AreEqual(actual.Value, expected.Value))));
 
     static bool AreEqual(SemanticValue actual, SemanticValue expected, SemanticTypeReference type, SemanticExecutionPlan plan) =>
         AreEqual(

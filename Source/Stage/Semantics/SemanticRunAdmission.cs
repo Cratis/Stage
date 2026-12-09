@@ -307,7 +307,7 @@ public static partial class SemanticRunAdmission
                 var standing = state.SpecificationPair
                     ? new EsmSupportStanding(EsmVersionStanding.Audited, SemanticUnknownMembers.Find(state.Model, EsmRangeSurface.Known, scope))
                     : EsmSupportStanding.Evaluate(CratisEsmSupport.Descriptor, state.Model, EsmRangeSurface.Known, scope);
-                return SemanticCommandClockAdmission.KnownAtRuntime(standing, state.Model);
+                return SemanticQueryToneAdmission.Known(SemanticCommandClockAdmission.KnownAtRuntime(standing, state.Model), state.Model);
             },
             (Model: model, Excluded: excluded, SpecificationPair: specificationPair));
     }
@@ -444,7 +444,7 @@ public static partial class SemanticRunAdmission
             .Except(SemanticVersionFeatures.RoutesInSpecification(specification))
             .Except(SemanticVersionFeatures.RedeliveryInSpecification(specification))
             .Where(feature => feature.Code != SemanticVersionFeatures.Absence &&
-                !(feature.Code == SemanticVersionFeatures.Automation && (SemanticSpecificationClock.TryGetOccurrence(specification, out _) ||
+                !(feature.Code == SemanticVersionFeatures.Automation && (SemanticSpecificationClock.TryGetOccurrence(specification, out _) || SemanticSpecificationClock.TryGetQueryClock(specification, out _) ||
                     SemanticSpecificationClock.TryGetAutomaticAction(specification, out _, out _))));
 
     static IEnumerable<SemanticSlice> AllSlices(SemanticFeature feature) =>

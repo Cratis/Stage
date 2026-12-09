@@ -194,7 +194,7 @@ internal static class SemanticHost
         if (packages.Loaded.Count > 0)
         {
             ExtensionPackageEndpoints.MapAssets(app, packages);
-            if (ExtensionsEnabled(app)) ExtensionActivationEndpoints.MapScreens(app);
+            if (mode == StageHostMode.Sandbox && ExtensionsEnabled(app)) ExtensionActivationEndpoints.MapScreens(app);
         }
 
         if (mode == StageHostMode.Sandbox)

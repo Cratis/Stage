@@ -151,6 +151,8 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticClockOperand", clock, "Amount DateOf Kind Unit");
         Add(entries, "SemanticClockKind", clock, "Now Today");
         Add(entries, "SemanticClockUnit", clock, "Day Hour Minute");
+        Add(entries, "SemanticClockExpression", clock, "Operand Type");
+        Add(entries, "SemanticExpressionKind", clock, "Clock");
         Add(entries, "SemanticConditionOperand", clock, "Clock DateOf");
         Add(entries, "SemanticValidationRule", clock, "ClockOperand");
         Add(entries, "SemanticSpecification", clock, "GivenTimeZone");
@@ -315,6 +317,15 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticQueryKeyPart", rejected(SemanticVersionFeatures.KeyPartsLookup), "Id Name Type KeyProperty");
         Add(entries, "SemanticQueryFilter", rendered, "Id Name Type Property");
         Add(entries, "SemanticQueryFilterValue", rendered, "Filter Value");
+
+        // Matching filters and query tones affect returned rows and cannot fall back to an equality filter or an undecorated row.
+        var queryExtensions = rejected("STAGE-ESM-016");
+        Add(entries, "SemanticQueryFilter", queryExtensions, "Match");
+        Add(entries, "SemanticKeyedQuery", queryExtensions, "Tones");
+        Add(entries, "SemanticQueryTone", queryExtensions, "Cases Field Otherwise ToneField");
+        Add(entries, "SemanticQueryToneCase", queryExtensions, "Condition Outcome");
+        Add(entries, "SemanticQueryToneOutcome", queryExtensions, "Label Tone");
+
         Add(entries, "SemanticReadModelQueryArgument", rendered, "Id Name Type");
         Add(entries, "SemanticQueryCardinality", rendered, "ZeroOrOne Many");
         Add(entries, "SemanticQueryCardinality", rejected("STAGE-ESM-010"), "Unknown One");

@@ -13,8 +13,15 @@ internal static class CratisEsmRangeAdmission
     {
         var version = CratisEsmSupport.Descriptor.Classify(request.Model.LanguageVersion, request.Model.SemanticVersion);
         if (version != EsmVersionStanding.NewerWithinRange && !(version == EsmVersionStanding.Audited && CratisEsmSupport.Descriptor.ScansMembers(request.Model.LanguageVersion, request.Model.SemanticVersion))) return FromFindings(request, new(version, []));
-        var owners = CratisSelectedSemanticOwners.Enumerate(context).Select(owner => owner.Id).Append(context.Application.Id).ToImmutableHashSet();
-        var selected = context.SelectedSlices().Select(located => located.Slice.Id).ToImmutableHashSet();
+        var slices = context.SelectedSlices();
+        var screens = slices.SelectMany(located => located.Slice.Screens);
+        if (request.Scope.Kind == ArtifactRenderScopeKind.Application) screens = screens.Concat(context.Application.Screens);
+
+        // Screens are UI metadata, but a screen with fixed filters must not silently fall back to an unfiltered query.
+        var filteredScreens = screens.Where(screen => screen.Data.Any(data => !data.Filters.IsDefaultOrEmpty));
+        var owners = CratisSelectedSemanticOwners.Enumerate(context).Select(owner => owner.Id)
+            .Concat(filteredScreens.Select(screen => screen.Id)).Append(context.Application.Id).ToImmutableHashSet();
+        var selected = slices.Select(located => located.Slice.Id).ToImmutableHashSet();
         var excluded = context.AllSlices.Select(located => located.Slice.Id).Where(id => !selected.Contains(id)).ToImmutableHashSet();
         var scope = EsmRangeSurface.Scope(owners, excluded);
         var standing = EsmSupportStanding.Evaluate(CratisEsmSupport.Descriptor, request.Model, EsmRangeSurface.Known, scope);
@@ -60,6 +67,6 @@ internal static class CratisEsmRangeAdmission
     static ArtifactRenderDiagnostic Finding(SemanticUnknownMember member) => new(
         member.SecurityRelevant ? "STAGE-ESM-016" : ArtifactRenderDegradationCodes.UnknownOwnerMember,
         member.SecurityRelevant ? ArtifactRenderDiagnosticSeverity.Error : ArtifactRenderDiagnosticSeverity.Warning,
-        $"Unaudited ESM member {member.Member} at {member.Path}.",
+        EsmRangeSurface.RefusalReason(member),
         member.Owner);
 }

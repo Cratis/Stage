@@ -502,7 +502,7 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticScreenExtension", ignored("A screen's extension needs are part of the stack-neutral UI contract; the Stage host reads them from it, not from the rendered backend."), "System Reference");
         Add(entries, "SemanticScreenComponent", ignored("A screen's extension components are part of the stack-neutral UI contract; the Stage host reads them from it, not from the rendered backend."), "Name System Component Properties Handles");
         Add(entries, "SemanticScreenSignalHandler", ignored("A screen's signal handlers are part of the stack-neutral UI contract."), "Signal Commands");
-        Add(entries, "SemanticScreenData", ignored("Screens are a stack-neutral UI contract."), "Query By Fields");
+        AddEsm64Through67(entries, ignored("Screens are a stack-neutral UI contract."), rejected("STAGE-ESM-016"), rendered);
         Add(entries, "SemanticScreenField", ignored("Screens are a stack-neutral UI contract."), "Label Property");
         Add(entries, "SemanticScreenAction", ignored("Screens are a stack-neutral UI contract."), "Command Label Subject Inputs When Then");
         Add(entries, "SemanticScreenInput", ignored("Screens are a stack-neutral UI contract."), "Property From");
@@ -713,6 +713,21 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticLifecycleExpectationKind", verifiedByTheReferenceEvaluator, "Invokes");
 
         return entries;
+    }
+
+    static void AddEsm64Through67(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition screenMetadata, SemanticSurfaceDisposition refused, SemanticSurfaceDisposition rendered)
+    {
+        // ESM v64 authored refusal messages must not fall back to the default (#1291).
+        Add(entries, "SemanticDecisionRead", refused, "Message");
+
+        // ESM v65 title bindings are UI metadata. ESM v66 must not fetch unfiltered rows when the frontend cannot apply a fixed filter.
+        Add(entries, "SemanticScreen", screenMetadata, "TitleFrom");
+        Add(entries, "SemanticScreenTitleBinding", screenMetadata, "Data Property");
+        Add(entries, "SemanticScreenData", screenMetadata, "Query By Fields");
+        Add(entries, "SemanticScreenData", refused, "Filters");
+
+        // ESM v67 membership executes in the semantic runtime. State-view admission refuses it for generated queries.
+        Add(entries, "SemanticConditionOperand", rendered, "Member");
     }
 
     // A state entry or a workflow action that invokes an ability runs in the runtime, which composes its input from literals, the subject and

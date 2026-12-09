@@ -152,6 +152,12 @@ internal static class SemanticHost
                 options.KnownIPNetworks.Add(new System.Net.IPNetwork(network.Prefix, network.Length));
             }
         });
+        if (authentication is { UsesOidc: true, TrustedProxies.Count: 0 })
+        {
+            // ASPNETCORE_FORWARDEDHEADERS_ENABLED can install middleware even when Stage does not.
+            builder.Services.PostConfigure<ForwardedHeadersOptions>(options => options.ForwardedHeaders = ForwardedHeaders.None);
+        }
+
         var app = builder.Build();
         if (mode == StageHostMode.Published)
         {

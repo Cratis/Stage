@@ -185,6 +185,10 @@ internal static class SemanticHost
         }
 
         app.UseRouting();
+        if (authentication?.UsesOidc == true)
+        {
+            app.UseAuthorization();
+        }
         app.UseCratisChronicle();
         StagePackageEndpoints.Map(app);
         if (packages.Loaded.Count > 0)

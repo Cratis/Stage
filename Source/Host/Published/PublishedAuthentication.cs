@@ -72,7 +72,6 @@ internal static class PublishedAuthentication
         app.UseAuthentication();
         app.Use((context, next) => IsForeignOrigin(context.Request, origin) ? Status(context, StatusCodes.Status403Forbidden) : next());
         app.Use(Guard);
-        app.UseAuthorization();
     }
 
     internal static Task StripIdentityHeaders(HttpContext context, Func<Task> next)

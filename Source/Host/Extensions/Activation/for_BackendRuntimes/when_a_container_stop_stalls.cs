@@ -16,6 +16,7 @@ namespace Cratis.Stage.Host.Extensions.Activation.for_BackendRuntimes;
 
 public class when_a_container_stop_stalls : a_process_tier
 {
+    const string ContainerId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     static readonly TimeSpan _deadline = TimeSpan.FromSeconds(5);
     BackendState _afterSweep;
     bool _stopClientExited;
@@ -103,19 +104,21 @@ public class when_a_container_stop_stalls : a_process_tier
         $$"""
         cd "{{_scripts}}" || exit 1
         case "$1" in
-          run)
+          create|run)
             test ! -e container || exit 1
             echo "$3" > container
             if [ -e first-run ]; then : > second-run; else : > first-run; fi
-            exec sleep 300 ;;
+            if [ "$1" = run ]; then exec sleep 300; fi
+            echo {{ContainerId}} ;;
+          start) exec sleep 300 ;;
           stop)
             if [ -e stop-pid ]; then rm -f container; exit 0; fi
             echo "$$" > stop-pid
             exec sleep 300 ;;
           ps)
-            if [ "$(cat container)" = "${6#label=}" ]; then echo previous-id; fi ;;
+            if [ -e container ]; then echo {{ContainerId}}; fi ;;
           rm)
-            test "$4" = previous-id || exit 1
+            test "$4" = {{ContainerId}} || exit 1
             rm container ;;
         esac
         """);

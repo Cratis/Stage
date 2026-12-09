@@ -14,13 +14,20 @@ public class a_published_oidc_host : an_oidc_configuration
     DirectoryInfo _directory = null!;
     protected WebApplication _app = null!;
 
-    async Task Establish()
+    protected async Task BuildHost()
     {
         _directory = Directory.CreateTempSubdirectory();
         var path = Path.Combine(_directory.FullName, "model.play");
         await File.WriteAllTextAsync(path, Cratis.Stage.Api.for_SceneSynthesizer.given.a_scene_model.Source);
         string[] arguments = [.. _values.Select(value => $"--{value.Key}={value.Value}")];
         (_app, _) = await SemanticHost.Build(arguments, path, hostMode: StageHostMode.Published);
+    }
+
+    protected RequestDelegate BuildPipeline()
+    {
+        IApplicationBuilder pipeline = _app;
+        pipeline.UseEndpoints(_ => { });
+        return pipeline.Build();
     }
 
     protected void SignIn(HttpContext context, string role)

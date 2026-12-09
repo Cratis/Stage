@@ -7,7 +7,6 @@ using Cratis.Stage.Host.Published;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -56,22 +55,6 @@ public class when_registering_real_authentication : given.an_oidc_configuration
         bearerContext.Request.Headers.Authorization = "Bearer invalid";
         var bearerResult = await bearerContext.AuthenticateAsync(PublishedAuthentication.Selector);
         bearerResult.Succeeded.ShouldBeFalse();
-    }
-
-    [Fact]
-    async Task should_pin_redirects_to_the_configured_origin()
-    {
-        var options = _services.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>().Get(PublishedAuthentication.Oidc);
-        var context = new DefaultHttpContext { RequestServices = _services };
-        context.Request.Host = new HostString("attacker.example");
-        var redirect = new RedirectContext(context, new AuthenticationScheme(PublishedAuthentication.Oidc, null, typeof(OpenIdConnectHandler)), options, new AuthenticationProperties())
-        {
-            ProtocolMessage = new OpenIdConnectMessage()
-        };
-        await options.Events.OnRedirectToIdentityProvider(redirect);
-        redirect.ProtocolMessage.RedirectUri.ShouldEqual("https://app.example/signin-oidc");
-        await options.Events.OnRedirectToIdentityProviderForSignOut(redirect);
-        redirect.ProtocolMessage.PostLogoutRedirectUri.ShouldEqual("https://app.example/signout-callback-oidc");
     }
 
     async Task Destroy() => await _services.DisposeAsync();

@@ -10,12 +10,11 @@ public class when_authorizing_a_selected_endpoint : given.a_published_oidc_host
 {
     RequestDelegate _pipeline = null!;
 
-    void Establish()
+    async Task Establish()
     {
+        await BuildHost();
         _app.MapGet("/staff", () => Results.NoContent()).RequireAuthorization(policy => policy.RequireRole("Staff"));
-        IApplicationBuilder pipeline = _app;
-        pipeline.UseEndpoints(_ => { });
-        _pipeline = pipeline.Build();
+        _pipeline = BuildPipeline();
     }
 
     [Theory]

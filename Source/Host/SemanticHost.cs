@@ -165,11 +165,11 @@ internal static class SemanticHost
 
         if (authentication?.UsesOidc == true)
         {
-            PublishedAuthentication.Use(app, authentication);
             if (authentication.TrustedProxies.Count > 0)
             {
                 app.UseForwardedHeaders();
             }
+            PublishedAuthentication.Use(app, authentication);
         }
         else
         {

@@ -18,7 +18,8 @@ internal sealed class SemanticGeneratedCommandSpecification(SemanticSpecificatio
 {
     static readonly DateTimeOffset _receiptTime = new(2026, 1, 2, 3, 4, 5, 678, TimeSpan.Zero);
 
-    internal bool RequiresEstablish => specification.GivenClock is not null || !specification.GivenEvents.IsEmpty || specification.GivenCaller is not null || GeneratedProperties.Any();
+    internal bool RequiresEstablish => specification.GivenClock is not null || !specification.GivenEvents.IsEmpty || specification.GivenCaller is not null ||
+        GeneratedProperties.Any() || SemanticCommandClockSupport.ContextMember(command) is not null;
 
     DateTimeOffset ReceiptTime => SemanticSpecificationClock.TryGet(specification, out var instant) ? instant : _receiptTime;
 
@@ -39,6 +40,11 @@ internal sealed class SemanticGeneratedCommandSpecification(SemanticSpecificatio
 
     internal void RenderClock(CSharpCodeBuilder builder)
     {
+        if (SemanticCommandClockSupport.ContextMember(command) is { } member)
+        {
+            var zone = specification.GivenTimeZone is { } id ? CSharpCodeBuilder.StringLiteral(id) : "null";
+            builder.Line($"global::{context.RootNamespace}.GeneratedCommands.CommandCalendar.RegisterSpecification(_scenario.Services, {CSharpCodeBuilder.StringLiteral(member)}, {zone});");
+        }
         if (SemanticSpecificationClock.TryGet(specification, out var instant))
         {
             builder.Line($"_scenario.Clock(new global::System.DateTimeOffset({instant.Ticks}L, global::System.TimeSpan.Zero));");

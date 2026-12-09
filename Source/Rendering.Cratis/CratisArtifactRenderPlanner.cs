@@ -203,6 +203,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         {
             artifacts.Add(Artifact(CommandReceiptTimeRendering.Render(context.RootNamespace, context.GeneratedTypes)));
         }
+        if (slices.Any(slice => slice.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
+        {
+            artifacts.Add(Artifact(CommandCalendarRendering.Render(context.RootNamespace)));
+        }
 
         if (GeneratedTypeNames.UsesProtectedReads(slices.SelectMany(located => located.Slice.Commands)))
         {

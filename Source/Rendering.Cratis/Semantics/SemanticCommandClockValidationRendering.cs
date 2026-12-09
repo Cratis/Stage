@@ -27,7 +27,7 @@ internal static class SemanticCommandClockValidationRendering
         var type = new SemanticTypeSystem(context).Type(property.Type);
         var scalar = property.Type.Kind == SemanticTypeReferenceKind.Concept || property.Type.IsOptional ? "value.Value" : "value";
         var absent = property.Type.IsOptional ? "value is null || " : string.Empty;
-        var clock = SemanticCommandClockRendering.Operand(rule.ClockOperand!, SemanticCommandClockRendering.ValidationInstant(context), SemanticCommandClockRendering.Zone(context, command));
+        var clock = SemanticCommandClockRendering.Operand(rule.ClockOperand!, SemanticCommandClockRendering.ValidationInstant(context), SemanticCommandClockRendering.ValidationZone(context, command));
         builder.OpenBlock($"RuleFor<{type}>(_ => _.{context.MemberNames.Property(property)}).Must((command, value, validation) =>")
             .Line($"var operand = {clock};")
             .Line($"validation.MessageFormatter.AppendArgument(\"ClockOperand\", {Format(rule.ClockOperand!)});")

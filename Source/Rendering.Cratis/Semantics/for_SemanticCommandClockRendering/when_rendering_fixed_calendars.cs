@@ -23,7 +23,7 @@ public class when_rendering_fixed_calendars : Specification
     [InlineData("date of now + 1 minute", ".AddMinutes(1)")]
     public void should_render_calendar_and_elapsed_offsets_in_the_correct_order(string clock, string offset)
     {
-        var code = SemanticCommandClockRendering.Operand(Clock(clock), "receipt", "Europe/Berlin");
+        var code = SemanticCommandClockRendering.Operand(Clock(clock), "receipt", SemanticCommandClockRendering.FixedZone("Europe/Berlin"));
         code.ShouldContain(offset);
         code.ShouldContain("TimeZoneInfo.FindSystemTimeZoneById(\"Europe/Berlin\")");
         code.ShouldContain("DateOnly.FromDateTime");
@@ -75,7 +75,7 @@ public class when_rendering_fixed_calendars : Specification
     {
         var context = Context("Moment", "require date of at == today");
         var command = context.Commands.Values.Single();
-        var code = SemanticConditionRendering.Render(command.Requirements.Single().Condition, new(command.Properties, "command", context, Clock: "receipt", Calendar: "Europe/Berlin"));
+        var code = SemanticConditionRendering.Render(command.Requirements.Single().Condition, new(command.Properties, "command", context, Clock: "receipt", Calendar: SemanticCommandClockRendering.FixedZone("Europe/Berlin")));
         code.ShouldContain("command.At.Value");
         code.ShouldContain("DateOnly.FromDateTime");
         code.ShouldContain("TimeZoneInfo.ConvertTime");

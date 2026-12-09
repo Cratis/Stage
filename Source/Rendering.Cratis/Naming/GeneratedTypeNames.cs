@@ -149,7 +149,11 @@ internal static class GeneratedTypeNames
             foreach (var command in slice.Commands)
             {
                 foreach (var name in Names(ns, command.Name, command.Id, "Command")) yield return name;
-                if (command.Validations.IsEmpty && command.CodeValidations.IsEmpty && command.Requirements.IsEmpty && !HasConstrainedProperty(application, command)) continue;
+                if (command.Validations.IsEmpty && command.CodeValidations.IsEmpty && command.Requirements.IsEmpty &&
+                    SemanticCommandClockSupport.ContextMember(command) is null && !HasConstrainedProperty(application, command))
+                {
+                    continue;
+                }
                 foreach (var name in Names(ns, $"{GeneratedPascalCase.From(command.Name)}Validator", command.Id, "Command")) yield return name;
             }
             foreach (var @event in slice.Events)
@@ -222,6 +226,13 @@ internal static class GeneratedTypeNames
         {
             foreach (var name in Names("GeneratedCommands", "CommandReceiptTime", application.Id, "Generated")) yield return name;
             foreach (var name in Names("GeneratedCommands", "CommandReceiptTimeUnavailable", application.Id, "Generated")) yield return name;
+        }
+        if (selectedSlices.Any(located => located.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
+        {
+            foreach (var type in new[] { "ICommandCalendarZones", "ConfigurationCommandCalendarZones", "CommandCalendarUnavailable", "CommandCalendar" })
+            {
+                foreach (var name in Names("GeneratedCommands", type, application.Id, "Generated", generated: true)) yield return name;
+            }
         }
         if (UsesProtectedReads(selectedSlices.SelectMany(located => located.Slice.Commands)))
         {

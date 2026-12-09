@@ -20,7 +20,7 @@ A guessed event-source id would change the reference runner's null identity, so 
 surfaces do not synthesize one for an observable source. Explicitly sourced givens
 and source-unobserved givens retain their existing admission.
 
-`ClockOperandsCorpus.V37` and `EsmGoldenVectors.V37` pass executor and host conformance. The specification executor supplies context calendar zones from `given time zone`; host conformance checks admission, not whether the sandbox has a zone configured at startup. The renderer still refuses context calendars and configurable application time zones. See the [ESM feature matrix](esm-feature-matrix.md) for the supported command subset and its limits.
+`ClockOperandsCorpus.V37` and `EsmGoldenVectors.V37` pass executor and host conformance. The specification executor supplies context calendar zones from `given time zone`; host conformance checks admission, not whether the sandbox has a zone configured at startup. The renderer supports context calendars, but these vectors remain refused because they also declare a configurable application time zone. See the [ESM feature matrix](esm-feature-matrix.md) for the supported command subset and its limits.
 
 ## What each column measures
 

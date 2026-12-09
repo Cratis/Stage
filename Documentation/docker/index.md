@@ -786,7 +786,14 @@ For sandbox commands with `calendar from $context.timeZone`, set `Stage:Calendar
 `billingZone`, use `Stage:Calendar:Context:billingZone`, keeping the declared spelling. These values come from
 host configuration, not the command payload. A missing, blank, or invalid value rejects commands that use
 that member; it does not prevent startup or affect other commands. Specifications use their own `given time zone`,
-independent of the host configuration. Generated applications still refuse context calendars.
+independent of the host configuration.
+
+Rendered Cratis applications use `Calendar:Context:timeZone` (`Calendar__Context__timeZone` in the
+container environment), without the `Stage` prefix. Use the same suffix as the declaration, for example
+`Calendar__Context__billingZone=Pacific/Auckland`. Missing, blank, or invalid values return a command
+validation error; the application time zone is not a fallback. To use trusted per-tenant configuration,
+register a scoped `ICommandCalendarZones` implementation in `Customizations/Program.cs`; the configuration
+provider is only registered if the host does not supply one. Do not source a zone from the command payload.
 
 Named C# rules and C# validation iterators on commands and their input concepts run in a separate body worker.
 The Host compiles admitted units once at startup and shares one execution worker across command commits for

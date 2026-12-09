@@ -119,8 +119,6 @@ internal static class SemanticCommandClockAdmission
             return runtime || SpecifiesContextCalendar(owner.Slice, specification);
         }
 
-        bool IsGivenTimeZoneLeaf(int position) => Has(position, "GivenTimeZone") && segments.Length == position + 1;
-
         static bool SpecifiesContextCalendar(SemanticSlice slice, SemanticSpecification specification) => specification.When is { } when &&
             slice.Commands.Any(command => command.Id == when.Command && SemanticCommandClockSupport.ContextMember(command) is not null);
 
@@ -153,6 +151,8 @@ internal static class SemanticCommandClockAdmission
             var command = At(slice.Commands, position, "Commands");
             return command is not null && InCommand(command, position + 1) ? new(slice, command) : null;
         }
+
+        bool IsGivenTimeZoneLeaf(int position) => Has(position, "GivenTimeZone") && segments.Length == position + 1;
 
         bool InCommand(SemanticCommand command, int position)
         {

@@ -140,6 +140,12 @@ internal static partial class SemanticCratisAdmission
         foreach (var query in slice.Queries.Where(query => ValidateQueryAuthorization(context, query, diagnostics) && Policies.SemanticQueryNarrowingRendering.Admits(context, query, diagnostics)))
         {
             var readModel = slice.ReadModels.SingleOrDefault(_ => _.Id == query.ReadModel);
+            if (SemanticQueryToneRendering.Rejection(context, query, readModel) is { } toneRejection)
+            {
+                diagnostics.Add(Error("STAGE-ESM-016", toneRejection, query.Id));
+                continue;
+            }
+
             if (context.PerformedQueries.Contains(query.Id))
             {
                 continue;

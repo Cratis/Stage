@@ -99,6 +99,10 @@ Other shapes remain explicit `STAGE-ESM-016` refusals on the original specificat
 
 The V53 audience-and-availability vector renders screen `available` gates as exact-name marker parts instead of refusing them with `STAGE-ESM-016`. ESM v58 (`available not for`) and v59 (gates on screen actions and data elements) are admitted with the Cratis range. V58 and V59 carry the same other refusals as V54 and V56, recorded against the issues that cover them; neither vector refuses a gate. Its route map carries each gated screen's marker key, including inherited gates. The client hides unavailable navigation and refuses screen routes; server-side enforcement remains on the screen's commands and queries. See [availability rendering](availability-rendering.md).
 
+## Version 63 query tones
+
+The V63 query-tone vector renders each tone as two nullable read-model members that the generated query fills with the first matching case. Its specifications keep the `STAGE-ESM-016` refusal for `given time zone` (Cratis/Stage#1283).
+
 ## Update the table
 
 1. Run the Debug specs. Failure messages name the vector, surface, and affected fingerprint or outcome.

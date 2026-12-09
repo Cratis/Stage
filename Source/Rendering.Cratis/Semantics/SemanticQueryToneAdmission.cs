@@ -4,13 +4,12 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Cratis.Screenplay.Semantics;
-using Cratis.Stage.Rendering.Cratis.Semantics;
 
-namespace Cratis.Stage.Semantics;
+namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 /// <summary>
-/// Removes the unknown members that an authored query tone contributes, for the runner only: the renderer
-/// keeps refusing tones. A member is admitted only at the exact path it occupies under a query that declares tones.
+/// Removes the unknown members that an authored query tone contributes. The renderer admits them and refuses an
+/// unrenderable tone itself; A member is admitted only at the exact path it occupies under a query that declares tones.
 /// </summary>
 internal static partial class SemanticQueryToneAdmission
 {

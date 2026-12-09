@@ -3,7 +3,7 @@
 
 import { useMemo } from 'react';
 import type { ExternalComponent, SceneElement } from '@cratis/scene.model';
-import { dataComponent } from './stageDataSources';
+import { dataComponent, fixedDataFilters } from './stageDataSources';
 import { useStageData, useStageQuery } from './stageData';
 import { useStageFilterArguments } from './stageSceneRouting';
 
@@ -47,6 +47,7 @@ export interface StageDataSource {
     query: string;
     by?: string;
     route?: string;
+    filters?: Record<string, unknown>;
 }
 
 /**
@@ -66,7 +67,10 @@ export function dataSourcesOf(element: SceneElement): StageDataSource[] {
         if (component.componentName === dataComponent) {
             const typeName = text(component, 'typeName');
             const query = text(component, 'query');
-            if (typeName && query && !sources.has(typeName)) sources.set(typeName, { typeName, query, by: text(component, 'by'), route: text(component, 'route') });
+            if (typeName && query && !sources.has(typeName)) {
+                const filters = fixedDataFilters(component);
+                sources.set(typeName, { typeName, query, by: text(component, 'by'), route: text(component, 'route'), ...(filters && { filters }) });
+            }
         }
 
         for (const children of Object.values(component.slots ?? {})) children.forEach(visit);
@@ -81,18 +85,18 @@ function BoundData({ source }: { source: StageDataSource }) {
     const { routes, routesReady, parameters, session } = useStageData();
 
     // The key a declaration is read by is the address's parameter, or - for a screen about the session's own basket - the session's identity of that name.
-    const argument = source.by ? (parameters[source.by] || session[source.by]) : undefined;
+    const argument = source.by ? (source.filters?.[source.by] ?? (parameters[source.by] || session[source.by])) : undefined;
     // A declaration with no `by` reads the query as the session sees it: narrowed by the identities the session and the address carry, when the query filters by them.
     // The filters on the page narrow the query by the parameters they set.
     const filters = useStageFilterArguments(source.query);
-    const queryArguments = useMemo(() => ({ ...filters, ...(source.by ? (argument ? { [source.by]: argument } : {}) : { ...session, ...parameters }) }), [argument, filters, parameters, session, source.by]);
+    const queryArguments = useMemo(() => ({ ...filters, ...(source.by ? (argument !== undefined ? { [source.by]: argument } : {}) : { ...session, ...parameters }), ...source.filters }), [argument, filters, parameters, session, source.by, source.filters]);
     useStageQuery({
         scope: `data:${source.typeName}`,
         name: source.query,
         alias: source.typeName,
         route: routes?.queries?.[source.query] ?? source.route,
         arguments: queryArguments,
-        ready: routesReady && (!source.by || !!argument),
+        ready: routesReady && (!source.by || !!argument || source.filters?.[source.by] !== undefined),
         list: true,
     });
     return null;

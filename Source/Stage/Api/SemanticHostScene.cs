@@ -16,7 +16,7 @@ internal static class SemanticHostScene
 {
     internal static SceneApplication Load(string modelPath, ExecutableSemanticModel model)
     {
-        // ESM does not carry authored screens or layouts. Translate only that presentation from syntax;
+        // Scene presentation comes from syntax; the executable model supplies fixed data filters.
         // commands and read models for the default scene come from the already-admitted semantic model.
         var compiler = new PlayFileCompiler();
         var result = Directory.Exists(modelPath) ? compiler.CompileFolder(modelPath).Result : compiler.CompileFile(modelPath).Result;
@@ -28,7 +28,8 @@ internal static class SemanticHostScene
         }
 
         var syntax = result.Value!;
-        var scene = SceneSynthesizer.Synthesize(StageSceneConversion.Visit(syntax), model);
+        var translated = HostScreenDataFilters.Apply(StageSceneConversion.Visit(syntax), model.Application);
+        var scene = SceneSynthesizer.Synthesize(translated, model);
 
         // Stage translates form field choices into command schemas; keep any other Scene admission diagnostics.
         var admitted = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();

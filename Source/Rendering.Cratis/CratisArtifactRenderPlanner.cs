@@ -99,6 +99,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         {
             diagnostics.Add(Error("STAGE-ESM-021", exception.Message, request.Model.Application.Id));
         }
+        catch (InvalidScreenDataFilter exception)
+        {
+            diagnostics.Add(Error(InvalidScreenDataFilter.Code, exception.Message, exception.Screen));
+        }
         catch (UnsupportedSemanticRendering exception)
         {
             diagnostics.Add(Error(exception.Code, exception.Message, request.Model.Application.Id));

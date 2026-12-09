@@ -20,7 +20,9 @@ public class when_planning_queries_that_cannot_be_filtered_safely : Specificatio
 
     void Establish()
     {
-        _fixedFilter = SemanticModelSerializer.Deserialize(EsmGoldenVectors.Get(66).Bytes.AsSpan());
+        var v66 = SemanticModelSerializer.Deserialize(EsmGoldenVectors.Get(66).Bytes.AsSpan());
+        _fixedFilter = ExecutableSemanticModel.Create(v66.LanguageVersion, v66.SemanticVersion, new SemanticApplication(
+            v66.Application.Id, "Filters", [], [], [v66.Application.Modules.Single(module => module.Name == "ProjectLists")]));
         _membership = SemanticModelSerializer.Deserialize(QueryMembershipFilterCorpus.V67.EsmBytes.AsSpan());
     }
 
@@ -30,9 +32,7 @@ public class when_planning_queries_that_cannot_be_filtered_safely : Specificatio
         _membershipPlan = Plan(_membership);
     }
 
-    [Fact] void should_refuse_the_fixed_screen_filter() => AssertRefused(_fixedFilterPlan, _fixedFilter.Application.Modules
-        .SelectMany(module => module.Features).SelectMany(feature => feature.Slices).SelectMany(slice => slice.Screens)
-        .Single(screen => screen.Name == "ActiveProjects").Id);
+    [Fact] void should_admit_a_model_with_a_fixed_screen_filter() => _fixedFilterPlan.Success.ShouldBeTrue();
 
     [Fact] void should_refuse_the_generated_membership_query() => AssertRefused(
         _membershipPlan, _membership.Application.Modules.Single().Features.Single().Slices.Single().Queries.Single().Id);

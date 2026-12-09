@@ -56,19 +56,37 @@ function feed(component: ExternalComponent, sources: Map<string, ExternalCompone
     if (!boundComponents.has(component.componentName)) return component;
     const typeName = stringProperty(component, 'typeName');
     const source = typeName ? sources.get(typeName) : undefined;
-    if (!source || component.properties.queryArguments !== undefined) return component;
+    if (!source) return component;
+    const fixed = fixedDataFilters(source);
+    if (!fixed && component.properties.queryArguments !== undefined) return component;
 
     const by = stringProperty(source, 'by');
     const properties: Record<string, unknown> = { ...component.properties };
     const query = stringProperty(source, 'query');
     if (query) properties.query = query;
     if (!stringProperty(component, 'route') && stringProperty(source, 'route')) properties.route = source.properties.route;
-    if (by) {
-        properties.by = by;
-        properties.queryArguments = { [by]: { path: `screen.keys.${by}` } };
-    }
+    if (by) properties.by = by;
+    if (by || fixed) properties.queryArguments = dataArguments(by, component.properties.queryArguments, fixed);
+    if (fixed) properties.filters = fixed;
 
     return { ...component, properties };
+}
+
+function dataArguments(by: string | undefined, existing: unknown, fixed: Record<string, unknown> | undefined): Record<string, unknown> {
+    return {
+        ...(by ? { [by]: { path: `screen.keys.${by}` } } : {}),
+        ...argumentRecord(existing),
+        ...Object.fromEntries(Object.entries(fixed ?? {}).map(([name, value]) => [name, { kind: 'literal', value, path: '' }])),
+    };
+}
+
+/** Reads the fixed arguments attached by Cratis Stage to a data declaration or its bound table. */
+export function fixedDataFilters(component: ExternalComponent): Record<string, unknown> | undefined {
+    return argumentRecord(component.properties?.filters);
+}
+
+function argumentRecord(value: unknown): Record<string, unknown> | undefined {
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }
 
 /**
@@ -93,7 +111,7 @@ function feedSubject(component: ExternalComponent, subject: ExternalComponent | 
     const by = stringProperty(subject, 'by');
     if (query) properties.itemQuery = query;
     if (stringProperty(subject, 'route')) properties.itemRoute = subject.properties.route;
-    properties.itemArguments = by ? { [by]: { path: `screen.keys.${by}` } } : {};
+    properties.itemArguments = dataArguments(by, undefined, fixedDataFilters(subject));
     return { ...component, properties };
 }
 

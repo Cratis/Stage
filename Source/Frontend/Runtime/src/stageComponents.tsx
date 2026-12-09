@@ -30,6 +30,7 @@ import { isGuardedAction, StageSceneGuardedAction as StageGuardedAction } from '
 import { useRowInteractions } from './stageRowInteractions';
 import { useStageFilterArguments } from './stageSceneRouting';
 import { useTableSearch } from './stageTableSearch';
+import { fixedDataFilters } from './stageDataSources';
 import { StageConfirmDialog } from './StageConfirmDialog';
 import { stageConfirmDialogComponent } from './stageDialogScreens';
 import { StageKanbanBoard, kanbanBoardKey } from './stageItemChange';
@@ -155,7 +156,7 @@ export function StageTable({ element, slots }: RegisteredProps) {
     const { box: searchBox, argumentValues: searchValues } = useTableSearch(element);
     const queryArguments = useMemo(() => {
         const own = queryArgumentsFor(element, data);
-        return { ...own, values: { ...filters, ...own.values, ...searchValues } };
+        return { ...own, values: { ...filters, ...own.values, ...searchValues, ...fixedDataFilters(element) } };
     }, [data, element, filters, searchValues]);
     // The explicit gate of the data element decides before anything is read; the read model's own availability answers through the query, which the server refuses first.
     const gate = useElementGate('data', text(element, 'query'), queryArguments.values);

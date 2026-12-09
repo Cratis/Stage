@@ -55,7 +55,7 @@ the single command, trigger, reaction or specification that needs it, and the re
 | Form field `choose from query` | Picker in the semantic sandbox; plain input in the legacy `eventmodel` sandbox | Picker | `STAGE-SCENE-REFERENCE-002` for an unusable choice; `STAGE-SCENE-FORM-004` in the legacy sandbox |
 | Authored protected-read refusal messages (ESM 64) | Refused; Stage does not substitute a default message | Refused | `STAGE-ESM-016` ([#1291](https://github.com/Cratis/Stage/issues/1291)) |
 | Screen title bindings (ESM 65) | No change to command or query execution | Ignored as UI metadata | No backend behavior |
-| Fixed screen data filters (ESM 66) | Not implemented by the Stage frontend | Refused rather than let the screen fetch unfiltered rows | `STAGE-ESM-016` |
+| Fixed screen data filters (ESM 66) | Cratis Stage attaches fixed arguments to screen data sources | Applied alongside `by`; fixed values take precedence over runtime arguments | `STAGE-ESM-016` if a fixed filter cannot be applied |
 | Query collection membership filters (ESM 67) | Exact scalar or child-member match; an omitted, null or empty optional Arc query argument leaves rows unfiltered | Refused: Chronicle exposes no server-side membership predicate; filtering after `GetInstances` would fetch all rows | `STAGE-ESM-016` (renderer) |
 | Unaudited ESM pair or unknown version | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 | Any other unaudited member, including security-relevant ones | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |

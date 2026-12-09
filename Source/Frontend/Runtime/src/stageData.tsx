@@ -81,7 +81,9 @@ function subjectString(value: unknown): string | undefined {
 }
 
 function guardedArgument(binding: unknown, resolve: StageDataState['resolveBinding']): unknown {
-    return isRecord(binding) && typeof binding.path === 'string' ? resolve({ path: binding.path }) : binding;
+    if (!isRecord(binding)) return binding;
+    if (binding.kind === 'literal') return binding.value;
+    return typeof binding.path === 'string' ? resolve({ path: binding.path }) : binding;
 }
 
 function subjectArgumentReady(value: unknown): boolean {

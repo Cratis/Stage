@@ -96,6 +96,9 @@ module Support
       event VisitScheduled
         ticketId TicketId
         visit Visit
+      screen ScheduleVisit
+        fits dialog
+        action ScheduleVisit
     slice StateView TicketList
       readmodel TicketRow
         id TicketId key

@@ -262,7 +262,10 @@ internal static class SemanticQuerySpecificationRenderer
     {
         var value = expected.Filters.SingleOrDefault(value => value.Filter == filter.Id)?.Value ?? SemanticValue.Null;
 
-        return $"{Identifiers.EscapeKeyword(Identifiers.ToCamelCase(filter.Name))}: {types.Value(value, filter.Type)}";
+        // A search argument is plain text, never the concept its read-model property carries.
+        var type = filter.Match is null ? filter.Type : SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.Text) with { IsOptional = filter.Type.IsOptional };
+
+        return $"{Identifiers.EscapeKeyword(Identifiers.ToCamelCase(filter.Name))}: {types.Value(value, type)}";
     }
 
     static void RenderProperties(CSharpCodeBuilder builder, IEnumerable<SemanticPropertyValue> values, SemanticReadModel readModel, SemanticTypeSystem types, SemanticApplicationContext context)

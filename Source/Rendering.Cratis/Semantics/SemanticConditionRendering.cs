@@ -117,6 +117,12 @@ internal static class SemanticConditionRendering
 
         if (comparison.Operator is SemanticComparisonOperator.Contains)
         {
+            // Over a single text value, contains is an ordinal substring test; over a collection it is membership.
+            if (Resolve(comparison.Left, context.Properties, context.Reads) is { Type.IsCollection: false })
+            {
+                return $"{Operand(comparison.Left, context)}.Contains({Operand(comparison.Right, context)}, global::System.StringComparison.Ordinal)";
+            }
+
             return $"global::System.Linq.Enumerable.Contains({TextElements(comparison.Left, context)}, {Operand(comparison.Right, context)})";
         }
 

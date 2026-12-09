@@ -315,12 +315,11 @@ internal static class SemanticSurfaceLedger
         // ESM v27 single-instance lookups by key parts need Chronicle to find one instance by a composite key (Chronicle#4265).
         Add(entries, "SemanticKeyedQuery", rejected(SemanticVersionFeatures.KeyPartsLookup), "KeyParts");
         Add(entries, "SemanticQueryKeyPart", rejected(SemanticVersionFeatures.KeyPartsLookup), "Id Name Type KeyProperty");
-        Add(entries, "SemanticQueryFilter", rendered, "Id Name Type Property");
+        Add(entries, "SemanticQueryFilter", rendered, "Id Name Type Property Match");
         Add(entries, "SemanticQueryFilterValue", rendered, "Filter Value");
 
-        // Matching filters and query tones affect returned rows and cannot fall back to an equality filter or an undecorated row.
+        // Query tones affect returned rows and cannot fall back to an undecorated row. A matching filter renders as a text search argument.
         var queryExtensions = rejected("STAGE-ESM-016");
-        Add(entries, "SemanticQueryFilter", queryExtensions, "Match");
         Add(entries, "SemanticKeyedQuery", queryExtensions, "Tones");
         Add(entries, "SemanticQueryTone", queryExtensions, "Cases Field Otherwise ToneField");
         Add(entries, "SemanticQueryToneCase", queryExtensions, "Condition Outcome");

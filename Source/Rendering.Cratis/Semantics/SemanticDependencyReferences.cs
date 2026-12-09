@@ -137,7 +137,7 @@ internal static class SemanticDependencyReferences
         SemanticGraphCollect:Property Row Members
         SemanticGraphCollectMember:Property
         SemanticQueryKeyPart:Type KeyProperty
-        SemanticQueryFilter:Type Property
+        SemanticQueryFilter:Type Property Match
         SemanticQueryFilterValue:Filter Value
         SemanticApplication:Provides
         SemanticModule:Provides

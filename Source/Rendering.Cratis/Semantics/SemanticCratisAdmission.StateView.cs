@@ -227,9 +227,12 @@ internal static partial class SemanticCratisAdmission
         var optionalSeen = false;
         foreach (var filter in query.Filters)
         {
-            if (!FilterHasMatchingScalarProperty(context, filter, readModel!) || !FilterPreservesParameterOrder(filter, optionalSeen))
+            var preserved = filter.Match is { } match
+                ? FilterMatchIsRenderable(context, filter, match, readModel!)
+                : FilterHasMatchingScalarProperty(context, filter, readModel!);
+            if (!preserved || !FilterPreservesParameterOrder(filter, optionalSeen))
             {
-                diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' cannot preserve equality filter '{filter.Name}' as a scalar parameter in declaration order.", query.Id));
+                diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' cannot preserve {(filter.Match is null ? "equality" : "search")} filter '{filter.Name}' as a scalar parameter in declaration order.", query.Id));
                 return false;
             }
 
@@ -258,6 +261,24 @@ internal static partial class SemanticCratisAdmission
     static bool FilterHasMatchingScalarProperty(SemanticApplicationContext context, SemanticQueryFilter filter, SemanticReadModel readModel) =>
         readModel.Properties.SingleOrDefault(property => property.Id == filter.Property) is { } property &&
         FilterTypeIsRenderable(context, filter.Type) && property.Type with { IsOptional = false } == filter.Type with { IsOptional = false };
+
+    // A search filter renders as an optional text argument matched by contains/startsWith leaves joined with and/or over text properties of the read model.
+    static bool FilterMatchIsRenderable(SemanticApplicationContext context, SemanticQueryFilter filter, SemanticCondition match, SemanticReadModel readModel) =>
+        FilterTypeIsRenderable(context, filter.Type) && SemanticValidationRendering.UnderlyingPrimitive(filter.Type, context) == SemanticPrimitiveType.Text &&
+        MatchConditionIsRenderable(context, filter, match, readModel);
+
+    static bool MatchConditionIsRenderable(SemanticApplicationContext context, SemanticQueryFilter filter, SemanticCondition condition, SemanticReadModel readModel) => condition switch
+    {
+        SemanticLogicalCondition logical => MatchConditionIsRenderable(context, filter, logical.Left, readModel) && MatchConditionIsRenderable(context, filter, logical.Right, readModel),
+        SemanticComparison { Operator: SemanticComparisonOperator.Contains or SemanticComparisonOperator.StartsWith } comparison =>
+            IsPlainPropertyOperand(comparison.Right) && comparison.Right.Property == filter.Id &&
+            IsPlainPropertyOperand(comparison.Left) && readModel.Properties.SingleOrDefault(property => property.Id == comparison.Left.Property) is { } property &&
+            FilterTypeIsRenderable(context, property.Type) && SemanticValidationRendering.UnderlyingPrimitive(property.Type, context) == SemanticPrimitiveType.Text,
+        _ => false
+    };
+
+    static bool IsPlainPropertyOperand(SemanticConditionOperand operand) =>
+        operand is { Value: null, Read: null, Clock: null, DateOf: false, CallerId: false };
 
     static bool FilterTypeIsRenderable(SemanticApplicationContext context, SemanticTypeReference type) =>
         TypeExists(context, type) && !IsNested(type) && SemanticValidationRendering.UnderlyingPrimitive(type, context) != SemanticPrimitiveType.DateTime;

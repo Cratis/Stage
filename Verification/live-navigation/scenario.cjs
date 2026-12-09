@@ -96,7 +96,7 @@ function check(name, actual, expected) {
             check('the dialog does not ask for the identity the command acts on', await visitDialog.locator('input[name=ticketId]').count(), 0);
             await visitDialog.locator('input[type=datetime-local]').fill(typed);
             const answered = visitPage.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/api/support/tickets'));
-            await visitDialog.locator('button[type=submit]').click();
+            await visitDialog.locator('.scene-slice-dialog-submit').click();
             await answered;
             check(`a date-time typed as ${typed} in Europe/Oslo is posted as ${wire}`, visits.at(-1)?.body.visit?.at, wire);
         }

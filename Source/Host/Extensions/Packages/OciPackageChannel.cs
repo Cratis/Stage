@@ -24,7 +24,7 @@ public sealed partial class OciPackageChannel(OciRegistryClient registry, Extens
     const string ManifestPart = "manifest.json";
     const string SignatureManifestPart = "signature-manifest.json";
 
-    [GeneratedRegex("^sha256:[0-9a-f]{64}$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^sha256:[0-9a-f]{64}\z", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex DigestPattern { get; }
 
     /// <inheritdoc/>
@@ -51,7 +51,7 @@ public sealed partial class OciPackageChannel(OciRegistryClient registry, Extens
         if (signature is not null)
         {
             parts[SignatureManifestPart] = signature;
-            foreach (var layer in Layers(signature).Where(layer => layer.Signature is not null))
+            foreach (var layer in SignatureLayers(signature))
             {
                 if (await registry.Get(reference, "blobs", layer.Digest, 64 * 1024, cancellationToken) is { } payload) parts[BlobPart("signature-blob", layer.Digest)] = payload;
             }
@@ -76,19 +76,48 @@ public sealed partial class OciPackageChannel(OciRegistryClient registry, Extens
 
         if (archives.Count == 0) throw new PackageRefusedException(PackageRefusalReason.Malformed, "The artifact has no layer holding the package.");
 
-        var signatures = new List<PackageSignature>();
-        if (artifact.Parts.TryGetValue(SignatureManifestPart, out var signatureManifest))
-        {
-            foreach (var layer in Layers(signatureManifest).Where(layer => layer.Signature is not null))
-            {
-                if (artifact.Parts.TryGetValue(BlobPart("signature-blob", layer.Digest), out var payload) && PackageArtifact.Sha256(payload) == layer.Digest) signatures.Add(new(payload, layer.Signature!));
-            }
-        }
-
-        return new(archives, Root, signatures, payload => PackageSignatureVerifier.PayloadNamesDigest(payload, entry.Digest));
+        return new(archives, Root, ReadSignatures(artifact), payload => PackageSignatureVerifier.PayloadNamesDigest(payload, entry.Digest));
     }
 
     static string BlobPart(string prefix, string digest) => $"{prefix}-{digest["sha256:".Length..]}";
+
+    static List<PackageSignature> ReadSignatures(PackageArtifact artifact)
+    {
+        if (!artifact.Parts.TryGetValue(SignatureManifestPart, out var manifest)) return [];
+
+        var signatures = new List<PackageSignature>();
+        foreach (var layer in SignatureLayers(manifest))
+        {
+            if (!artifact.Parts.TryGetValue(BlobPart("signature-blob", layer.Digest), out var payload) || PackageArtifact.Sha256(payload) != layer.Digest)
+            {
+                throw new PackageRefusedException(PackageRefusalReason.SignatureInvalid, $"The signature layer {layer.Digest} is missing or corrupt.");
+            }
+
+            signatures.Add(new(payload, layer.Signature!));
+        }
+
+        return signatures;
+    }
+
+    static Layer[] SignatureLayers(byte[] manifest)
+    {
+        Layer[] layers;
+        try
+        {
+            layers = [.. Layers(manifest).Where(layer => layer.Signature is not null)];
+        }
+        catch (PackageRefusedException refused) when (refused.Reason == PackageRefusalReason.Malformed)
+        {
+            throw new PackageRefusedException(PackageRefusalReason.SignatureInvalid, refused.Message);
+        }
+
+        if (layers.Length == 0 || layers.Any(layer => layer.Signature!.Length == 0))
+        {
+            throw new PackageRefusedException(PackageRefusalReason.SignatureInvalid, "The signature manifest needs valid signature annotations.");
+        }
+
+        return layers;
+    }
 
     static List<Layer> Layers(byte[] manifest)
     {
@@ -96,37 +125,62 @@ public sealed partial class OciPackageChannel(OciRegistryClient registry, Extens
         {
             using var document = JsonDocument.Parse(manifest);
             var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) throw new PackageRefusedException(PackageRefusalReason.Malformed, "The manifest is not an object.");
             if (root.TryGetProperty("manifests", out _)) throw new PackageRefusedException(PackageRefusalReason.Malformed, "The reference is an index, not an artifact.");
+            if (!root.TryGetProperty("layers", out var array) || array.ValueKind != JsonValueKind.Array) throw new PackageRefusedException(PackageRefusalReason.Malformed, "The manifest needs an array of layers.");
 
-            var layers = new List<Layer>();
-            if (!root.TryGetProperty("layers", out var array)) return layers;
-            foreach (var item in array.EnumerateArray())
-            {
-                var digest = item.TryGetProperty("digest", out var value) ? value.GetString() ?? string.Empty : string.Empty;
-                if (!DigestPattern.IsMatch(digest)) throw new PackageRefusedException(PackageRefusalReason.Malformed, $"'{digest}' is not a layer digest.");
-
-                var media = item.TryGetProperty("mediaType", out var type) ? type.GetString() ?? string.Empty : string.Empty;
-                byte[]? signature = null;
-                if (item.TryGetProperty("annotations", out var annotations) && annotations.TryGetProperty(PackageSignatureVerifier.SignatureAnnotation, out var encoded))
-                {
-                    try
-                    {
-                        signature = Convert.FromBase64String(encoded.GetString() ?? string.Empty);
-                    }
-                    catch (FormatException)
-                    {
-                        signature = null;
-                    }
-                }
-
-                layers.Add(new(digest, media, signature));
-            }
-
-            return layers;
+            return [.. array.EnumerateArray().Select(ReadLayer)];
         }
-        catch (JsonException exception)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
-            throw new PackageRefusedException(PackageRefusalReason.Malformed, $"The manifest is not valid JSON: {exception.Message}");
+            throw new PackageRefusedException(PackageRefusalReason.Malformed, "The manifest is not valid JSON.");
+        }
+    }
+
+    static Layer ReadLayer(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Object) throw new PackageRefusedException(PackageRefusalReason.Malformed, "A manifest layer is not an object.");
+
+        item.TryGetProperty("digest", out var digest);
+        item.TryGetProperty("mediaType", out var media);
+        return new(ReadDigest(digest), ReadMediaType(media), ReadSignature(item));
+    }
+
+    static string ReadDigest(JsonElement value)
+    {
+        var digest = ReadString(value);
+        if (digest is null || !DigestPattern.IsMatch(digest)) throw new PackageRefusedException(PackageRefusalReason.Malformed, "A manifest layer needs a sha256 digest.");
+        return digest;
+    }
+
+    static string ReadMediaType(JsonElement value)
+    {
+        var media = ReadString(value);
+        if (string.IsNullOrWhiteSpace(media)) throw new PackageRefusedException(PackageRefusalReason.Malformed, "A manifest layer needs a media type.");
+        return media;
+    }
+
+    static string? ReadString(JsonElement value) => value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    static byte[]? ReadSignature(JsonElement item)
+    {
+        if (!item.TryGetProperty("annotations", out var annotations)) return null;
+        if (annotations.ValueKind != JsonValueKind.Object) throw new PackageRefusedException(PackageRefusalReason.Malformed, "Layer annotations are not an object.");
+        return annotations.TryGetProperty(PackageSignatureVerifier.SignatureAnnotation, out var encoded) ? DecodeSignature(encoded) : null;
+    }
+
+    static byte[] DecodeSignature(JsonElement value)
+    {
+        var signature = ReadString(value);
+        if (string.IsNullOrWhiteSpace(signature)) throw new PackageRefusedException(PackageRefusalReason.Malformed, "The layer signature needs an encoded value.");
+
+        try
+        {
+            return Convert.FromBase64String(signature);
+        }
+        catch (FormatException)
+        {
+            return [];
         }
     }
 

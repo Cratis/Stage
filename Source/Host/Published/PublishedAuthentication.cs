@@ -52,13 +52,13 @@ internal static class PublishedAuthentication
             options.Events.OnRedirectToIdentityProvider = async context =>
             {
                 await signIn(context);
-                context.ProtocolMessage.RedirectUri = new Uri(origin, options.CallbackPath.Value).AbsoluteUri;
+                context.ProtocolMessage.RedirectUri = CallbackUrl(origin, context.Request.PathBase, options.CallbackPath);
             };
             var signOut = options.Events.OnRedirectToIdentityProviderForSignOut;
             options.Events.OnRedirectToIdentityProviderForSignOut = async context =>
             {
                 await signOut(context);
-                context.ProtocolMessage.PostLogoutRedirectUri = new Uri(origin, options.SignedOutCallbackPath.Value).AbsoluteUri;
+                context.ProtocolMessage.PostLogoutRedirectUri = CallbackUrl(origin, context.Request.PathBase, options.SignedOutCallbackPath);
             };
         });
     }
@@ -72,7 +72,6 @@ internal static class PublishedAuthentication
         app.UseAuthentication();
         app.Use((context, next) => IsForeignOrigin(context.Request, origin) ? Status(context, StatusCodes.Status403Forbidden) : next());
         app.Use(Guard);
-        app.UseAuthorization();
     }
 
     internal static Task StripIdentityHeaders(HttpContext context, Func<Task> next)
@@ -84,6 +83,9 @@ internal static class PublishedAuthentication
         }
         return next();
     }
+
+    static string CallbackUrl(Uri origin, PathString pathBase, PathString callback) =>
+        origin.GetLeftPart(UriPartial.Authority) + pathBase.Add(callback).ToUriComponent();
 
     static void DefaultInstance(MicrosoftIdentityOptions options)
     {

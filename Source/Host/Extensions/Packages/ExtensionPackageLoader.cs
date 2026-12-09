@@ -66,9 +66,12 @@ public sealed class ExtensionPackageLoader(
             SignatureVerdict.Valid => true,
             SignatureVerdict.NotSigned when !decision.RequireSignature => false,
             SignatureVerdict.NotSigned => throw new PackageRefusedException(PackageRefusalReason.NotSigned, "The package is not signed."),
-            _ => throw new PackageRefusedException(PackageRefusalReason.SignatureInvalid, "No signature by a key of the publisher the lock records covers this package.")
+            _ => throw InvalidSignature()
         };
     }
+
+    static PackageRefusedException InvalidSignature() =>
+        new(PackageRefusalReason.SignatureInvalid, "No signature by a key of the publisher the lock records covers this package.");
 
     async Task<LoadedExtensionPackage> LoadOne(ExtensionLockEntry entry, CancellationToken cancellationToken)
     {
@@ -83,12 +86,12 @@ public sealed class ExtensionPackageLoader(
         var channel = channels.FirstOrDefault(candidate => candidate.Handles(entry.Resolved))
             ?? throw new PackageRefusedException(PackageRefusalReason.Malformed, $"No channel serves '{entry.Resolved}'.");
 
-        var fetched = await Fetch(channel, entry, cancellationToken);
-        var signed = Verify(fetched, decision);
+        var (fetched, signed, downloaded) = await Fetch(channel, entry, decision, cancellationToken);
         var streams = fetched.Archives.Select(archive => (Stream)new MemoryStream(archive, writable: false)).ToList();
         var contents = new PackageArchiveReader(options.MaxPackageBytes, options.MaxPackageFiles).Read(streams, fetched.ArchiveRoot);
         var contract = admission.Admit(entry, contents);
 
+        if (downloaded is not null) cache.Store(entry.Digest, downloaded);
         contracts.Store(entry.Digest, contents.Contract!);
         return new(entry, contract, contents, channel is NpmPackageChannel ? "npm" : "oci", signed, folder => UnpackBackend(channel, entry, folder));
     }
@@ -100,16 +103,23 @@ public sealed class ExtensionPackageLoader(
         new PackageArchiveReader(options.MaxPackageBytes, options.MaxPackageFiles).ExtractBackend(fetched.Archives.Select(archive => (Stream)new MemoryStream(archive, writable: false)), fetched.ArchiveRoot, folder);
     }
 
-    async Task<FetchedPackage> Fetch(IPackageChannel channel, ExtensionLockEntry entry, CancellationToken cancellationToken)
+    async Task<(FetchedPackage Fetched, bool Signed, PackageArtifact? Downloaded)> Fetch(
+        IPackageChannel channel,
+        ExtensionLockEntry entry,
+        PackageTrust decision,
+        CancellationToken cancellationToken)
     {
+        var recoveringInvalidSignature = false;
         if (cache.TryRead(entry.Digest) is { } kept)
         {
             try
             {
-                return channel.Open(entry, kept);
+                var cached = channel.Open(entry, kept);
+                return (cached, Verify(cached, decision), null);
             }
             catch (PackageRefusedException refused)
             {
+                recoveringInvalidSignature = refused.Reason == PackageRefusalReason.SignatureInvalid;
                 ExtensionPackageLog.CacheRejected(logger, entry.Digest, refused.Message);
             }
         }
@@ -117,7 +127,9 @@ public sealed class ExtensionPackageLoader(
         ExtensionPackageLog.Downloading(logger, entry.Reference, entry.Version, entry.Digest);
         var artifact = await channel.Download(entry, cancellationToken);
         var fetched = channel.Open(entry, artifact);
-        cache.Store(entry.Digest, artifact);
-        return fetched;
+        var signed = Verify(fetched, decision);
+        if (recoveringInvalidSignature && !signed) throw InvalidSignature();
+
+        return (fetched, signed, artifact);
     }
 }

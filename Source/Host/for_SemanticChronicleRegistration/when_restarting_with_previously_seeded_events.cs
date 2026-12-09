@@ -41,7 +41,6 @@ public class when_restarting_with_previously_seeded_events : a_seeding_store
             """,
             tail: 1,
             exactPrice: "12345678901234567.89");
-        _sourcesWithEvents.UnionWith(["mug", "tee"]);
         _history = [.. SemanticSeeds.Stored(_plan, _seeds.Groups.SelectMany(group => group.Facts), 0, _seeds.Occurred)];
         var contract = _plan.Events.Values.Single();
         var schema = JsonSchema.FromJson(SemanticSchemas.WithDecimalFormats(JsonNode.Parse(SemanticSchemas.Schema(contract.Properties, _plan.Model.Application))!.AsObject(), null).ToJsonString());

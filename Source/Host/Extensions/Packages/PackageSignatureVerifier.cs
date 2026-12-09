@@ -78,15 +78,22 @@ public static class PackageSignatureVerifier
         try
         {
             using var document = JsonDocument.Parse(payload);
-            return document.RootElement.TryGetProperty("critical", out var critical)
-                && critical.TryGetProperty("image", out var image)
-                && image.TryGetProperty("docker-manifest-digest", out var named)
+            return TryGetProperty(document.RootElement, "critical", out var critical)
+                && TryGetProperty(critical, "image", out var image)
+                && TryGetProperty(image, "docker-manifest-digest", out var named)
+                && named.ValueKind == JsonValueKind.String
                 && string.Equals(named.GetString(), digest, StringComparison.Ordinal);
         }
         catch (JsonException)
         {
             return false;
         }
+    }
+
+    static bool TryGetProperty(JsonElement element, string name, out JsonElement value)
+    {
+        value = default;
+        return element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out value);
     }
 
     static bool Verifies(ECDsa key, PackageSignature signature)

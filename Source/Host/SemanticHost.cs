@@ -152,6 +152,12 @@ internal static class SemanticHost
                 options.KnownIPNetworks.Add(new System.Net.IPNetwork(network.Prefix, network.Length));
             }
         });
+        if (authentication is { UsesOidc: true, TrustedProxies.Count: 0 })
+        {
+            // ASPNETCORE_FORWARDEDHEADERS_ENABLED can install middleware even when Stage does not.
+            builder.Services.PostConfigure<ForwardedHeadersOptions>(options => options.ForwardedHeaders = ForwardedHeaders.None);
+        }
+
         var app = builder.Build();
         if (mode == StageHostMode.Published)
         {
@@ -165,11 +171,11 @@ internal static class SemanticHost
 
         if (authentication?.UsesOidc == true)
         {
-            PublishedAuthentication.Use(app, authentication);
             if (authentication.TrustedProxies.Count > 0)
             {
                 app.UseForwardedHeaders();
             }
+            PublishedAuthentication.Use(app, authentication);
         }
         else
         {
@@ -185,12 +191,16 @@ internal static class SemanticHost
         }
 
         app.UseRouting();
+        if (authentication?.UsesOidc == true)
+        {
+            app.UseAuthorization();
+        }
         app.UseCratisChronicle();
         StagePackageEndpoints.Map(app);
         if (packages.Loaded.Count > 0)
         {
             ExtensionPackageEndpoints.MapAssets(app, packages);
-            if (ExtensionsEnabled(app)) ExtensionActivationEndpoints.MapScreens(app);
+            if (mode == StageHostMode.Sandbox && ExtensionsEnabled(app)) ExtensionActivationEndpoints.MapScreens(app);
         }
 
         if (mode == StageHostMode.Sandbox)

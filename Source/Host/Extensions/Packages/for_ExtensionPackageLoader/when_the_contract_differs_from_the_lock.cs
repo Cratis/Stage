@@ -19,4 +19,5 @@ public class when_the_contract_differs_from_the_lock : a_package_loader
 
     [Fact] void should_not_load_it() => _result.Loaded.ShouldBeEmpty();
     [Fact] void should_refuse_it_for_its_contract() => Refusal.Reason.ShouldEqual(PackageRefusalReason.ContractMismatch);
+    [Fact] void should_not_publish_the_refused_package_to_the_cache() => new ExtensionPackageCache(_options.CacheDirectory).TryRead(_entry.Digest).ShouldBeNull();
 }

@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using Cratis.Chronicle.Connections;
 using Cratis.Specifications;
 using Xunit;
 
@@ -22,7 +23,7 @@ public class and_the_stage_was_already_claimed : for_WarmStageHandoff.given.a_wa
     Task<IResult> Load(Guid handoffId, string content) => WarmHost.Load(
         _handoff,
         new StageLoadRequest(handoffId, [new StageLoadFile("model.play", content)]),
-        Reset,
+        (ChronicleConnectionString.Default, Reset),
         () => _acceptedCount++,
         CancellationToken.None);
 }

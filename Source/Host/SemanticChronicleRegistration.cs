@@ -106,14 +106,14 @@ internal static class SemanticChronicleRegistration
         var tail = await Tail();
         if (!seeds.IsEmpty)
         {
-            var seeded = await Seed(client, accessor, store.Name, plan, seeds);
-            if (seeded.Count > 0 && IsEmpty(tail))
+            var (seeded, lostRace) = await Seed(client, accessor, store.Name, replay, seeds, (tail, evidence));
+            if (seeded.Count > 0 && IsEmpty(tail) && !lostRace)
             {
                 // The host appended these events itself, moments ago, and holds them in memory: the world is theirs, not read back through storage.
                 return SemanticWorldRebuilder.Create(replay, SemanticSeeds.Stored(plan, seeded, 0, seeds.Occurred), (ulong)(seeded.Count - 1), exact: false);
             }
 
-            if (seeded.Count > 0)
+            if (seeded.Count > 0 || lostRace)
             {
                 tail = await Tail();
             }
@@ -170,7 +170,10 @@ internal static class SemanticChronicleRegistration
     internal static Task<SemanticWorld> Rebuild(IChronicleServicesAccessor accessor, string name, SemanticExecutionPlan plan, ulong tail) =>
         Rebuild(accessor, name, new SemanticReplayPlan(plan), tail);
 
-    internal static async Task<SemanticWorld> Rebuild(IChronicleServicesAccessor accessor, string name, SemanticReplayPlan replay, ulong tail, SemanticStorageEvidence? evidence = null)
+    internal static async Task<SemanticWorld> Rebuild(IChronicleServicesAccessor accessor, string name, SemanticReplayPlan replay, ulong tail, SemanticStorageEvidence? evidence = null) =>
+        SemanticWorldRebuilder.Create(replay, await ReadHistory(accessor, name, tail), tail, evidence: evidence);
+
+    static async Task<ChronicleSequences.AppendedEventResponse[]> ReadHistory(IChronicleServicesAccessor accessor, string name, ulong tail)
     {
         var events = (await accessor.Services.Sequences.FromSequenceNumber(new ChronicleSequences.FromSequenceNumberRequest
         {
@@ -190,32 +193,61 @@ internal static class SemanticChronicleRegistration
             throw new SemanticWorldRebuildRefused("The Chronicle event-log tail changed during world reconstruction.");
         }
 
-        return SemanticWorldRebuilder.Create(replay, events, tail, evidence: evidence);
+        return events;
     }
 
-    // Each event source is seeded once: a source that already has events keeps them, so a restart (or a second Play over the same store) never doubles the starting data.
-    static async Task<IReadOnlyList<SemanticFact>> Seed(IChronicleClient client, IChronicleServicesAccessor accessor, string name, SemanticExecutionPlan plan, SemanticSeedPlan seeds)
+    // Each event source is seeded once. Validate the proposed history against the same tail that guards the append.
+    static async Task<(IReadOnlyList<SemanticFact> Appended, bool LostRace)> Seed(IChronicleClient client, IChronicleServicesAccessor accessor, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, (ulong Tail, SemanticStorageEvidence Evidence) snapshot)
     {
-        var appender = new SemanticFactAppender(client, new StageEventStoreName(name), plan);
+        var appender = new SemanticFactAppender(client, new StageEventStoreName(name), replay.Plan);
         var appended = new List<SemanticFact>();
+        var tail = snapshot.Tail;
+        var history = await HistoryAtTail();
+        var lostRace = false;
         foreach (var group in seeds.Groups)
         {
-            var existing = (await accessor.Services.Sequences.HasEventsForEventSourceId(new ChronicleSequences.HasEventsForEventSourceIdRequest
-            {
-                EventStore = name,
-                Namespace = EventStoreNamespaceName.Default,
-                EventSequenceId = EventSequenceId.Log,
-                EventSourceId = group.EventSourceId
-            })).EnsureSuccess();
-            if (existing.HasEvents)
+            if (InHistory(group.EventSourceId) || await SemanticFactAppender.HasCompletedSeed(accessor, name, group.EventSourceId))
             {
                 continue;
             }
 
-            await appender.Append(group.Facts, SemanticSeeds.Occurrence(seeds.Occurred));
-            appended.AddRange(group.Facts);
+            var logged = group.Facts.Where(fact =>
+                !SemanticPublicEvents.IsPublished(replay.Plan.Events[fact.EventContract]) && !SemanticPublicEvents.IsForeign(replay.Plan.Events[fact.EventContract]));
+            var first = IsEmpty(tail) ? 0 : tail + 1;
+            var proposed = SemanticSeeds.Stored(replay.Plan, logged, first, seeds.Occurred).ToArray();
+            var trial = history.Concat(proposed).ToArray();
+            var nextTail = proposed.Length == 0 ? tail : proposed[^1].Context.SequenceNumber;
+            if (!IsEmpty(nextTail))
+            {
+                SemanticWorldRebuilder.Create(replay, trial, nextTail, exact: !IsEmpty(snapshot.Tail) || lostRace, evidence: snapshot.Evidence);
+            }
+
+            try
+            {
+                if (await appender.AppendSeeds(group.EventSourceId, group.Facts, SemanticSeeds.Occurrence(seeds.Occurred), tail))
+                {
+                    tail = nextTail;
+                    history = trial;
+                    appended.AddRange(group.Facts);
+                }
+            }
+            catch (SemanticFactTailChanged)
+            {
+                // If the source was filled, it no longer needs seeding. Otherwise fail closed rather than append against stale history.
+                lostRace = true;
+                tail = await appender.Tail();
+                history = await HistoryAtTail();
+                if (!InHistory(group.EventSourceId))
+                {
+                    throw new SemanticWorldRebuildRefused("The Chronicle event-log tail changed during world reconstruction.");
+                }
+            }
         }
 
-        return appended;
+        return (appended, lostRace);
+
+        bool InHistory(string source) => history.Any(@event => @event.Context.EventSourceId == source);
+
+        async Task<ChronicleSequences.AppendedEventResponse[]> HistoryAtTail() => IsEmpty(tail) ? [] : await ReadHistory(accessor, name, tail);
     }
 }

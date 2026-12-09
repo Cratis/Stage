@@ -127,7 +127,6 @@ public sealed partial class CratisBackendApplicationScaffold
         {{request.RootNamespace}}.GeneratedProvides.Registration.Register(builder.Services);
         {{request.RootNamespace}}.GeneratedAuthentication.Authentication.Add(builder);
         ConfigureServices(builder);
-        RegisterCommandCalendars(builder.Services);
 
         var app = builder.Build();
         {{request.RootNamespace}}.GeneratedAuthentication.Authentication.Use(app);
@@ -140,10 +139,9 @@ public sealed partial class CratisBackendApplicationScaffold
 
         await app.RunAsync();
 
-        // Optional partial methods disappear when no implementation is supplied.
+        // Optional partial methods disappear when Customizations/Program.cs supplies no implementation.
         public partial class Program
         {
-            static partial void RegisterCommandCalendars(IServiceCollection services);
             static partial void ConfigureServices(WebApplicationBuilder builder);
             static partial void ConfigureApplication(WebApplication app);
         }

@@ -229,7 +229,7 @@ internal static class GeneratedTypeNames
         }
         if (selectedSlices.Any(located => located.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
         {
-            foreach (var type in new[] { "ICommandCalendarZones", "ConfigurationCommandCalendarZones", "CommandCalendarUnavailable", "CommandCalendar" })
+            foreach (var type in new[] { "ICommandCalendarZones", "CommandCalendarZones", "CommandCalendarUnavailable", "CommandCalendar" })
             {
                 foreach (var name in Names("GeneratedCommands", type, application.Id, "Generated", generated: true)) yield return name;
             }

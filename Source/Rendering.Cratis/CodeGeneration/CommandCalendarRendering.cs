@@ -25,7 +25,8 @@ internal static class CommandCalendarRendering
                 string? Find(string member);
             }
 
-            internal sealed class ConfigurationCommandCalendarZones(IConfiguration configuration) : ICommandCalendarZones
+            /// <summary>Reads trusted calendar zones from Calendar:Context:&lt;member&gt;; Arc registers it by convention and a host can register its own after it.</summary>
+            public sealed class CommandCalendarZones(IConfiguration configuration) : ICommandCalendarZones
             {
                 public string? Find(string member) => configuration[$"Calendar:Context:{member}"];
             }
@@ -35,7 +36,7 @@ internal static class CommandCalendarRendering
             internal static class CommandCalendar
             {
                 internal static void Register(IServiceCollection services) =>
-                    services.TryAddScoped<ICommandCalendarZones, ConfigurationCommandCalendarZones>();
+                    services.TryAddScoped<ICommandCalendarZones, CommandCalendarZones>();
 
                 internal static void RegisterSpecification(IServiceCollection services, string member, string? zone) =>
                     services.AddScoped<ICommandCalendarZones>(_ => new SpecificationCalendarZone(member, zone));
@@ -61,12 +62,6 @@ internal static class CommandCalendarRendering
                     public string? Find(string name) => name == member ? zone : null;
                 }
             }
-        }
-
-        public partial class Program
-        {
-            static partial void RegisterCommandCalendars(IServiceCollection services) =>
-                global::{{rootNamespace}}.GeneratedCommands.CommandCalendar.Register(services);
         }
         """);
 }

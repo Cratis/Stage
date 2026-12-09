@@ -132,7 +132,13 @@ configs:
     content: chronicle://client:secret@chronicle:35000
 ```
 
-The container then starts no kernel and does not wait for port 35000. It keeps everything else: input validation, `--warm` and the warm handoff restart. The entrypoint prints the connection with the password masked and never the file's contents. This is the sandbox counterpart of the external kernel a [published application](../reference/published-applications.md) can use; unlike it, the sandbox keeps its development surfaces.
+The container then starts no kernel and does not wait for port 35000. The entrypoint reports that it is using an external kernel without printing the connection string. To use a model with this kernel, provide the model at startup rather than through warm handoff. This is the sandbox counterpart of the external kernel a [published application](../reference/published-applications.md) can use; unlike it, the sandbox keeps its development surfaces.
+
+### Start without a model
+
+Pass `--warm` or set `STAGE_WARM=true` to start without model files. `POST /stage/load` can reset Chronicle's entire kernel, not just the session's event store. Handoff therefore requires the dedicated in-memory Chronicle kernel started by this container's launcher, with the Stage client using only `localhost:35000`. On success, the launcher restarts only Stage against `/eventmodel`.
+
+An external or unidentified kernel gives `409 Conflict` without writing model files, resetting Chronicle, or restarting Stage. Use a normal model-at-startup launch for an external kernel, or use the default bundled kernel for warm handoff.
 
 ### Use the application
 
@@ -347,7 +353,8 @@ The host separates **hosting** defaults from **deployment** configuration:
 | `appsettings.json` / `appsettings.Docker.json` | Hosting defaults only — the Kestrel endpoint (`http://0.0.0.0:9090`) and the correlation-id (`X-Correlation-Id`) and tenant (`X-Tenant-Id`) HTTP headers. |
 | `cratis-stage.json` | Deployment configuration, loaded from the content root if present. Optional, and reloaded on change. |
 | `STAGE_CONFIG` | Overrides the path `cratis-stage.json` is read from — point it at a mounted file to configure a session without rebuilding the image. |
-| `CRATIS_CHRONICLE_CONNECTION_STRING_FILE` | The path of a mounted file holding the connection string of a Chronicle kernel that is already running. When it names a readable, non-empty file the session uses that kernel and starts none of its own, so the event log can live in a database and outlive the container. An unreadable or empty file exits with code 78. See [Use an external Chronicle kernel](#use-an-external-chronicle-kernel). |
+| `CRATIS_CHRONICLE_CONNECTION_STRING_FILE` | The path of a mounted file holding the connection string of a Chronicle kernel that is already running. When it names a readable, non-empty file the session uses that kernel and starts none of its own, so the event log can live in a database and outlive the container. An unreadable or empty file exits with code 78. Warm handoff is not supported with this setting. See [Use an external Chronicle kernel](#use-an-external-chronicle-kernel). |
+| `STAGE_WARM` | Set to `true` (or pass `--warm`) to start without model files. Handoff requires the bundled in-memory kernel. `STAGE_WARM_DISPOSABLE_KERNEL` is a launcher-owned signal, not a user setting. See [Start without a model](#start-without-a-model). |
 | `STAGE_EVENT_STORE` | Pins the session's event store name. Unset, the first process in the container generates a name and remembers it. |
 | `STAGE_STATE_DIR` | The directory the container remembers its resolved event store name in, as the file `event-store`. Defaults to the system temporary directory. Every process in the container reads the same file, so the warm handoff restart keeps one event store instead of registering a second. Ignored when `STAGE_EVENT_STORE` is set. |
 | `STAGE_ROUTE_DIAGNOSTICS` | Set to `1` to log every endpoint the scene route resolver considered while resolving a route. Any other value, or unset, logs nothing. |

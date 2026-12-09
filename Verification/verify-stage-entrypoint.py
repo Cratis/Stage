@@ -24,8 +24,10 @@ class Entrypoint(unittest.TestCase):
             (self.root / directory).mkdir()
         self.receipt = self.root / "host.jsonl"
         self.kernel = self.root / "kernel-started"
+        self.handoff_signal = self.root / "handoff-signal"
         self.environment = os.environ.copy()
-        self.environment.pop("STAGE_WARM", None)
+        for name in ("STAGE_WARM", "STAGE_WARM_DISPOSABLE_KERNEL", "CRATIS_CHRONICLE_CONNECTION_STRING_FILE"):
+            self.environment.pop(name, None)
         self.environment.update({
             "PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
             "STAGE_TEST_ROOT": str(self.root),
@@ -43,19 +45,32 @@ cd() {
     esac
 }
 ''')
-        self.executable(self.root / "app/Cratis.Chronicle.Server", '''#!/bin/sh
-printf 'started\\n' >> "$STAGE_TEST_ROOT/kernel-started"
+        self.executable(self.root / "app/Cratis.Chronicle.Server", '''#!/usr/bin/env python3
+import os
+from pathlib import Path
+import time
+
+parent = os.getppid()
+with (Path(os.environ["STAGE_TEST_ROOT"]) / "kernel-started").open("a") as output:
+    output.write("started\\n")
+while os.getppid() == parent:
+    time.sleep(0.01)
 ''')
-        self.executable(self.root / "bin/nc", "#!/bin/sh\nexit 0\n")
+        self.executable(self.root / "bin/nc", '''#!/bin/sh
+[ "${STAGE_TEST_PORT_OCCUPIED:-}" = "true" ] || [ -f "$STAGE_TEST_ROOT/kernel-started" ]
+''')
         self.executable(self.root / "bin/dotnet", '''#!/usr/bin/env python3
 import json
 import os
 from pathlib import Path
 import sys
-receipt = Path(os.environ["STAGE_TEST_ROOT"]) / "host.jsonl"
+root = Path(os.environ["STAGE_TEST_ROOT"])
+receipt = root / "host.jsonl"
 first = not receipt.exists()
 with receipt.open("a") as output:
     output.write(json.dumps(sys.argv[1:]) + "\\n")
+if first:
+    (root / "handoff-signal").write_text(os.environ.get("STAGE_WARM_DISPOSABLE_KERNEL", ""))
 if first and os.environ["STAGE_TEST_RESTART"] == "true":
     sys.exit(42)
 sys.exit(int(os.environ["STAGE_TEST_EXIT"]))
@@ -106,6 +121,25 @@ sys.exit(int(os.environ["STAGE_TEST_EXIT"]))
         result = self.run_stage("missing.play")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls(), [["Cratis.Stage.Host.dll", "--warm"]])
+        self.assertEqual(self.handoff_signal.read_text(), "true")
+
+    def test_warm_with_external_kernel_clears_the_disposable_signal(self):
+        connection = self.root / "chronicle-connection"
+        connection.write_text("chronicle://localhost:35000\n")
+        self.environment["CRATIS_CHRONICLE_CONNECTION_STRING_FILE"] = str(connection)
+        self.environment["STAGE_WARM_DISPOSABLE_KERNEL"] = "true"
+        result = self.run_stage("--warm")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls(), [["Cratis.Stage.Host.dll", "--warm"]])
+        self.assertFalse(self.kernel.exists())
+        self.assertEqual(self.handoff_signal.read_text(), "")
+
+    def test_warm_refuses_to_use_an_already_listening_kernel(self):
+        self.environment["STAGE_TEST_PORT_OCCUPIED"] = "true"
+        result = self.run_stage("--warm")
+        self.assertEqual(result.returncode, 78)
+        self.assertFalse(self.kernel.exists())
+        self.assertFalse(self.receipt.exists())
 
     def test_warm_handoff_restarts_only_stage_with_the_handoff_directory(self):
         self.environment["STAGE_TEST_RESTART"] = "true"

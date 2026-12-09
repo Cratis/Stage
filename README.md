@@ -298,8 +298,9 @@ file or folder as its first argument, defaulting to `/eventmodel`. Both the runt
 from the same compilation of that input. Deployment configuration is read from `cratis-stage.json`, with its path
 overridable through `STAGE_CONFIG`.
 
-A warm container (`STAGE_WARM=true` or `--warm`) starts without requiring model files. After a successful handoff,
-the supervisor restarts only Stage against `/eventmodel`; the in-container Chronicle kernel stays warm.
+A warm container (`STAGE_WARM=true` or `--warm`) starts without requiring model files. Handoff requires the
+[dedicated in-memory Chronicle kernel](Documentation/docker/index.md#start-without-a-model) started by the container.
+After a successful handoff, the supervisor restarts only Stage against `/eventmodel`; the Chronicle process stays warm.
 
 ## Running modeled specifications
 

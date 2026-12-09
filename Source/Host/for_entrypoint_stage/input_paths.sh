@@ -219,7 +219,7 @@ esac
         assert not checks, "An external kernel waited for the bundled one: " + evidence
         assert len(hosts) == 1, "Expected exactly one Host launch: " + evidence
         assert hosts[0]["cwd"] == str(stage) and hosts[0]["argv"] == ["Cratis.Stage.Host.dll", expected_argument], "Host launch changed: " + evidence
-        assert "chronicle://client:***@chronicle:35000" in stdout, "The masked connection was not shown: " + evidence
+        assert "chronicle://" not in stdout + stderr, "The external connection was printed: " + evidence
         return
     if external is not None:
         assert status == 78, "An unusable connection file must exit 78: " + evidence

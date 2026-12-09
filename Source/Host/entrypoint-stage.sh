@@ -48,7 +48,8 @@ fi
 #
 # CRATIS_CHRONICLE_CONNECTION_STRING_FILE changes that. When it names a readable, non-empty file, the Stage connects to
 # the Chronicle kernel whose connection string the file holds - one that stores in a database and outlives this
-# container - and no kernel is started here. The connection string is read by the host, and is never printed unmasked.
+# container - and no kernel is started here. The connection string is read by the host, never printed.
+unset STAGE_WARM_DISPOSABLE_KERNEL
 external="${CRATIS_CHRONICLE_CONNECTION_STRING_FILE:-}"
 if [ -n "$external" ]; then
     # Bash builtins only: the connection string is a secret, so it is read into a variable and never handed to another process.
@@ -61,14 +62,15 @@ if [ -n "$external" ]; then
         printf 'ERROR: CRATIS_CHRONICLE_CONNECTION_STRING_FILE is set but does not name a readable, non-empty file.\n' >&2
         exit 78
     fi
-    # Show where the Stage connects without showing the secret: the password between the second colon and the at sign.
-    shown="$connection"
-    if [[ "$connection" =~ ^([^:]+://[^:]+:)[^@]*@(.*)$ ]]; then
-        shown="${BASH_REMATCH[1]}***@${BASH_REMATCH[2]}"
-    fi
-    printf 'Using the external Chronicle kernel %s; no kernel is started here.\n' "$shown"
-    unset connection shown
+    echo "Using an external Chronicle kernel; no kernel is started here."
+    unset connection
 else
+    # An already listening kernel is not ours, even if it is on the expected loopback port.
+    if [ "${stage_arguments[0]}" = "--warm" ] && nc -z localhost 35000 > /dev/null 2>&1; then
+        echo "ERROR: Warm Stage cannot start a dedicated Chronicle kernel; port 35000 is already in use." >&2
+        exit 78
+    fi
+
     # 1. Start the Chronicle kernel (Cratis.Chronicle.Server lives in /app in the base image) with in-memory storage.
     #    It is run from /app so its relative paths resolve correctly. The Workbench (and the API it depends on) is
     #    turned on explicitly rather than relying on the base image's chronicle.json, so a play session can always be
@@ -86,6 +88,7 @@ else
     export Cratis__Chronicle__Authentication__Enabled=false
 
     ( cd /app && exec ./Cratis.Chronicle.Server ) &
+    kernel_pid=$!
 
     # Wait for the kernel to accept connections before starting the Stage. The poll is deliberately tight: the two used
     # to be separated by a `sleep 2`, which on average threw away a second of startup and at worst two, purely to
@@ -99,8 +102,19 @@ else
     # because the case it protects is a busy node - exactly when a regression hurts most.
     echo "Waiting for Chronicle to be ready..."
     until nc -z localhost 35000 > /dev/null 2>&1; do
+        if [ "${stage_arguments[0]}" = "--warm" ] && ! kill -0 "$kernel_pid" 2>/dev/null; then
+            echo "ERROR: The dedicated Chronicle kernel did not start." >&2
+            exit 78
+        fi
         sleep 0.1
     done
+    if [ "${stage_arguments[0]}" = "--warm" ]; then
+        if ! kill -0 "$kernel_pid" 2>/dev/null; then
+            echo "ERROR: The dedicated Chronicle kernel did not start." >&2
+            exit 78
+        fi
+        export STAGE_WARM_DISPOSABLE_KERNEL=true
+    fi
     echo "Chronicle is ready."
 fi
 

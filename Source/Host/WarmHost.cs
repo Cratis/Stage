@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Chronicle;
+using Cratis.Chronicle.Connections;
 using Cratis.Stage.Runtime;
 using Microsoft.AspNetCore.HttpOverrides;
 
@@ -56,12 +57,14 @@ internal static class WarmHost
         app.UseCratisChronicle();
 
         using var handoff = new WarmStageHandoff(ModelDirectory);
+        var startedDisposableKernel = string.Equals(Environment.GetEnvironmentVariable("STAGE_WARM_DISPOSABLE_KERNEL"), "true", StringComparison.Ordinal) &&
+            string.IsNullOrEmpty(Environment.GetEnvironmentVariable(SandboxRuntimeConventions.ConnectionStringFile));
 
         app.MapGet("/stage/status", handoff.GetStatus);
         app.MapPost("/stage/load", async (StageLoadRequest request, IChronicleClient chronicleClient, CancellationToken cancellationToken) => await Load(
             handoff,
             request,
-            _ => ResetKernel(chronicleClient, eventStore),
+            (startedDisposableKernel ? chronicleClient.Options.ConnectionString : null, _ => ResetKernel(chronicleClient, eventStore)),
             () => RestartAgainstTheModel(app),
             cancellationToken));
 
@@ -82,18 +85,24 @@ internal static class WarmHost
     /// </summary>
     /// <param name="handoff">The warm Stage taking the handoff.</param>
     /// <param name="request">The handed model.</param>
-    /// <param name="resetKernel">Resets the kernel once the model is written.</param>
+    /// <param name="kernel">The reset operation paired with its effective connection, or a null connection if the launcher did not start a disposable kernel.</param>
     /// <param name="accepted">Called once the handoff is accepted, to restart Stage against the model.</param>
     /// <param name="cancellationToken">Cancels the handoff.</param>
-    /// <returns><c language="text">202 Accepted</c>, <c language="text">409 Conflict</c> when the Stage was already claimed, or <c language="text">400 Bad Request</c> for a file outside the model directory.</returns>
+    /// <returns><c language="text">202 Accepted</c>, <c language="text">409 Conflict</c> for incompatible storage or an already claimed Stage, or <c language="text">400 Bad Request</c> for a file outside the model directory.</returns>
     internal static async Task<IResult> Load(
         WarmStageHandoff handoff,
         StageLoadRequest request,
-        Func<CancellationToken, Task> resetKernel,
+        (ChronicleConnectionString? Connection, Func<CancellationToken, Task> Reset) kernel,
         Action accepted,
         CancellationToken cancellationToken)
     {
-        var result = await handoff.Load(request, resetKernel, cancellationToken);
+        // ResetKernelState affects the whole kernel. Do not allow fleet connections even if the first endpoint is local.
+        if (kernel.Connection?.ServerAddresses is not [{ Host: "localhost", Port: 35000 }])
+        {
+            return Results.Conflict("Warm handoff requires the dedicated in-memory Chronicle kernel started by the Stage launcher.");
+        }
+
+        var result = await handoff.Load(request, kernel.Reset, cancellationToken);
 
         if (result == StageHandoffResult.Conflict)
         {

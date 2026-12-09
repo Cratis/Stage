@@ -21,9 +21,10 @@ Stage admits a model whose language and semantic versions are the same audited p
 | 39 | Refused |
 | 40, 41 | Audited |
 | 43 to 49 | Audited |
+| 51 | Accepted for specifications only; live execution and rendering are refused |
 | 53, 54 | Audited |
 | 32.x minor versions (for example 32.1) | Admitted with a warning that Stage has not audited the pair |
-| Any other version, including 33.x, 34.x, 42, 50 to 52 and 55 or later | Refused |
+| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52 and 55 or later | Refused |
 | Language and semantic versions that differ | Refused |
 
 ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. The models of 37, 38, 40, 41, 43 to 49, 53 and 54 are
@@ -49,6 +50,7 @@ the single command, trigger, reaction or specification that needs it, and the re
 | Graph queries that collect nested rows (ESM 54) | Read as Chronicle graph views through Arc's graph session | Refused | `STAGE-ESM-068` |
 | Screen `available` (ESM 53) | Publishes screen part keys; backend availability registration is required | Publishes exact-name marker parts and a client navigation/route guard; server enforcement stays on commands and queries | — |
 | Free screens and their adoptions (ESM 56) | Rendered as Scene screens bound to the query the adopting slice provides; an unprovided need is refused | Rendered by the slice that adopts the screen; refused with the same reason when a need is unprovided | `STAGE-SCENE-*` finding, Screenplay `PLAY1155` |
+| Reaction ability invocations (ESM 51) | Specifications use given answers and check `then invokes`; live execution is refused until durable invocation and answer recovery are available | Refused | `STAGE-ESM-016` (live runtime and renderer) |
 | Specification event tag expectations (ESM 55) | The specification is refused | The specification is refused | `STAGE-ESM-016` |
 | Form field `choose from query` | Picker in the semantic sandbox; plain input in the legacy `eventmodel` sandbox | Picker | `STAGE-SCENE-REFERENCE-002` for an unusable choice; `STAGE-SCENE-FORM-004` in the legacy sandbox |
 | Unaudited ESM pair or unknown version | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |

@@ -13,6 +13,7 @@ internal static partial class SemanticCratisAdmission
         if (reaction.RunsAs is null) return;
 
         foreach (var command in reaction.Triggers.SelectMany(trigger => trigger.Invokes)
+            .Where(invocation => invocation.Ability is null)
             .Select(invocation => context.Commands[invocation.Command]).DistinctBy(command => command.Id)
             .Where(command => command.Authorization is not null))
         {

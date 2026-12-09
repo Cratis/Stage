@@ -128,7 +128,8 @@ internal static class SemanticRunReactionAdmission
             .Where(trigger => trigger.Kind == SemanticReactionTriggerKind.Event && trigger.Source == cause);
 
     static IEnumerable<SemanticId> Effects(SemanticExecutionPlan plan, SemanticReactionTrigger trigger) =>
-        trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces)))
+        trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces)
+                .Concat(invocation.Branches.SelectMany(branch => branch.Produces))))
             .Select(produced => produced.EventContract)
             .Concat(trigger.Invokes.Where(invocation => plan.Commands.ContainsKey(invocation.Command) && plan.Runs(invocation.Command))
                 .SelectMany(invocation => plan.Commands[invocation.Command].Produces.Select(produced => produced.EventContract)));

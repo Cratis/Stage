@@ -94,6 +94,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
         var triggered = SemanticSpecificationAdmission.EventReactionTriggers(context, specification)
             .Where(trigger => command.Produces.Any(produced => produced.EventContract == trigger.Source))
             .SelectMany(trigger => trigger.Invokes)
+            .Where(invocation => invocation.Ability is null)
             .Select(invocation => context.Commands[invocation.Command])
             .SelectMany(invoked => Messages(context, invoked))
             .ToHashSet(StringComparer.Ordinal);
@@ -102,6 +103,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
         var triggeredAbsences = SemanticSpecificationAdmission.EventReactionTriggers(context, specification)
             .Where(trigger => command.Produces.Any(produced => produced.EventContract == trigger.Source))
             .SelectMany(trigger => trigger.Invokes)
+            .Where(invocation => invocation.Ability is null)
             .SelectMany(invocation => ReadAbsences(context, context.Commands[invocation.Command]))
             .ToHashSet();
 
@@ -129,9 +131,9 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
         var key = specification.When!.Values.FirstOrDefault(input => input.TargetProperty == read.Key)?.Value;
         if (key is not SemanticTextValue) return false;
         var laterEvents = triggers.SelectMany(trigger => SemanticReactionProductions.For(trigger)
-            .Concat(trigger.Invokes.SelectMany(invocation => context.Commands[invocation.Command].Produces)))
+            .Concat(trigger.Invokes.Where(invocation => invocation.Ability is null).SelectMany(invocation => context.Commands[invocation.Command].Produces)))
             .Select(produced => produced.EventContract).ToHashSet();
-        return triggers.All(trigger => trigger.Invokes.All(invocation =>
+        return triggers.All(trigger => trigger.Invokes.Where(invocation => invocation.Ability is null).All(invocation =>
         {
             var invoked = context.Commands[invocation.Command];
             if (invoked.Reads.IsDefaultOrEmpty) return true;
@@ -168,7 +170,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
                 if (!events.Contains(trigger.Source) || !reacted.Add(index)) continue;
                 changed = true;
                 foreach (var produced in trigger.Produces) events.Add(produced.EventContract);
-                foreach (var invocation in trigger.Invokes)
+                foreach (var invocation in trigger.Invokes.Where(invocation => invocation.Ability is null))
                 {
                     foreach (var produced in invocation.OnRefused.SelectMany(refusal => refusal.Produces)) events.Add(produced.EventContract);
                     if (!SemanticSpecificationAdmission.AdoptsInvocation(context, specification, invocation.Command) || !commands.Add(invocation.Command)) continue;

@@ -439,7 +439,8 @@ internal static class SemanticVersionFeatures
             .Concat(slice.Commands.SelectMany(command => command.Produces.Select(produced => produced.EventContract)))
             .Concat(ConstraintEvents(slice.Constraints))
             .Concat((slice.Reactions.IsDefault ? [] : slice.Reactions).SelectMany(reaction => reaction.Triggers)
-                .SelectMany(trigger => trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces))).Select(produced => produced.EventContract)
+                .SelectMany(trigger => trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces)
+                        .Concat(invocation.Branches.SelectMany(branch => branch.Produces)))).Select(produced => produced.EventContract)
                     .Concat(trigger.Kind == SemanticReactionTriggerKind.Event ? [trigger.Source] : [])))
             .Concat((slice.Captures.IsDefault ? [] : slice.Captures).SelectMany(capture =>
                 (capture.EventsSource?.Events ?? []).Concat(capture.Appends.Select(append => append.EventContract))

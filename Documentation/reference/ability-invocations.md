@@ -32,9 +32,12 @@ The input mappings of either may give a literal, a member of the subject read mo
 An input whose source has no value yet is left out. Neither is rendered into a generated application yet: the renderer refuses them with
 `STAGE-LIFECYCLE-010`.
 
-A reaction branch that invokes an ability is still refused with `STAGE-ESM-016`. Its outcome settles the branch together with the rest of
-its atomic batch, and running that needs a hook in Screenplay, tracked in
-[Cratis/Screenplay#1309](https://github.com/Cratis/Screenplay/issues/1309). Specifications that give ability answers are refused the same way.
+A specification can exercise a reaction that invokes an ability. A `given <System>.<Ability> returns`, `answers` or `fails`
+selects the corresponding `on returned`, `on <Outcome>` or `on failed` branch. Only `returns` binds return fields.
+Use `then invokes` to check the ability and the inputs the reaction passed to it. No extension is called.
+
+The live runtime still refuses reaction ability invocations with `STAGE-ESM-016`: a durable invocation ledger and answer
+recovery for reactions are not yet available. The renderer also refuses them with `STAGE-ESM-016`.
 
 Stage opens the runtime through three seams, and the extension protocol plugs into them without changing the runtime:
 
@@ -145,7 +148,7 @@ An origin handler takes a settled invocation back to the behavior that asked for
 
 | Origin | What the outcome does |
 | --- | --- |
-| Reaction branch | The branch settles: `on returned`, `on <Outcome>` or `on failed`, together with the rest of its atomic batch. Not run yet, see [Cratis/Screenplay#1309](https://github.com/Cratis/Screenplay/issues/1309). |
+| Reaction branch | Specifications run the productions for `on returned`, `on <Outcome>` or `on failed` using a given answer. The live runtime does not run reaction ability invocations yet. |
 | Workflow action | The workflow takes the outlet the outcome names. The action node is the invocation, so the run continues without a handler. |
 | State machine entry | The entry effect completes. A failure stops the entry for an operator. Stage registers this handler with its lifecycles, and it logs the outcome. |
 

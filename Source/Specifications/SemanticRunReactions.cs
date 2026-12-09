@@ -155,6 +155,10 @@ internal sealed class SemanticRunReactions(
         {
             return SemanticRunReactionFailure.Reject(exception.Message);
         }
+        catch (MissingReactionAbilityAnswer exception)
+        {
+            return SemanticRunReactionFailure.Unsupported(exception.Message);
+        }
     }
 
     async Task<SemanticRunReactionFailure?> Effects(SemanticReaction reaction, SemanticReactionTrigger trigger, SemanticReactionCause cause, CancellationToken cancellationToken)
@@ -163,24 +167,52 @@ internal sealed class SemanticRunReactions(
         if (await ProduceAll(reaction, trigger.Produces, cause, cancellationToken) is { } produceFailure) return produceFailure;
         foreach (var invocation in trigger.Invokes)
         {
-            var invoked = Invocation(reaction, invocation, cause);
-            var outcome = await invoke(invoked, !invocation.OnRefused.IsEmpty);
-            _invocations.Add(new(invocation.Command, invoked.When!.Values, outcome.Failure is null));
-            if (outcome.Failure is null)
-            {
-                if (await _publication.PublishPending(cancellationToken) is { } publicationFailure) return publicationFailure;
-                continue;
-            }
-            var branch = outcome.Refusal is { } refusal ? invocation.OnRefused.FirstOrDefault(refusal.Matches) : null;
-            if (branch is null) return SemanticRunReactionFailure.Complete(outcome.Failure);
-            if (await ProduceAll(reaction, branch.Produces, cause, cancellationToken, outcome.Refusal) is { } branchFailure) return branchFailure;
-            break;
+            var (failure, stop) = invocation.Ability is not null
+                ? (await InvokeAbility(reaction, invocation, cause, cancellationToken), false)
+                : await InvokeCommand(reaction, invocation, cause, cancellationToken);
+            if (failure is not null) return failure;
+            if (stop) break;
         }
 
         return null;
     }
 
-    // A batch is one trigger occurrence's direct productions, or one selected refusal branch's productions. Invoked commands stay separate units.
+    async Task<(SemanticRunReactionFailure? Failure, bool Stop)> InvokeCommand(SemanticReaction reaction, SemanticInvocation invocation, SemanticReactionCause cause, CancellationToken cancellationToken)
+    {
+        var invoked = Invocation(reaction, invocation, cause);
+        var outcome = await invoke(invoked, !invocation.OnRefused.IsEmpty);
+        _invocations.Add(new(invocation.Command, invoked.When!.Values, outcome.Failure is null));
+        if (outcome.Failure is null) return (await _publication.PublishPending(cancellationToken), false);
+
+        var branch = outcome.Refusal is { } refusal ? invocation.OnRefused.FirstOrDefault(refusal.Matches) : null;
+        return branch is null
+            ? (SemanticRunReactionFailure.Complete(outcome.Failure), true)
+            : (await ProduceAll(reaction, branch.Produces, cause, cancellationToken, outcome.Refusal), true);
+    }
+
+    Task<SemanticRunReactionFailure?> InvokeAbility(SemanticReaction reaction, SemanticInvocation invocation, SemanticReactionCause cause, CancellationToken cancellationToken)
+    {
+        var inputs = invocation.Inputs.Select(input => new SemanticAbilityFieldValue(
+            input.Input,
+            SemanticRunReactionExpressions.Evaluate(input.Source, cause.Values, occurred: cause.Occurred, eventSource: cause.Destination)));
+        _invocations.Add(new(default, [], true) { System = invocation.System, Ability = invocation.Ability, Inputs = [.. inputs] });
+
+        var answer = context.Specification.GivenAbilityAnswers.FirstOrDefault(candidate =>
+            candidate.System == invocation.System && string.Equals(candidate.Ability, invocation.Ability, StringComparison.Ordinal));
+        var selector = answer?.Kind switch
+        {
+            null or SemanticAbilityAnswerKind.Returned => "returned",
+            SemanticAbilityAnswerKind.Outcome => answer.Outcome,
+            SemanticAbilityAnswerKind.Failed => "failed",
+            _ => throw new InvalidSemanticContract("A specification must give a completed ability answer.")
+        };
+        var branch = invocation.Branches.FirstOrDefault(candidate => string.Equals(candidate.Selector, selector, StringComparison.Ordinal));
+        return branch is null
+            ? Task.FromResult<SemanticRunReactionFailure?>(null)
+            : ProduceAll(reaction, branch.Produces, cause with { AbilityAnswer = answer }, cancellationToken);
+    }
+
+    // A batch is one trigger occurrence's direct productions, or the selected invocation branch's productions. Invoked commands stay separate units.
     async Task<SemanticRunReactionFailure?> ProduceAll(SemanticReaction reaction, IEnumerable<SemanticProducedEvent> productions, SemanticReactionCause cause, CancellationToken cancellationToken, SemanticInvocationRefusalOutcome? refusal = null)
     {
         var produced = productions.ToArray();
@@ -229,13 +261,15 @@ internal sealed class SemanticRunReactions(
     {
         if (cause.Fact is null && produced.Destination is null) throw new InvalidSemanticContract($"Reaction '{reaction.Name}' must say with 'for' which event source it appends to, unless an event sets it off.");
         var contract = plan.Events[produced.EventContract];
-        var mapped = produced.Mappings.Select(mapping => new SemanticPropertyValue(mapping.TargetProperty, SemanticRunReactionExpressions.Evaluate(mapping.Source, cause.Values, refusal, cause.Occurred, cause.Destination))).ToArray();
+        var mapped = produced.Mappings.Select(mapping => new SemanticPropertyValue(
+            mapping.TargetProperty,
+            SemanticRunReactionExpressions.EvaluateProduction(mapping.Source, cause, refusal))).ToArray();
         foreach (var value in mapped)
         {
             var property = contract.Properties.Single(property => property.Id == value.TargetProperty);
             SemanticRunReactionExpressions.Validate(plan, value.Value, property.Type, $"event property '{property.Name}'");
         }
-        var destination = produced.Destination is null ? cause.Destination : SemanticRunReactionExpressions.Evaluate(produced.Destination, cause.Values, eventSource: cause.Destination);
+        var destination = produced.Destination is null ? cause.Destination : SemanticRunReactionExpressions.EvaluateDestination(produced.Destination, cause);
         if (produced.Destination is not null) SemanticRunReactionExpressions.Validate(plan, destination, produced.DestinationType!, "reaction event source");
 
         return (new SemanticSpecificationEvent(contract.Id, [.. mapped])
@@ -281,7 +315,10 @@ internal sealed class SemanticRunReactions(
     }
 }
 
-internal sealed record SemanticReactionCause(SemanticSpecificationEvent? Fact, SemanticValue Destination, IReadOnlyDictionary<SemanticId, SemanticValue> Values, DateTimeOffset? Occurred);
+internal sealed record SemanticReactionCause(SemanticSpecificationEvent? Fact, SemanticValue Destination, IReadOnlyDictionary<SemanticId, SemanticValue> Values, DateTimeOffset? Occurred)
+{
+    internal SemanticAbilityAnswer? AbilityAnswer { get; init; }
+}
 
 internal sealed record SemanticRunReactionFailure
 {

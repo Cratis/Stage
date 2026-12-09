@@ -40,8 +40,7 @@ public sealed class NpmPackageChannel(HttpClient http, ExtensionPackageOptions o
         var registry = new Uri(options.NpmRegistry.TrimEnd('/') + "/");
         var metadata = await Get(new(registry, $"{Uri.EscapeDataString(name).Replace("%40", "@")}/{Uri.EscapeDataString(entry.Version)}"), registry, 4 * 1024 * 1024, cancellationToken);
 
-        using var document = ParseMetadata(metadata);
-        var tarball = document.RootElement.TryGetProperty("dist", out var dist) && dist.TryGetProperty("tarball", out var address) ? address.GetString() : null;
+        var tarball = ReadDistribution(metadata, dist => ReadString(dist, "tarball"));
         if (!Uri.TryCreate(tarball, UriKind.Absolute, out var location) || (location.Scheme != Uri.UriSchemeHttps && !location.IsLoopback)) throw new PackageRefusedException(PackageRefusalReason.Malformed, $"{name}@{entry.Version} names no tarball over a secure connection.");
 
         var bytes = await Get(location, registry, options.MaxPackageBytes, cancellationToken);
@@ -57,18 +56,9 @@ public sealed class NpmPackageChannel(HttpClient http, ExtensionPackageOptions o
         if (PackageArtifact.Sha256(tarball) != entry.Digest) throw new PackageRefusedException(PackageRefusalReason.DigestMismatch, $"The tarball's digest is {PackageArtifact.Sha256(tarball)}, not the locked {entry.Digest}.");
 
         var message = Encoding.UTF8.GetBytes($"{NameOf(entry)}@{entry.Version}:{PackageArtifact.Sha512Integrity(tarball)}");
-        var signatures = new List<PackageSignature>();
-        if (artifact.Parts.TryGetValue(MetadataPart, out var metadata))
-        {
-            using var document = ParseMetadata(metadata);
-            if (document.RootElement.TryGetProperty("dist", out var dist) && dist.TryGetProperty("signatures", out var listed))
-            {
-                foreach (var item in listed.EnumerateArray())
-                {
-                    if (item.TryGetProperty("sig", out var sig) && TryDecode(sig.GetString(), out var bytes)) signatures.Add(new(message, bytes));
-                }
-            }
-        }
+        var signatures = artifact.Parts.TryGetValue(MetadataPart, out var metadata)
+            ? ReadDistribution(metadata, dist => ReadSignatures(dist, message))
+            : [];
 
         return new([tarball], Root, signatures, payload => payload.AsSpan().SequenceEqual(message));
     }
@@ -80,23 +70,55 @@ public sealed class NpmPackageChannel(HttpClient http, ExtensionPackageOptions o
         return name;
     }
 
-    static JsonDocument ParseMetadata(byte[] metadata)
+    static T ReadDistribution<T>(byte[] metadata, Func<JsonElement, T> read)
     {
         try
         {
-            return JsonDocument.Parse(metadata);
+            using var document = JsonDocument.Parse(metadata);
+            var dist = ReadProperty(document.RootElement, "dist");
+            if (dist.ValueKind != JsonValueKind.Object)
+            {
+                throw new PackageRefusedException(PackageRefusalReason.Malformed, "The registry's description of the package needs a distribution object.");
+            }
+
+            return read(dist);
         }
-        catch (JsonException exception)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
-            throw new PackageRefusedException(PackageRefusalReason.Malformed, $"The registry's description of the package is not valid JSON: {exception.Message}");
+            throw new PackageRefusedException(PackageRefusalReason.Malformed, "The registry's description of the package is not valid JSON.");
         }
     }
 
-    static bool TryDecode(string? text, out byte[] bytes)
+    static List<PackageSignature> ReadSignatures(JsonElement dist, byte[] message)
+    {
+        if (!dist.TryGetProperty("signatures", out var listed)) return [];
+        if (listed.ValueKind != JsonValueKind.Array) throw new PackageRefusedException(PackageRefusalReason.Malformed, "The registry's signatures are not an array.");
+
+        var signatures = new List<PackageSignature>();
+        foreach (var item in listed.EnumerateArray())
+        {
+            var signature = ReadString(item, "sig");
+            if (string.IsNullOrWhiteSpace(signature)) throw new PackageRefusedException(PackageRefusalReason.Malformed, "A registry signature needs an encoded value.");
+            if (TryDecode(signature, out var bytes)) signatures.Add(new(message, bytes));
+        }
+
+        return signatures;
+    }
+
+    static JsonElement ReadProperty(JsonElement item, string name) =>
+        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) ? value : default;
+
+    static string? ReadString(JsonElement item, string name)
+    {
+        var value = ReadProperty(item, name);
+        return value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    }
+
+    static bool TryDecode(string text, out byte[] bytes)
     {
         try
         {
-            bytes = Convert.FromBase64String(text ?? string.Empty);
+            bytes = Convert.FromBase64String(text);
             return true;
         }
         catch (FormatException)

@@ -263,7 +263,7 @@ internal static class GeneratedTypeNames
 
     internal static bool UsesCommandReceiptTime(IEnumerable<SemanticCommand> commands) =>
         commands.Any(command => command.Produces.Any(produced => produced.Mappings.Any(mapping =>
-            mapping.Source is SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred })));
+            mapping.Source is SemanticClockExpression or SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred })));
 
     internal static IEnumerable<(IEnumerable<string> Path, SemanticSlice Slice)> AllSlices(SemanticApplication application) =>
         application.Modules.SelectMany(module => module.Features.SelectMany(feature => Feature(feature, [module.Name, feature.Name])));

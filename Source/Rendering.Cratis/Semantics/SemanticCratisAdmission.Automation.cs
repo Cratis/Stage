@@ -120,6 +120,9 @@ internal static partial class SemanticCratisAdmission
     {
         if (!context.Commands.TryGetValue(invocation.Command, out var command)) return false;
 
+        // Arc begins a new command operation at execution time, not at ReactorContext.Occurred.
+        if (SemanticCommandClockSupport.UsesMapping(command)) return false;
+
         return invocation.OnRefused.All(branch =>
             (branch.Selector == "any" || branch.Selector == "validation" || branch.Selector == "authorization" || branch.Selector == "constraint") &&
             (branch.Constraint is null || branch.Selector == "constraint") &&

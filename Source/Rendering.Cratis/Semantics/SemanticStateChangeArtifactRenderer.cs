@@ -166,6 +166,11 @@ internal static class SemanticStateChangeArtifactRenderer
             {
                 var mapping = produced.Mappings.Single(_ => _.TargetProperty == property.Id);
                 if (mapping.Source is SemanticEventContextExpression) return locals.Name("occurred");
+                if (mapping.Source is SemanticClockExpression clock)
+                {
+                    var clockValue = SemanticCommandClockRendering.Operand(clock.Operand, locals.Name("occurred"), SemanticCommandClockRendering.Zone(context, command));
+                    return property.Type.Kind == SemanticTypeReferenceKind.Concept ? $"new {types.Type(property.Type with { IsOptional = false })}({clockValue})" : clockValue;
+                }
                 if (mapping.Source is SemanticValueExpression value) return types.Value(value.Value, property.Type);
                 if (mapping.Source is SemanticReadPathExpression readPath) return results.Reads.ReadPath(readPath);
                 var commandProperty = command.Properties.Single(_ => _.Id == ((SemanticResolvedExpression)mapping.Source).Target);

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Rendering.Cratis.Naming;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
@@ -10,7 +11,9 @@ internal static class SemanticCommandClockSupport
 {
     internal const string OffsetOutsideRange = "The command clock offset is outside the supported date or instant range.";
 
-    internal static bool Uses(SemanticCommand command) => command.Calendar is not null || command.Validations.Any(rule => rule.ClockOperand is not null) || Conditions(command).Any(Uses);
+    internal static bool Uses(SemanticCommand command) => command.Calendar is not null || command.Validations.Any(rule => rule.ClockOperand is not null) || Conditions(command).Any(Uses) || UsesMapping(command);
+
+    internal static bool UsesMapping(SemanticCommand command) => MappingSources(command).Any();
 
     internal static bool Uses(SemanticCondition condition) => condition switch
     {
@@ -58,6 +61,9 @@ internal static class SemanticCommandClockSupport
         return left is not null && left == OperandType(comparison.Right, properties, application);
     }
 
+    internal static bool Mapping(SemanticClockExpression expression, SemanticTypeReference target, SemanticApplication application) =>
+        expression.Type == target && ClockType(expression.Operand) is { } primitive && Primitive(target, application) == primitive;
+
     internal static bool Iana(string? id) => !string.IsNullOrWhiteSpace(id) &&
         TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && (id == "UTC" || zone.HasIanaId);
 
@@ -84,12 +90,28 @@ internal static class SemanticCommandClockSupport
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var zone)) return false;
         return command.Validations.Select(rule => rule.ClockOperand).OfType<SemanticClockOperand>()
             .Concat(Conditions(command).SelectMany(ClockOperands))
+            .Concat(MappingSources(command).Select(clock => clock.Operand))
             .Any(clock => clock.Amount != 0 && !OffsetFits(clock, instant, zone));
     }
 
     static bool CommandRules(SemanticApplication application, SemanticCommand command) =>
         Calendar(command) && command.Validations.All(rule => Validation(rule, command.Properties, application)) &&
-        Conditions(command).All(condition => Supports(condition, command.Properties, application));
+        Conditions(command).All(condition => Supports(condition, command.Properties, application)) && Mappings(application, command);
+
+    static IEnumerable<SemanticClockExpression> MappingSources(SemanticCommand command) =>
+        command.Produces.SelectMany(produced => produced.Mappings).Select(mapping => mapping.Source).OfType<SemanticClockExpression>();
+
+    static bool Mappings(SemanticApplication application, SemanticCommand command) =>
+        !UsesMapping(command) || command.Produces.All(produced => Mappings(application, produced));
+
+    static bool Mappings(SemanticApplication application, SemanticProducedEvent produced)
+    {
+        var mappings = produced.Mappings.Where(mapping => mapping.Source is SemanticClockExpression).ToArray();
+        if (mappings.Length == 0) return true;
+        var contract = GeneratedTypeNames.AllSlices(application).SelectMany(location => location.Slice.Events).FirstOrDefault(candidate => candidate.Id == produced.EventContract);
+        return contract is not null && mappings.All(mapping => contract.Properties.FirstOrDefault(property => property.Id == mapping.TargetProperty) is { } target &&
+            Mapping((SemanticClockExpression)mapping.Source, target.Type, application));
+    }
 
     static bool Calendar(SemanticCommand command) => command.Calendar is null ||
         (command.Calendar.ContextMember is null && Iana(command.Calendar.TimeZone));

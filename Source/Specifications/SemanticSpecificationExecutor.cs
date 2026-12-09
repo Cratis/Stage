@@ -335,7 +335,13 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
     {
         var (context, slice, expected) = (run.Context, run.Slice, run.Expected);
         var history = context.Facts.Select((fact, index) => new SemanticConstraintEvaluator.Fact(fact.EventContract, context.Destinations[index], fact.Values)).ToArray();
-        var produced = context.Command.Produces.Where(context.Holds).Select(context.Produce).ToArray();
+        var productions = context.Command.Produces.Where(context.Holds).ToArray();
+        if (context.ClockMappingOverflows(productions))
+        {
+            var rejection = new SemanticRejection("A clock mapping result is outside the supported date range.") { Category = SemanticRejectionCategory.Contract };
+            return new(Rejected(slice, expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);
+        }
+        var produced = productions.Select(context.Produce).ToArray();
         var candidates = produced.Select(item => new SemanticConstraintEvaluator.Fact(item.Fact.EventContract, item.Destination, item.Fact.Values)).ToArray();
         if (ReusesGeneratedSource(context, candidates.Select(candidate => candidate.Destination)))
         {

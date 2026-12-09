@@ -13,7 +13,6 @@ using NSubstitute;
 using Xunit;
 
 using AppendResult = Cratis.Chronicle.Contracts.Commands.CommandResult<Cratis.Chronicle.Contracts.Sequences.AppendManyResponse>;
-using KeyedAppendResult = Cratis.Chronicle.Contracts.Commands.CommandResult<Cratis.Chronicle.Contracts.Sequences.AppendManyOnceResponse>;
 
 namespace Cratis.Stage.Host.for_SemanticFactAppender;
 
@@ -25,7 +24,7 @@ public class when_two_hosts_seed_only_public_events : given.a_translating_applic
     {
         var bothCheckedTheLog = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var logChecks = 0;
-        var keys = new HashSet<string>();
+        var receipts = new HashSet<(string Occurrence, string Effect)>();
         _contracts.Sequences.AppendManyForEventSources(Arg.Any<AppendManyForEventSourcesRequest>()).Returns(async call =>
         {
             var request = call.Arg<AppendManyForEventSourcesRequest>();
@@ -38,27 +37,17 @@ public class when_two_hosts_seed_only_public_events : given.a_translating_applic
             {
                 lock (_published)
                 {
+                    if (request.EffectReceipt is { } receipt && !receipts.Add((receipt.OccurrenceId, receipt.EffectKey)))
+                    {
+                        return AppendResult.Success(Guid.Empty, new() { IsSuccess = true, EffectAlreadyRecorded = true });
+                    }
+
                     _published.AddRange(request.Events.Select(@event => @event.Content));
                 }
             }
 
             await bothCheckedTheLog.Task.WaitAsync(TimeSpan.FromSeconds(5));
             return AppendResult.Success(Guid.Empty, new() { IsSuccess = true });
-        });
-        _contracts.Sequences.AppendManyOnce(Arg.Any<AppendManyOnceRequest>()).Returns(call =>
-        {
-            var request = call.Arg<AppendManyOnceRequest>();
-            if (request.EventSequenceId == EventSequenceId.Outbox)
-            {
-                lock (_published)
-                {
-                    _published.AddRange(request.Events
-                        .Where(@event => string.IsNullOrWhiteSpace(@event.IdempotencyKey) || keys.Add(@event.IdempotencyKey))
-                        .Select(@event => @event.Event.Content));
-                }
-            }
-
-            return KeyedAppendResult.Success(Guid.Empty, new() { IsSuccess = true });
         });
     }
 

@@ -1,7 +1,6 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -106,8 +105,27 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             return SemanticJsonValues.ToObject(entry.Value, property.Type, plan.Model.Application);
         }));
 
-    internal Task AppendSeeds(string source, IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, ulong expectedTail) =>
+    internal static async Task<bool> HasCompletedSeed(IChronicleServicesAccessor accessor, string store, string source)
+    {
+        var receipt = SeedCompletion(source);
+        var response = (await accessor.Services.Occurrences.GetEffectReceipt(new()
+        {
+            EventStore = store,
+            Namespace = EventStoreNamespaceName.Default,
+            OccurrenceId = receipt.OccurrenceId,
+            EffectKey = receipt.EffectKey
+        })).EnsureSuccess();
+        return response?.OccurrenceId == receipt.OccurrenceId;
+    }
+
+    internal Task<bool> AppendSeeds(string source, IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, ulong expectedTail) =>
         AppendCore(facts, occurrence, [TailScope(expectedTail), EmptySourceScope(source)], seedSource: source);
+
+    static Cratis.Chronicle.Contracts.Occurrences.EffectReceipt SeedCompletion(string source) => new()
+    {
+        OccurrenceId = $"stage-seed:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source)))}",
+        EffectKey = "publish"
+    };
 
     static ChronicleSequences.EventSourceConcurrencyScope TailScope(ulong expectedTail) => new()
     {
@@ -152,44 +170,11 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         }
     }
 
-    static async Task<ChronicleSequences.AppendManyResponse> PublishSeedsOnce(
-        ChronicleSequences.IEventSequences sequences,
-        ChronicleSequences.AppendManyForEventSourcesRequest request,
-        string source)
-    {
-        // A public-only seed leaves the log unchanged. Bind each publication to its position in the
-        // source's seed group so another host can settle the same append without publishing it again.
-        var sourceHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source)));
-        var response = (await sequences.AppendManyOnce(new ChronicleSequences.AppendManyOnceRequest
-        {
-            EventStore = request.EventStore,
-            Namespace = request.Namespace,
-            EventSequenceId = request.EventSequenceId,
-            CausedBy = request.CausedBy,
-            Events = [.. request.Events.Select((@event, index) => new ChronicleSequences.KeyedEventForEventSourceId
-            {
-                Event = @event,
-                IdempotencyKey = string.Create(CultureInfo.InvariantCulture, $"stage-seed:{sourceHash}:{index}")
-            })]
-        })).EnsureSuccess();
-
-        return new()
-        {
-            IsSuccess = response.IsSuccess,
-            HasConstraintViolations = response.HasConstraintViolations,
-            HasConcurrencyViolations = response.HasConcurrencyViolations,
-            HasErrors = response.HasErrors,
-            ConstraintViolations = response.ConstraintViolations,
-            ConcurrencyViolations = response.ConcurrencyViolations,
-            Errors = response.Errors
-        };
-    }
-
-    async Task AppendCore(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, IReadOnlyList<ChronicleSequences.EventSourceConcurrencyScope>? scopes, string? seedSource = null)
+    async Task<bool> AppendCore(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, IReadOnlyList<ChronicleSequences.EventSourceConcurrencyScope>? scopes, string? seedSource = null)
     {
         if (facts.Count == 0 && scopes is null)
         {
-            return;
+            return false;
         }
 
         var store = await client.GetEventStore(eventStore.Value);
@@ -209,11 +194,19 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         if (published.Length > 0)
         {
             var request = Request(store.Name, EventSequenceId.Outbox, published, occurrence, null);
-            var result = seedSource is not null && privateFacts.Length == 0
-                ? await PublishSeedsOnce(accessor.Services.Sequences, request, seedSource)
-                : (await accessor.Services.Sequences.AppendManyForEventSources(request)).EnsureSuccess();
+            if (seedSource is not null && privateFacts.Length == 0)
+            {
+                // A public-only seed leaves no history in the log. Chronicle settles the completion
+                // receipt with the batch, so a restart does not publish even if the seed changed.
+                request.EffectReceipt = SeedCompletion(seedSource);
+            }
+
+            var result = (await accessor.Services.Sequences.AppendManyForEventSources(request)).EnsureSuccess();
             ThrowIfRejected(result);
+            return !result.EffectAlreadyRecorded;
         }
+
+        return true;
     }
 
     ChronicleSequences.AppendManyForEventSourcesRequest Request(string storeName, EventSequenceId sequence, IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, IReadOnlyList<ChronicleSequences.EventSourceConcurrencyScope>? scopes) =>

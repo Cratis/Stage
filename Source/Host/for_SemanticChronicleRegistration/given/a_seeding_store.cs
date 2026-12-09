@@ -6,6 +6,7 @@ using Cratis.Chronicle.Connections;
 using Cratis.Chronicle.Contracts;
 using Cratis.Chronicle.Contracts.EventStores;
 using Cratis.Chronicle.Contracts.EventTypes;
+using Cratis.Chronicle.Contracts.Occurrences;
 using Cratis.Chronicle.Contracts.Queries;
 using Cratis.Chronicle.Contracts.Sequences;
 using Cratis.Screenplay;
@@ -57,10 +58,13 @@ public class a_seeding_store : a_seeded_model
                 .Where(entry => entry.Key == call.Arg<AllEventTypeGenerationsRequest>().EventTypeId)
                 .Select(entry => new EventTypeDetailsResponse { Id = entry.Key, Type = new() { Id = entry.Key, Generation = 1 }, Schema = entry.Value })]));
         _contracts.Sequences.TailSequenceNumber(Arg.Any<TailSequenceNumberRequest>()).Returns(QueryResult<EventSequenceTailResponse>.Success(Guid.Empty, new() { SequenceNumber = tail }));
+        var occurrences = Substitute.For<IOccurrences>();
+        occurrences.GetEffectReceipt(Arg.Any<GetEffectReceiptRequest>()).Returns(QueryResult<EffectReceiptRecordResponse?>.Success(Guid.Empty, null));
         _contracts.Sequences.AppendManyForEventSources(Arg.Do<AppendManyForEventSourcesRequest>(_appends.Add)).Returns(AppendResult.Success(Guid.Empty, new() { IsSuccess = true }));
         var connection = Substitute.For<IChronicleConnection, IChronicleServicesAccessor>();
         connection.Lifecycle.Returns(new ConnectionLifecycle(NullLogger<ConnectionLifecycle>.Instance));
-        ((IChronicleServicesAccessor)connection).Services.Returns(_contracts);
+        var services = seed_services.WithOccurrences(_contracts, occurrences);
+        ((IChronicleServicesAccessor)connection).Services.Returns(services);
         var store = Substitute.For<IEventStore>();
         store.Name.Returns(new EventStoreName(Store));
         store.Connection.Returns(connection);

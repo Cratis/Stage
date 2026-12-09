@@ -206,7 +206,7 @@ internal static class SemanticChronicleRegistration
         var lostRace = false;
         foreach (var group in seeds.Groups)
         {
-            if (InHistory(group.EventSourceId))
+            if (InHistory(group.EventSourceId) || await SemanticFactAppender.HasCompletedSeed(accessor, name, group.EventSourceId))
             {
                 continue;
             }
@@ -224,10 +224,12 @@ internal static class SemanticChronicleRegistration
 
             try
             {
-                await appender.AppendSeeds(group.EventSourceId, group.Facts, SemanticSeeds.Occurrence(seeds.Occurred), tail);
-                tail = nextTail;
-                history = trial;
-                appended.AddRange(group.Facts);
+                if (await appender.AppendSeeds(group.EventSourceId, group.Facts, SemanticSeeds.Occurrence(seeds.Occurred), tail))
+                {
+                    tail = nextTail;
+                    history = trial;
+                    appended.AddRange(group.Facts);
+                }
             }
             catch (SemanticFactTailChanged)
             {

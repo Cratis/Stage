@@ -23,13 +23,17 @@ internal static class SemanticProductionComparison
 
     internal static ImmutableArray<SemanticProducedEvent> Taken(SemanticApplication application, SemanticCommand command, SemanticSpecification specification) =>
         SemanticCommandClockSupport.Supports(application, command)
-            ? Taken(application, command, specification, SemanticCommandClockSupport.Zone(application, command))
+            ? Taken(application, command, specification, SemanticCommandClockSupport.FixedZone(application, command))
             : command.Produces;
 
-    internal static ImmutableArray<SemanticProducedEvent> TakenAtRuntime(SemanticApplication application, SemanticCommand command, SemanticSpecification specification) =>
-        SemanticCommandClockSupport.SupportsAtRuntime(application, command)
-            ? Taken(application, command, specification, SemanticCommandClockSupport.Zone(application, command, specification.GivenTimeZone))
-            : command.Produces;
+    internal static ImmutableArray<SemanticProducedEvent> TakenAtRuntime(SemanticApplication application, SemanticCommand command, SemanticSpecification specification)
+    {
+        if (!SemanticCommandClockSupport.SupportsAtRuntime(application, command)) return command.Produces;
+        var (zone, _) = SemanticCommandClockSupport.RuntimeZone(application, command, specification.GivenTimeZone);
+
+        // A missing or invalid context zone rejects the command before it reaches any production.
+        return zone is null ? [] : Taken(application, command, specification, zone);
+    }
 
     internal static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (Func<Exception> Nonnumeric, Func<Exception> Unknown) errors, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes = null) =>
         Compare(comparison, values, errors, (dateTypes, null));

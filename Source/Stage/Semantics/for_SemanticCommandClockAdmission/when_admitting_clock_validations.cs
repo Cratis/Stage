@@ -51,17 +51,22 @@ public class when_admitting_clock_validations : Specification
     }
 
     [Fact]
-    public void should_keep_context_calendars_refused()
+    public void should_admit_context_calendars_at_runtime()
     {
         var plan = Compile(ClockCase.ContextMember);
-        SemanticRunAdmission.RunStanding(plan.Model, new HashSet<SemanticId>()).UnknownMembers.ShouldNotBeEmpty();
-        SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single()).ShouldNotBeNull();
+        SemanticRunAdmission.RunStanding(plan.Model, new HashSet<SemanticId>()).UnknownMembers.ShouldBeEmpty();
+        SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single()).ShouldBeNull();
     }
 
     static SemanticExecutionPlan Compile(ClockCase scenario, SemanticValidationRuleKind kind = SemanticValidationRuleKind.GreaterThanOrEqual)
     {
         const string declaration = "concept Moment : DateTime\n";
-        var calendar = scenario == ClockCase.Calendar ? "        calendar \"UTC\"\n" : string.Empty;
+        var calendar = scenario switch
+        {
+            ClockCase.Calendar => "        calendar \"UTC\"\n",
+            ClockCase.ContextMember => "        calendar from $context.billingZone\n",
+            _ => string.Empty
+        };
         var source = Prefix(scenario) + declaration + $$"""
             module Scheduling
               feature Windows

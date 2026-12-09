@@ -12,24 +12,18 @@ namespace Cratis.Stage.Semantics.for_SemanticCommandClockAdmission;
 public class when_admitting_a_given_time_zone
 {
     [Theory]
-    [InlineData("time zone configurable default \"Europe/Berlin\"")]
-    [InlineData("time zone \"Europe/Berlin\"")]
-    public void should_admit_the_pin_and_skip_the_branch_it_makes_false(string declaration)
+    [InlineData("time zone configurable default \"Europe/Berlin\"", "")]
+    [InlineData("time zone \"Europe/Berlin\"", "")]
+    [InlineData("time zone configurable default \"Europe/Berlin\"\ncontext\n  billingZone time zone", "calendar from $context.billingZone")]
+    public void should_admit_the_pin_and_skip_the_branch_it_makes_false(string declaration, string calendar)
     {
-        var plan = Compile(declaration);
+        var plan = Compile(declaration, calendar);
         var specification = plan.Specifications.Values.Single();
         var command = plan.Commands.Values.Single();
         SemanticRunAdmission.RunStanding(plan.Model, new HashSet<SemanticId>()).UnknownMembers.ShouldBeEmpty();
         SemanticRunAdmission.Check(plan, specification).ShouldBeNull();
         var productions = SemanticProductionComparison.TakenAtRuntime(plan.Model.Application, command, specification);
         plan.Events[productions.Single().EventContract].Name.ShouldEqual("Kept");
-    }
-
-    [Fact]
-    public void should_keep_context_members_refused_even_with_a_pin()
-    {
-        var plan = Compile("time zone configurable default \"Europe/Berlin\"\ncontext\n  billingZone time zone");
-        SemanticRunAdmission.Check(plan, plan.Specifications.Values.Single()).ShouldNotBeNull();
     }
 
     [Fact]
@@ -45,15 +39,16 @@ public class when_admitting_a_given_time_zone
         unknown.ShouldContain(member => member.Member == "SemanticSpecification.GivenTimeZone");
     }
 
-    static SemanticExecutionPlan Compile(string declaration)
+    static SemanticExecutionPlan Compile(string declaration, string calendar = "")
     {
-        var source = declaration + "\n" + """
+        var source = declaration + "\n" + $$"""
             module Scheduling
               feature Windows
                 slice StateChange Keep
                   command Keep
                     id String identifier
                     at Date
+                    {{calendar}}
                     produces when at == today
                       Skipped
                         for id

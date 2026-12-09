@@ -27,7 +27,7 @@ public class when_executing_property_validations : Specification
                 produces Kept
                   for id
                   recordedAt = $context.occurred
-              command Unsupported
+              command ContextClock
                 id String identifier
                 at DateTime
                 calendar from $context.timeZone
@@ -86,8 +86,8 @@ public class when_executing_property_validations : Specification
         var admission = new SemanticRuntimeAdmission(_plan);
         admission.Blocking.ShouldBeEmpty();
         admission.Entries.Single(entry => entry.Artifact == Command("Keep").Id.ToString()).Status.ShouldEqual("supported");
-        admission.Entries.Single(entry => entry.Artifact == Command("Unsupported").Id.ToString()).Status.ShouldEqual("unsupported");
-        Assert.IsType<SemanticUnsupported>(await runtime.Execute(Command("Unsupported"), properties, new ClaimsPrincipal(), occurrence, true)).Details.ShouldContain("STAGE-ESM-016:");
+        admission.Entries.Single(entry => entry.Artifact == Command("ContextClock").Id.ToString()).Status.ShouldEqual("supported");
+        Assert.IsType<SemanticRejected>(await runtime.Execute(Command("ContextClock"), properties, new ClaimsPrincipal(), occurrence, true)).Category.ShouldEqual(SemanticRejectionCategory.Contract);
         properties.Remove("at");
         Assert.IsType<SemanticAccepted>(await runtime.Execute(Command("Plain"), properties, new ClaimsPrincipal(), occurrence, true));
     }

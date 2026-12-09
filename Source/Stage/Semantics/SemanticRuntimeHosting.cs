@@ -46,7 +46,8 @@ public static class SemanticRuntimeHosting
         services.AddSingleton<IAppendSemanticFacts, SemanticFactAppender>();
         services.AddSingleton<ISemanticRuntime>(provider => new SemanticRuntime(plan, provider.GetRequiredService<IAppendSemanticFacts>(), world, bodies)
         {
-            FactReader = provider.GetService<ISemanticFactReader>()
+            FactReader = provider.GetService<ISemanticFactReader>(),
+            Zones = provider.GetService<SemanticCalendarZones>() ?? SemanticCalendarZones.Empty
         });
     }
 
@@ -57,6 +58,13 @@ public static class SemanticRuntimeHosting
     /// <param name="appender">The fact appender.</param>
     /// <returns>An isolated runtime.</returns>
     public static ISemanticRuntime Create(SemanticExecutionPlan plan, IAppendSemanticFacts appender) => new SemanticRuntime(plan, appender);
+
+    /// <summary>Creates an isolated runtime with host-supplied context calendar zones.</summary>
+    /// <param name="plan">The admitted plan.</param>
+    /// <param name="appender">The fact appender.</param>
+    /// <param name="zones">The host-supplied calendar zones.</param>
+    /// <returns>An isolated runtime.</returns>
+    public static ISemanticRuntime Create(SemanticExecutionPlan plan, IAppendSemanticFacts appender, SemanticCalendarZones zones) => new SemanticRuntime(plan, appender) { Zones = zones };
 
     /// <summary>
     /// Creates a runtime from a previously validated world.

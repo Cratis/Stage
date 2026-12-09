@@ -781,6 +781,13 @@ host output, and `Stage__Specifications__TimeoutSeconds` for the run deadline (d
 seconds, including queued time). The same keys can be set in deployment configuration as
 `Stage:Specifications:RunnerPath` and `Stage:Specifications:TimeoutSeconds`.
 
+For sandbox commands with `calendar from $context.timeZone`, set `Stage:Calendar:Context:timeZone`
+(`Stage__Calendar__Context__timeZone` in the environment) to an IANA zone ID. For a declared member such as
+`billingZone`, use `Stage:Calendar:Context:billingZone`, keeping the declared spelling. These values come from
+host configuration, not the command payload. A missing, blank, or invalid value rejects commands that use
+that member; it does not prevent startup or affect other commands. Specifications use their own `given time zone`,
+independent of the host configuration. Generated applications still refuse context calendars.
+
 Named C# rules and C# validation iterators on commands and their input concepts run in a separate body worker.
 The Host compiles admitted units once at startup and shares one execution worker across command commits for
 that loaded application. Specification runs compile once in the runner and share its execution worker across

@@ -554,8 +554,8 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticProducedEvent", rendered, "DestinationType");
         Add(entries, "SemanticInvocation", rendered, "Command Mappings OnRefused");
 
-        // Invoking an ability from a reaction waits for a Screenplay hook (Cratis/Screenplay#1309): STAGE-ESM-016 refuses the owner. Workflow
-        // actions and state entries invoke abilities in the runtime; their input mappings are admitted with the lifecycles below.
+        // Specifications can settle reaction abilities with authored answers. STAGE-ESM-016 still refuses live execution and rendering.
+        // Workflow actions and state entries invoke abilities in the runtime; their input mappings are admitted with the lifecycles below.
         var abilityInvocation = rejected("STAGE-ESM-016");
         Add(entries, "SemanticInvocation", abilityInvocation, "System Ability Inputs Branches");
         Add(entries, "SemanticInvocationBranch", abilityInvocation, "Selector Produces");

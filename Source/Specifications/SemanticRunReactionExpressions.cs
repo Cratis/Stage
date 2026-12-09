@@ -22,6 +22,16 @@ internal static class SemanticRunReactionExpressions
         [SemanticComparisonOperator.LessThanOrEqual] = (left, right) => left <= right
     };
 
+    internal static SemanticValue EvaluateProduction(SemanticExpression expression, SemanticReactionCause cause, SemanticInvocationRefusalOutcome? refusal) =>
+        expression is SemanticInvocationValueExpression member
+            ? EvaluateAbilityValue(member, cause.AbilityAnswer)
+            : Evaluate(expression, cause.Values, refusal, cause.Occurred, cause.Destination);
+
+    internal static SemanticValue EvaluateDestination(SemanticExpression expression, SemanticReactionCause cause) =>
+        expression is SemanticInvocationValueExpression member
+            ? EvaluateAbilityValue(member, cause.AbilityAnswer)
+            : Evaluate(expression, cause.Values, eventSource: cause.Destination);
+
     internal static SemanticValue Evaluate(SemanticExpression expression, IReadOnlyDictionary<SemanticId, SemanticValue> values, SemanticInvocationRefusalOutcome? refusal = null, DateTimeOffset? occurred = null, SemanticValue? eventSource = null) => expression switch
     {
         SemanticEventContextExpression { Value: SemanticEventContextValueKind.EventSourceIdentity } when eventSource is { } and not SemanticNullValue => eventSource,
@@ -67,6 +77,19 @@ internal static class SemanticRunReactionExpressions
         var primitive = concept?.Primitive ?? type.Primitive;
         if (!IsCompatible(value, primitive)) throw new InvalidSemanticContract(IncompatibleMessage(description, primitive, value));
         if (!IsDeclaredValue(concept, value)) throw new InvalidSemanticContract($"A {description} targets an enumeration concept but is not a declared value.");
+    }
+
+    static SemanticValue EvaluateAbilityValue(SemanticInvocationValueExpression expression, SemanticAbilityAnswer? answer)
+    {
+        var value = (expression.Source, answer) switch
+        {
+            ("result", { Kind: SemanticAbilityAnswerKind.Returned } returned) => returned.Values.FirstOrDefault(field =>
+                string.Equals(field.Name, expression.Member, StringComparison.Ordinal))?.Value,
+            ("outcome", { Kind: SemanticAbilityAnswerKind.Outcome, Outcome: { } outcome }) => SemanticValue.Text(outcome),
+            ("failure", { Kind: SemanticAbilityAnswerKind.Failed, Reason: { } reason }) => SemanticValue.Text(reason),
+            _ => null
+        };
+        return value ?? throw new MissingReactionAbilityAnswer($"The reaction reads '${expression.Source}{(expression.Member.Length == 0 ? string.Empty : "." + expression.Member)}' of an ability, which the specification gives no answer for ('given <System>.<Ability> returns|answers|fails').");
     }
 
     static void ValidateObject(SemanticExecutionPlan plan, SemanticValue value, SemanticTypeReference type, string description, int depth)

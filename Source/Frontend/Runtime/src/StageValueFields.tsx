@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { asCommandFormField, type WrappedFieldProps } from '@cratis/arc.react/commands';
+import { canonicalUtcInstant, localDateTimeInputValue } from './utcInstant';
 import { humanize, type SchemaProperty } from './stageFormSchema';
 
 interface ValueFieldProps extends WrappedFieldProps<unknown> {
@@ -119,7 +120,7 @@ function ScalarEditor({ descriptor, label, value, onChange, onBlur, invalid }: V
             return (
                 <label className='stage-value-field'>
                     <span>{label}</span>
-                    <input {...common} type={descriptor.withTime ? 'datetime-local' : 'date'} value={typeof value === 'string' ? value.slice(0, descriptor.withTime ? 16 : 10) : ''} onChange={event => onChange(event.target.value === '' ? undefined : dateValue(event.target.value, descriptor.withTime === true))} />
+                    <input {...common} type={descriptor.withTime ? 'datetime-local' : 'date'} step={descriptor.withTime ? 1 : undefined} value={descriptor.withTime ? localDateTimeInputValue(value) : typeof value === 'string' ? value.slice(0, 10) : ''} onChange={event => onChange(event.target.value === '' ? undefined : dateValue(event.target.value, descriptor.withTime === true))} />
                 </label>
             );
         default:
@@ -139,8 +140,7 @@ function emptyValueOf(descriptor: SchemaProperty): unknown {
 
 function dateValue(value: string, withTime: boolean): string {
     if (!withTime) return value;
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
+    return canonicalUtcInstant(value) as string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -5,7 +5,7 @@
 # Runs the Stage image against a model with navigation regions (application topbar and sidebar, a module overriding its sidebar) and a
 # toolbar button that names a State Change slice, and asserts in a browser what a user sees and does: the shell's regions swap with
 # the module, the active item follows the page, a deep link restores the module and feature, the slice button opens a task dialog built
-# from the command's schema and posts the command to the route the Stage registered, and the served scene carries no sample data.
+# from the command's schema and posts the command to the route the Stage registered, the served scene carries no sample data, and a nested date-time typed in a non-UTC browser zone is posted as a canonical UTC instant.
 #
 # usage: run.sh <stage image> <results directory>
 #   Needs `npm ci` and a playwright browser in ../generated-react-browser.

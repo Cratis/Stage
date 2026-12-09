@@ -23,15 +23,15 @@ internal static class SemanticCommandOutcome
         SemanticRejected { Category: SemanticRejectionCategory.Unauthorized } rejected => CommandResult.Unauthorized(correlationId, rejected.Details),
         SemanticRejected { Category: SemanticRejectionCategory.Constraint } rejected => new CommandResult
         {
-            ValidationResults = [ValidationResult.Error(rejected.Details, reason: ValidationResultReason.ConstraintViolation, reasonDetail: rejected.Code)]
+            ValidationResults = [ValidationResult.Error(rejected.Details, members: rejected.Members, reason: ValidationResultReason.ConstraintViolation, reasonDetail: rejected.Code)]
         },
         SemanticRejected { Category: SemanticRejectionCategory.Concurrency } rejected => Concurrency(rejected.Details),
         SemanticConflict conflict => Concurrency(conflict.Details),
         SemanticRejected rejected => new CommandResult
         {
             ValidationResults = rejected.ValidationFailures.IsEmpty
-                ? [ValidationResult.Error(rejected.Details)]
-                : rejected.ValidationFailures.Select(failure => ValidationResult.Error(failure.Message)).ToArray()
+                ? [ValidationResult.Error(rejected.Details, rejected.Members)]
+                : rejected.ValidationFailures.Select(failure => ValidationResult.Error(failure.Message, failure.Members)).ToArray()
         },
         SemanticUnsupported { Capability: SemanticExecutionCapability.Projection } unsupported when IsMissingInstance(unsupported.Details) => MissingInstanceRefusal(unsupported.Details, httpContext, artifact),
         SemanticUnsupported unsupported => Unsupported(unsupported, httpContext, artifact),

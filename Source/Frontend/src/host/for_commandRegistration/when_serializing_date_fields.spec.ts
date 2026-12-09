@@ -59,8 +59,20 @@ describe('when serializing live-host date fields', () => {
         serialized('birthDate', DateOnly.parse('2020-01-01')).should.equal('{"birthDate":"2020-01-01"}');
     });
 
-    it('should keep date-time serialization as an ISO instant', () => {
-        const instant = new Date(2020, 0, 1, 23, 15);
-        serialized('appointment', instant).should.equal(JSON.stringify({ appointment: instant.toISOString() }));
+    it.each([
+        [new Date(Date.UTC(2026, 11, 31, 9, 30, 45)), '2026-12-31T09:30:45.0000000Z'],
+        ['2026-12-31T10:30:00+01:00', '2026-12-31T09:30:00.0000000Z'],
+        ['2026-12-31T09:30:45.1234567Z', '2026-12-31T09:30:45.1234567Z'],
+    ])('should send the date-time %s as the canonical UTC instant', (value, expected) => {
+        serialized('appointment', value).should.equal(JSON.stringify({ appointment: expected }));
+    });
+
+    it.each(['2026-12-31T10:30', '2026-12-31T10:30:45'])('should read offsetless date-time text %s as local wall-clock time', value => {
+        const expected = new Date(value).toISOString().replace('Z', '0000Z');
+        serialized('appointment', value).should.equal(JSON.stringify({ appointment: expected }));
+    });
+
+    it('should leave invalid date-time text for the server to reject', () => {
+        serialized('appointment', 'not-a-date').should.equal('{"appointment":"not-a-date"}');
     });
 });

@@ -76,6 +76,31 @@ function check(name, actual, expected) {
         await page.waitForFunction(() => location.pathname === '/TicketScreen');
         check('a module that overrides nothing inherits the application sidebar', await items('Sidebar'), ['Home']);
         check('no error was raised in the page', errors, []);
+
+        // A nested date-time typed in a browser outside UTC reaches the command as the canonical UTC instant the server accepts.
+        const oslo = await browser.newContext({ timezoneId: 'Europe/Oslo', viewport: { width: 1500, height: 900 } });
+        const visitPage = await oslo.newPage();
+        const visitErrors = [];
+        visitPage.on('pageerror', error => visitErrors.push(String(error)));
+        const visits = [];
+        visitPage.on('response', async response => {
+            if (response.request().method() === 'POST' && response.url().includes('/api/support/tickets')) visits.push({ body: JSON.parse(response.request().postData() || '{}'), success: (await response.json()).isSuccess });
+        });
+        const visitTimes = [['2026-12-31T10:30:45', '2026-12-31T09:30:45.0000000Z', '22222222-2222-4222-8222-222222222222'], ['2026-12-31T10:30', '2026-12-31T09:30:00.0000000Z', '33333333-3333-4333-8333-333333333333']];
+        for (const [typed, wire, ticketId] of visitTimes) {
+            await visitPage.goto(`${base}/TicketScreen`);
+            await visitPage.getByRole('button', { name: 'Schedule visit' }).click();
+            const visitDialog = visitPage.locator('.scene-slice-dialog');
+            await visitDialog.waitFor();
+            await visitDialog.locator('input[name=ticketId]').fill(ticketId);
+            await visitDialog.locator('input[type=datetime-local]').fill(typed);
+            const answered = visitPage.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/api/support/tickets'));
+            await visitDialog.locator('button[type=submit]').click();
+            await answered;
+            check(`a date-time typed as ${typed} in Europe/Oslo is posted as ${wire}`, visits.at(-1)?.body.visit?.at, wire);
+        }
+        check('the commands with a nested date-time succeed', visits.map(visit => visit.success), [true, true]);
+        check('no error was raised in the page while scheduling visits', visitErrors, []);
     } catch (error) {
         failures.push(`the scenario stopped: ${error.message}`);
     } finally {

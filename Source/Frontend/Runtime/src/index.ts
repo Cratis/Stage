@@ -15,6 +15,7 @@ export { StageLocalizedComponents } from './StageLocalizedComponents';
 export type { StageCatalogLoaders, StageLocalizationPolicy, StageStrings } from './stageLocale';
 export type { StageRoutes } from './stageRoutes';
 export { executeRegisteredCommand, registeredCommand, useStageCommandExecutor } from './commandExecutor';
+export { canonicalUtcInstant } from './utcInstant';
 export { hostedBasePath } from './hostedBasePath';
 export { fetchModelReferences, modelReferenceFor, modelReferenceMap } from './modelReferences';
 export type { StageModelReference, StageModelReferenceKind, StageModelReferences } from './modelReferences';

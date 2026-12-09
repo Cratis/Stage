@@ -300,8 +300,15 @@ function renderField(field: FormField, schema: SchemaProperty[], placement?: For
 // Arc binds currentValue directly from the command; the accessor only identifies the property.
 const StageCalendarField = withCommandFormFieldBinding((props: ComponentProps<typeof CalendarField>) =>
     <CalendarField {...props}
-        currentValue={props.showTime ? props.currentValue : calendarDate(props.currentValue)}
+        currentValue={props.showTime ? calendarInstant(props.currentValue) : calendarDate(props.currentValue)}
         onValueChange={value => props.onValueChange?.(!props.showTime && value instanceof Date && !Number.isNaN(value.getTime()) ? DateOnly.fromDate(value) : value)} />);
+
+function calendarInstant(value: unknown): unknown {
+    if (value instanceof Date || value === undefined || value === null) return value;
+    if (typeof value !== 'string') return value;
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
 
 function calendarDate(value: unknown): unknown {
     if (value instanceof DateOnly) return value.toDate();

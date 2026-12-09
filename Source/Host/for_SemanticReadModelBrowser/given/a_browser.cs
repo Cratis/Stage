@@ -26,8 +26,13 @@ public class a_browser : a_routed_model
     protected bool _ready = true;
     protected bool _failAppend;
     protected virtual bool Refused => false;
+    protected virtual LogLevel CapturedLevel => LogLevel.Warning;
+    protected IEnumerable<string> Logged => _logged;
     protected virtual string Engine => "semantic";
     protected virtual string ModelSource => Source;
+
+    /// <summary>Gets the source the legacy event model is read from; a model the legacy engines cannot admit overrides it with its read-model shape.</summary>
+    protected virtual string LegacyModelSource => ModelSource;
     protected SemanticId ModelId => _semanticRuntime.Plan.ReadModels.Values.Single(model => model.Name == "ProjectSummary").Id;
     protected const string CommandRoute = "/api/projects/registration/register-project/register-project";
     protected const string Payload = """
@@ -35,7 +40,7 @@ public class a_browser : a_routed_model
         """;
 
     protected override void ConfigureHostServices(IServiceCollection services) =>
-        services.AddLogging(logging => logging.AddProvider(new CapturingLoggerProvider(_logged)));
+        services.AddLogging(logging => logging.SetMinimumLevel(CapturedLevel).AddProvider(new CapturingLoggerProvider(_logged, CapturedLevel)));
 
     async Task Establish()
     {
@@ -57,7 +62,7 @@ public class a_browser : a_routed_model
             tail = tail == ulong.MaxValue ? (ulong)call.Arg<IReadOnlyList<SemanticFact>>().Count - 1 : tail + (ulong)call.Arg<IReadOnlyList<SemanticFact>>().Count;
             return Task.CompletedTask;
         });
-        MapSemanticModel(EventModelLoader.LoadFromSource(ModelSource), plan.Plan, _facts);
+        MapSemanticModel(EventModelLoader.LoadFromSource(LegacyModelSource), plan.Plan, _facts);
         if (Engine == "eventmodel")
         {
             SemanticReadModelBrowser.MapEventModel(_app);
@@ -114,19 +119,19 @@ public class a_browser : a_routed_model
 
     void Destroy() => _client.Dispose();
 
-    sealed class CapturingLoggerProvider(ConcurrentQueue<string> logged) : ILoggerProvider
+    sealed class CapturingLoggerProvider(ConcurrentQueue<string> logged, LogLevel level) : ILoggerProvider
     {
-        public ILogger CreateLogger(string categoryName) => new CapturingLogger(logged, categoryName);
+        public ILogger CreateLogger(string categoryName) => new CapturingLogger(logged, categoryName, level);
 
         public void Dispose() { }
     }
 
-    sealed class CapturingLogger(ConcurrentQueue<string> logged, string category) : ILogger
+    sealed class CapturingLogger(ConcurrentQueue<string> logged, string category, LogLevel level) : ILogger
     {
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
 
-        public bool IsEnabled(LogLevel logLevel) => logLevel is >= LogLevel.Warning and < LogLevel.None;
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= level && logLevel < LogLevel.None;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {

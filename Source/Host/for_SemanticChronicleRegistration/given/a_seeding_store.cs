@@ -29,7 +29,6 @@ public class a_seeding_store : a_seeded_model
     protected IChronicleClient _client = null!;
     internal SemanticSeedPlan _seeds = null!;
     protected readonly List<AppendManyForEventSourcesRequest> _appends = [];
-    protected readonly HashSet<string> _sourcesWithEvents = [];
 
     /// <summary>Gets the first-generation schemas the kernel already holds, by stored event name; an event type not in it is not registered yet.</summary>
     protected readonly Dictionary<string, string> _storedSchemas = [];
@@ -38,9 +37,10 @@ public class a_seeding_store : a_seeded_model
     /// <param name="seeds">The seed source.</param>
     /// <param name="tail">The tail sequence number the store reports.</param>
     /// <param name="exactPrice">The exact decimal every seeded price becomes, if any.</param>
-    protected void Prepare(string seeds, ulong tail = ulong.MaxValue, string? exactPrice = null)
+    /// <param name="model">The source of the model receiving the seeds.</param>
+    protected void Prepare(string seeds, ulong tail = ulong.MaxValue, string? exactPrice = null, string model = Model)
     {
-        Compile(seeds);
+        Compile(seeds, model);
         _seeds = SemanticSeeds.Admit(SemanticSeeds.Create(exactPrice is null ? Syntax.Seeds : WithExactPrice(Syntax.Seeds, exactPrice), _plan), _plan);
         _contracts = Substitute.For<IServices>();
         _contracts.EventStores.EnsureEventStore(Arg.Any<EnsureEventStoreRequest>()).Returns(CommandResult.Success(Guid.Empty));
@@ -57,8 +57,6 @@ public class a_seeding_store : a_seeded_model
                 .Where(entry => entry.Key == call.Arg<AllEventTypeGenerationsRequest>().EventTypeId)
                 .Select(entry => new EventTypeDetailsResponse { Id = entry.Key, Type = new() { Id = entry.Key, Generation = 1 }, Schema = entry.Value })]));
         _contracts.Sequences.TailSequenceNumber(Arg.Any<TailSequenceNumberRequest>()).Returns(QueryResult<EventSequenceTailResponse>.Success(Guid.Empty, new() { SequenceNumber = tail }));
-        _contracts.Sequences.HasEventsForEventSourceId(Arg.Any<HasEventsForEventSourceIdRequest>())
-            .Returns(call => QueryResult<EventSourceEventsResponse>.Success(Guid.Empty, new() { HasEvents = _sourcesWithEvents.Contains(call.Arg<HasEventsForEventSourceIdRequest>().EventSourceId) }));
         _contracts.Sequences.AppendManyForEventSources(Arg.Do<AppendManyForEventSourcesRequest>(_appends.Add)).Returns(AppendResult.Success(Guid.Empty, new() { IsSuccess = true }));
         var connection = Substitute.For<IChronicleConnection, IChronicleServicesAccessor>();
         connection.Lifecycle.Returns(new ConnectionLifecycle(NullLogger<ConnectionLifecycle>.Instance));

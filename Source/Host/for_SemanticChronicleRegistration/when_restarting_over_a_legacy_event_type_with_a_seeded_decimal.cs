@@ -33,7 +33,6 @@ public class when_restarting_over_a_legacy_event_type_with_a_seeded_decimal : a_
             """,
             tail: 0,
             exactPrice: "12345678901234567.89");
-        _sourcesWithEvents.Add("mug");
         var contract = _plan.Events.Values.Single();
         _legacy = SemanticSchemas.Schema(contract.Properties, _plan.Model.Application);
         _storedSchemas[SemanticStoredEventNames.Of(contract)] = _legacy;

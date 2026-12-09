@@ -87,17 +87,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
     public Task Append(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence) => AppendCore(facts, occurrence, null);
 
     public Task Append(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, ulong expectedTail) =>
-        AppendCore(facts, occurrence, new ChronicleSequences.EventSourceConcurrencyScope
-        {
-            EventSourceId = TailScopeLabel,
-            Scope = new ChronicleSequences.ConcurrencyScope
-            {
-                EventSourceId = false,
-                EventTypes = [],
-                SequenceNumber = expectedTail,
-                ExpectsNoMatchingEvent = expectedTail == ulong.MaxValue
-            }
-        });
+        AppendCore(facts, occurrence, [TailScope(expectedTail)]);
 
     /// <summary>
     /// Serializes the values of a fact to the content Chronicle stores for its event.
@@ -113,21 +103,35 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             return SemanticJsonValues.ToObject(entry.Value, property.Type, plan.Model.Application);
         }));
 
-    internal Task AppendSeeds(string source, IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence) =>
-        AppendCore(facts, occurrence, new ChronicleSequences.EventSourceConcurrencyScope
-        {
-            EventSourceId = source,
-            Scope = new ChronicleSequences.ConcurrencyScope
-            {
-                EventSourceId = true,
-                EventTypes = [],
-                ExpectsNoMatchingEvent = true
-            }
-        });
+    internal Task AppendSeeds(string source, IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, ulong expectedTail) =>
+        AppendCore(facts, occurrence, [TailScope(expectedTail), EmptySourceScope(source)]);
 
-    async Task AppendCore(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, ChronicleSequences.EventSourceConcurrencyScope? scope)
+    static ChronicleSequences.EventSourceConcurrencyScope TailScope(ulong expectedTail) => new()
     {
-        if (facts.Count == 0 && scope is null)
+        EventSourceId = TailScopeLabel,
+        Scope = new ChronicleSequences.ConcurrencyScope
+        {
+            EventSourceId = false,
+            EventTypes = [],
+            SequenceNumber = expectedTail,
+            ExpectsNoMatchingEvent = expectedTail == ulong.MaxValue
+        }
+    };
+
+    static ChronicleSequences.EventSourceConcurrencyScope EmptySourceScope(string source) => new()
+    {
+        EventSourceId = source,
+        Scope = new ChronicleSequences.ConcurrencyScope
+        {
+            EventSourceId = true,
+            EventTypes = [],
+            ExpectsNoMatchingEvent = true
+        }
+    };
+
+    async Task AppendCore(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, IReadOnlyList<ChronicleSequences.EventSourceConcurrencyScope>? scopes)
+    {
+        if (facts.Count == 0 && scopes is null)
         {
             return;
         }
@@ -141,9 +145,9 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         var privateFacts = facts.Where(fact => !SemanticPublicEvents.IsPublished(plan.Events[fact.EventContract]) && !SemanticPublicEvents.IsForeign(plan.Events[fact.EventContract])).ToArray();
 
         // The event log decides first: its tail guard is what a concurrent writer trips, and nothing may be published for facts that were never appended.
-        if (privateFacts.Length > 0 || scope is not null)
+        if (privateFacts.Length > 0 || scopes is not null)
         {
-            var response = await accessor.Services.Sequences.AppendManyForEventSources(Request(store.Name, EventSequenceId.Log, privateFacts, occurrence, scope));
+            var response = await accessor.Services.Sequences.AppendManyForEventSources(Request(store.Name, EventSequenceId.Log, privateFacts, occurrence, scopes));
             response.EnsureSuccess();
             var violation = response.Response.ConcurrencyViolations.FirstOrDefault();
             if (violation is not null)
@@ -170,13 +174,13 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         }
     }
 
-    ChronicleSequences.AppendManyForEventSourcesRequest Request(string storeName, EventSequenceId sequence, IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, ChronicleSequences.EventSourceConcurrencyScope? scope) =>
+    ChronicleSequences.AppendManyForEventSourcesRequest Request(string storeName, EventSequenceId sequence, IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, IReadOnlyList<ChronicleSequences.EventSourceConcurrencyScope>? scopes) =>
         new()
         {
             EventStore = storeName,
             Namespace = EventStoreNamespaceName.Default,
             EventSequenceId = sequence,
-            ConcurrencyScopes = scope is null ? null : [scope],
+            ConcurrencyScopes = scopes,
             CausedBy = new ChronicleSequences.Identity
             {
                 Subject = occurrence.Subject,

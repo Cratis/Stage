@@ -49,10 +49,10 @@ public class a_seeded_model : Specification
 
     protected SemanticExecutionPlan _plan = null!;
 
-    protected void Compile(string seeds)
+    protected void Compile(string seeds, string model = Model)
     {
-        _plan = compiled_plan.From(Model);
-        var result = new ScreenplayCompiler().Compile($"{Model}\n{seeds}");
+        _plan = compiled_plan.From(model);
+        var result = new ScreenplayCompiler().Compile($"{model}\n{seeds}");
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}")));
         Syntax = result.Value;
     }

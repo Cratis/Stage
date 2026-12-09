@@ -18,15 +18,23 @@ internal sealed class SharedHost : IDisposable
 {
     readonly Process _process;
     readonly ILogger _logger;
-    readonly ConcurrentDictionary<string, TaskCompletionSource<(bool Ok, string Reason)>> _replies = new(StringComparer.Ordinal);
+    readonly ConcurrentDictionary<string, (string Expected, TaskCompletionSource<(ReplyStatus Status, string Reason)> Completion)> _replies = new(StringComparer.Ordinal);
     readonly ConcurrentDictionary<string, TaskCompletionSource<string>> _exits = new(StringComparer.Ordinal);
     readonly TaskCompletionSource<string> _gone = new(TaskCreationOptions.RunContinuationsAsynchronously);
     readonly SemaphoreSlim _writing = new(1, 1);
+    bool _stopped;
 
     SharedHost(Process process, ILogger logger)
     {
         _process = process;
         _logger = logger;
+    }
+
+    internal enum ReplyStatus
+    {
+        Confirmed,
+        Refused,
+        Unknown
     }
 
     /// <summary>
@@ -81,25 +89,25 @@ internal sealed class SharedHost : IDisposable
     /// <summary>
     /// Asks the host to load an extension.
     /// </summary>
-    /// <param name="system">The system.</param>
-    /// <param name="port">The port the extension must listen on.</param>
+    /// <param name="launch">The backend and its listening address.</param>
     /// <param name="folder">The folder the backend is unpacked to.</param>
     /// <param name="timeout">How long the host may take.</param>
     /// <param name="cancellationToken">Cancelled when the caller stops waiting.</param>
-    /// <returns>A task that completes with the task that completes, with the reason, when the extension is gone.</returns>
-    /// <exception cref="BackendStartException">The host refused the extension or did not answer.</exception>
-    public async Task<Task<string>> Load(string system, int port, string folder, TimeSpan timeout, CancellationToken cancellationToken)
+    /// <returns>The load result, with an exit task when confirmed or a reason otherwise.</returns>
+    public async Task<(ReplyStatus Status, string Reason, Task<string>? Exited)> Load(BackendLaunch launch, string folder, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        var system = launch.System;
+        var port = launch.Address.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var exit = _exits.GetOrAdd(system, _ => new(TaskCreationOptions.RunContinuationsAsynchronously));
-        var (ok, reason) = await Ask($"load {system} {port.ToString(System.Globalization.CultureInfo.InvariantCulture)} {folder}", system, timeout, cancellationToken);
-        if (!ok)
+        var (status, reason) = await Ask(new(system, $"load {system} {port} {folder}", "loaded"), timeout, cancellationToken);
+        if (status != ReplyStatus.Confirmed)
         {
             _exits.TryRemove(system, out _);
-            throw new BackendStartException($"The shared host did not load {system}: {reason}");
+            return (status, reason, null);
         }
 
         Loaded++;
-        return exit.Task;
+        return (status, reason, exit.Task);
     }
 
     /// <summary>
@@ -107,28 +115,27 @@ internal sealed class SharedHost : IDisposable
     /// </summary>
     /// <param name="system">The system.</param>
     /// <param name="timeout">How long the host may take.</param>
-    /// <returns>A task that completes when the host answered or the time is up.</returns>
-    public async Task Unload(string system, TimeSpan timeout)
+    /// <returns>Whether the host confirmed the unload.</returns>
+    public async Task<bool> Unload(string system, TimeSpan timeout)
     {
+        var confirmed = false;
         if (IsAlive)
         {
             using var limit = new CancellationTokenSource(timeout);
             try
             {
-                await Ask($"unload {system}", system, timeout, limit.Token);
-            }
-            catch (BackendStartException)
-            {
-                // A host that does not answer is stopped with the last of its extensions.
+                var (status, _) = await Ask(new(system, $"unload {system}", "unloaded"), timeout, limit.Token);
+                confirmed = status == ReplyStatus.Confirmed;
             }
             catch (OperationCanceledException)
             {
-                // As above.
+                // No confirmation within the unload budget.
             }
         }
 
         if (_exits.TryRemove(system, out var exit)) exit.TrySetResult("The backend was stopped.");
         Loaded--;
+        return confirmed;
     }
 
     /// <summary>
@@ -138,6 +145,7 @@ internal sealed class SharedHost : IDisposable
     /// <returns>A task that completes when the process is gone.</returns>
     public async Task Stop(TimeSpan timeout)
     {
+        if (_stopped) return;
         if (!_process.HasExited)
         {
             try
@@ -152,15 +160,18 @@ internal sealed class SharedHost : IDisposable
                 {
                     _process.Kill(entireProcessTree: true);
                 }
-                catch (InvalidOperationException)
+                catch (InvalidOperationException) when (_process.HasExited)
                 {
                     // It exited in the meantime.
                 }
+
+                await _process.WaitForExitAsync();
             }
         }
 
         Gone("The shared host was stopped.");
         Dispose();
+        _stopped = true;
     }
 
     /// <inheritdoc/>
@@ -170,22 +181,22 @@ internal sealed class SharedHost : IDisposable
         _writing.Dispose();
     }
 
-    async Task<(bool Ok, string Reason)> Ask(string line, string system, TimeSpan timeout, CancellationToken cancellationToken)
+    async Task<(ReplyStatus Status, string Reason)> Ask(Request request, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        var reply = new TaskCompletionSource<(bool Ok, string Reason)>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _replies[system] = reply;
+        var reply = new TaskCompletionSource<(ReplyStatus Status, string Reason)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _replies[request.System] = (request.Expected, reply);
         try
         {
-            if (!IsAlive) return (false, "The shared host is not running.");
+            if (!IsAlive) return (ReplyStatus.Unknown, "The shared host is not running.");
             await _writing.WaitAsync(cancellationToken);
             try
             {
-                await _process.StandardInput.WriteLineAsync(line.AsMemory(), cancellationToken);
+                await _process.StandardInput.WriteLineAsync(request.Line.AsMemory(), cancellationToken);
                 await _process.StandardInput.FlushAsync(cancellationToken);
             }
             catch (IOException exception)
             {
-                return (false, exception.Message);
+                return (ReplyStatus.Unknown, exception.Message);
             }
             finally
             {
@@ -196,11 +207,11 @@ internal sealed class SharedHost : IDisposable
         }
         catch (TimeoutException)
         {
-            return (false, $"No answer within {timeout}.");
+            return (ReplyStatus.Unknown, $"No answer within {timeout}.");
         }
         finally
         {
-            _replies.TryRemove(system, out _);
+            _replies.TryRemove(request.System, out _);
         }
     }
 
@@ -213,10 +224,10 @@ internal sealed class SharedHost : IDisposable
             switch (parts[0])
             {
                 case "loaded" or "unloaded":
-                    if (_replies.TryGetValue(parts[1], out var accepted)) accepted.TrySetResult((true, string.Empty));
+                    Confirm(parts[1], parts[0]);
                     return;
                 case "failed":
-                    if (_replies.TryGetValue(parts[1], out var refused)) refused.TrySetResult((false, reason));
+                    if (_replies.TryGetValue(parts[1], out var refused)) refused.Completion.TrySetResult((ReplyStatus.Refused, reason));
                     return;
                 case "exited":
                     if (_exits.TryGetValue(parts[1], out var exit)) exit.TrySetResult(reason.Length > 0 ? reason : "The extension exited.");
@@ -227,10 +238,20 @@ internal sealed class SharedHost : IDisposable
         ActivationLog.BackendOutput(_logger, "host", line);
     }
 
+    void Confirm(string system, string reply)
+    {
+        if (_replies.TryGetValue(system, out var pending) && string.Equals(pending.Expected, reply, StringComparison.Ordinal))
+        {
+            pending.Completion.TrySetResult((ReplyStatus.Confirmed, string.Empty));
+        }
+    }
+
     void Gone(string reason)
     {
         if (!_gone.TrySetResult(reason)) return;
-        foreach (var reply in _replies.Values) reply.TrySetResult((false, reason));
+        foreach (var reply in _replies.Values) reply.Completion.TrySetResult((ReplyStatus.Unknown, reason));
         foreach (var exit in _exits.Values) exit.TrySetResult(reason);
     }
+
+    sealed record Request(string System, string Line, string Expected);
 }

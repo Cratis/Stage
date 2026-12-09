@@ -41,15 +41,17 @@ public sealed class SharedHostBackendRuntime(IOptions<ExtensionOptions> options,
         try
         {
             var host = Find(runtime) ?? Begin(runtime, configured);
+            var loadStatus = SharedHost.ReplyStatus.Unknown;
             try
             {
-                var exited = await host.Load(launch.System, launch.Address.Port, folder, execution.StartTimeout, cancellationToken);
+                (loadStatus, var reason, var exited) = await host.Load(launch, folder, execution.StartTimeout, cancellationToken);
+                if (exited is null) throw new BackendStartException($"The shared host did not load {launch.System}: {reason}");
                 await BackendReadiness.WaitUntilListening(launch.Address, exited, execution.StartTimeout, cancellationToken);
                 return new HostedBackend(this, host, runtime, launch.System, folder, exited);
             }
             catch
             {
-                if (host.Loaded == 0) await End(runtime, host);
+                await RollBackStart(launch, host, loadStatus);
                 throw;
             }
         }
@@ -77,6 +79,33 @@ public sealed class SharedHostBackendRuntime(IOptions<ExtensionOptions> options,
         var host = SharedHost.Start(configured, logger);
         lock (_hosts) _hosts[runtime] = host;
         return host;
+    }
+
+    async Task RollBackStart(BackendLaunch launch, SharedHost host, SharedHost.ReplyStatus loadStatus)
+    {
+        var rolledBack = loadStatus == SharedHost.ReplyStatus.Refused;
+        if (loadStatus == SharedHost.ReplyStatus.Confirmed)
+        {
+            try
+            {
+                rolledBack = await host.Unload(launch.System, options.Value.Execution.StopTimeout);
+            }
+            catch (Exception exception)
+            {
+                ActivationLog.StopFailed(logger, launch.System, exception);
+            }
+        }
+
+        // Without a refusal or a confirmed unload, the host might still be running the failed backend.
+        if (rolledBack && host.Loaded > 0) return;
+        try
+        {
+            await End(launch.Plan.Runtime, host);
+        }
+        catch (Exception exception)
+        {
+            ActivationLog.StopFailed(logger, launch.System, exception);
+        }
     }
 
     async Task End(string runtime, SharedHost host)

@@ -34,13 +34,13 @@ public sealed class InboundIndexGrain([PersistentState("inbound-index", WellKnow
             changed = true;
         }
 
-        if (changed) await state.WriteStateAsync();
+        if (changed) await WriteState();
     }
 
     /// <inheritdoc/>
     public async Task Close(string id)
     {
-        if (state.State.Open.Remove(id)) await state.WriteStateAsync();
+        if (state.State.Open.Remove(id)) await WriteState();
     }
 
     /// <inheritdoc/>
@@ -48,6 +48,20 @@ public sealed class InboundIndexGrain([PersistentState("inbound-index", WellKnow
 
     /// <inheritdoc/>
     public Task<IReadOnlyList<string>> Recent(int limit) => Task.FromResult<IReadOnlyList<string>>([.. state.State.Recent.Reverse().Take(limit)]);
+
+    async Task WriteState()
+    {
+        try
+        {
+            await state.WriteStateAsync();
+        }
+        catch
+        {
+            // A retry must use durable membership, not the attempted in-memory change.
+            DeactivateOnIdle();
+            throw;
+        }
+    }
 }
 
 /// <summary>

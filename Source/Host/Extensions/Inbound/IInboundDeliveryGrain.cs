@@ -10,8 +10,8 @@ namespace Cratis.Stage.Host.Extensions.Inbound;
 public interface IInboundDeliveryGrain : IGrainWithStringKey
 {
     /// <summary>
-    /// Stores a request unless an identical one is already held. An identical request that is open, or that arrived within the replay window, is a replay and
-    /// changes nothing; an older one that is over is replaced, because it can no longer be told from a new message.
+    /// Stores a request unless an identical one is already held, and ensures an open delivery is indexed. An identical request that is open, or that arrived
+    /// within the replay window, is a replay; an older one that is over is replaced, because it can no longer be told from a new message.
     /// </summary>
     /// <param name="proposed">The request.</param>
     /// <param name="window">The replay window.</param>
@@ -25,6 +25,13 @@ public interface IInboundDeliveryGrain : IGrainWithStringKey
     /// <returns>The delivery, or null when nothing was stored.</returns>
     [Alias("Get")]
     Task<InboundDelivery?> Get();
+
+    /// <summary>
+    /// Gets the open delivery, removing any stale dispatch entry when it is not open.
+    /// </summary>
+    /// <returns>The delivery if it is open, or null otherwise.</returns>
+    [Alias("GetOpen")]
+    Task<InboundDelivery?> GetOpen();
 
     /// <summary>
     /// Records what an attempt ended with.

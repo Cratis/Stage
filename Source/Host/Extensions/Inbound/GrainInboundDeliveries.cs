@@ -13,12 +13,7 @@ public sealed class GrainInboundDeliveries(IGrainFactory grains, Microsoft.Exten
     IInboundIndexGrain Index => grains.GetGrain<IInboundIndexGrain>(IInboundIndexGrain.Key);
 
     /// <inheritdoc/>
-    public async Task<InboundReceipt> Receive(InboundDelivery delivery)
-    {
-        var receipt = await grains.GetGrain<IInboundDeliveryGrain>(delivery.Id).Receive(delivery, options.Value.Inbound.ReplayWindow);
-        if (!receipt.Replay) await Index.Open(delivery.Id);
-        return receipt;
-    }
+    public Task<InboundReceipt> Receive(InboundDelivery delivery) => grains.GetGrain<IInboundDeliveryGrain>(delivery.Id).Receive(delivery, options.Value.Inbound.ReplayWindow);
 
     /// <inheritdoc/>
     public async Task<int> CountOpen() => (await Index.ListOpen()).Count;
@@ -29,28 +24,17 @@ public sealed class GrainInboundDeliveries(IGrainFactory grains, Microsoft.Exten
         var open = new List<InboundDelivery>();
         foreach (var id in await Index.ListOpen())
         {
-            if (await Get(id) is { IsOpen: true } delivery) open.Add(delivery);
-            else await Index.Close(id);
+            if (await grains.GetGrain<IInboundDeliveryGrain>(id).GetOpen() is { } delivery) open.Add(delivery);
         }
 
         return [.. open.Where(delivery => delivery.NextAttempt <= now).OrderBy(delivery => delivery.Received)];
     }
 
     /// <inheritdoc/>
-    public async Task<InboundDelivery> Settle(string id, InboundOutcome outcome, int responseStatus, string reason)
-    {
-        var settled = await grains.GetGrain<IInboundDeliveryGrain>(id).Settle(outcome, responseStatus, reason);
-        if (!settled.IsOpen) await Index.Close(id);
-        return settled;
-    }
+    public Task<InboundDelivery> Settle(string id, InboundOutcome outcome, int responseStatus, string reason) => grains.GetGrain<IInboundDeliveryGrain>(id).Settle(outcome, responseStatus, reason);
 
     /// <inheritdoc/>
-    public async Task<bool> Requeue(string id)
-    {
-        if (await grains.GetGrain<IInboundDeliveryGrain>(id).Requeue() is null) return false;
-        await Index.Open(id);
-        return true;
-    }
+    public async Task<bool> Requeue(string id) => await grains.GetGrain<IInboundDeliveryGrain>(id).Requeue() is not null;
 
     /// <inheritdoc/>
     public Task<InboundDelivery?> Get(string id) => grains.GetGrain<IInboundDeliveryGrain>(id).Get();

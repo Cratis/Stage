@@ -12,7 +12,9 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 internal static class SemanticProductionSelection
 {
     internal static ImmutableArray<SemanticProducedEvent> Taken(SemanticApplication application, SemanticCommand command, SemanticSpecification specification) =>
-        Taken(application, command, specification.When!.Values.Concat(specification.When.GeneratedValues), SemanticSpecificationClock.TryGet(specification, out var instant) ? instant : null);
+        SemanticCommandClockSupport.ContextMember(command) is not null
+            ? SemanticProductionComparison.TakenAtRuntime(application, command, specification)
+            : Taken(application, command, specification.When!.Values.Concat(specification.When.GeneratedValues), SemanticSpecificationClock.TryGet(specification, out var instant) ? instant : null);
 
     internal static ImmutableArray<SemanticProducedEvent> Taken(SemanticApplication application, SemanticCommand command, IEnumerable<SemanticPropertyValue> values, DateTimeOffset? clock = null)
     {

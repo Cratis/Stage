@@ -130,6 +130,7 @@ internal static class SemanticStateChangeArtifactRenderer
         var severities = command.Validations.Select(rule => rule.Severity)
             .Concat(context.DeniedOperations.ContainsKey(command.Id) ? [SemanticValidationSeverity.Error] : [])
             .Concat(command.CodeValidations.Select(_ => SemanticValidationSeverity.Error))
+            .Concat(SemanticCommandClockSupport.ContextMember(command) is not null ? [SemanticValidationSeverity.Error] : [])
             .Concat(command.Requirements.Select(requirement => requirement.Severity))
             .Concat(command.Properties.SelectMany(property => ReferencedValidations(property.Type, context, []).Select(rule => rule.Severity)))
             .ToArray();
@@ -168,7 +169,7 @@ internal static class SemanticStateChangeArtifactRenderer
                 if (mapping.Source is SemanticEventContextExpression) return locals.Name("occurred");
                 if (mapping.Source is SemanticClockExpression clock)
                 {
-                    var clockValue = SemanticCommandClockRendering.Operand(clock.Operand, locals.Name("occurred"), SemanticCommandClockRendering.Zone(context, command));
+                    var clockValue = SemanticCommandClockRendering.Operand(clock.Operand, locals.Name("occurred"), SemanticCommandClockRendering.Zone(context, command, locals.Name("stageCalendar")));
                     return property.Type.Kind == SemanticTypeReferenceKind.Concept ? $"new {types.Type(property.Type with { IsOptional = false })}({clockValue})" : clockValue;
                 }
                 if (mapping.Source is SemanticValueExpression value) return types.Value(value.Value, property.Type);
@@ -354,9 +355,21 @@ internal static class SemanticStateChangeArtifactRenderer
         var commandName = Identifiers.ToPascalCase(command.Name);
         builder.Summary($"Validates {Identifiers.ToWords(command.Name)}.")
             .OpenBlock($"public class {commandName}Validator : global::Cratis.Arc.Commands.CommandValidator<{commandName}>");
+        var hasContextCalendar = SemanticCommandClockSupport.ContextMember(command) is not null;
+        var dependencies = new List<string>();
+        if (SemanticCommandClockSupport.Uses(command)) dependencies.Add("global::Cratis.Arc.IOperationContextAccessor operation");
+        if (hasContextCalendar)
+        {
+            var calendarType = SemanticCommandClockRendering.CalendarType(context);
+            builder.Line($"readonly {calendarType} _calendarZones;").BlankLine();
+            dependencies.Add($"{calendarType} calendarZones");
+        }
         SemanticValidationRendering.RenderMatchFields(builder, command.Validations, commandName);
-        builder.Summary($"Initializes validation rules for {commandName}.")
-            .OpenBlock($"public {commandName}Validator({(SemanticCommandClockSupport.Uses(command) ? "global::Cratis.Arc.IOperationContextAccessor operation" : string.Empty)})");
+        builder.Summary($"Initializes validation rules for {commandName}.");
+        if (hasContextCalendar && SemanticCommandClockSupport.Uses(command)) builder.Parameter("operation", "The command receipt context.");
+        if (hasContextCalendar) builder.Parameter("calendarZones", "The trusted command calendar provider.");
+        builder.OpenBlock($"public {commandName}Validator({string.Join(", ", dependencies)})");
+        if (hasContextCalendar) builder.Line("_calendarZones = calendarZones;");
         if (SemanticCommandClockSupport.Uses(command))
         {
             SemanticCommandClockRendering.RenderValidationReceipt(builder, context);
@@ -390,7 +403,9 @@ internal static class SemanticStateChangeArtifactRenderer
             SemanticRequirementRendering.Render(builder, requirement, command, context, clock);
         }
 
-        builder.EndBlock().EndBlock();
+        builder.EndBlock();
+        if (hasContextCalendar) SemanticCommandClockRendering.RenderCalendarValidation(builder, context, command, commandName);
+        builder.EndBlock();
         if (hasBodies) SemanticValidationContextRuntime.RenderOwnerBodies(builder, context, command.Id);
     }
 
@@ -415,7 +430,8 @@ internal static class SemanticStateChangeArtifactRenderer
 
     static bool RequiresValidator(SemanticCommand command, SemanticApplicationContext context, bool hasRequirements, bool hasConstraints) =>
         !command.Validations.IsEmpty || !command.CodeValidations.IsEmpty || hasRequirements || hasConstraints ||
-        context.DeniedOperations.ContainsKey(command.Id) || SemanticCommandClockSupport.Uses(command);
+        context.DeniedOperations.ContainsKey(command.Id) || SemanticCommandClockSupport.Uses(command) ||
+        SemanticCommandClockSupport.ContextMember(command) is not null;
 
     static void RenderInlineConceptRules(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context)
     {

@@ -3,4 +3,8 @@
 
 namespace Cratis.Stage.Specifications;
 
-internal sealed class MissingReactionAbilityAnswer(string message) : Exception(message);
+/// <summary>
+/// Thrown when a reaction branch invokes an ability and the specification gives no answer for it.
+/// </summary>
+/// <param name="message">What the specification must give.</param>
+public sealed class MissingReactionAbilityAnswer(string message) : Exception(message);

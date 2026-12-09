@@ -11,15 +11,16 @@ internal static class SemanticRunQueries
     internal static SemanticRunProjections.Projected[] Select(
         SemanticExecutionPlan plan,
         SemanticSpecificationQueryResult assertion,
-        IEnumerable<SemanticRunProjections.Projected> projected)
+        IEnumerable<SemanticRunProjections.Projected> projected,
+        SemanticSpecification? specification = null)
     {
         var query = plan.Queries[assertion.Query];
 
-        return [.. projected.Where(row => row.ReadModel == query.ReadModel &&
+        return SemanticRunQueryTones.Decorate(plan, query, specification, [.. projected.Where(row => row.ReadModel == query.ReadModel &&
             (!query.KeyParts.IsDefaultOrEmpty && query.KeyParts.Length > 1
                 ? SemanticExpectationComparer.AreEqual(row.Key, assertion.Key)
                 : query.KeyProperty is null || Matches(row, query.KeyProperty.Value, assertion.Key)) &&
-            assertion.Filters.All(filter => Matches(row, query.Filters.Single(candidate => candidate.Id == filter.Filter), filter.Value)))];
+            assertion.Filters.All(filter => Matches(row, query.Filters.Single(candidate => candidate.Id == filter.Filter), filter.Value)))]);
     }
 
     // Screenplay's condition evaluator keeps its case-folding inputs internal, so the same search rules are applied here:

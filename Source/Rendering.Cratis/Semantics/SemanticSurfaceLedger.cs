@@ -318,12 +318,13 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticQueryFilter", rendered, "Id Name Type Property Match");
         Add(entries, "SemanticQueryFilterValue", rendered, "Filter Value");
 
-        // Query tones affect returned rows and cannot fall back to an undecorated row. A matching filter renders as a text search argument.
-        var queryExtensions = rejected("STAGE-ESM-016");
-        Add(entries, "SemanticKeyedQuery", queryExtensions, "Tones");
-        Add(entries, "SemanticQueryTone", queryExtensions, "Cases Field Otherwise ToneField");
-        Add(entries, "SemanticQueryToneCase", queryExtensions, "Condition Outcome");
-        Add(entries, "SemanticQueryToneOutcome", queryExtensions, "Label Tone");
+        // Query tones (ESM v63) render as two nullable read-model members that the generated query fills; SemanticQueryToneRendering refuses (STAGE-ESM-016) a query
+        // or condition it cannot render (Cratis/Stage#1283).
+        // The Stage table does not bind the tone yet, so the screen shows the words without the tint.
+        Add(entries, "SemanticKeyedQuery", rendered, "Tones");
+        Add(entries, "SemanticQueryTone", rendered, "Cases Field Otherwise ToneField");
+        Add(entries, "SemanticQueryToneCase", rendered, "Condition Outcome");
+        Add(entries, "SemanticQueryToneOutcome", rendered, "Label Tone");
 
         Add(entries, "SemanticReadModelQueryArgument", rendered, "Id Name Type");
         Add(entries, "SemanticQueryCardinality", rendered, "ZeroOrOne Many");

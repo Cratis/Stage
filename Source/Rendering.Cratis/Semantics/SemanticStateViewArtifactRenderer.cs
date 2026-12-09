@@ -132,9 +132,19 @@ internal static class SemanticStateViewArtifactRenderer
             RenderPassivity(builder, readModel, context);
             builder.Attribute("global::Cratis.Arc.Queries.ModelBound.ReadModelAttribute")
                 .OpenBlock(Declaration(readModel, located, context));
+            foreach (var (name, summary) in SemanticQueryToneRendering.Members(queries))
+            {
+                builder.Summary(summary).Line($"public string? {name} {{ get; init; }}").BlankLine();
+            }
+
             foreach (var query in queries)
             {
                 RenderQuery(builder, query, readModel, types, context);
+            }
+
+            foreach (var query in queries.Where(query => query.Tones is not null))
+            {
+                SemanticQueryToneRendering.RenderApply(builder, query, readModel, context.MemberNames.Query(query), context);
             }
 
             if (self)
@@ -235,7 +245,7 @@ internal static class SemanticStateViewArtifactRenderer
             return;
         }
 
-        if (query is { Cardinality: SemanticQueryCardinality.Many, Delivery: SemanticQueryDelivery.Live } || !query.Filters.IsDefaultOrEmpty)
+        if (query is { Cardinality: SemanticQueryCardinality.Many, Delivery: SemanticQueryDelivery.Live } || !query.Filters.IsDefaultOrEmpty || query.Tones is not null)
         {
             RenderCollectionQuery(documentation, query, readModel, types, context);
             return;
@@ -412,6 +422,12 @@ internal static class SemanticStateViewArtifactRenderer
         var methodName = context.MemberNames.Query(query);
         var filterExpression = predicates.Length == 0 ? string.Empty : $"instance => {string.Join(" && ", predicates)}";
 
+        if (query.Tones is not null)
+        {
+            RenderToneQuery(builder, query, readModel, [.. parameters], filterExpression, filters, context);
+            return;
+        }
+
         // A snapshot search returns a queryable so Arc pages the filtered result; every other snapshot keeps its enumerable shape.
         var searchable = !observable && query.Filters.Any(filter => filter.Match is not null);
         var filtered = $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
@@ -422,6 +438,54 @@ internal static class SemanticStateViewArtifactRenderer
         builder.ExpressionMember(
             $"public static {returnType} {methodName}({string.Join(", ", parameters)})",
             GuardRequiredFilters(expression, filters, readModelName, methodName));
+    }
+
+    static void RenderToneQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, SemanticReadModel readModel, string[] parameters, string filterExpression, RenderedQueryFilter[] filters, SemanticApplicationContext context)
+    {
+        var readModelName = Identifiers.ToPascalCase(readModel.Name);
+        var methodName = context.MemberNames.Query(query);
+        var apply = SemanticQueryToneRendering.ApplyName(methodName);
+        var clock = SemanticQueryToneRendering.UsesClock(query.Tones!);
+        var observable = query.Delivery == SemanticQueryDelivery.Live;
+        var items = $"global::System.Collections.Generic.IEnumerable<{readModelName}>";
+        string Guarded(string expression) => GuardRequiredFilters(expression, filters, readModelName, methodName);
+
+        // The clock services and the observable shape come from Arc, which also re-emits a live query at the next local midnight.
+        if (observable)
+        {
+            var source = $"readModels.Observe<{readModelName}>({filterExpression})";
+            if (!clock)
+            {
+                builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", parameters)})")
+                    .Line($"var instances = {source};")
+                    .Line($"return {Guarded($"global::System.Reactive.Subjects.Subject.Create<{items}>(instances, global::System.Reactive.Linq.Observable.Select(instances, rows => global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(rows, row => row.{apply}()))))")};")
+                    .EndBlock();
+                return;
+            }
+
+            var live = parameters.Concat(["global::Cratis.Arc.Calendar.IClockBoundaries boundaries", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants"]);
+
+            // Arc's query analyzer accepts a synchronous ISubject, so the boundary context begins when the first subscriber arrives.
+            var reevaluate = $"global::System.Reactive.Linq.Observable.SelectMany(global::System.Reactive.Linq.Observable.Defer(() => global::System.Reactive.Threading.Tasks.TaskObservableExtensions.ToObservable(boundaries.Begin(tenants.Current, {SemanticQueryToneRendering.Zone(context)}, global::System.Threading.CancellationToken.None).AsTask())), boundary => global::Cratis.Arc.Calendar.ClockBoundarySubjectExtensions.ReevaluateAtBoundaries(instances, boundary, (rows, reading) => new global::Cratis.Arc.Calendar.ClockEvaluation<{items}>(global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(rows, row => row.{apply}(reading.Today))), global::Cratis.Arc.Calendar.LocalDateChanges.NextLocalDateChange(reading.Zone, reading.Instant))))";
+            builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", live)})")
+                .Line($"var instances = {source};")
+                .Line($"return {Guarded($"global::System.Reactive.Subjects.Subject.Create<{items}>(instances, {reevaluate})")};")
+                .EndBlock();
+            return;
+        }
+
+        var snapshot = filterExpression.Length == 0
+            ? $"await readModels.GetInstances<{readModelName}>()"
+            : $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
+        var all = clock ? parameters.Concat(["global::Cratis.Arc.Calendar.IApplicationCalendar calendar", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants", "global::System.TimeProvider time"]) : parameters;
+        builder.OpenBlock($"public static async global::System.Threading.Tasks.Task<{items}> {methodName}({string.Join(", ", all)})");
+        if (clock)
+        {
+            builder.Line($"var reading = await calendar.Read(time.GetUtcNow(), tenants.Current, {SemanticQueryToneRendering.Zone(context)}, global::System.Threading.CancellationToken.None);");
+        }
+
+        builder.Line($"return {Guarded($"global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select({snapshot}, row => row.{apply}({(clock ? "reading.Today" : string.Empty)})))")};")
+            .EndBlock();
     }
 
     static string SnapshotExpression(string filtered, bool searchable) =>

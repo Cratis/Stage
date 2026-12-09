@@ -126,23 +126,34 @@ internal static class StageSceneDocument
         return CanonicalSceneJson.Write(document);
     }
 
-    static void EnrichColumns(JsonNode? node, SemanticApplicationContext context)
+    static void EnrichColumns(JsonNode? node, SemanticApplicationContext context, IReadOnlySet<string>? screenQueries = null)
     {
         if (node is JsonArray array)
         {
             foreach (var child in array)
             {
-                EnrichColumns(child, context);
+                EnrichColumns(child, context, screenQueries);
             }
         }
         else if (node is JsonObject element)
         {
+            if (element["slotContent"] is not null && Text(element, "name") is not null)
+            {
+                screenQueries = QueryNames(element);
+            }
             if (Text(element, "componentName") == "core:table" && element["properties"] is JsonObject properties)
             {
                 var target = Text(properties, "typeName") ?? Text(properties, "target");
                 var readModel = context.ReadModels.Values.FirstOrDefault(model => target == model.Name || target?.EndsWith($".{model.Name}", StringComparison.Ordinal) == true);
                 if (readModel is not null && element["slots"]?["columns"] is JsonArray columns)
                 {
+                    var tone = ToneQuery(context, readModel, screenQueries)?.Tones;
+                    if (tone is not null)
+                    {
+                        properties["toneField"] = ToneWire(tone.ToneField);
+                        ApplyTones(columns, tone);
+                    }
+
                     foreach (var column in columns.OfType<JsonObject>())
                     {
                         if (column["properties"] is not JsonObject columnProperties) continue;
@@ -163,8 +174,61 @@ internal static class StageSceneDocument
 
             foreach (var (_, child) in element)
             {
-                EnrichColumns(child, context);
+                EnrichColumns(child, context, screenQueries);
             }
+        }
+    }
+
+    static string ToneWire(string name) => JsonNamingPolicy.CamelCase.ConvertName(Identifiers.ToPascalCase(name));
+
+    static HashSet<string> QueryNames(JsonNode? node)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        Collect(node);
+        return names;
+
+        void Collect(JsonNode? current)
+        {
+            if (current is JsonArray array)
+            {
+                foreach (var child in array) Collect(child);
+            }
+            else if (current is JsonObject element)
+            {
+                if (Text(element, "componentName") == "core:data" && element["properties"] is JsonObject data && Text(data, "query") is { } query)
+                {
+                    names.Add(query);
+                }
+
+                foreach (var (_, child) in element) Collect(child);
+            }
+        }
+    }
+
+    // The table's query is the one its screen binds with a core:data; failing that, the only tone-bearing query over the read model. Ambiguous means no tones.
+    static SemanticKeyedQuery? ToneQuery(SemanticApplicationContext context, SemanticReadModel readModel, IReadOnlySet<string>? screenQueries)
+    {
+        var candidates = context.Queries.Values.Where(query => query.ReadModel == readModel.Id && query.Tones is not null).ToArray();
+        var bound = candidates.Where(query => screenQueries?.Contains(query.Name) == true).ToArray();
+        if (bound.Length == 1) return bound[0];
+        return bound.Length == 0 && candidates.Length == 1 ? candidates[0] : null;
+    }
+
+    static void ApplyTones(JsonArray columns, SemanticQueryTone tone)
+    {
+        var wire = ToneWire(tone.Field);
+        var outcomes = tone.Cases.Select(@case => @case.Outcome).Concat(tone.Otherwise is { } otherwise ? [otherwise] : []);
+        foreach (var column in columns.OfType<JsonObject>())
+        {
+            if (column["properties"] is not JsonObject columnProperties || (Text(columnProperties, "property") != wire && Text(columnProperties, "property") != tone.Field)) continue;
+            columnProperties["kind"] = "status";
+            var tones = new JsonObject();
+            foreach (var outcome in outcomes)
+            {
+                tones[outcome.Label] = outcome.Tone;
+            }
+
+            columnProperties["tones"] = tones;
         }
     }
 

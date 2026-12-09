@@ -105,27 +105,41 @@ public class when_admitting_clock_validations : Specification
         SemanticCommandClockSupport.Supports(context.Application, command with { Validations = [rule] }).ShouldBeFalse();
     }
 
-    [Fact]
-    public void should_still_refuse_a_context_calendar_when_rendering()
+    [Theory]
+    [InlineData("timeZone", "")]
+    [InlineData("billingZone", "context\n  billingZone time zone\n")]
+    public void should_render_a_context_calendar_lookup(string member, string declarations)
     {
-        var model = invoice_model.Compile("""
-            context
-              billingZone time zone
-            module Billing
-              feature Invoicing
-                slice StateChange Invoice
-                  command Issue
-                    id String identifier
-                    calendar from $context.billingZone
-                    produces Issued
-                      for id
-                  event Issued
-            """);
+        var plan = invoice_model.Plan(invoice_model.Compile(declarations + CalendarSource(member)));
 
-        var plan = invoice_model.Plan(model);
+        Assert.True(plan.Success, string.Join(';', plan.Diagnostics));
+        var output = string.Join('\n', plan.Artifacts.Select(artifact => System.Text.Encoding.UTF8.GetString(artifact.Bytes.AsSpan())));
+        output.ShouldContain($"CommandCalendar.Resolve(_calendarZones, \"Issue\", \"{member}\")");
+        output.ShouldContain($"CommandCalendar.Resolve(stageCalendarZones, \"Issue\", \"{member}\")");
+    }
+
+    [Fact]
+    public void should_still_refuse_a_configurable_application_calendar()
+    {
+        var plan = invoice_model.Plan(invoice_model.Compile("time zone configurable default \"UTC\"\n" + CalendarSource("timeZone")));
+
         plan.Success.ShouldBeFalse();
         plan.Diagnostics.ShouldContain(diagnostic => diagnostic.Code == "STAGE-ESM-016");
     }
+
+    static string CalendarSource(string member) => $$"""
+        module Billing
+          feature Invoicing
+            slice StateChange Invoice
+              command Issue
+                id String identifier
+                calendar from $context.{{member}}
+                produces Issued
+                  for id
+                  day = today
+              event Issued
+                day Date
+        """;
 
     static SemanticApplicationContext Context()
     {

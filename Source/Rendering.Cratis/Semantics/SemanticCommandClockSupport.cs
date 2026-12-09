@@ -29,8 +29,10 @@ internal static class SemanticCommandClockSupport
 
     internal static bool RuntimeCalendar(SemanticApplication application) => application.TimeZone is null || Iana(application.TimeZone.Id);
 
+    internal static bool RenderableCalendar(SemanticApplication application) => RuntimeCalendar(application) && application.TimeZone is not { Configurable: true };
+
     internal static bool Supports(SemanticApplication application, SemanticCommand command) =>
-        FixedCalendar(application) && FixedCommandCalendar(command) && CommandRules(application, command);
+        (ContextMember(command) is not null || RenderableCalendar(application)) && SupportsAtRuntime(application, command);
 
     internal static bool SupportsAtRuntime(SemanticApplication application, SemanticCommand command) =>
         RuntimeCalendar(application) && RuntimeCommandCalendar(application, command) && CommandRules(application, command);

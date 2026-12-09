@@ -40,6 +40,12 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         }
     }
 
+    bool HasContextCalendar => SemanticCommandClockSupport.ContextMember(command) is not null;
+
+    bool HasHandlerChecks => Reads.HasReads || HasContextCalendar;
+
+    bool ReturnsOnlyEvents => !HasHandlerChecks && command.Response is null && command.Properties.All(property => !property.IsGenerated);
+
     bool HasOccurrence => SemanticCommandClockSupport.Uses(command) || command.Produces.Any(produced => produced.Mappings.Any(mapping =>
         mapping.Source is SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred }));
 
@@ -79,13 +85,17 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         {
             builder.Parameter(locals.Name("operation"), "The command receipt context.");
         }
+        if (HasContextCalendar)
+        {
+            builder.Parameter(locals.Name("stageCalendarZones"), "The trusted command calendar provider.");
+        }
         builder.Returns("The modeled command outcome.");
         if (command.Produces.Any(produced => produced.When is not null))
         {
             RenderConditionalHandle(builder, wrappedEvent);
             return;
         }
-        if (!Reads.HasReads && command.Response is null && command.Properties.All(property => !property.IsGenerated))
+        if (ReturnsOnlyEvents)
         {
             renderEventOnly();
             return;
@@ -109,6 +119,8 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
 
     string? Clock() => SemanticCommandClockSupport.Uses(command) ? locals.Name("stageClock") : null;
 
+    string Calendar() => SemanticCommandClockRendering.Zone(context, command, locals.Name("stageCalendar"));
+
     string Occurrence() => Clock() is { } clock
         ? clock
         : $"global::{context.RootNamespace}.GeneratedCommands.CommandReceiptTime.OccurredAtReceipt({locals.Name("operation")})";
@@ -118,17 +130,18 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         var routing = new SemanticCommandRouteRendering(command, context, locals);
         routing.Collect();
         var routeResult = $"global::OneOf.OneOf<{result.Type}, global::Cratis.Arc.Validation.ValidationResult>";
-        var checkedResult = routing.HasChecks || Reads.HasReads;
+        var checkedResult = routing.HasChecks || HasHandlerChecks;
         builder.OpenBlock($"public {(checkedResult ? routeResult : result.Type)} Handle({Parameters()})");
 
         // The decision is read first, so a missing view wins over every requirement; requirements then run in model order.
         if (Reads.HasReads) Reads.RenderAbsenceGuards(builder, routeResult);
+        if (HasContextCalendar) RenderContextCalendar(builder, routeResult);
         if (Clock() is { } clock) builder.Line($"var {clock} = {SemanticCommandClockRendering.Instant(context, locals.Name("operation"))};");
         if (Reads.HasReads)
         {
             foreach (var requirement in command.Requirements)
             {
-                SemanticRequirementRendering.RenderGuard(builder, requirement, command, context, Reads.Scope, routeResult, Clock());
+                SemanticRequirementRendering.RenderGuard(builder, requirement, command, context, Reads.Scope, routeResult, Clock(), Calendar());
             }
         }
         if (routing.HasChecks) routing.RenderChecks(builder, routeResult);
@@ -148,8 +161,19 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         var generated = command.Properties.Where(property => property.IsGenerated).Select(property =>
             $"[global::Cratis.Arc.Commands.ModelBound.GeneratedValueAttribute({CSharpCodeBuilder.StringLiteral(property.Name)}, Freshness = global::Cratis.Arc.Commands.GeneratedValueFreshness.Unguarded)] {_types.Type(property.Type)} {Value(property)}");
 
-        return string.Join(", ", Reads.Parameters().Concat(generated).Concat(HasOccurrence ? [$"global::Cratis.Arc.IOperationContextAccessor {locals.Name("operation")}"] : []));
+        return string.Join(", ", Reads.Parameters().Concat(generated)
+            .Concat(HasOccurrence ? [$"global::Cratis.Arc.IOperationContextAccessor {locals.Name("operation")}"] : [])
+            .Concat(HasContextCalendar ? [$"{SemanticCommandClockRendering.CalendarType(context)} {locals.Name("stageCalendarZones")}"] : []));
     }
+
+    void RenderContextCalendar(CSharpCodeBuilder builder, string result) =>
+        builder.Line($"global::System.TimeZoneInfo {Calendar()};")
+            .OpenBlock("try")
+            .Line($"{Calendar()} = {SemanticCommandClockRendering.Resolve(context, command, locals.Name("stageCalendarZones"))};")
+            .EndBlock()
+            .OpenBlock($"catch ({SemanticCommandClockRendering.CalendarError(context)} error)")
+            .Line($"return {result}.FromT1(global::Cratis.Arc.Validation.ValidationResult.Error(error.Message));")
+            .EndBlock();
 
     ResultExpression HandleResult(Func<SemanticProducedEvent, string> wrappedEvent)
     {

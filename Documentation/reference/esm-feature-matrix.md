@@ -28,7 +28,7 @@ Stage admits a model whose language and semantic versions are the same audited p
 | Other unaudited pairs, including 33.x, 34.x, 42, 50, 52, 55 and 68 or later | Refused |
 | Language and semantic versions that differ | Refused |
 
-ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. Stage checks each populated member of 37, 38, 40, 41, 43 to 49, 53, 54 and 56 to 67 against its audit ledger. Matching query filters (ESM 61) remain gated with `STAGE-ESM-016` even though their version pair is audited. Query tones (ESM 63) render in the generated backend: a snapshot or live collection query returns each row with `{Field}` (the words) and `{Field}Tone` (success, warning or danger), both null when no case matches, from the first matching case. A fixed `time zone` becomes Arc's operation zone for the clock cases and overrides a tenant's calendar; without one Arc's application zone applies. Stage refuses (`STAGE-ESM-016`) a tone it cannot render: a configurable zone, a Date compared with anything but `today`, or member names that collide with the read model. The Stage table binds the tone: a table over such a query shows the words with a status icon and tints the row from the tone field. A specification that states `given time zone` stays refused.
+ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. Stage checks each populated member of 37, 38, 40, 41, 43 to 49, 53, 54 and 56 to 67 against its audit ledger. Matching query filters (ESM 61) remain gated with `STAGE-ESM-016` even though their version pair is audited. Query tones (ESM 63) render in the generated backend: a snapshot or live collection query returns each row with `{Field}` (the words) and `{Field}Tone` (success, warning or danger), both null when no case matches, from the first matching case. A fixed `time zone` becomes Arc's operation zone for the clock cases and overrides a tenant's calendar; without one Arc's application zone applies. Stage refuses (`STAGE-ESM-016`) a tone it cannot render: a configurable zone, a Date compared with anything but `today`, or member names that collide with the read model. The Stage table binds the tone: a table over such a query shows the words with a status icon and tints the row from the tone field. A query tone specification that states `given time zone` stays refused.
 
 ## What the sandbox runs and what it refuses
 
@@ -38,14 +38,15 @@ the single command, trigger, reaction or specification that needs it, and the re
 | Feature | Sandbox | Renderer | Diagnostic |
 | --- | --- | --- | --- |
 | Application triggers and the reactions they start | Refused individually, not executed; the rest of the model runs | Refused | `STAGE-ESM-024` |
-| `now`, `today` and `date of` in scalar command conditions and property validation rules | Runs using the supplied operation instant, with UTC, an application time zone or a literal command calendar | Renders using the captured command receipt instant and a fixed calendar | — |
+| `now`, `today` and `date of` in scalar command conditions and property validation rules | Runs using the supplied operation instant, with UTC, an application time zone or a literal command calendar | Renders using the captured command receipt instant and the command calendar | — |
 | Clock expressions in command `produces` mappings (ESM 62) | Run from the command receipt; a reaction uses the triggering event’s `Occurred` | Render from the command receipt into required event properties | `STAGE-ESM-039` (reaction invocation); optional event properties remain refused |
 | Configurable application time zone | Uses the declared default; no deployment override | Refused | `STAGE-ESM-016` (renderer) |
-| Context calendars | The sandbox reads the member's zone from host configuration; specifications use `given time zone`. Missing or invalid zones reject the affected command | Refused | `STAGE-ESM-016` (renderer) |
+| Context calendars | The sandbox reads the member's zone from host configuration; specifications use `given time zone`. Missing or invalid zones reject the affected command | Reads the member's zone from `Calendar:Context:<member>` or a host-supplied `ICommandCalendarZones`; missing or invalid zones reject the affected command | Typed code-body calendar context is not generated |
 | Specification with a canonical offset-bearing `given clock` for an admitted command | Runs using that instant, not an options clock | Renders using that instant | — |
-| Specification with `given time zone` | Supplies a context calendar's zone or pins the application-tier zone; a literal command calendar still wins | Refused | `STAGE-ESM-016` (renderer) |
+| Specification with `given time zone` | Supplies a context calendar's zone or pins the application-tier zone; a literal command calendar still wins | Supplies the selected member's zone in a direct command specification for a context-calendar command | `STAGE-ESM-016` (other generated uses) |
 | Specification that advances the clock | Specifications in that slice are refused | Refused | `STAGE-ESM-016` |
-| Declared context members or declared read model property order | Commands and queries without unsupported constructs run, with properties ordered canonically; specifications in the affected scope are refused | The model is refused | `STAGE-ESM-016` |
+| Declared calendar context members | Commands can read a declared time-zone member | Commands can read a declared time-zone member | — |
+| Declared read model property order | Commands and queries without unsupported constructs run, with properties ordered canonically; specifications in the affected scope are refused | The model is refused | `STAGE-ESM-016` |
 | Graph queries (ESM 40) | Run against Neo4j | Refused | `STAGE-ESM-068` |
 | Graph queries that collect nested rows (ESM 54) | Read as Chronicle graph views through Arc's graph session | Refused | `STAGE-ESM-068` |
 | Screen `available` (ESM 53) | Publishes screen part keys; backend availability registration is required | Publishes exact-name marker parts and a client navigation/route guard; server enforcement stays on commands and queries | — |
@@ -60,7 +61,7 @@ the single command, trigger, reaction or specification that needs it, and the re
 | Unaudited ESM pair or unknown version | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 | Any other unaudited member, including security-relevant ones | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 
-For a context calendar, the sandbox uses the zone for that member from [host configuration](../docker/index.md); a specification uses its `given time zone`. Neither path falls back to the application zone for a context calendar. For other command calendars, Stage uses a literal command calendar first, then the specification's `given time zone` when present, then the declared application time zone. If none is set, it uses UTC. Zone identifiers must be valid IANA names: an invalid name never falls back to UTC. `today` projects the captured instant into the calendar and offsets that date by whole days. `now` offsets are signed whole minutes, hours or elapsed 24-hour days; `date of now + 1 day` applies the elapsed offset before projecting the date. `date of` also projects required scalar DateTime command properties, including concepts, into the calendar. Conditions admit required scalar Date/DateTime properties and matching concepts; property validation rules also admit optional scalar properties and use only `==`, `!=`, `<`, `<=`, `>` and `>=`. Collection properties and non-command clock owners remain refused. Screenplay 7.4.0 rejects concept clock rules and reaction `where` clock conditions before the model reaches Stage. A command specification must supply its occurrence with an offset-bearing `given clock`, even for an explicit command calendar without clock operands; an expected contract error can test a missing occurrence.
+For a context calendar, the sandbox uses the zone for that member from [host configuration](../docker/index.md); a specification uses its `given time zone`. A generated application reads the member from [its own host configuration](../docker/index.md) or a custom scoped provider. None of these paths falls back to the application zone for a context calendar. For other command calendars, Stage uses a literal command calendar first, then the specification's `given time zone` when present, then the declared application time zone. If none is set, it uses UTC. Zone identifiers must be valid IANA names: an invalid name never falls back to UTC. `today` projects the captured instant into the calendar and offsets that date by whole days. `now` offsets are signed whole minutes, hours or elapsed 24-hour days; `date of now + 1 day` applies the elapsed offset before projecting the date. `date of` also projects required scalar DateTime command properties, including concepts, into the calendar. Conditions admit required scalar Date/DateTime properties and matching concepts; property validation rules also admit optional scalar properties and use only `==`, `!=`, `<`, `<=`, `>` and `>=`. Collection properties and non-command clock owners remain refused. Screenplay 7.4.0 rejects concept clock rules and reaction `where` clock conditions before the model reaches Stage. A command specification must supply its occurrence with an offset-bearing `given clock`, even for an explicit command calendar without clock operands; an expected contract error can test a missing occurrence.
 
 ### Application triggers
 
@@ -70,18 +71,17 @@ tracked in [Cratis/Stage#957](https://github.com/Cratis/Stage/issues/957).
 
 ### The command clock
 
-Stage runs the command clock subset above (ESM 37). Unsupported clock owners and context
-calendars remain refused individually with `STAGE-ESM-016`; other commands run. An unsupported clock member
-in a slice refuses every specification in that slice. The renderer supports only fixed application time zones and
-literal command calendars and does not render specifications that use `given time zone`. In ESM 62 and later,
+Stage runs the command clock subset above (ESM 37). Unsupported clock owners remain refused individually
+with `STAGE-ESM-016`; other commands run. An unsupported clock member in a slice refuses every specification
+in that slice. The renderer supports fixed application time zones and literal or context command calendars;
+`given time zone` renders only in direct command specifications for context-calendar commands. In ESM 62 and later,
 `produces` mappings can assign `now`, `today` or `date of now` with the same offsets and receipt instant
 used by the command clock. The Cratis renderer still refuses optional event properties, including
 clock-mapped `Date?` and `DateTime?` targets (Chronicle analyzer `CHR0012`); use a required target.
 Rendered reactions cannot invoke these commands because Arc starts a new receipt rather than using
 the triggering event’s occurrence.
 
-Declared context members refuse every specification in the application. A declared read model property
-order refuses the specifications in that read model's slice.
+A declared read model property order refuses the specifications in that read model's slice.
 
 ### Unaudited members
 

@@ -65,7 +65,7 @@ internal static class SemanticCommandClockAdmission
     {
         if (string.IsNullOrEmpty(member.Path)) return false;
         if (_applicationPaths.TryGetValue(member.Member, out var applicationPath)) return IsApplicationMember(application, member, applicationPath, runtime);
-        if (runtime && member.Member == "SemanticSpecification.GivenTimeZone") return AdmitsGivenTimeZone(application, member);
+        if (member.Member == "SemanticSpecification.GivenTimeZone") return AdmitsGivenTimeZone(application, member, runtime);
         if (!_clockPaths.TryGetValue(member.Member, out var suffix)) return false;
         var owner = new FindingPath(member.Path.Split('.'), suffix, Root(member.Member), member.Member).ResolveCommand(application);
         return owner is not null && MatchesOwner(owner, member.Owner) && SupportsCommand(application, owner.Command, runtime);
@@ -75,9 +75,9 @@ internal static class SemanticCommandClockAdmission
         ? SemanticCommandClockSupport.SupportsAtRuntime(application, command)
         : SemanticCommandClockSupport.Supports(application, command);
 
-    static bool AdmitsGivenTimeZone(SemanticApplication application, SemanticUnknownMember member) =>
+    static bool AdmitsGivenTimeZone(SemanticApplication application, SemanticUnknownMember member, bool runtime) =>
         SemanticCommandClockSupport.RuntimeCalendar(application) &&
-        new FindingPath(member.Path.Split('.'), string.Empty, ClockRoot.Either, member.Member).MatchesGivenTimeZone(application, member.Owner);
+        new FindingPath(member.Path.Split('.'), string.Empty, ClockRoot.Either, member.Member).MatchesGivenTimeZone(application, member.Owner, runtime);
 
     static ClockRoot Root(string member) => member switch
     {
@@ -90,12 +90,10 @@ internal static class SemanticCommandClockAdmission
     };
 
     static bool IsApplicationMember(SemanticApplication application, SemanticUnknownMember member, string path, bool runtime) =>
-        member.Owner == application.Id && string.Equals(member.Path, path, StringComparison.Ordinal) && (runtime
+        member.Owner == application.Id && string.Equals(member.Path, path, StringComparison.Ordinal) &&
+        (runtime || member.Member == "SemanticApplication.ContextMembers"
             ? SemanticCommandClockSupport.RuntimeCalendar(application)
-            : IsFixedApplicationMember(application, member));
-
-    static bool IsFixedApplicationMember(SemanticApplication application, SemanticUnknownMember member) =>
-        member.Member != "SemanticApplication.ContextMembers" && SemanticCommandClockSupport.FixedCalendar(application);
+            : SemanticCommandClockSupport.RenderableCalendar(application));
 
     static bool MatchesOwner(CommandOwner owner, SemanticId identity) => identity == owner.Command.Id || identity == owner.Slice.Id;
 
@@ -113,13 +111,16 @@ internal static class SemanticCommandClockAdmission
         internal CommandOwner? ResolveCommand(SemanticApplication application) =>
             ResolveSlice(application) is { } owner ? InSlice(owner.Slice, owner.Position) : null;
 
-        internal bool MatchesGivenTimeZone(SemanticApplication application, SemanticId identity)
+        internal bool MatchesGivenTimeZone(SemanticApplication application, SemanticId identity, bool runtime)
         {
-            if (ResolveSlice(application) is not { } owner || owner.Slice.Id != identity) return false;
-            var specification = At(owner.Slice.Specifications, owner.Position, "Specifications");
-            var leaf = owner.Position + 1;
-            return Has(leaf, "GivenTimeZone") && segments.Length == leaf + 1 && SemanticCommandClockSupport.Iana(specification?.GivenTimeZone);
+            if (ResolveSlice(application) is not { } owner || At(owner.Slice.Specifications, owner.Position, "Specifications") is not { } specification) return false;
+            if (identity != owner.Slice.Id && identity != specification.Id) return false;
+            if (!IsGivenTimeZoneLeaf(owner.Position + 1) || !SemanticCommandClockSupport.Iana(specification.GivenTimeZone)) return false;
+            return runtime || SpecifiesContextCalendar(owner.Slice, specification);
         }
+
+        static bool SpecifiesContextCalendar(SemanticSlice slice, SemanticSpecification specification) => specification.When is { } when &&
+            slice.Commands.Any(command => command.Id == when.Command && SemanticCommandClockSupport.ContextMember(command) is not null);
 
         static bool Index(string segment, string name, out int index)
         {
@@ -150,6 +151,8 @@ internal static class SemanticCommandClockAdmission
             var command = At(slice.Commands, position, "Commands");
             return command is not null && InCommand(command, position + 1) ? new(slice, command) : null;
         }
+
+        bool IsGivenTimeZoneLeaf(int position) => Has(position, "GivenTimeZone") && segments.Length == position + 1;
 
         bool InCommand(SemanticCommand command, int position)
         {

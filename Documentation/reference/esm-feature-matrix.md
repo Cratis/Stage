@@ -23,12 +23,12 @@ Stage admits a model whose language and semantic versions are the same audited p
 | 43 to 49 | Audited |
 | 51 | Accepted for specifications only; live execution and rendering are refused |
 | 53, 54 | Audited |
-| 56 to 63 | Audited |
+| 56 to 67 | Audited |
 | 32.x minor versions (for example 32.1) | Admitted with a warning that Stage has not audited the pair |
-| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52, 55 and 64 or later | Refused |
+| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52, 55 and 68 or later | Refused |
 | Language and semantic versions that differ | Refused |
 
-ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. Stage checks each populated member of 37, 38, 40, 41, 43 to 49, 53, 54 and 56 to 63 against its audit ledger. Matching query filters (ESM 61) remain gated with `STAGE-ESM-016` even though their version pair is audited. Query tones (ESM 63) render in the generated backend: a snapshot or live collection query returns each row with `{Field}` (the words) and `{Field}Tone` (success, warning or danger), both null when no case matches, from the first matching case. A fixed `time zone` becomes Arc's operation zone for the clock cases and overrides a tenant's calendar; without one Arc's application zone applies. Stage refuses (`STAGE-ESM-016`) a tone it cannot render: a configurable zone, a Date compared with anything but `today`, or member names that collide with the read model. The Stage table binds the tone: a table over such a query shows the words with a status icon and tints the row from the tone field. A specification that states `given time zone` stays refused.
+ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. Stage checks each populated member of 37, 38, 40, 41, 43 to 49, 53, 54 and 56 to 67 against its audit ledger. Matching query filters (ESM 61) remain gated with `STAGE-ESM-016` even though their version pair is audited. Query tones (ESM 63) render in the generated backend: a snapshot or live collection query returns each row with `{Field}` (the words) and `{Field}Tone` (success, warning or danger), both null when no case matches, from the first matching case. A fixed `time zone` becomes Arc's operation zone for the clock cases and overrides a tenant's calendar; without one Arc's application zone applies. Stage refuses (`STAGE-ESM-016`) a tone it cannot render: a configurable zone, a Date compared with anything but `today`, or member names that collide with the read model. The Stage table binds the tone: a table over such a query shows the words with a status icon and tints the row from the tone field. A specification that states `given time zone` stays refused.
 
 ## What the sandbox runs and what it refuses
 
@@ -53,6 +53,10 @@ the single command, trigger, reaction or specification that needs it, and the re
 | Reaction ability invocations (ESM 51) | Specifications use given answers and check `then invokes`; live execution is refused until durable invocation and answer recovery are available | Refused | `STAGE-ESM-016` (live runtime and renderer) |
 | Specification event tag expectations (ESM 55) | The specification is refused | The specification is refused | `STAGE-ESM-016` |
 | Form field `choose from query` | Picker in the semantic sandbox; plain input in the legacy `eventmodel` sandbox | Picker | `STAGE-SCENE-REFERENCE-002` for an unusable choice; `STAGE-SCENE-FORM-004` in the legacy sandbox |
+| Authored protected-read refusal messages (ESM 64) | Refused; Stage does not substitute a default message | Refused | `STAGE-ESM-016` ([#1291](https://github.com/Cratis/Stage/issues/1291)) |
+| Screen title bindings (ESM 65) | No change to command or query execution | Ignored as UI metadata | No backend behavior |
+| Fixed screen data filters (ESM 66) | Not implemented by the Stage frontend | Refused rather than let the screen fetch unfiltered rows | `STAGE-ESM-016` |
+| Query collection membership filters (ESM 67) | Exact scalar or child-member match; an omitted, null or empty optional Arc query argument leaves rows unfiltered | Refused: Chronicle exposes no server-side membership predicate; filtering after `GetInstances` would fetch all rows | `STAGE-ESM-016` (renderer) |
 | Unaudited ESM pair or unknown version | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 | Any other unaudited member, including security-relevant ones | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 

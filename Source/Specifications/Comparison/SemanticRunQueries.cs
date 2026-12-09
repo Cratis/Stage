@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 
@@ -23,8 +24,7 @@ internal static class SemanticRunQueries
             assertion.Filters.All(filter => Matches(row, query.Filters.Single(candidate => candidate.Id == filter.Filter), filter.Value)))]);
     }
 
-    // Screenplay's condition evaluator keeps its case-folding inputs internal, so the same search rules are applied here:
-    // empty text matches every row, text folds to invariant lower case and compares ordinally, and a missing property never matches.
+    // Empty text leaves the query unconstrained. Screenplay keeps its case-folding inputs internal, so only scalar text search folds here.
     static bool Matches(SemanticRunProjections.Projected row, SemanticQueryFilter filter, SemanticValue value) =>
         filter.Match is not { } match
             ? Matches(row, filter.Property, value)
@@ -34,10 +34,18 @@ internal static class SemanticRunQueries
     {
         SemanticLogicalCondition { Operator: SemanticLogicalOperator.And } logical => Search(logical.Left, filter, row, argument) && Search(logical.Right, filter, row, argument),
         SemanticLogicalCondition logical => Search(logical.Left, filter, row, argument) || Search(logical.Right, filter, row, argument),
-        SemanticComparison comparison => (Resolve(comparison.Left, filter, row, argument), Resolve(comparison.Right, filter, row, argument)) is (SemanticTextValue text, SemanticTextValue part) &&
-            (comparison.Operator == SemanticComparisonOperator.StartsWith
-                ? text.Value.ToLowerInvariant().StartsWith(part.Value.ToLowerInvariant(), StringComparison.Ordinal)
-                : text.Value.ToLowerInvariant().Contains(part.Value.ToLowerInvariant(), StringComparison.Ordinal)),
+        SemanticComparison comparison => Compare(comparison, Resolve(comparison.Left, filter, row, argument), Resolve(comparison.Right, filter, row, argument)),
+        _ => false
+    };
+
+    static bool Compare(SemanticComparison comparison, SemanticValue left, SemanticValue right) => (left, right) switch
+    {
+        (SemanticArrayValue, _) => SemanticConditionEvaluator.Evaluate(
+            comparison with { Left = comparison.Left with { Property = default, Value = left }, Right = new(default, right) },
+            ImmutableDictionary<SemanticId, SemanticValue>.Empty),
+        (SemanticTextValue text, SemanticTextValue part) => comparison.Operator == SemanticComparisonOperator.StartsWith
+            ? text.Value.ToLowerInvariant().StartsWith(part.Value.ToLowerInvariant(), StringComparison.Ordinal)
+            : text.Value.ToLowerInvariant().Contains(part.Value.ToLowerInvariant(), StringComparison.Ordinal),
         _ => false
     };
 

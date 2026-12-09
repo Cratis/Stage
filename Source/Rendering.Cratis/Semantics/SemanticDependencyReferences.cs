@@ -68,7 +68,7 @@ internal static class SemanticDependencyReferences
         SemanticClockExpression:Type
         SemanticReadPathExpression:PropertyId
         SemanticOneOfExpression:CollectionProperty
-        SemanticConditionOperand:Property Value
+        SemanticConditionOperand:Property Value Member
         SemanticRequirement:Condition
         SemanticInvocationRefusal:Produces
         SemanticComparison:Left Right
@@ -77,7 +77,9 @@ internal static class SemanticDependencyReferences
         SemanticScalarCommandResponse:Source Type
         SemanticRecordCommandResponse:Fields
         SemanticCommandResponseField:Source Type
-        SemanticScreenData:Query
+        SemanticScreen:TitleFrom
+        SemanticScreenTitleBinding:Data Property
+        SemanticScreenData:Query Filters
         SemanticScreenAction:Command Inputs Then
         SemanticScreenInput:Property
         SemanticScreenNavigation:Screen

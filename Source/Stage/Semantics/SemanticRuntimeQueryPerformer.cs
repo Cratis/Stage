@@ -10,6 +10,7 @@ using Cratis.DependencyInjection;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Api;
+using Cratis.Stage.Rendering.Cratis.Semantics;
 using Microsoft.AspNetCore.Http;
 
 namespace Cratis.Stage.Semantics;
@@ -249,8 +250,10 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
             ? _runtime.Query(query, Key(context), principal)
             : _runtime.Query(query, Key(context), principal, Filters(context));
 
+    // Screenplay treats an omitted optional filter as unconstrained, but rejects an explicit semantic null.
     ImmutableArray<SemanticQueryFilterValue> Filters(QueryContext context) =>
         [.. _query!.Filters.Where(filter => context.Arguments?.ContainsKey(filter.Name) == true)
+            .Where(filter => context.Arguments![filter.Name] is not null || !filter.Type.IsOptional || !EsmRangeSurface.UsesMembership(filter.Match, _model))
             .Select(filter => new SemanticQueryFilterValue(
                 filter.Id,
                 SemanticQueryKeys.From(context.Arguments![filter.Name]?.ToString(), filter.Type, _runtime.Plan.Model.Application)))];

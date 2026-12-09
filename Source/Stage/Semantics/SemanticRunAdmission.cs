@@ -398,7 +398,7 @@ public static partial class SemanticRunAdmission
     static string UnauditedMember(SemanticUnknownMember member) =>
         _specificationAbilityMembers.Contains(member.Member) && member.Path.Contains(".Reactions[", StringComparison.Ordinal)
             ? $"{ReactionAbilityRuntimeRefusal} ESM member {member.Member} at {member.Path}."
-            : $"STAGE-ESM-016: Unaudited ESM member {member.Member} at {member.Path}.";
+            : $"STAGE-ESM-016: {EsmRangeSurface.RefusalReason(member)}";
 
     static SemanticUnsupportedCapability? CommandPlanRefusal(SemanticExecutionPlan plan, SemanticCommand command) =>
         SemanticPlanAdmission.CheckSpecificationCommand(plan, command.Id);

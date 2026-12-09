@@ -151,10 +151,19 @@ internal static partial class SemanticCratisAdmission
                 continue;
             }
 
-            if (!QueryFiltersAreRenderable(context, query, readModel, diagnostics))
-            {
-                diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' is neither an optional snapshot or live lookup by identifier nor a collection query the renderer can preserve.", query.Id));
-            }
+            ValidateGeneratedQuery(context, query, readModel, diagnostics);
+        }
+    }
+
+    static void ValidateGeneratedQuery(SemanticApplicationContext context, SemanticKeyedQuery query, SemanticReadModel? readModel, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        if (query.Filters.FirstOrDefault(filter => EsmRangeSurface.UsesMembership(filter.Match, readModel)) is { } membership)
+        {
+            diagnostics.Add(Error("STAGE-ESM-016", $"Query '{query.Name}' filter '{membership.Name}' uses collection membership. Chronicle exposes no server-side predicate for collection membership; filtering after GetInstances would fetch all rows.", query.Id));
+        }
+        else if (!QueryFiltersAreRenderable(context, query, readModel, diagnostics))
+        {
+            diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' is neither an optional snapshot or live lookup by identifier nor a collection query the renderer can preserve.", query.Id));
         }
     }
 

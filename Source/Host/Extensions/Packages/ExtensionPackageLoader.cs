@@ -73,18 +73,6 @@ public sealed class ExtensionPackageLoader(
     static PackageRefusedException InvalidSignature() =>
         new(PackageRefusalReason.SignatureInvalid, "No signature by a key of the publisher the lock records covers this package.");
 
-    static bool MatchesSignature(Func<FetchedPackage> open, PackageTrust decision, bool signed)
-    {
-        try
-        {
-            return Verify(open(), decision) == signed;
-        }
-        catch (PackageRefusedException)
-        {
-            return false;
-        }
-    }
-
     async Task<LoadedExtensionPackage> LoadOne(ExtensionLockEntry entry, CancellationToken cancellationToken)
     {
         var decision = trust.Evaluate(entry);
@@ -98,40 +86,36 @@ public sealed class ExtensionPackageLoader(
         var channel = channels.FirstOrDefault(candidate => candidate.Handles(entry.Resolved))
             ?? throw new PackageRefusedException(PackageRefusalReason.Malformed, $"No channel serves '{entry.Resolved}'.");
 
-        var (fetched, signed, downloaded, observed) = await Fetch(channel, entry, decision, cancellationToken);
+        var (fetched, signed, downloaded) = await Fetch(channel, entry, decision, cancellationToken);
         var streams = fetched.Archives.Select(archive => (Stream)new MemoryStream(archive, writable: false)).ToList();
         var contents = new PackageArchiveReader(options.MaxPackageBytes, options.MaxPackageFiles).Read(streams, fetched.ArchiveRoot);
         var contract = admission.Admit(entry, contents);
 
-        var snapshot = downloaded is null
-            ? observed!
-            : cache.Store(entry.Digest, downloaded, observed, winner => MatchesSignature(() => channel.Open(entry, winner), decision, signed));
+        if (downloaded is not null) cache.Store(entry.Digest, downloaded);
         contracts.Store(entry.Digest, contents.Contract!);
-        return new(entry, contract, contents, channel is NpmPackageChannel ? "npm" : "oci", signed, folder => UnpackBackend(channel, entry, snapshot, folder));
+        return new(entry, contract, contents, channel is NpmPackageChannel ? "npm" : "oci", signed, folder => UnpackBackend(channel, entry, folder));
     }
 
-    void UnpackBackend(IPackageChannel channel, ExtensionLockEntry entry, string snapshot, string folder)
+    void UnpackBackend(IPackageChannel channel, ExtensionLockEntry entry, string folder)
     {
-        var artifact = ExtensionPackageCache.Read(snapshot) ?? throw new PackageRefusedException(PackageRefusalReason.NotFound, "The package is no longer in the cache.");
+        var artifact = cache.TryRead(entry.Digest) ?? throw new PackageRefusedException(PackageRefusalReason.NotFound, "The package is no longer in the cache.");
         var fetched = channel.Open(entry, artifact);
         new PackageArchiveReader(options.MaxPackageBytes, options.MaxPackageFiles).ExtractBackend(fetched.Archives.Select(archive => (Stream)new MemoryStream(archive, writable: false)), fetched.ArchiveRoot, folder);
     }
 
-    async Task<(FetchedPackage Fetched, bool Signed, PackageArtifact? Downloaded, string? Observed)> Fetch(
+    async Task<(FetchedPackage Fetched, bool Signed, PackageArtifact? Downloaded)> Fetch(
         IPackageChannel channel,
         ExtensionLockEntry entry,
         PackageTrust decision,
         CancellationToken cancellationToken)
     {
-        var generation = cache.Find(entry.Digest);
-        var kept = ExtensionPackageCache.Read(generation);
         var recoveringInvalidSignature = false;
-        if (kept is not null)
+        if (cache.TryRead(entry.Digest) is { } kept)
         {
             try
             {
                 var cached = channel.Open(entry, kept);
-                return (cached, Verify(cached, decision), null, generation);
+                return (cached, Verify(cached, decision), null);
             }
             catch (PackageRefusedException refused)
             {
@@ -146,6 +130,6 @@ public sealed class ExtensionPackageLoader(
         var signed = Verify(fetched, decision);
         if (recoveringInvalidSignature && !signed) throw InvalidSignature();
 
-        return (fetched, signed, artifact, kept is null ? null : generation);
+        return (fetched, signed, artifact);
     }
 }

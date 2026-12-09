@@ -65,6 +65,7 @@ internal static class SemanticDependencyReferences
         SemanticResolvedExpression:Target
         SemanticRefusalExpression:Type
         SemanticEventContextExpression:Type
+        SemanticClockExpression:Type
         SemanticReadPathExpression:PropertyId
         SemanticOneOfExpression:CollectionProperty
         SemanticConditionOperand:Property Value
@@ -129,7 +130,9 @@ internal static class SemanticDependencyReferences
         SemanticChildIdentity:Property
         """,
         [SemanticDependencyKind.Query] = """
-        SemanticKeyedQuery:Argument ReadModel KeyProperty Authorization Filters KeyParts
+        SemanticKeyedQuery:Argument ReadModel KeyProperty Authorization Filters KeyParts Tones
+        SemanticQueryTone:Cases
+        SemanticQueryToneCase:Condition
         SemanticGraphQuery:ReadModel Arguments Conditions Returns Authorization Collects
         SemanticGraphQueryArgument:Type
         SemanticGraphCondition:Literal

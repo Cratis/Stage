@@ -57,8 +57,9 @@ public class when_classifying_semantic_members
     [Fact]
     public void should_classify_every_mapping_expression_kind() => AssertCoverage(
         [SemanticExpressionKind.Resolved, SemanticExpressionKind.ReadPath],
-        [SemanticExpressionKind.Unknown, SemanticExpressionKind.Value, SemanticExpressionKind.EventContext, SemanticExpressionKind.Refusal, SemanticExpressionKind.OneOf, SemanticExpressionKind.InvocationValue]);
+        [SemanticExpressionKind.Unknown, SemanticExpressionKind.Value, SemanticExpressionKind.EventContext, SemanticExpressionKind.Refusal, SemanticExpressionKind.OneOf, SemanticExpressionKind.InvocationValue, SemanticExpressionKind.Clock]);
 
+    // Clock values (ESM v61) are not a mapping source here: the command clock admission removes those it renders from the command receipt, and refuses the rest.
     // Admission accepts null only for optional values and arrays only for collections of scalars.
     // The type emitter can construct composites, but specification admission still rejects them.
     [Fact]

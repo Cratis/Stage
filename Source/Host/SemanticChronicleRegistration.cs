@@ -106,14 +106,14 @@ internal static class SemanticChronicleRegistration
         var tail = await Tail();
         if (!seeds.IsEmpty)
         {
-            var seeded = await Seed(client, accessor, store.Name, plan, seeds);
-            if (seeded.Count > 0 && IsEmpty(tail))
+            var (seeded, lostRace) = await Seed(client, accessor, store.Name, plan, seeds);
+            if (seeded.Count > 0 && IsEmpty(tail) && !lostRace)
             {
                 // The host appended these events itself, moments ago, and holds them in memory: the world is theirs, not read back through storage.
                 return SemanticWorldRebuilder.Create(replay, SemanticSeeds.Stored(plan, seeded, 0, seeds.Occurred), (ulong)(seeded.Count - 1), exact: false);
             }
 
-            if (seeded.Count > 0)
+            if (seeded.Count > 0 || lostRace)
             {
                 tail = await Tail();
             }
@@ -194,10 +194,11 @@ internal static class SemanticChronicleRegistration
     }
 
     // Each event source is seeded once: a source that already has events keeps them, so a restart (or a second Play over the same store) never doubles the starting data.
-    static async Task<IReadOnlyList<SemanticFact>> Seed(IChronicleClient client, IChronicleServicesAccessor accessor, string name, SemanticExecutionPlan plan, SemanticSeedPlan seeds)
+    static async Task<(IReadOnlyList<SemanticFact> Appended, bool LostRace)> Seed(IChronicleClient client, IChronicleServicesAccessor accessor, string name, SemanticExecutionPlan plan, SemanticSeedPlan seeds)
     {
         var appender = new SemanticFactAppender(client, new StageEventStoreName(name), plan);
         var appended = new List<SemanticFact>();
+        var lostRace = false;
         foreach (var group in seeds.Groups)
         {
             var existing = (await accessor.Services.Sequences.HasEventsForEventSourceId(new ChronicleSequences.HasEventsForEventSourceIdRequest
@@ -212,10 +213,18 @@ internal static class SemanticChronicleRegistration
                 continue;
             }
 
-            await appender.Append(group.Facts, SemanticSeeds.Occurrence(seeds.Occurred));
-            appended.AddRange(group.Facts);
+            try
+            {
+                await appender.AppendSeeds(group.EventSourceId, group.Facts, SemanticSeeds.Occurrence(seeds.Occurred));
+                appended.AddRange(group.Facts);
+            }
+            catch (SemanticFactTailChanged)
+            {
+                // Another writer filled the source after the read. Reconstruct from the winner's facts, not our proposed seeds.
+                lostRace = true;
+            }
         }
 
-        return appended;
+        return (appended, lostRace);
     }
 }

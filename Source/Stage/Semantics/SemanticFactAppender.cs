@@ -113,6 +113,18 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             return SemanticJsonValues.ToObject(entry.Value, property.Type, plan.Model.Application);
         }));
 
+    internal Task AppendSeeds(string source, IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence) =>
+        AppendCore(facts, occurrence, new ChronicleSequences.EventSourceConcurrencyScope
+        {
+            EventSourceId = source,
+            Scope = new ChronicleSequences.ConcurrencyScope
+            {
+                EventSourceId = true,
+                EventTypes = [],
+                ExpectsNoMatchingEvent = true
+            }
+        });
+
     async Task AppendCore(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, ChronicleSequences.EventSourceConcurrencyScope? scope)
     {
         if (facts.Count == 0 && scope is null)

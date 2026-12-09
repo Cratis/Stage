@@ -215,7 +215,7 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     internal bool ClockMappingOverflows(IEnumerable<SemanticProducedEvent> productions)
     {
         if (AuthoredOccurrence is not { } instant || !SemanticCommandClockSupport.UsesMapping(Command)) return false;
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(SemanticCommandClockSupport.Zone(Plan.Model.Application, Command, specification.GivenTimeZone));
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(SemanticCommandClock.Zone(Plan.Model.Application, Command, specification));
         return productions.SelectMany(produced => produced.Mappings).Select(mapping => mapping.Source).OfType<SemanticClockExpression>()
             .Any(clock => !SemanticCommandClockSupport.OffsetFits(clock.Operand, instant.ToUniversalTime(), zone));
     }

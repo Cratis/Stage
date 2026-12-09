@@ -306,9 +306,9 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         {
             return new(Rejected(slice, expected, dateFailure), collectRefusalDetails ? new("validation", [], dateFailure) : null);
         }
-        if (SemanticCommandClockSupport.Uses(context.Command) && context.AuthoredOccurrence is null)
+        if (CommandClockFailure(context) is { } clockFailure)
         {
-            var rejection = new SemanticRejection(SemanticUtcNow.MissingOccurrence) { Category = SemanticRejectionCategory.Contract };
+            var rejection = new SemanticRejection(clockFailure) { Category = SemanticRejectionCategory.Contract };
             return new(Rejected(slice, expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);
         }
         if (SemanticConceptValues.RequestFailure(run.Plan, context.Command, context.Specification.When!.Values) is { } contractFailure) return new(Rejected(slice, expected, contractFailure));
@@ -327,6 +327,10 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
 
         return context.Command.Handler is null ? CommandAppendOutcome(run, collectRefusalDetails) : null;
     }
+
+    static string? CommandClockFailure(SemanticRunContext context) => SemanticCommandClockSupport.Uses(context.Command) && context.AuthoredOccurrence is null
+        ? SemanticUtcNow.MissingOccurrence
+        : SemanticCommandClockSupport.RuntimeZone(context.Plan.Model.Application, context.Command, context.Specification.GivenTimeZone).Failure;
 
     static bool NeedsExplicitDestination(SemanticRunContext context) =>
         context.Command.Handler is null && context.Specification.When!.EventSource is null && context.Command.Destination?.Value is null && context.Command.Produces.Where(context.Holds).Any(produced => produced.Destination is null);

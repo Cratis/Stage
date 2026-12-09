@@ -9,6 +9,8 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <summary>Defines the scalar command clock contract shared by rendering and execution.</summary>
 internal static class SemanticCommandClockSupport
 {
+    internal const string BuiltInContextMember = "timeZone";
+
     internal const string OffsetOutsideRange = "The command clock offset is outside the supported date or instant range.";
 
     internal static bool Uses(SemanticCommand command) => command.Calendar is not null || command.Validations.Any(rule => rule.ClockOperand is not null) || Conditions(command).Any(Uses) || UsesMapping(command);
@@ -25,17 +27,33 @@ internal static class SemanticCommandClockSupport
     internal static bool FixedCalendar(SemanticApplication application) =>
         application.ContextMembers.IsEmpty && (application.TimeZone is null || (!application.TimeZone.Configurable && Iana(application.TimeZone.Id)));
 
-    internal static bool RuntimeCalendar(SemanticApplication application) =>
-        application.ContextMembers.IsEmpty && (application.TimeZone is null || Iana(application.TimeZone.Id));
+    internal static bool RuntimeCalendar(SemanticApplication application) => application.TimeZone is null || Iana(application.TimeZone.Id);
 
     internal static bool Supports(SemanticApplication application, SemanticCommand command) =>
-        FixedCalendar(application) && CommandRules(application, command);
+        FixedCalendar(application) && FixedCommandCalendar(command) && CommandRules(application, command);
 
     internal static bool SupportsAtRuntime(SemanticApplication application, SemanticCommand command) =>
-        RuntimeCalendar(application) && CommandRules(application, command);
+        RuntimeCalendar(application) && RuntimeCommandCalendar(application, command) && CommandRules(application, command);
 
-    internal static string Zone(SemanticApplication application, SemanticCommand command, string? givenTimeZone = null) =>
-        command.Calendar?.TimeZone ?? givenTimeZone ?? application.TimeZone?.Id ?? "UTC";
+    internal static string? ContextMember(SemanticCommand command) => command.Calendar is { TimeZone: null } calendar
+        ? calendar.ContextMember ?? BuiltInContextMember
+        : null;
+
+    internal static string FixedZone(SemanticApplication application, SemanticCommand command) =>
+        command.Calendar?.TimeZone ?? ApplicationZone(application);
+
+    internal static (string? Zone, string? Failure) RuntimeZone(SemanticApplication application, SemanticCommand command, string? suppliedZone)
+    {
+        if (ContextMember(command) is not { } member)
+        {
+            return (command.Calendar?.TimeZone ?? suppliedZone ?? ApplicationZone(application), null);
+        }
+        if (string.IsNullOrWhiteSpace(suppliedZone))
+        {
+            return (null, $"Command '{command.Name}' reads its calendar from $context.{member}, and the execution request supplies none.");
+        }
+        return Iana(suppliedZone) ? (suppliedZone, null) : (null, $"The calendar time zone '{suppliedZone}' is not a known IANA time zone.");
+    }
 
     internal static bool Validation(SemanticValidationRule rule, IReadOnlyList<SemanticProperty> properties, SemanticApplication application)
     {
@@ -82,12 +100,9 @@ internal static class SemanticCommandClockSupport
         return InstantFits(instant.Ticks + shift) && InstantFits(instant.UtcTicks + shift);
     }
 
-    internal static bool OffsetOverflows(SemanticApplication application, SemanticCommand command, DateTimeOffset instant) =>
-        OffsetOverflows(command, instant, Zone(application, command));
-
-    internal static bool OffsetOverflows(SemanticCommand command, DateTimeOffset instant, string zoneId)
+    internal static bool OffsetOverflows(SemanticCommand command, DateTimeOffset instant, string? zoneId)
     {
-        if (!TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var zone)) return false;
+        if (zoneId is null || !TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var zone)) return false;
         return command.Validations.Select(rule => rule.ClockOperand).OfType<SemanticClockOperand>()
             .Concat(Conditions(command).SelectMany(ClockOperands))
             .Concat(MappingSources(command).Select(clock => clock.Operand))
@@ -95,7 +110,7 @@ internal static class SemanticCommandClockSupport
     }
 
     static bool CommandRules(SemanticApplication application, SemanticCommand command) =>
-        Calendar(command) && command.Validations.All(rule => Validation(rule, command.Properties, application)) &&
+        command.Validations.All(rule => Validation(rule, command.Properties, application)) &&
         Conditions(command).All(condition => Supports(condition, command.Properties, application)) && Mappings(application, command);
 
     static IEnumerable<SemanticClockExpression> MappingSources(SemanticCommand command) =>
@@ -113,8 +128,14 @@ internal static class SemanticCommandClockSupport
             Mapping((SemanticClockExpression)mapping.Source, target.Type, application));
     }
 
-    static bool Calendar(SemanticCommand command) => command.Calendar is null ||
+    static string ApplicationZone(SemanticApplication application) => application.TimeZone?.Id ?? "UTC";
+
+    static bool FixedCommandCalendar(SemanticCommand command) => command.Calendar is null ||
         (command.Calendar.ContextMember is null && Iana(command.Calendar.TimeZone));
+
+    static bool RuntimeCommandCalendar(SemanticApplication application, SemanticCommand command) => ContextMember(command) is { } member
+        ? member == BuiltInContextMember || application.ContextMembers.Contains(member, StringComparer.Ordinal)
+        : FixedCommandCalendar(command);
 
     static IEnumerable<SemanticCondition> Conditions(SemanticCommand command) =>
         command.Requirements.Select(requirement => requirement.Condition)

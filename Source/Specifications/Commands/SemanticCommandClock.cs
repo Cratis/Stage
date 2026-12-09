@@ -34,8 +34,13 @@ internal sealed class SemanticCommandClock
     {
         if (!SemanticCommandClockSupport.Uses(command)) return null;
         var instant = SemanticRunContext.OccurrenceOf(specification) ?? throw new InvalidSemanticContract(SemanticUtcNow.MissingOccurrence);
-        if (command.Calendar?.ContextMember is not null || !application.ContextMembers.IsEmpty) throw new UnsupportedSemanticMapping();
-        return new(instant, SemanticCommandClockSupport.Zone(application, command, specification.GivenTimeZone));
+        return new(instant, Zone(application, command, specification));
+    }
+
+    internal static string Zone(SemanticApplication application, SemanticCommand command, SemanticSpecification specification)
+    {
+        var (zone, failure) = SemanticCommandClockSupport.RuntimeZone(application, command, specification.GivenTimeZone);
+        return zone ?? throw new InvalidSemanticContract(failure!);
     }
 
     internal SemanticValue Value(SemanticClockOperand clock)

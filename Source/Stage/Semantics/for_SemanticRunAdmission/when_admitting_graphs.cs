@@ -30,5 +30,5 @@ public class when_admitting_graphs : Specification
     [Fact] void should_not_let_it_block_the_model() => SemanticRunAdmission.RunsAround(_graphs.Application, SemanticRunAdmission.ModelFeatures(_graphs).Single()).ShouldNotBeNull();
     [Fact] void should_not_block_the_model_with_it() => SemanticRunAdmission.BlockingModelFeatures(_graphs.Application).ShouldBeEmpty();
     [Fact] void should_say_nothing_about_a_model_without_graphs() => SemanticRunAdmission.ModelFeatures(_plain).ShouldBeEmpty();
-    [Fact] void should_refuse_the_v37_clock_constructs_of_a_v38_model() => SemanticRunAdmission.ModelFeatures(_clock).ShouldContain(feature => feature.Details.Contains("STAGE-ESM-016", StringComparison.Ordinal));
+    [Fact] void should_admit_context_calendar_declarations_in_a_v38_model() => SemanticRunAdmission.ModelFeatures(_clock).ShouldBeEmpty();
 }

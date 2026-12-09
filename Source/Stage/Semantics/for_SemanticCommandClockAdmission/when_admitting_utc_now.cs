@@ -28,14 +28,14 @@ public class when_admitting_utc_now
     }
 
     [Fact]
-    public void should_refuse_declared_context_at_admission()
+    public void should_admit_clock_commands_with_unused_context_declarations()
     {
         var model = Compile("at >= now");
         var application = model.Application with { ContextMembers = ["tenant"] };
         var changed = ExecutableSemanticModel.Create(model.LanguageVersion, model.SemanticVersion, application);
-        SemanticRunAdmission.RunStanding(changed, new HashSet<SemanticId>()).UnknownMembers.ShouldNotBeEmpty();
+        SemanticRunAdmission.RunStanding(changed, new HashSet<SemanticId>()).UnknownMembers.ShouldBeEmpty();
         var plan = SemanticExecutionPlan.Compile(changed).Plan!;
-        SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single()).ShouldNotBeNull();
+        SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single()).ShouldBeNull();
     }
 
     [Theory]
@@ -87,12 +87,14 @@ public class when_admitting_utc_now
     }
 
     [Fact]
-    public void should_isolate_an_unsupported_sibling_clock_command()
+    public void should_admit_a_sibling_clock_command_using_the_builtin_context_calendar()
     {
         var model = Compile("at >= now", sibling: true);
         var plan = SemanticExecutionPlan.Compile(model).Plan!;
-        SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single(command => command.Name == "Keep")).ShouldBeNull();
-        SemanticRunAdmission.CommandRangeRefusal(plan, plan.Commands.Values.Single(command => command.Name == "Unsupported")).ShouldNotBeNull();
+        foreach (var command in plan.Commands.Values)
+        {
+            SemanticRunAdmission.CommandRangeRefusal(plan, command).ShouldBeNull();
+        }
     }
 
     static SemanticApplication WithCalendar(SemanticApplication application, string boundary) => boundary switch
@@ -130,7 +132,7 @@ public class when_admitting_utc_now
             """;
         if (sibling)
         {
-            source += "\n      command Unsupported\n        id String identifier\n        at DateTime\n        calendar from $context.timeZone\n        validate\n          at >= now\n        produces Kept\n          for id";
+            source += "\n      command KeepWithContext\n        id String identifier\n        at DateTime\n        calendar from $context.timeZone\n        validate\n          at >= now\n        produces Kept\n          for id";
         }
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("UtcAdmission"));
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("app"), "app", "application.play", source);

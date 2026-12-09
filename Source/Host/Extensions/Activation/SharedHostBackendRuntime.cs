@@ -41,15 +41,17 @@ public sealed class SharedHostBackendRuntime(IOptions<ExtensionOptions> options,
         try
         {
             var host = Find(runtime) ?? Begin(runtime, configured);
+            Task<string>? exited = null;
             try
             {
-                var exited = await host.Load(launch.System, launch.Address.Port, folder, execution.StartTimeout, cancellationToken);
+                exited = await host.Load(launch.System, launch.Address.Port, folder, execution.StartTimeout, cancellationToken);
                 await BackendReadiness.WaitUntilListening(launch.Address, exited, execution.StartTimeout, cancellationToken);
                 return new HostedBackend(this, host, runtime, launch.System, folder, exited);
             }
             catch
             {
-                if (host.Loaded == 0) await End(runtime, host);
+                var rolledBack = exited is null || await host.Unload(launch.System, execution.StopTimeout);
+                if (!rolledBack || host.Loaded == 0) await End(runtime, host);
                 throw;
             }
         }

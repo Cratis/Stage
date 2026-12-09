@@ -109,6 +109,7 @@ internal static class SemanticHost
         }
         if (surface is not null)
         {
+            builder.Services.AddSingleton(SemanticCalendarOptions.FromConfiguration(builder.Configuration));
             SemanticRuntimeHosting.Add(builder.Services, loaded!.Plan, WorldProvider(() => world), bodies);
             builder.Services.AddSingleton(bodySettings);
             builder.Services.AddSingleton<ISemanticFactReader, SemanticFactReader>();

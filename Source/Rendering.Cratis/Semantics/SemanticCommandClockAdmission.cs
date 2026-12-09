@@ -30,6 +30,7 @@ internal static class SemanticCommandClockAdmission
         ["SemanticConditionOperand.DateOf"] = string.Empty,
         ["SemanticCommand.Calendar"] = string.Empty,
         ["SemanticCommandCalendar.TimeZone"] = "TimeZone",
+        ["SemanticCommandCalendar.ContextMember"] = "ContextMember",
         ["SemanticValidationRule.ClockOperand"] = string.Empty
     };
 
@@ -37,7 +38,8 @@ internal static class SemanticCommandClockAdmission
     {
         ["SemanticApplication.TimeZone"] = "Application.TimeZone",
         ["SemanticTimeZone.Id"] = "Application.TimeZone.Id",
-        ["SemanticTimeZone.Configurable"] = "Application.TimeZone.Configurable"
+        ["SemanticTimeZone.Configurable"] = "Application.TimeZone.Configurable",
+        ["SemanticApplication.ContextMembers"] = "Application.ContextMembers"
     };
 
     enum ClockRoot
@@ -83,14 +85,17 @@ internal static class SemanticCommandClockAdmission
         "SemanticConditionOperand.Clock" => ClockRoot.Condition,
         "SemanticValidationRule.ClockOperand" => ClockRoot.Validation,
         "SemanticConditionOperand.DateOf" => ClockRoot.Projected,
-        "SemanticCommand.Calendar" or "SemanticCommandCalendar.TimeZone" => ClockRoot.Calendar,
+        "SemanticCommand.Calendar" or "SemanticCommandCalendar.TimeZone" or "SemanticCommandCalendar.ContextMember" => ClockRoot.Calendar,
         _ => ClockRoot.Either
     };
 
     static bool IsApplicationMember(SemanticApplication application, SemanticUnknownMember member, string path, bool runtime) =>
         member.Owner == application.Id && string.Equals(member.Path, path, StringComparison.Ordinal) && (runtime
             ? SemanticCommandClockSupport.RuntimeCalendar(application)
-            : SemanticCommandClockSupport.FixedCalendar(application));
+            : IsFixedApplicationMember(application, member));
+
+    static bool IsFixedApplicationMember(SemanticApplication application, SemanticUnknownMember member) =>
+        member.Member != "SemanticApplication.ContextMembers" && SemanticCommandClockSupport.FixedCalendar(application);
 
     static bool MatchesOwner(CommandOwner owner, SemanticId identity) => identity == owner.Command.Id || identity == owner.Slice.Id;
 
@@ -171,7 +176,8 @@ internal static class SemanticCommandClockAdmission
         }
 
         bool InCalendar(SemanticCommand command, int position) =>
-            command.Calendar is not null && Has(position, "Calendar") && EndClock(position);
+            command.Calendar is not null && Has(position, "Calendar") && EndClock(position) &&
+            (member != "SemanticCommandCalendar.ContextMember" || SemanticCommandClockSupport.ContextMember(command) is not null);
 
         SemanticCondition? Condition(SemanticCommand command, int position)
         {

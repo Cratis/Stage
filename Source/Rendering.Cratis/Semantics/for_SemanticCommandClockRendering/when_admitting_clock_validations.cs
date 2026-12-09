@@ -105,6 +105,28 @@ public class when_admitting_clock_validations : Specification
         SemanticCommandClockSupport.Supports(context.Application, command with { Validations = [rule] }).ShouldBeFalse();
     }
 
+    [Fact]
+    public void should_still_refuse_a_context_calendar_when_rendering()
+    {
+        var model = invoice_model.Compile("""
+            context
+              billingZone time zone
+            module Billing
+              feature Invoicing
+                slice StateChange Invoice
+                  command Issue
+                    id String identifier
+                    calendar from $context.billingZone
+                    produces Issued
+                      for id
+                  event Issued
+            """);
+
+        var plan = invoice_model.Plan(model);
+        plan.Success.ShouldBeFalse();
+        plan.Diagnostics.ShouldContain(diagnostic => diagnostic.Code == "STAGE-ESM-016");
+    }
+
     static SemanticApplicationContext Context()
     {
         var model = invoice_model.Compile("""

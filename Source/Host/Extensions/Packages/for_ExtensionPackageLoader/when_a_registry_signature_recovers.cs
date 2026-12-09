@@ -12,11 +12,14 @@ namespace Cratis.Stage.Host.Extensions.Packages.for_ExtensionPackageLoader;
 public class when_a_registry_signature_recovers
 {
     [Theory]
-    [InlineData(false, PackageRefusalReason.NotSigned, true)]
-    [InlineData(true, PackageRefusalReason.NotSigned, true)]
-    [InlineData(true, PackageRefusalReason.SignatureInvalid, true)]
-    [InlineData(true, PackageRefusalReason.SignatureInvalid, false)]
-    public async Task should_admit_the_package_only_after_signature_recovery(bool previouslyCached, PackageRefusalReason reason, bool requireSignatures)
+    [InlineData(false, PackageRefusalReason.NotSigned, true, null)]
+    [InlineData(true, PackageRefusalReason.NotSigned, true, null)]
+    [InlineData(true, PackageRefusalReason.SignatureInvalid, true, null)]
+    [InlineData(true, PackageRefusalReason.SignatureInvalid, false, null)]
+    [InlineData(true, PackageRefusalReason.SignatureInvalid, false, "malformed manifest")]
+    [InlineData(true, PackageRefusalReason.SignatureInvalid, false, "missing blob")]
+    [InlineData(true, PackageRefusalReason.SignatureInvalid, false, "corrupt blob")]
+    public async Task should_admit_the_package_only_after_signature_recovery(bool previouslyCached, PackageRefusalReason reason, bool requireSignatures, string? cacheDamage)
     {
         const string repository = "acme/extension-mail";
         var files = PackageFixtures.Files();
@@ -46,7 +49,21 @@ public class when_a_registry_signature_recovers
                 options,
                 new(Path.Combine(folder.FullName, "contracts")),
                 NullLogger.Instance);
-            if (previouslyCached) cache.Store(entry.Digest, await channel.Download(entry, CancellationToken.None));
+            if (previouslyCached)
+            {
+                var download = await channel.Download(entry, CancellationToken.None);
+                var parts = new Dictionary<string, byte[]>(download.Parts, StringComparer.Ordinal);
+                var blob = $"signature-blob-{FakeRegistry.Digest(payload)["sha256:".Length..]}";
+                switch (cacheDamage)
+                {
+                    case "malformed manifest": parts["signature-manifest.json"] = "{"u8.ToArray(); break;
+                    case "missing blob": parts.Remove(blob); break;
+                    case "corrupt blob": parts[blob] = [0]; break;
+                }
+
+                cache.Store(entry.Digest, new(parts));
+            }
+
             if (!requireSignatures) registry.RemoveSignature(repository, entry.Digest);
             var refused = await loader.Load(extensionLock);
             refused.Loaded.ShouldBeEmpty();

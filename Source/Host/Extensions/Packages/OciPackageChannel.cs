@@ -51,7 +51,7 @@ public sealed partial class OciPackageChannel(OciRegistryClient registry, Extens
         if (signature is not null)
         {
             parts[SignatureManifestPart] = signature;
-            foreach (var layer in Layers(signature).Where(layer => layer.Signature is not null))
+            foreach (var layer in SignatureLayers(signature))
             {
                 if (await registry.Get(reference, "blobs", layer.Digest, 64 * 1024, cancellationToken) is { } payload) parts[BlobPart("signature-blob", layer.Digest)] = payload;
             }
@@ -76,19 +76,48 @@ public sealed partial class OciPackageChannel(OciRegistryClient registry, Extens
 
         if (archives.Count == 0) throw new PackageRefusedException(PackageRefusalReason.Malformed, "The artifact has no layer holding the package.");
 
-        var signatures = new List<PackageSignature>();
-        if (artifact.Parts.TryGetValue(SignatureManifestPart, out var signatureManifest))
-        {
-            foreach (var layer in Layers(signatureManifest).Where(layer => layer.Signature is not null))
-            {
-                if (artifact.Parts.TryGetValue(BlobPart("signature-blob", layer.Digest), out var payload) && PackageArtifact.Sha256(payload) == layer.Digest) signatures.Add(new(payload, layer.Signature!));
-            }
-        }
-
-        return new(archives, Root, signatures, payload => PackageSignatureVerifier.PayloadNamesDigest(payload, entry.Digest));
+        return new(archives, Root, ReadSignatures(artifact), payload => PackageSignatureVerifier.PayloadNamesDigest(payload, entry.Digest));
     }
 
     static string BlobPart(string prefix, string digest) => $"{prefix}-{digest["sha256:".Length..]}";
+
+    static List<PackageSignature> ReadSignatures(PackageArtifact artifact)
+    {
+        if (!artifact.Parts.TryGetValue(SignatureManifestPart, out var manifest)) return [];
+
+        var signatures = new List<PackageSignature>();
+        foreach (var layer in SignatureLayers(manifest))
+        {
+            if (!artifact.Parts.TryGetValue(BlobPart("signature-blob", layer.Digest), out var payload) || PackageArtifact.Sha256(payload) != layer.Digest)
+            {
+                throw new PackageRefusedException(PackageRefusalReason.SignatureInvalid, $"The signature layer {layer.Digest} is missing or corrupt.");
+            }
+
+            signatures.Add(new(payload, layer.Signature!));
+        }
+
+        return signatures;
+    }
+
+    static Layer[] SignatureLayers(byte[] manifest)
+    {
+        Layer[] layers;
+        try
+        {
+            layers = [.. Layers(manifest).Where(layer => layer.Signature is not null)];
+        }
+        catch (PackageRefusedException refused) when (refused.Reason == PackageRefusalReason.Malformed)
+        {
+            throw new PackageRefusedException(PackageRefusalReason.SignatureInvalid, refused.Message);
+        }
+
+        if (layers.Length == 0 || layers.Any(layer => layer.Signature!.Length == 0))
+        {
+            throw new PackageRefusedException(PackageRefusalReason.SignatureInvalid, "The signature manifest needs valid signature annotations.");
+        }
+
+        return layers;
+    }
 
     static List<Layer> Layers(byte[] manifest)
     {
@@ -140,7 +169,7 @@ public sealed partial class OciPackageChannel(OciRegistryClient registry, Extens
         return annotations.TryGetProperty(PackageSignatureVerifier.SignatureAnnotation, out var encoded) ? DecodeSignature(encoded) : null;
     }
 
-    static byte[]? DecodeSignature(JsonElement value)
+    static byte[] DecodeSignature(JsonElement value)
     {
         var signature = ReadString(value);
         if (string.IsNullOrWhiteSpace(signature)) throw new PackageRefusedException(PackageRefusalReason.Malformed, "The layer signature needs an encoded value.");
@@ -151,7 +180,7 @@ public sealed partial class OciPackageChannel(OciRegistryClient registry, Extens
         }
         catch (FormatException)
         {
-            return null;
+            return [];
         }
     }
 

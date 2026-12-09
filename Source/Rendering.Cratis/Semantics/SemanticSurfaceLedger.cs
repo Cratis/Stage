@@ -101,7 +101,7 @@ internal static class SemanticSurfaceLedger
 
         // Screenplay 5.3.1 exposes clock operands and calendar/time-zone metadata in newer ESM pairs.
         // Keep these members gated: SemanticCommandClockAdmission removes only audited fixed-calendar command shapes,
-        // including now, today/date-of and scalar Date/DateTime property validations. Configurable/context calendars,
+        // including now, today/date-of, scalar Date/DateTime property validations, and command mapping sources (#1286). Configurable/context calendars,
         // concept rules, reaction-where clocks and unknown positions still refuse (Cratis/Stage#1043).
         var clock = rejected("STAGE-ESM-016");
         Add(entries, "SemanticApplication", clock, "TimeZone ContextMembers");
@@ -151,6 +151,8 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticClockOperand", clock, "Amount DateOf Kind Unit");
         Add(entries, "SemanticClockKind", clock, "Now Today");
         Add(entries, "SemanticClockUnit", clock, "Day Hour Minute");
+        Add(entries, "SemanticClockExpression", clock, "Operand Type");
+        Add(entries, "SemanticExpressionKind", clock, "Clock");
         Add(entries, "SemanticConditionOperand", clock, "Clock DateOf");
         Add(entries, "SemanticValidationRule", clock, "ClockOperand");
         Add(entries, "SemanticSpecification", clock, "GivenTimeZone");
@@ -313,8 +315,16 @@ internal static class SemanticSurfaceLedger
         // ESM v27 single-instance lookups by key parts need Chronicle to find one instance by a composite key (Chronicle#4265).
         Add(entries, "SemanticKeyedQuery", rejected(SemanticVersionFeatures.KeyPartsLookup), "KeyParts");
         Add(entries, "SemanticQueryKeyPart", rejected(SemanticVersionFeatures.KeyPartsLookup), "Id Name Type KeyProperty");
-        Add(entries, "SemanticQueryFilter", rendered, "Id Name Type Property");
+        Add(entries, "SemanticQueryFilter", rendered, "Id Name Type Property Match");
         Add(entries, "SemanticQueryFilterValue", rendered, "Filter Value");
+
+        // Query tones affect returned rows and cannot fall back to an undecorated row. A matching filter renders as a text search argument.
+        var queryExtensions = rejected("STAGE-ESM-016");
+        Add(entries, "SemanticKeyedQuery", queryExtensions, "Tones");
+        Add(entries, "SemanticQueryTone", queryExtensions, "Cases Field Otherwise ToneField");
+        Add(entries, "SemanticQueryToneCase", queryExtensions, "Condition Outcome");
+        Add(entries, "SemanticQueryToneOutcome", queryExtensions, "Label Tone");
+
         Add(entries, "SemanticReadModelQueryArgument", rendered, "Id Name Type");
         Add(entries, "SemanticQueryCardinality", rendered, "ZeroOrOne Many");
         Add(entries, "SemanticQueryCardinality", rejected("STAGE-ESM-010"), "Unknown One");

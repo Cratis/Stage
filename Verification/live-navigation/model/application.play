@@ -80,11 +80,30 @@ module Sales
       screen CustomerScreen
         title "Customers"
 
+type Visit
+  at DateTime
+
 module Support
   feature Tickets
+    slice StateChange ScheduleVisit
+      command ScheduleVisit
+        ticketId TicketId identifier
+        visit Visit
+        produces VisitScheduled
+          for ticketId
+          ticketId = ticketId
+          visit = visit
+      event VisitScheduled
+        ticketId TicketId
+        visit Visit
+      screen ScheduleVisit
+        fits dialog
+        action ScheduleVisit
     slice StateView TicketList
       readmodel TicketRow
         id TicketId key
         subject String
       screen TicketScreen
         title "Tickets"
+        toolbar actions
+          button visit title "Schedule visit" slice Support.Tickets.ScheduleVisit

@@ -74,7 +74,7 @@ internal static class SemanticConceptValues
         if (!supplied.TryGetValue(property.Id, out var value)) return $"Command '{command.Name}' is missing property '{property.Name}'.";
         try
         {
-            ValidateShape(value.Value, property.Type, new ShapeContext(plan, $"command property '{property.Name}'", 0));
+            ValidateShape(value.Value, property.Type, new ShapeContext(plan, $"command property '{property.Name}'", 0) { Explain = true });
         }
         catch (InvalidSemanticContract exception)
         {
@@ -103,7 +103,9 @@ internal static class SemanticConceptValues
 
     static void ValidateNull(SemanticTypeReference type, ShapeContext context)
     {
-        if (!type.IsOptional) throw new InvalidSemanticContract($"A null {context.Description} is incompatible with a required target.");
+        if (type.IsOptional) return;
+        if (context.Explain) SemanticRunReactionExpressions.ValidateProperty(context.Plan, SemanticValue.Null, type, context.Description);
+        throw new InvalidSemanticContract($"A null {context.Description} is incompatible with a required target.");
     }
 
     static void ValidateArray(SemanticValue value, SemanticTypeReference type, ShapeContext context)
@@ -121,7 +123,8 @@ internal static class SemanticConceptValues
             ValidateComposite(value, type, context);
             return;
         }
-        SemanticRunReactionExpressions.Validate(context.Plan, value, type, context.Description);
+        if (context.Explain) SemanticRunReactionExpressions.ValidateProperty(context.Plan, value, type, context.Description);
+        else SemanticRunReactionExpressions.Validate(context.Plan, value, type, context.Description);
     }
 
     static void ValidateComposite(SemanticValue value, SemanticTypeReference type, ShapeContext context)
@@ -191,6 +194,8 @@ internal static class SemanticConceptValues
 
     sealed record ShapeContext(SemanticExecutionPlan Plan, string Description, int Depth)
     {
+        internal bool Explain { get; init; }
+
         internal ShapeContext Descend(string description) => this with { Description = description, Depth = Depth + 1 };
     }
 }

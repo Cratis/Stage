@@ -181,7 +181,7 @@ public static partial class SemanticRunAdmission
         !IsControlledOccurrence(specification, source);
 
     static bool IsControlledOccurrence(SemanticSpecification specification, SemanticExpression source) =>
-        source is SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred } &&
+        source is SemanticClockExpression or SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred } &&
         (SemanticSpecificationClock.TryGetOccurrence(specification, out _) || !specification.ThenErrors.IsEmpty || specification.ThenDenied);
 
     static SemanticUnsupportedCapability? DestinationShapeRefusal(SemanticCommand command) =>

@@ -115,7 +115,7 @@ internal static class SemanticQueryNarrowingRendering
                     .OpenBlock("catch (global::System.Exception exception) when (!(exception is global::System.OperationCanceledException && context.CancellationToken.IsCancellationRequested))")
                     .Line($"{available} = false;")
                     .EndBlock()
-                    .Line($"if (global::System.Object.ReferenceEquals({local}, null)) {available} = false;");
+                    .Line($"if (global::System.Object.ReferenceEquals({local}, null)) {{ {available} = false; continue; }}");
             }
 
             var condition = SemanticPolicyArtifactRenderer.Condition(policy.Condition, context, [], command: false, string.Empty, string.Empty, scope);

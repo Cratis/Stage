@@ -278,7 +278,11 @@ internal static class SemanticStateViewArtifactRenderer
             }
             foreach (var filter in query.Filters)
             {
-                documentation.Parameter(Identifiers.EscapeKeyword(Identifiers.ToCamelCase(filter.Name)), $"The {Identifiers.ToWords(filter.Name)} filter.");
+                documentation.Parameter(
+                    Identifiers.EscapeKeyword(Identifiers.ToCamelCase(filter.Name)),
+                    filter.Match is null
+                        ? $"The {Identifiers.ToWords(filter.Name)} filter."
+                        : $"The text to search for; empty or omitted matches every {Identifiers.ToWords(context.ReadModels[query.ReadModel].Name)}.");
             }
         }
         documentation.Returns("The matching read-model result.").Attribute(SemanticAuthorizationAttributes.For(query, context));
@@ -407,16 +411,26 @@ internal static class SemanticStateViewArtifactRenderer
         var readModelName = Identifiers.ToPascalCase(readModel.Name);
         var methodName = context.MemberNames.Query(query);
         var filterExpression = predicates.Length == 0 ? string.Empty : $"instance => {string.Join(" && ", predicates)}";
-        var expression = observable
-            ? $"readModels.Observe<{readModelName}>({filterExpression})"
-            : $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
+
+        // A snapshot search returns a queryable so Arc pages the filtered result; every other snapshot keeps its enumerable shape.
+        var searchable = !observable && query.Filters.Any(filter => filter.Match is not null);
+        var filtered = $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
+        var expression = observable ? $"readModels.Observe<{readModelName}>({filterExpression})" : SnapshotExpression(filtered, searchable);
         var returnType = observable
             ? $"global::System.Reactive.Subjects.ISubject<global::System.Collections.Generic.IEnumerable<{readModelName}>>"
-            : $"async global::System.Threading.Tasks.Task<global::System.Collections.Generic.IEnumerable<{readModelName}>>";
+            : SnapshotReturnType(readModelName, searchable);
         builder.ExpressionMember(
             $"public static {returnType} {methodName}({string.Join(", ", parameters)})",
             GuardRequiredFilters(expression, filters, readModelName, methodName));
     }
+
+    static string SnapshotExpression(string filtered, bool searchable) =>
+        searchable ? $"global::System.Linq.Queryable.AsQueryable({filtered})" : filtered;
+
+    static string SnapshotReturnType(string readModelName, bool searchable) =>
+        searchable
+            ? $"async global::System.Threading.Tasks.Task<global::System.Linq.IQueryable<{readModelName}>>"
+            : $"async global::System.Threading.Tasks.Task<global::System.Collections.Generic.IEnumerable<{readModelName}>>";
 
     static IEnumerable<string> KeyParameters(SemanticKeyedQuery query, SemanticTypeSystem types) =>
         query.Argument is { } keyed ? [QueryArgument.For(keyed, types).Parameter] : [];
@@ -431,6 +445,8 @@ internal static class SemanticStateViewArtifactRenderer
 
     static RenderedQueryFilter RenderFilter(SemanticQueryFilter filter, SemanticReadModel readModel, SemanticTypeSystem types, bool expressionTree = false)
     {
+        if (filter.Match is { } match) return RenderSearchFilter(filter, match, readModel, expressionTree);
+
         var argument = QueryArgument.For(new(filter.Id, filter.Name, filter.Type), types);
         var property = readModel.Properties.Single(property => property.Id == filter.Property);
         var equality = EqualityPredicate(new(filter.Type, property, argument), types);
@@ -441,6 +457,36 @@ internal static class SemanticStateViewArtifactRenderer
             argument.Parameter + (filter.Type.IsOptional ? " = null" : string.Empty),
             filter.Type.IsOptional ? $"({argument.Name} {(expressionTree ? "== null" : "is null")} || {equality})" : equality,
             !filter.Type.IsOptional && argument.Type == "string" ? argument : null);
+    }
+
+    // The search text is a plain string even over a concept: empty or omitted matches everything, and the comparison folds to invariant lower case and compares ordinally.
+    static RenderedQueryFilter RenderSearchFilter(SemanticQueryFilter filter, SemanticCondition match, SemanticReadModel readModel, bool expressionTree)
+    {
+        var name = Identifiers.EscapeKeyword(Identifiers.ToCamelCase(filter.Name));
+
+        return new(
+            $"string? {name}{(filter.Type.IsOptional ? " = null" : string.Empty)}",
+            $"(string.IsNullOrEmpty({name}) || {SearchCondition(match, filter, name, readModel, expressionTree)})",
+            null);
+    }
+
+    static string SearchCondition(SemanticCondition condition, SemanticQueryFilter filter, string name, SemanticReadModel readModel, bool expressionTree) => condition switch
+    {
+        SemanticLogicalCondition logical =>
+            $"({SearchCondition(logical.Left, filter, name, readModel, expressionTree)} {(logical.Operator == SemanticLogicalOperator.And ? "&&" : "||")} {SearchCondition(logical.Right, filter, name, readModel, expressionTree)})",
+        SemanticComparison comparison => SearchComparison(comparison, name, readModel, expressionTree),
+        _ => throw new InvalidOperationException("A search filter admits only comparisons joined by and or or.")
+    };
+
+    static string SearchComparison(SemanticComparison comparison, string name, SemanticReadModel readModel, bool expressionTree)
+    {
+        var property = readModel.Properties.Single(property => property.Id == comparison.Left.Property);
+        var member = $"instance.{Identifiers.ToPascalCase(property.Name)}";
+        var text = property.Type.Kind == SemanticTypeReferenceKind.Concept ? $"{member}.Value" : member;
+        var method = comparison.Operator == SemanticComparisonOperator.Contains ? "Contains" : "StartsWith";
+
+        // A missing property never matches; expression trees cannot hold an `is not null` pattern.
+        return $"({member} {(expressionTree ? "!= null" : "is not null")} && {text}.ToLowerInvariant().{method}({name}.ToLowerInvariant(), global::System.StringComparison.Ordinal))";
     }
 
     static string GuardRequiredFilters(string expression, IEnumerable<RenderedQueryFilter> filters, string readModelName, string methodName)

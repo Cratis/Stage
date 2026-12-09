@@ -1,14 +1,15 @@
 {
   "schema": "cratis.screenplay.loss-ledger/v1",
   "target": "cratis-arc",
-  "corpusVersion": "7.4.0",
+  "corpusVersion": "7.9.0",
   "minimumFixtureCount": 29,
   "budget": {
     "maximumEntries": 217,
     "maximumByDesign": 0,
-    "maximumExclusions": 5
+    "maximumExclusions": 6
   },
   "excludedFixtures": {
+    "ClockMappingCorpus.V62": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v62 command clock mappings, Cratis/Stage#1284",
     "AcmeAdmissionsCorpus.V29": "Rendered output does not compile (CS1503), Cratis/Stage#822",
     "EventRoutesCorpus.CompositesV8": "Rendered output does not compile (CS0246), Cratis/Stage#823",
     "ProtectedCommandReadRaceVectors.Model": "Superseded by ProtectedReadReplacements.RaceModelV1R3 (Screenplay decision 0170)",

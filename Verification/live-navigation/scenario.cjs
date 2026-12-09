@@ -76,6 +76,32 @@ function check(name, actual, expected) {
         await page.waitForFunction(() => location.pathname === '/TicketScreen');
         check('a module that overrides nothing inherits the application sidebar', await items('Sidebar'), ['Home']);
         check('no error was raised in the page', errors, []);
+
+        // A nested date-time typed in a browser outside UTC reaches the command as the canonical UTC instant the server accepts.
+        const oslo = await browser.newContext({ timezoneId: 'Europe/Oslo', viewport: { width: 1500, height: 900 } });
+        const visitPage = await oslo.newPage();
+        const visitErrors = [];
+        visitPage.on('pageerror', error => visitErrors.push(String(error)));
+        const visits = [];
+        const visitTimes = [['2026-12-31T10:30:45', '2026-12-31T09:30:45.0000000Z'], ['2026-12-31T10:30', '2026-12-31T09:30:00.0000000Z']];
+        for (const [typed, wire] of visitTimes) {
+            await visitPage.goto(`${base}/TicketScreen`);
+            await visitPage.getByRole('button', { name: 'Schedule visit' }).click();
+            const visitDialog = visitPage.locator('.scene-slice-dialog');
+            await visitDialog.waitFor();
+            // The identity the command acts on is the session's, so the dialog does not ask for it.
+            check('the dialog does not ask for the identity the command acts on', await visitDialog.locator('input[name=ticketId]').count(), 0);
+            await visitDialog.locator('input[type=datetime-local]').fill(typed);
+            const answered = visitPage.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/api/support/tickets'));
+            await visitDialog.locator('.scene-slice-dialog-submit').click();
+            const response = await answered;
+            visits.push({ body: JSON.parse(response.request().postData() || '{}'), success: (await response.json()).isSuccess });
+            check(`a date-time typed as ${typed} in Europe/Oslo is posted as ${wire}`, visits.at(-1)?.body.visit?.at, wire);
+        }
+        await oslo.close();
+        check('the session supplies the identity the dialog does not ask for', visits.every(visit => /^[0-9a-f-]{36}$/i.test(visit.body.ticketId)), true);
+        check('the commands with a nested date-time succeed', visits.map(visit => visit.success), [true, true]);
+        check('no error was raised in the page while scheduling visits', visitErrors, []);
     } catch (error) {
         failures.push(`the scenario stopped: ${error.message}`);
     } finally {

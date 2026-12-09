@@ -7,15 +7,16 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 internal static partial class SemanticCratisAdmission
 {
-    static bool InvalidPayloadMappings(SemanticCommand command, SemanticProducedEvent produced, SemanticEventContract @event)
+    static bool InvalidPayloadMappings(SemanticCommand command, SemanticProducedEvent produced, SemanticEventContract @event, SemanticApplication application)
     {
         if (command.Handler is not null) return false;
         if (produced.Mappings.Length != @event.Properties.Length) return true;
-        return !@event.Properties.All(property => produced.Mappings.Any(mapping => mapping.TargetProperty == property.Id && SupportsPayloadSource(mapping.Source, property.Type, command)));
+        return !@event.Properties.All(property => produced.Mappings.Any(mapping => mapping.TargetProperty == property.Id && SupportsPayloadSource(mapping.Source, property.Type, command, application)));
     }
 
-    static bool SupportsPayloadSource(SemanticExpression source, SemanticTypeReference type, SemanticCommand command) =>
+    static bool SupportsPayloadSource(SemanticExpression source, SemanticTypeReference type, SemanticCommand command, SemanticApplication application) =>
         IsProperty(source, SemanticExpressionRootKind.Command, command.Properties.Select(property => property.Id)) ||
         (source is SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred } occurrence && occurrence.Type == type) ||
+        (source is SemanticClockExpression clock && SemanticCommandClockSupport.Mapping(clock, type, application) && SemanticCommandClockSupport.Supports(application, command)) ||
         source is SemanticValueExpression || source is SemanticReadPathExpression;
 }

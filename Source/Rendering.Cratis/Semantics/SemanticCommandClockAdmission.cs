@@ -14,6 +14,9 @@ internal static class SemanticCommandClockAdmission
 {
     static readonly Dictionary<string, string> _clockPaths = new(StringComparer.Ordinal)
     {
+        ["SemanticClockExpression.Operand"] = string.Empty,
+        ["SemanticClockExpression.Type"] = string.Empty,
+        ["SemanticExpressionKind.Clock"] = string.Empty,
         ["SemanticClockOperand.Amount"] = "Amount",
         ["SemanticClockOperand.DateOf"] = "DateOf",
         ["SemanticClockOperand.Kind"] = "Kind",
@@ -43,6 +46,7 @@ internal static class SemanticCommandClockAdmission
         Condition,
         Validation,
         Projected,
+        Mapping,
         Calendar
     }
 
@@ -75,6 +79,7 @@ internal static class SemanticCommandClockAdmission
 
     static ClockRoot Root(string member) => member switch
     {
+        "SemanticClockExpression.Operand" or "SemanticClockExpression.Type" or "SemanticExpressionKind.Clock" => ClockRoot.Mapping,
         "SemanticConditionOperand.Clock" => ClockRoot.Condition,
         "SemanticValidationRule.ClockOperand" => ClockRoot.Validation,
         "SemanticConditionOperand.DateOf" => ClockRoot.Projected,
@@ -146,8 +151,23 @@ internal static class SemanticCommandClockAdmission
             if (root == ClockRoot.Calendar) return InCalendar(command, position);
             var rule = At(command.Validations, position, "Validations");
             if (rule is not null) return InValidation(rule, position + 1);
+            if (root is ClockRoot.Either or ClockRoot.Mapping && InMapping(command, position)) return true;
             var condition = Condition(command, position);
             return condition is not null && InCondition(condition, position + 2);
+        }
+
+        bool InMapping(SemanticCommand command, int position)
+        {
+            var produced = At(command.Produces, position, "Produces");
+            var mapping = produced is null ? null : At(produced.Mappings, position + 1, "Mappings");
+            if (mapping?.Source is not SemanticClockExpression clock || !Has(position + 2, "Source")) return false;
+            var leaf = position + 3;
+            return member switch
+            {
+                "SemanticExpressionKind.Clock" => Has(leaf, "Kind") && segments.Length == leaf + 1,
+                "SemanticClockExpression.Type" => Has(leaf, "Type") && segments.Length == leaf + 1,
+                _ => Has(leaf, "Operand") && EnumValue(clock.Operand) && EndClock(leaf)
+            };
         }
 
         bool InCalendar(SemanticCommand command, int position) =>

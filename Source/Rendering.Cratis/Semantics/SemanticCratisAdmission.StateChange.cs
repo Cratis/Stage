@@ -115,11 +115,11 @@ internal static partial class SemanticCratisAdmission
         HasRenderableProductionCondition(produced, command, context) &&
         @event.Tags.Concat(produced.Tags).Distinct(StringComparer.Ordinal).Count() == @event.Tags.Length + produced.Tags.Length &&
         @event.Properties.All(property => TypeExists(context, property.Type, @event.Id) && !property.Type.IsOptional) &&
-        (HandlerOwnsProduction(context, command) || HasRenderableDestinationAndMappings(produced, command, @event));
+        (HandlerOwnsProduction(context, command) || HasRenderableDestinationAndMappings(produced, command, @event, context.Application));
 
-    static bool HasRenderableDestinationAndMappings(SemanticProducedEvent produced, SemanticCommand command, SemanticEventContract @event) =>
+    static bool HasRenderableDestinationAndMappings(SemanticProducedEvent produced, SemanticCommand command, SemanticEventContract @event, SemanticApplication application) =>
         IsProperty(SemanticDestinations.Of(command, produced), SemanticExpressionRootKind.Command, EventSourceProperties(command)) &&
-        !InvalidPayloadMappings(command, produced, @event);
+        !InvalidPayloadMappings(command, produced, @event, application);
 
     // ESM v30 lets a production address any required, non-collection scalar command property as its event source, not only the identifier.
     static IEnumerable<SemanticId> EventSourceProperties(SemanticCommand command) =>

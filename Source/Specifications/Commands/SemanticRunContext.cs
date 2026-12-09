@@ -208,10 +208,16 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
             ? command.Properties.Single(property => property.Id == resolved.Target).Type
             : command.Destination?.Type ?? specification.When!.EventSource?.Type;
         var identity = identityType is not null ? new SemanticEventSourceIdentity(identityType, destination) : null;
-        var values = produced.Mappings.Select(mapping => new SemanticPropertyValue(mapping.TargetProperty, mapping.Source is SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred }
-            ? SemanticValue.Text(Occurred.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))
-            : Evaluate(mapping.Source, inputs, Reads.Values))).ToImmutableArray();
+        var values = produced.Mappings.Select(mapping => new SemanticPropertyValue(mapping.TargetProperty, MappingValue(mapping.Source, inputs))).ToImmutableArray();
         return (new(produced.EventContract, values) { EventSource = identity, Route = (produced.Route ?? command.Route) is { } route ? _routes[route] : null }, destination);
+    }
+
+    internal bool ClockMappingOverflows(IEnumerable<SemanticProducedEvent> productions)
+    {
+        if (AuthoredOccurrence is not { } instant || !SemanticCommandClockSupport.UsesMapping(Command)) return false;
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(SemanticCommandClockSupport.Zone(Plan.Model.Application, Command, specification.GivenTimeZone));
+        return productions.SelectMany(produced => produced.Mappings).Select(mapping => mapping.Source).OfType<SemanticClockExpression>()
+            .Any(clock => !SemanticCommandClockSupport.OffsetFits(clock.Operand, instant.ToUniversalTime(), zone));
     }
 
     static string CanonicalArray(SemanticArrayValue array, SemanticTypeReference type, SemanticApplicationContext context) =>
@@ -233,6 +239,13 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
         SemanticNumberValue number => number.Value.ToString(CultureInfo.InvariantCulture),
         SemanticBooleanValue boolean => boolean.Value.ToString(CultureInfo.InvariantCulture),
         _ => throw new UnsupportedSemanticMapping()
+    };
+
+    SemanticValue MappingValue(SemanticExpression source, Dictionary<SemanticId, SemanticValue> inputs) => source switch
+    {
+        SemanticClockExpression clock => SemanticCommandClock.For(Plan.Model.Application, Command, specification)!.Value(clock.Operand),
+        SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred } => SemanticValue.Text(Occurred.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)),
+        _ => Evaluate(source, inputs, Reads.Values)
     };
 
     Dictionary<SemanticId, SemanticValue> Inputs() => specification.When!.Values.Concat(specification.When.GeneratedValues).ToDictionary(value => value.TargetProperty, value => value.Value);

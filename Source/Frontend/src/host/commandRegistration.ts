@@ -5,7 +5,7 @@ import { Command } from '@cratis/arc/commands';
 import { PropertyDescriptor } from '@cratis/arc/reflection';
 import { DateOnly } from '@cratis/fundamentals';
 import { registerCommand } from '@cratis/scene.components';
-import type { StageRoutes } from '@cratis/stage.runtime';
+import { canonicalUtcInstant, type StageRoutes } from '@cratis/stage.runtime';
 
 type LiveCommandRoutes = StageRoutes & {
     /** JSON response kinds from the modeled responses. Commands without a declared response echo objects. */
@@ -53,7 +53,7 @@ function commandTypeFor(route: string, schema: string, responseKind?: string): n
                     enumerable: true,
                     get: () => values[descriptor.name],
                     set: (value: unknown) => {
-                        values[descriptor.name] = descriptor.type === DateOnly ? dateOnlyValue(value) : value;
+                        values[descriptor.name] = descriptor.type === DateOnly ? dateOnlyValue(value) : descriptor.type === Date ? canonicalUtcInstant(value) : value;
                         this.propertyChanged(descriptor.name);
                     },
                 });

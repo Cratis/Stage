@@ -51,32 +51,40 @@ internal static class SemanticRunReactionExpressions
     };
 
     internal static void Validate(SemanticExecutionPlan plan, SemanticValue value, SemanticTypeReference type, string description) =>
-        Validate(plan, value, type, description, 0);
+        Validate(plan, value, type, description, 0, false);
 
-    static void Validate(SemanticExecutionPlan plan, SemanticValue value, SemanticTypeReference type, string description, int depth)
+    // A property value explains a mismatch with the expected type, like the evaluator does for a command property.
+    internal static void ValidateProperty(SemanticExecutionPlan plan, SemanticValue value, SemanticTypeReference type, string description) =>
+        Validate(plan, value, type, description, 0, true);
+
+    static void Validate(SemanticExecutionPlan plan, SemanticValue value, SemanticTypeReference type, string description, int depth, bool explain)
     {
         if (depth >= 64) throw new InvalidSemanticContract("A semantic value exceeds the canonical maximum depth of 64.");
         if (value is SemanticNullValue)
         {
-            if (!type.IsOptional) throw new InvalidSemanticContract($"A null {description} is incompatible with a required target.");
-            return;
+            if (type.IsOptional) return;
+            throw explain && IsScalar(type)
+                ? SemanticRunPropertyMismatch.Create(description, value, UnderlyingPrimitive(plan, type), ConceptOf(plan, type))
+                : new InvalidSemanticContract($"A null {description} is incompatible with a required target.");
         }
         if (type.IsCollection)
         {
             if (value is not SemanticArrayValue array) throw new InvalidSemanticContract($"A {description} is incompatible with its collection target type.");
             foreach (var member in array.Values)
-                Validate(plan, member, type with { IsCollection = false, IsOptional = false }, description, depth + 1);
+                Validate(plan, member, type with { IsCollection = false, IsOptional = false }, $"element of {description}", depth + 1, explain);
             return;
         }
         if (type.Kind == SemanticTypeReferenceKind.CompositeType)
         {
-            ValidateObject(plan, value, type, description, depth);
+            ValidateObject(plan, value, type, description, depth, explain);
             return;
         }
         var concept = ConceptOf(plan, type);
         var primitive = concept?.Primitive ?? type.Primitive;
-        if (!IsCompatible(value, primitive)) throw new InvalidSemanticContract(IncompatibleMessage(description, primitive, value));
-        if (!IsDeclaredValue(concept, value)) throw new InvalidSemanticContract($"A {description} targets an enumeration concept but is not a declared value.");
+
+        // A malformed DateTime keeps the runner's own message: it accepts one to seven fractional digits, unlike the evaluator's hint.
+        if (!IsCompatible(value, primitive)) throw explain && primitive != SemanticPrimitiveType.DateTime ? SemanticRunPropertyMismatch.Create(description, value, primitive, concept) : new InvalidSemanticContract(IncompatibleMessage(description, primitive, value));
+        if (!IsDeclaredValue(concept, value)) throw explain ? SemanticRunPropertyMismatch.Create(description, value, primitive, concept) : new InvalidSemanticContract($"A {description} targets an enumeration concept but is not a declared value.");
     }
 
     static SemanticValue EvaluateAbilityValue(SemanticInvocationValueExpression expression, SemanticAbilityAnswer? answer)
@@ -92,7 +100,7 @@ internal static class SemanticRunReactionExpressions
         return value ?? throw new MissingReactionAbilityAnswer($"The reaction reads '${expression.Source}{(expression.Member.Length == 0 ? string.Empty : "." + expression.Member)}' of an ability, which the specification gives no answer for ('given <System>.<Ability> returns|answers|fails').");
     }
 
-    static void ValidateObject(SemanticExecutionPlan plan, SemanticValue value, SemanticTypeReference type, string description, int depth)
+    static void ValidateObject(SemanticExecutionPlan plan, SemanticValue value, SemanticTypeReference type, string description, int depth, bool explain)
     {
         var definition = plan.Model.Application.Types.SingleOrDefault(candidate => candidate.Id == type.Target);
         if (value is not SemanticCompositeValue composite || definition is null)
@@ -105,13 +113,17 @@ internal static class SemanticRunReactionExpressions
         {
             if (!assigned.Add(member.TargetProperty)) throw new InvalidSemanticContract($"Composite value property '{member.TargetProperty}' is duplicated.");
             if (!declared.TryGetValue(member.TargetProperty, out var property)) throw new InvalidSemanticContract($"Composite value property '{member.TargetProperty}' is unknown for '{definition.Name}'.");
-            Validate(plan, member.Value, property.Type, $"property '{property.Name}' of {description}", depth + 1);
+            Validate(plan, member.Value, property.Type, $"property '{property.Name}' of {description}", depth + 1, explain);
         }
         if (definition.Properties.Any(property => !property.Type.IsOptional && !assigned.Contains(property.Id)))
         {
             throw new InvalidSemanticContract($"A {description} is missing one or more required properties of '{definition.Name}'.");
         }
     }
+
+    static bool IsScalar(SemanticTypeReference type) => !type.IsCollection && type.Kind is SemanticTypeReferenceKind.Primitive or SemanticTypeReferenceKind.Concept;
+
+    static SemanticPrimitiveType UnderlyingPrimitive(SemanticExecutionPlan plan, SemanticTypeReference type) => ConceptOf(plan, type)?.Primitive ?? type.Primitive;
 
     static SemanticConcept? ConceptOf(SemanticExecutionPlan plan, SemanticTypeReference type) =>
         type.Kind == SemanticTypeReferenceKind.Concept ? plan.Model.Application.Concepts.Single(concept => concept.Id == type.Target) : null;

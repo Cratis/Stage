@@ -23,13 +23,12 @@ Stage admits a model whose language and semantic versions are the same audited p
 | 43 to 49 | Audited |
 | 51 | Accepted for specifications only; live execution and rendering are refused |
 | 53, 54 | Audited |
+| 56 to 63 | Audited |
 | 32.x minor versions (for example 32.1) | Admitted with a warning that Stage has not audited the pair |
-| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52 and 55 or later | Refused |
+| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52, 55 and 64 or later | Refused |
 | Language and semantic versions that differ | Refused |
 
-ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. The models of 37, 38, 40, 41, 43 to 49, 53 and 54 are
-admitted, but Stage checks each member they populate against its audit ledger. A member that is not audited is
-handled as described in the next section.
+ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. Stage checks each populated member of 37, 38, 40, 41, 43 to 49, 53, 54 and 56 to 63 against its audit ledger. Matching query filters (ESM 61) and query tones (ESM 63) remain gated with `STAGE-ESM-016` even though their version pairs are audited.
 
 ## What the sandbox runs and what it refuses
 
@@ -40,6 +39,7 @@ the single command, trigger, reaction or specification that needs it, and the re
 | --- | --- | --- | --- |
 | Application triggers and the reactions they start | Refused individually, not executed; the rest of the model runs | Refused | `STAGE-ESM-024` |
 | `now`, `today` and `date of` in scalar command conditions and property validation rules | Runs using the supplied operation instant, with UTC, an application time zone or a literal command calendar | Renders using the captured command receipt instant and a fixed calendar | — |
+| Clock expressions in command `produces` mappings (ESM 62) | Run from the command receipt; a reaction uses the triggering event’s `Occurred` | Render from the command receipt into required event properties | `STAGE-ESM-039` (reaction invocation); optional event properties remain refused |
 | Configurable application time zone | Uses the declared default; no deployment override | Refused | `STAGE-ESM-016` (renderer) |
 | Context calendars | The commands that use them are refused; other commands run | Refused | `STAGE-ESM-016` |
 | Specification with a canonical offset-bearing `given clock` for an admitted command | Runs using that instant, not an options clock | Renders using that instant | — |
@@ -69,7 +69,12 @@ tracked in [Cratis/Stage#957](https://github.com/Cratis/Stage/issues/957).
 Stage runs the command clock subset above (ESM 37). Unsupported clock owners and context
 calendars remain refused individually with `STAGE-ESM-016`; other commands run. An unsupported clock member
 in a slice refuses every specification in that slice. The renderer supports only fixed application time zones and
-literal command calendars and does not render specifications that use `given time zone`.
+literal command calendars and does not render specifications that use `given time zone`. In ESM 62 and later,
+`produces` mappings can assign `now`, `today` or `date of now` with the same offsets and receipt instant
+used by the command clock. The Cratis renderer still refuses optional event properties, including
+clock-mapped `Date?` and `DateTime?` targets (Chronicle analyzer `CHR0012`); use a required target.
+Rendered reactions cannot invoke these commands because Arc starts a new receipt rather than using
+the triggering event’s occurrence.
 
 Declared context members refuse every specification in the application. A declared read model property
 order refuses the specifications in that read model's slice.

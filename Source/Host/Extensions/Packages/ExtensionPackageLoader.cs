@@ -66,9 +66,12 @@ public sealed class ExtensionPackageLoader(
             SignatureVerdict.Valid => true,
             SignatureVerdict.NotSigned when !decision.RequireSignature => false,
             SignatureVerdict.NotSigned => throw new PackageRefusedException(PackageRefusalReason.NotSigned, "The package is not signed."),
-            _ => throw new PackageRefusedException(PackageRefusalReason.SignatureInvalid, "No signature by a key of the publisher the lock records covers this package.")
+            _ => throw InvalidSignature()
         };
     }
+
+    static PackageRefusedException InvalidSignature() =>
+        new(PackageRefusalReason.SignatureInvalid, "No signature by a key of the publisher the lock records covers this package.");
 
     static bool MatchesSignature(Func<FetchedPackage> open, PackageTrust decision, bool signed)
     {
@@ -122,6 +125,7 @@ public sealed class ExtensionPackageLoader(
     {
         var generation = cache.Find(entry.Digest);
         var kept = ExtensionPackageCache.Read(generation);
+        var recoveringInvalidSignature = false;
         if (kept is not null)
         {
             try
@@ -131,6 +135,7 @@ public sealed class ExtensionPackageLoader(
             }
             catch (PackageRefusedException refused)
             {
+                recoveringInvalidSignature = refused.Reason == PackageRefusalReason.SignatureInvalid;
                 ExtensionPackageLog.CacheRejected(logger, entry.Digest, refused.Message);
             }
         }
@@ -138,6 +143,9 @@ public sealed class ExtensionPackageLoader(
         ExtensionPackageLog.Downloading(logger, entry.Reference, entry.Version, entry.Digest);
         var artifact = await channel.Download(entry, cancellationToken);
         var fetched = channel.Open(entry, artifact);
-        return (fetched, Verify(fetched, decision), artifact, kept is null ? null : generation);
+        var signed = Verify(fetched, decision);
+        if (recoveringInvalidSignature && !signed) throw InvalidSignature();
+
+        return (fetched, signed, artifact, kept is null ? null : generation);
     }
 }

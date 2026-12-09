@@ -27,6 +27,8 @@ public sealed class FakeRegistry : HttpMessageHandler
 
     public void Put(string path, byte[] bytes) => _answers[path] = bytes;
 
+    public void RemoveSignature(string repository, string digest) => _answers.Remove(SignaturePath(repository, digest));
+
     public byte[] Publish(string repository, byte[] archive, byte[]? payload = null, byte[]? signature = null)
     {
         var layer = Digest(archive);
@@ -39,7 +41,7 @@ public sealed class FakeRegistry : HttpMessageHandler
             var payloadDigest = Digest(payload);
             Put($"/v2/{repository}/blobs/{payloadDigest}", payload);
             var signed = new { schemaVersion = 2, layers = new[] { new { mediaType = "application/vnd.dev.cosign.simplesigning.v1+json", digest = payloadDigest, size = payload.Length, annotations = new Dictionary<string, string> { [PackageSignatureVerifier.SignatureAnnotation] = Convert.ToBase64String(signature) } } } };
-            Put($"/v2/{repository}/manifests/sha256-{digest["sha256:".Length..]}.sig", Encoding.UTF8.GetBytes(JsonSerializer.Serialize(signed)));
+            Put(SignaturePath(repository, digest), Encoding.UTF8.GetBytes(JsonSerializer.Serialize(signed)));
         }
 
         return manifest;
@@ -66,4 +68,6 @@ public sealed class FakeRegistry : HttpMessageHandler
 
         return Task.FromResult(_answers.TryGetValue(path, out var bytes) ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) } : new HttpResponseMessage(HttpStatusCode.NotFound));
     }
+
+    static string SignaturePath(string repository, string digest) => $"/v2/{repository}/manifests/sha256-{digest["sha256:".Length..]}.sig";
 }

@@ -12,10 +12,11 @@ namespace Cratis.Stage.Host.Extensions.Packages.for_ExtensionPackageLoader;
 public class when_a_registry_signature_recovers
 {
     [Theory]
-    [InlineData(false, PackageRefusalReason.NotSigned)]
-    [InlineData(true, PackageRefusalReason.NotSigned)]
-    [InlineData(true, PackageRefusalReason.SignatureInvalid)]
-    public async Task should_admit_the_package_without_clearing_the_cache(bool previouslyCached, PackageRefusalReason reason)
+    [InlineData(false, PackageRefusalReason.NotSigned, true)]
+    [InlineData(true, PackageRefusalReason.NotSigned, true)]
+    [InlineData(true, PackageRefusalReason.SignatureInvalid, true)]
+    [InlineData(true, PackageRefusalReason.SignatureInvalid, false)]
+    public async Task should_admit_the_package_only_after_signature_recovery(bool previouslyCached, PackageRefusalReason reason, bool requireSignatures)
     {
         const string repository = "acme/extension-mail";
         var files = PackageFixtures.Files();
@@ -29,7 +30,7 @@ public class when_a_registry_signature_recovers
 
         using var http = new HttpClient(registry);
         using var key = PackageFixtures.NewKey();
-        var options = new ExtensionPackageOptions();
+        var options = new ExtensionPackageOptions { RequireSignatures = requireSignatures };
         options.Allow.Publishers = [entry.Publisher];
         options.Publishers[entry.Publisher] = new() { Keys = [PackageFixtures.Pem(key)] };
         var channel = new OciPackageChannel(new(http, options), options);
@@ -46,6 +47,7 @@ public class when_a_registry_signature_recovers
                 new(Path.Combine(folder.FullName, "contracts")),
                 NullLogger.Instance);
             if (previouslyCached) cache.Store(entry.Digest, await channel.Download(entry, CancellationToken.None));
+            if (!requireSignatures) registry.RemoveSignature(repository, entry.Digest);
             var refused = await loader.Load(extensionLock);
             refused.Loaded.ShouldBeEmpty();
             refused.Refusals.Single().Reason.ShouldEqual(reason);

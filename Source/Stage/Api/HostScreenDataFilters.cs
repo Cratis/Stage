@@ -1,0 +1,54 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+using Cratis.Scene.Model.Elements;
+using Cratis.Scene.Model.Elements.Panels;
+using Cratis.Scene.Model.Screens;
+using Cratis.Scene.Screenplay.Forward;
+using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Scene;
+
+namespace Cratis.Stage.Api;
+
+internal static class HostScreenDataFilters
+{
+    internal static SceneApplication Apply(SceneApplication scene, SemanticApplication application)
+    {
+        // The semantic Host exposes the modeled filter name verbatim.
+        var filters = new ScreenDataFilters(application, name => name);
+        return scene with { Screens = [.. scene.Screens.Select(screen => Apply(screen, filters))] };
+    }
+
+    static Screen Apply(Screen screen, ScreenDataFilters filters)
+    {
+        if (filters.ForScreen(screen.Name, screen.Path, screen.Owner) is not { } bindings) return screen;
+
+        var content = Slots(screen.SlotContent, bindings);
+        var contributions = screen.Contributions.Select(contribution => contribution with { Content = Apply(contribution.Content, bindings) }).ToArray();
+        bindings.EnsureAttached();
+        return screen with { SlotContent = content, Contributions = contributions };
+    }
+
+    static Dictionary<string, IReadOnlyList<SceneElement>> Slots(IReadOnlyDictionary<string, IReadOnlyList<SceneElement>> slots, ScreenDataFilters.Bindings bindings) =>
+        slots.ToDictionary(slot => slot.Key, slot => (IReadOnlyList<SceneElement>)[.. slot.Value.Select(element => Apply(element, bindings))]);
+
+    static SceneElement Apply(SceneElement element, ScreenDataFilters.Bindings bindings) => element switch
+    {
+        ExternalComponent component => component with { Properties = Properties(component, bindings), Slots = Slots(component.Slots, bindings) },
+        Panel panel => panel with { Children = [.. panel.Children.Select(child => Apply(child, bindings))] },
+        ContentControl control => control with { Content = Apply(control.Content, bindings) },
+        ItemsControl items => items with { ItemTemplate = Apply(items.ItemTemplate, bindings) },
+        _ => element
+    };
+
+    static IReadOnlyDictionary<string, object?> Properties(ExternalComponent component, ScreenDataFilters.Bindings bindings)
+    {
+        if (component.ComponentName != "core:data" ||
+            bindings.ForData(component.Properties.GetValueOrDefault("query") as string, component.Properties.GetValueOrDefault("by") as string) is not { } arguments)
+        {
+            return component.Properties;
+        }
+
+        return new Dictionary<string, object?>(component.Properties, StringComparer.Ordinal) { ["filters"] = arguments };
+    }
+}

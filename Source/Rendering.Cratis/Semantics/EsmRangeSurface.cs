@@ -18,7 +18,6 @@ internal static class EsmRangeSurface
     internal static string RefusalReason(SemanticUnknownMember member) => member.Member switch
     {
         "SemanticDecisionRead.Message" => $"Authored protected-read refusal messages are not supported (Cratis/Stage#1291). ESM member {member.Member} at {member.Path}.",
-        "SemanticScreenData.Filters" => $"Fixed screen data filters are refused until the Stage frontend applies them (Cratis/Stage#1295). ESM member {member.Member} at {member.Path}.",
         _ => $"Unaudited ESM member {member.Member} at {member.Path}."
     };
 

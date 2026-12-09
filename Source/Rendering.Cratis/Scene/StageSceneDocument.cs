@@ -98,6 +98,7 @@ internal static class StageSceneDocument
 
         StripSampleData(document);
         EnrichColumns(document, context);
+        GeneratedScreenDataFilters.Apply(document, context.Application);
 
         // A toolbar slice button opens a task dialog built from its command's schema, so the runtime document carries the schemas -
         // and, from the canonical document, the structure - only where one is used. An application with no such button is

@@ -720,11 +720,11 @@ internal static class SemanticSurfaceLedger
         // ESM v64 authored refusal messages must not fall back to the default (#1291).
         Add(entries, "SemanticDecisionRead", refused, "Message");
 
-        // ESM v65 title bindings are UI metadata. ESM v66 must not fetch unfiltered rows when the frontend cannot apply a fixed filter.
+        // ESM v65 title bindings are UI metadata. For v66, Stage attaches fixed query arguments to each screen data source.
         Add(entries, "SemanticScreen", screenMetadata, "TitleFrom");
         Add(entries, "SemanticScreenTitleBinding", screenMetadata, "Data Property");
         Add(entries, "SemanticScreenData", screenMetadata, "Query By Fields");
-        Add(entries, "SemanticScreenData", refused, "Filters");
+        Add(entries, "SemanticScreenData", rendered, "Filters");
 
         // ESM v67 membership executes in the semantic runtime. State-view admission refuses it for generated queries.
         Add(entries, "SemanticConditionOperand", rendered, "Member");

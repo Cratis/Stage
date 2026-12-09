@@ -19,6 +19,11 @@ public static partial class SemanticModelLoader
     /// </summary>
     internal const string FreeScreenRefusalCode = "STAGE-SCENE-FREE-001";
 
+    /// <summary>
+    /// The diagnostic code of a screen whose fixed data filters the executable model cannot admit; rendering it would fetch unfiltered rows.
+    /// </summary>
+    internal const string ScreenFilterRefusalCode = "STAGE-ESM-016";
+
     internal static SemanticModelLoadResult FinishCompilation(CompilationResult<SemanticCompilation> compiled, ImmutableArray<Diagnostic> attachmentDiagnostics, ReleaseBaselineAssessment baseline, CancellationToken cancellationToken, PhysicalSources? sources = null, bool allowRefusedSpecifications = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -31,6 +36,14 @@ public static partial class SemanticModelLoader
 
         // Screenplay reports the descriptors of a model with a refused specification beside the refused value, not on the compiled result.
         var typedContextDescriptors = compiled.Value is null ? compiled.SpecificationRefusedTypedContextDescriptors : compiled.TypedContextDescriptors;
+
+        // A screen's fixed data filters live only in the executable screens Screenplay admits on request; a model with none is left as compiled (Cratis/Stage#1295).
+        (executable, var filterRefusals) = WithFilteredScreens(executable);
+        if (filterRefusals.Length > 0)
+        {
+            return new(null, [.. diagnostics, .. filterRefusals.Select(refusal => new SemanticModelLoadDiagnostic(ScreenFilterRefusalCode, refusal))]);
+        }
+
         var model = executable.Model;
 
         // A free screen a slice adopts is rendered from the source, so it has to be one the executable model can serve (Cratis/Stage#1150).
@@ -73,6 +86,38 @@ public static partial class SemanticModelLoader
 
         return new(loaded, diagnostics);
     }
+
+    /// <summary>
+    /// Admits the screens of a model whose screens fix data filters, so the executable model carries them.
+    /// </summary>
+    /// <param name="compilation">The compiled model and the sources it came from.</param>
+    /// <returns>The admitted compilation when a screen fixes a filter, or the refusals admission gives; the compilation unchanged when no source fixes a filter.</returns>
+    static (SemanticCompilation Compilation, ImmutableArray<string> Refusals) WithFilteredScreens(SemanticCompilation compilation)
+    {
+        // Only a source that declares a fixed filter pays for the second parse.
+        if (!compilation.Documents.Documents.Any(document => document.Text.Contains("screen ", StringComparison.Ordinal) && document.Text.Contains("filter ", StringComparison.Ordinal)))
+        {
+            return (compilation, []);
+        }
+
+        var texts = compilation.Documents.Documents.ToDictionary(document => document.DisplayPath, document => document.Text, StringComparer.Ordinal);
+        var syntax = new PlayFileCompiler(new SourceTextFiles("screen-data-filters", texts), new ScreenplayCompiler()).CompileFolder("screen-data-filters").Result;
+        if (!syntax.Success)
+        {
+            return (compilation, []);
+        }
+
+        var result = ExecutableScreens.Admit(syntax.Value!, compilation);
+        if (result.Compilation is not { } admitted)
+        {
+            return (compilation, result.Refusals);
+        }
+
+        var screens = admitted.Model.Application.Modules.SelectMany(module => module.Features).SelectMany(SlicesOf).SelectMany(slice => slice.Screens).Concat(admitted.Model.Application.Screens);
+        return (screens.Any(screen => screen.Data.Any(data => !data.Filters.IsDefaultOrEmpty)) ? admitted : compilation, []);
+    }
+
+    static IEnumerable<SemanticSlice> SlicesOf(SemanticFeature feature) => feature.Slices.Concat(feature.Features.SelectMany(SlicesOf));
 
     static SemanticCompilation? Executable(CompilationResult<SemanticCompilation> compiled, bool allowRefusedSpecifications) =>
         compiled.Value ?? (allowRefusedSpecifications ? compiled.SpecificationRefusedValue : null);

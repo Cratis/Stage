@@ -53,6 +53,12 @@ internal static class StageModelLoader
 
             return scene.RuntimeIssues.Count > 0 ? (null, null) : (loaded, scene);
         }
+        catch (InvalidScreenDataFilter invalid)
+        {
+            issues.Add(new StageLoadIssue(InvalidScreenDataFilter.Code, invalid.Screen.ToString(), invalid.Message));
+
+            return (null, null);
+        }
         catch (UnsupportedUiSyntax exception)
         {
             issues.Add(new StageLoadIssue("Scene", "model", exception.Message));

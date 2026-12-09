@@ -102,7 +102,8 @@ public sealed class ContainerOptions
     public string Image { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the container client. It must accept the <c lang="text">docker run</c> and <c lang="text">docker stop</c> command lines.
+    /// Gets or sets the container client. It must accept the <c lang="text">docker run</c>, <c lang="text">docker stop</c>, <c lang="text">docker ps</c> and
+    /// <c lang="text">docker rm</c> command lines.
     /// </summary>
     public string Command { get; set; } = "docker";
 

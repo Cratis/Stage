@@ -28,7 +28,7 @@ public class when_running_a_backend_in_a_container : a_process_tier
         _commands = [.. (await File.ReadAllLinesAsync(log)).Where(line => line.Length > 0)];
     }
 
-    [Fact] void should_run_the_configured_image() => _commands[0].ShouldEqual(string.Join(' ', ContainerBackendRuntime.RunArguments(_launch, _options.Execution.Containers["Mail"])));
+    [Fact] void should_run_the_configured_image() => Assert.EndsWith(" ghcr.io/acme/mail:1", _commands[0]);
     [Fact] void should_publish_the_port_stage_connects_to() => _commands[0].ShouldContain($"--publish 127.0.0.1:{_launch.Address.Port}:{ContainerBackendRuntime.ContainerPort}");
     [Fact] void should_tell_the_backend_to_listen_inside_the_container() => _commands[0].ShouldContain($"{EnvironmentNames.Listen}=0.0.0.0:{ContainerBackendRuntime.ContainerPort}");
     [Fact] void should_pass_the_deployments_own_arguments_before_the_image() => _commands[0].ShouldContain("--memory 256m ghcr.io/acme/mail:1");

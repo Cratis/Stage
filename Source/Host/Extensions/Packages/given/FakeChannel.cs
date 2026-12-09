@@ -19,12 +19,15 @@ public sealed class FakeChannel(byte[] archive, string root, IReadOnlyList<Packa
 
     public byte[] Archive { get; set; } = archive;
 
+    public Task? DownloadGate { get; set; }
+
     public bool Handles(string resolved) => true;
 
-    public Task<PackageArtifact> Download(ExtensionLockEntry entry, CancellationToken cancellationToken)
+    public async Task<PackageArtifact> Download(ExtensionLockEntry entry, CancellationToken cancellationToken)
     {
         Downloads++;
-        return Task.FromResult(new PackageArtifact(new Dictionary<string, byte[]> { ["archive"] = Archive }));
+        if (DownloadGate is { } gate) await gate.WaitAsync(cancellationToken);
+        return new(new Dictionary<string, byte[]> { ["archive"] = Archive });
     }
 
     public FetchedPackage Open(ExtensionLockEntry entry, PackageArtifact artifact)

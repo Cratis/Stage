@@ -120,7 +120,7 @@ package	AS	JsonCons.JmesPath	1.0.0
 package	AS	Microsoft.AspNetCore.Authentication.JwtBearer	10.0.13
 package	AS	Microsoft.AspNetCore.Authentication.OpenIdConnect	10.0.13
 package	AS	Microsoft.Bcl.AsyncInterfaces	8.0.0
-package	AS	Microsoft.Bcl.Cryptography	10.0.2
+package	AS	Microsoft.Bcl.Cryptography	10.0.16
 package	AS	Microsoft.Build.Framework	18.9.6
 package	AS	Microsoft.Build.Utilities.Core	18.9.6
 package	AS	Microsoft.CodeAnalysis.Analyzers	5.9.0

@@ -10,6 +10,7 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="Cratis.Screenplay" />
+        <PackageReference Include="Microsoft.Bcl.Cryptography" />
         <PackageReference Include="System.Security.Cryptography.Pkcs" />
         <PackageReference Include="System.Security.Cryptography.Xml" />
     </ItemGroup>
@@ -213,6 +214,9 @@
             <_ScaffoldPackage Include="System.Security.Cryptography.Pkcs" Constant="CryptographyPkcs"
                               PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'System.Security.Cryptography.Pkcs')->Count())"
                               PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'System.Security.Cryptography.Pkcs')->Metadata('Version'))" />
+            <_ScaffoldPackage Include="Microsoft.Bcl.Cryptography" Constant="BclCryptography"
+                              PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Microsoft.Bcl.Cryptography')->Count())"
+                              PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Microsoft.Bcl.Cryptography')->Metadata('Version'))" />
             <_ScaffoldPackage Include="Cratis.Arc.ProxyGenerator.Build" Constant="ProxyGenerator"
                               PinCount="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.ProxyGenerator.Build')->Count())"
                               PinVersion="@(_ScaffoldPin->WithMetadataValue('Identity', 'Cratis.Arc.ProxyGenerator.Build')->Metadata('Version'))" />

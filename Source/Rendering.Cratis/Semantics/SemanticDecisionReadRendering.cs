@@ -32,6 +32,9 @@ internal sealed class SemanticDecisionReadRendering(SemanticCommand command, Sem
     /// </summary>
     internal SemanticReadScope Scope { get; } = new(command, context, locals);
 
+    internal static string AbsenceMessage(SemanticApplicationContext context, SemanticDecisionRead read) =>
+        read.Message ?? $"{context.ReadModels[read.ReadModel].Name} does not exist.";
+
     /// <summary>
     /// Renders the read-model parameters in declaration order.
     /// </summary>
@@ -54,9 +57,9 @@ internal sealed class SemanticDecisionReadRendering(SemanticCommand command, Sem
     {
         foreach (var read in command.Reads)
         {
-            var view = context.ReadModels[read.ReadModel];
-            var message = CSharpCodeBuilder.StringLiteral($"{view.Name} does not exist.");
-            builder.Line($"if ({Scope.Local(read.Name)} is null) return {result}.FromT1(global::Cratis.Arc.Validation.ValidationResult.Error({message}));");
+            var message = AbsenceMessage(context, read);
+            var error = SemanticValidationRendering.ErrorExpression(message, context.RootNamespace);
+            builder.Line($"if ({Scope.Local(read.Name)} is null) return {result}.FromT1({error});");
         }
     }
 

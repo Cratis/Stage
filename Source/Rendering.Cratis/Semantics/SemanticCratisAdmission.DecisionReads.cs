@@ -42,6 +42,11 @@ internal static partial class SemanticCratisAdmission
         {
             foreach (var read in command.Reads)
             {
+                if (read.Message?.StartsWith("$strings.", StringComparison.Ordinal) == true && !SemanticValidationRendering.CanResolve(read.Message, context))
+                {
+                    diagnostics.Add(CommandCapability(command, $"protected read '{read.Name}' cannot be rendered: {MessageRenderingReason(read.Message)}"));
+                }
+
                 if (NonIdReadModelKey(context, read.ReadModel) is { } selected)
                 {
                     diagnostics.Add(DecisionRead(command, $"reads '{read.Name}' (read model '{selected.Model.Name}') whose key property is '{selected.Key.Name}'; Chronicle's decision reads find a read model's key only in a property named 'id' and refuse any other with DecisionReadRefusalReason.KeyConversion when the command runs, so the command could never succeed. Rename the key property to 'id' together with the query 'by' and 'filter' arguments, specification expectations and sample data that name it, or read a separate decision-only read model keyed by 'id'."));

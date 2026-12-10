@@ -85,6 +85,10 @@ export function fixedDataFilters(component: ExternalComponent): Record<string, u
     return argumentRecord(component.properties?.filters);
 }
 
+export function titleFromProperty(component: ExternalComponent): string | undefined {
+    return stringProperty(component, 'titleFrom');
+}
+
 function argumentRecord(value: unknown): Record<string, unknown> | undefined {
     return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
 }

@@ -6,7 +6,7 @@ using Cratis.Screenplay.Semantics.Execution;
 namespace Cratis.Stage.Semantics;
 
 /// <summary>
-/// Settles an inbox delivery against the expected event-log tail.
+/// Settles an inbox delivery against the expected event-log tail, with a separate deadline for each RPC.
 /// </summary>
 internal interface IAppendSemanticSettlements : IAppendSemanticFactsAtTail
 {

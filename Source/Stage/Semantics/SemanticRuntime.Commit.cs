@@ -90,22 +90,28 @@ internal sealed partial class SemanticRuntime
     async Task<bool> AppendSettlement(SemanticAccepted settled, SemanticCommandOccurrence occurrence, ISemanticFactTail tail, SemanticInboxDelivery? delivery)
     {
         var before = _knownTail;
-        if (delivery is not null && _appender is IAppendSemanticSettlements settling)
-        {
-            return await settling.Append(settled.Facts, occurrence, before, delivery).WaitAsync(_appendTimeout);
-        }
 
-        if (_appender is IAppendSemanticFactsAtTail guarded)
+        // The settlement appender bounds each RPC. Do not abandon a multi-RPC settlement while it is still staging.
+        if (_appender is IAppendSemanticSettlements settling)
+        {
+            if (delivery is not null)
+            {
+                return await settling.Append(settled.Facts, occurrence, before, delivery);
+            }
+
+            await settling.Append(settled.Facts, occurrence, before);
+        }
+        else if (_appender is IAppendSemanticFactsAtTail guarded)
         {
             // Empty successes validate the same durable pre-batch boundary as nonempty batches.
-            await guarded.Append(settled.Facts, occurrence, before).WaitAsync(_appendTimeout);
+            await AppendDeadline.WaitFor(guarded.Append(settled.Facts, occurrence, before));
         }
         else if (SemanticPublicEvents.Logged(Plan, settled.Facts) > 0)
         {
             // Legacy appenders retain their preflight check but cannot close the append race.
-            await _appender.Append(settled.Facts, occurrence).WaitAsync(_appendTimeout);
+            await AppendDeadline.WaitFor(_appender.Append(settled.Facts, occurrence));
         }
-        else if (await tail.Tail().WaitAsync(_appendTimeout) != before)
+        else if (await AppendDeadline.WaitFor(tail.Tail()) != before)
         {
             Fault("The event-log tail changed outside this session; the legacy appender cannot guard an empty batch.");
             return false;
@@ -127,7 +133,7 @@ internal sealed partial class SemanticRuntime
     {
         try
         {
-            var through = await tail.Tail().WaitAsync(_appendTimeout);
+            var through = await AppendDeadline.WaitFor(tail.Tail());
             if (through == _knownTail)
             {
                 return true;
@@ -140,7 +146,7 @@ internal sealed partial class SemanticRuntime
             }
 
             var from = _knownTail == ulong.MaxValue ? 0 : _knownTail + 1;
-            var facts = await FactReader.Read(from, through).WaitAsync(_appendTimeout);
+            var facts = await AppendDeadline.WaitFor(FactReader.Read(from, through));
             if ((ulong)facts.Length != through - from + 1)
             {
                 Fault("The outside event-log suffix could not be read completely.");
@@ -171,7 +177,7 @@ internal sealed partial class SemanticRuntime
     {
         try
         {
-            var after = await tail.Tail().WaitAsync(_appendTimeout);
+            var after = await AppendDeadline.WaitFor(tail.Tail());
             if (after == before && exception is ProducedEventConstraintRejected)
             {
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw();

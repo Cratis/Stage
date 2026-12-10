@@ -9,6 +9,7 @@ using Cratis.Chronicle.Connections;
 using Cratis.Chronicle.Contracts;
 using Cratis.Chronicle.Contracts.Clients;
 using Cratis.Chronicle.Contracts.Commands;
+using Cratis.Chronicle.Contracts.Occurrences;
 using Cratis.Chronicle.Contracts.Queries;
 using Cratis.Chronicle.EventSequences;
 using Cratis.DependencyInjection;
@@ -80,6 +81,8 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
     {
     }
 
+    internal SemanticAppendDeadline AppendDeadline { get; init; } = SemanticAppendDeadline.SystemClock;
+
     public async Task<ulong> Tail()
     {
         var store = await client.GetEventStore(eventStore.Value);
@@ -105,8 +108,8 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
 
     public async Task<bool> Replay(SemanticInboxDelivery delivery, SemanticCommandOccurrence occurrence)
     {
-        var store = await client.GetEventStore(eventStore.Value);
-        await store.Connection.Connect();
+        var store = await AppendDeadline.WaitFor(client.GetEventStore(eventStore.Value));
+        await AppendDeadline.WaitFor(store.Connection.Connect());
         if (!SupportsEffectReceipts(store.Connection))
         {
             return false;
@@ -114,13 +117,12 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
 
         var accessor = (IChronicleServicesAccessor)store.Connection;
         var occurrenceId = delivery.OccurrenceId;
-        var receipt = (await accessor.Services.Occurrences.GetEffectReceipt(new()
+        if (await HasPublished(accessor.Services, store.Name, occurrenceId))
         {
-            EventStore = store.Name,
-            Namespace = EventStoreNamespaceName.Default,
-            OccurrenceId = occurrenceId,
-            EffectKey = SemanticPublicationIntent.CommitEffect
-        })).EnsureSuccess();
+            return true;
+        }
+
+        var receipt = await ReadReceipt(accessor.Services, store.Name, occurrenceId, SemanticPublicationIntent.CommitEffect);
         if (receipt?.OccurrenceId != occurrenceId)
         {
             return false;
@@ -209,9 +211,21 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         }
     };
 
-    static async Task<bool> AppendLog(IServices services, ChronicleSequences.AppendManyForEventSourcesRequest request)
+    async Task<bool> HasPublished(IServices services, string store, string occurrenceId) =>
+        (await ReadReceipt(services, store, occurrenceId, SemanticPublicationIntent.PublishEffect))?.OccurrenceId == occurrenceId;
+
+    async Task<EffectReceiptRecordResponse?> ReadReceipt(IServices services, string store, string occurrenceId, string effectKey) =>
+        (await AppendDeadline.WaitFor(services.Occurrences.GetEffectReceipt(new()
+        {
+            EventStore = store,
+            Namespace = EventStoreNamespaceName.Default,
+            OccurrenceId = occurrenceId,
+            EffectKey = effectKey
+        }))).EnsureSuccess();
+
+    async Task<bool> AppendLog(IServices services, ChronicleSequences.AppendManyForEventSourcesRequest request)
     {
-        var result = (await services.Sequences.AppendManyForEventSources(request)).EnsureSuccess();
+        var result = (await AppendDeadline.WaitFor(services.Sequences.AppendManyForEventSources(request))).EnsureSuccess();
         if (result.ConcurrencyViolations.FirstOrDefault() is { } violation)
         {
             // Chronicle rejected the entire batch before appending anything; the outcome is known.
@@ -221,16 +235,27 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         ThrowIfRejected(result);
         if (result.EffectAlreadyRecorded && result.EffectReceipt is { Response.Length: > 0 } receipt)
         {
-            var intent = await SemanticPublicationIntentReceipts.Read(() => services.Occurrences, request.EventStore, receipt.OccurrenceId, receipt.Response);
-            await Publish(services.Sequences, intent.OutboxRequest(request.EventStore, receipt.OccurrenceId, request.CausedBy!));
+            await RecoverPublication(services, request.EventStore, receipt, request.CausedBy!);
         }
 
         return !result.EffectAlreadyRecorded;
     }
 
-    static async Task<bool> Publish(ChronicleSequences.IEventSequences sequences, ChronicleSequences.AppendManyForEventSourcesRequest request)
+    async Task RecoverPublication(IServices services, string store, EffectReceiptDetails receipt, ChronicleSequences.Identity causedBy)
     {
-        var result = (await sequences.AppendManyForEventSources(request)).EnsureSuccess();
+        if (await HasPublished(services, store, receipt.OccurrenceId))
+        {
+            return;
+        }
+
+        var receipts = new SemanticPublicationIntentReceipts(() => services.Occurrences, store, receipt.OccurrenceId, AppendDeadline);
+        var intent = await receipts.Read(receipt.Response!);
+        await Publish(services.Sequences, intent.OutboxRequest(store, receipt.OccurrenceId, causedBy));
+    }
+
+    async Task<bool> Publish(ChronicleSequences.IEventSequences sequences, ChronicleSequences.AppendManyForEventSourcesRequest request)
+    {
+        var result = (await AppendDeadline.WaitFor(sequences.AppendManyForEventSources(request))).EnsureSuccess();
         ThrowIfRejected(result);
         return !result.EffectAlreadyRecorded;
     }
@@ -246,8 +271,8 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             return false;
         }
 
-        var store = await client.GetEventStore(eventStore.Value);
-        await store.Connection.Connect();
+        var store = await AppendDeadline.WaitFor(client.GetEventStore(eventStore.Value));
+        await AppendDeadline.WaitFor(store.Connection.Connect());
         var accessor = (IChronicleServicesAccessor)store.Connection;
 
         // A published public event leaves through the outbox: Chronicle refuses it in the event log, and the outbox is what other applications subscribe to.
@@ -339,7 +364,8 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         var request = Request(log.EventStore, EventSequenceId.Outbox, published, occurrence, null);
         var intent = SemanticPublicationIntent.From(request);
         var occurrenceId = delivery?.OccurrenceId ?? SemanticPublicationIntent.NewOccurrenceId();
-        var response = await SemanticPublicationIntentReceipts.Record(() => services.Occurrences, log.EventStore, occurrenceId, intent.Serialize());
+        var receipts = new SemanticPublicationIntentReceipts(() => services.Occurrences, log.EventStore, occurrenceId, AppendDeadline);
+        var response = await receipts.Record(intent.Serialize());
         log.Causation = [SemanticPublicationIntent.Marker(occurrenceId, occurrence.Occurred)];
         log.EffectReceipt = new() { OccurrenceId = occurrenceId, EffectKey = SemanticPublicationIntent.CommitEffect, Response = response };
         return intent.OutboxRequest(log.EventStore, occurrenceId, log.CausedBy!);

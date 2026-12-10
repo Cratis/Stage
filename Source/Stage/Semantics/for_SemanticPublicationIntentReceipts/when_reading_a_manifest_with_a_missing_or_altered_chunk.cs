@@ -15,7 +15,7 @@ public class when_reading_a_manifest_with_a_missing_or_altered_chunk : given.int
     [InlineData(false)]
     async Task should_refuse_the_committed_intent(bool removeChunk)
     {
-        var manifest = await SemanticPublicationIntentReceipts.Record(() => _occurrences, Store, OccurrenceId, OversizedIntentJson());
+        var manifest = await Receipts.Record(OversizedIntentJson());
         var key = _responses.Keys.First();
         if (removeChunk)
         {
@@ -30,7 +30,7 @@ public class when_reading_a_manifest_with_a_missing_or_altered_chunk : given.int
             _responses[key] = JsonSerializer.Serialize(Convert.ToBase64String(bytes));
         }
 
-        var error = await Catch.Exception(() => SemanticPublicationIntentReceipts.Read(() => _occurrences, Store, OccurrenceId, manifest));
+        var error = await Catch.Exception(() => Receipts.Read(manifest));
         error.ShouldBeOfExactType<SemanticPublicationIntentUnavailable>();
     }
 }

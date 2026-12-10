@@ -100,8 +100,8 @@ internal static class SemanticPublicationRelay
             OccurrenceId = occurrenceId,
             EffectKey = SemanticPublicationIntent.CommitEffect
         })).EnsureSuccess();
-        var intent = await SemanticPublicationIntentReceipts.Read(
-            () => accessor.Services.Occurrences, store, occurrenceId, receipt?.Response ?? throw new SemanticPublicationIntentUnavailable());
+        var receipts = new SemanticPublicationIntentReceipts(() => accessor.Services.Occurrences, store, occurrenceId);
+        var intent = await receipts.Read(receipt?.Response ?? throw new SemanticPublicationIntentUnavailable());
 
         // The receipt on the outbox append also covers another host publishing after the scan.
         var result = (await accessor.Services.Sequences.AppendManyForEventSources(intent.OutboxRequest(store, occurrenceId, causedBy))).EnsureSuccess();

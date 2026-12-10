@@ -13,11 +13,11 @@ public class when_recording_an_intent_larger_than_one_receipt : given.intent_rec
     async Task should_round_trip_a_multibyte_payload_across_receipts_within_the_size_limit()
     {
         var json = OversizedIntentJson();
-        var response = await SemanticPublicationIntentReceipts.Record(() => _occurrences, Store, OccurrenceId, json);
+        var response = await Receipts.Record(json);
 
         (_responses.Count > 1).ShouldBeTrue();
         _responses.Values.Append(response).All(value => Encoding.UTF8.GetByteCount(value!) <= 65_536).ShouldBeTrue();
-        var read = await SemanticPublicationIntentReceipts.Read(() => _occurrences, Store, OccurrenceId, response);
+        var read = await Receipts.Read(response);
         read.Serialize().ShouldEqual(SemanticPublicationIntent.Parse(json).Serialize());
     }
 }

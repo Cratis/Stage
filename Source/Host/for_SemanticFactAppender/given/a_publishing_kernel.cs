@@ -13,6 +13,7 @@ using Cratis.Stage.Runtime;
 using Cratis.Stage.Semantics;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using ProtoBuf.Grpc;
 using AppendResult = Cratis.Chronicle.Contracts.Commands.CommandResult<Cratis.Chronicle.Contracts.Sequences.AppendManyResponse>;
 using EventSequenceId = Cratis.Chronicle.EventSequences.EventSequenceId;
 using RecordResult = Cratis.Chronicle.Contracts.Commands.CommandResult<Cratis.Chronicle.Contracts.Occurrences.RecordEffectReceiptResponse>;
@@ -34,6 +35,7 @@ public class a_publishing_kernel : a_translating_application
     protected bool _requirePagedOutbox;
     protected bool _rejectReadsOfPublishedIntents;
     protected SemanticCommandOccurrence _occurrence = null!;
+    protected Func<CancellationToken, Task> _chunkDelay = _ => Task.CompletedTask;
 
     internal SemanticFactAppender Appender => new(_client, new StageEventStoreName("Compliance"), _plan);
 
@@ -46,10 +48,16 @@ public class a_publishing_kernel : a_translating_application
     {
         _occurrence = new(DateTimeOffset.UtcNow, "caller", "Caller", "user");
         var occurrences = Substitute.For<IOccurrences>();
-        occurrences.RecordEffectReceipt(Arg.Any<RecordEffectReceiptRequest>()).Returns(call => RecordReceipt(call.Arg<RecordEffectReceiptRequest>()));
-        occurrences.GetEffectReceipt(Arg.Any<GetEffectReceiptRequest>()).Returns(call =>
+        occurrences.RecordEffectReceipt(Arg.Any<RecordEffectReceiptRequest>(), Arg.Any<CallContext>()).Returns(async call =>
+        {
+            var request = call.Arg<RecordEffectReceiptRequest>();
+            await DelayChunk(request.EffectReceipt.EffectKey, call.Arg<CallContext>());
+            return RecordReceipt(request);
+        });
+        occurrences.GetEffectReceipt(Arg.Any<GetEffectReceiptRequest>(), Arg.Any<CallContext>()).Returns(async call =>
         {
             var request = call.Arg<GetEffectReceiptRequest>();
+            await DelayChunk(request.EffectKey, call.Arg<CallContext>());
             if (_rejectReadsOfPublishedIntents && request.EffectKey == "commit" && _receipts.ContainsKey((request.OccurrenceId, "publish")))
             {
                 throw new IOException("The completed intent payload must not be needed to restart.");
@@ -87,6 +95,10 @@ public class a_publishing_kernel : a_translating_application
             return Append(request);
         });
     }
+
+    Task DelayChunk(string effectKey, CallContext context) => effectKey.StartsWith("publication-chunk:", StringComparison.Ordinal)
+        ? _chunkDelay(context.CancellationToken)
+        : Task.CompletedTask;
 
     RecordResult RecordReceipt(RecordEffectReceiptRequest request)
     {

@@ -6,6 +6,7 @@ using Cratis.Chronicle.Contracts.Occurrences;
 using Cratis.Chronicle.Contracts.Queries;
 using Cratis.Specifications;
 using NSubstitute;
+using ProtoBuf.Grpc;
 using RecordResult = Cratis.Chronicle.Contracts.Commands.CommandResult<Cratis.Chronicle.Contracts.Occurrences.RecordEffectReceiptResponse>;
 
 namespace Cratis.Stage.Semantics.for_SemanticPublicationIntentReceipts.given;
@@ -16,6 +17,8 @@ public class intent_receipts : Specification
     protected const string OccurrenceId = "shipment";
     protected readonly Dictionary<(string Occurrence, string Effect), string?> _responses = [];
     protected readonly IOccurrences _occurrences = Substitute.For<IOccurrences>();
+
+    internal SemanticPublicationIntentReceipts Receipts => new(() => _occurrences, Store, OccurrenceId);
 
     protected static string IntentJson(string status)
     {
@@ -33,7 +36,7 @@ public class intent_receipts : Specification
 
     void Establish()
     {
-        _occurrences.RecordEffectReceipt(Arg.Any<RecordEffectReceiptRequest>()).Returns(call =>
+        _occurrences.RecordEffectReceipt(Arg.Any<RecordEffectReceiptRequest>(), Arg.Any<CallContext>()).Returns(call =>
         {
             var receipt = call.Arg<RecordEffectReceiptRequest>().EffectReceipt;
             var key = (receipt.OccurrenceId, receipt.EffectKey);
@@ -44,7 +47,7 @@ public class intent_receipts : Specification
                 Receipt = new() { Response = _responses[key] }
             });
         });
-        _occurrences.GetEffectReceipt(Arg.Any<GetEffectReceiptRequest>()).Returns(call =>
+        _occurrences.GetEffectReceipt(Arg.Any<GetEffectReceiptRequest>(), Arg.Any<CallContext>()).Returns(call =>
         {
             var request = call.Arg<GetEffectReceiptRequest>();
             return QueryResult<EffectReceiptRecordResponse?>.Success(Guid.Empty, _responses.TryGetValue((request.OccurrenceId, request.EffectKey), out var response)

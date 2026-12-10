@@ -101,7 +101,9 @@ public sealed class StageHostService(
             Status = answered switch
             {
                 InvocationAnswer.Answered => AnswerResponse.Types.Status.Answered,
-                InvocationAnswer.NotWaiting => AnswerResponse.Types.Status.NotWaiting,
+
+                // A different answer already decided the invocation, so it is no longer waiting for one.
+                InvocationAnswer.NotWaiting or InvocationAnswer.Conflict => AnswerResponse.Types.Status.NotWaiting,
                 InvocationAnswer.Forbidden => AnswerResponse.Types.Status.Forbidden,
                 InvocationAnswer.UnknownOutlet => AnswerResponse.Types.Status.UnknownOutlet,
                 _ => AnswerResponse.Types.Status.UnknownInvocation

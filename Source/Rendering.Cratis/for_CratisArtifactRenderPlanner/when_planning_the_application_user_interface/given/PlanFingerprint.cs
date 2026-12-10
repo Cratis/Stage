@@ -14,7 +14,7 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_pla
 /// <summary>
 /// Computes a version-independent fingerprint of a plan: every artifact's path, content hash and sources, and every
 /// diagnostic. The plan digest also covers the renderer version, which changes with every build; this does not.
-/// Only the two exact current Screenplay scaffold pins are normalized to the 6.33.0 fixture baseline.
+/// Only the two exact current Screenplay scaffold pins (6.33.0 baseline) and the two Choreography pins (2.12.0 baseline) are normalized.
 /// </summary>
 public static class PlanFingerprint
 {
@@ -49,7 +49,9 @@ public static class PlanFingerprint
         if (!artifact.RelativePath.EndsWith("Directory.Packages.props", StringComparison.Ordinal)) return artifact.Sha256;
         var text = WithoutBclCryptographyPin(Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))
             .Replace($"Include=\"Cratis.Screenplay\" Version=\"{ScaffoldPackageVersions.Screenplay}\"", "Include=\"Cratis.Screenplay\" Version=\"6.33.0\"", StringComparison.Ordinal)
-            .Replace($"Include=\"Cratis.Screenplay.Matching\" Version=\"{ScaffoldPackageVersions.ScreenplayMatching}\"", "Include=\"Cratis.Screenplay.Matching\" Version=\"6.33.0\"", StringComparison.Ordinal);
+            .Replace($"Include=\"Cratis.Screenplay.Matching\" Version=\"{ScaffoldPackageVersions.ScreenplayMatching}\"", "Include=\"Cratis.Screenplay.Matching\" Version=\"6.33.0\"", StringComparison.Ordinal)
+            .Replace($"Include=\"Cratis.Choreography\" Version=\"{ScaffoldPackageVersions.Choreography}\"", "Include=\"Cratis.Choreography\" Version=\"2.12.0\"", StringComparison.Ordinal)
+            .Replace($"Include=\"Cratis.Choreography.Chronicle\" Version=\"{ScaffoldPackageVersions.ChoreographyChronicle}\"", "Include=\"Cratis.Choreography.Chronicle\" Version=\"2.12.0\"", StringComparison.Ordinal);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 

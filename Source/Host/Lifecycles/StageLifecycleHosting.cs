@@ -31,7 +31,7 @@ internal static class StageLifecycleHosting
         services.AddSingleton<IWorkflowDefinitions>(provider => StageWorkflowDefinitions.For(plan, provider.GetService<IAbilityCatalog>()));
         services.AddSingleton<IWorkflowNodePerformers>(provider => new StageWorkflowPerformers(plan, () => provider.GetRequiredService<ISemanticRuntime>()));
         services.AddSingleton(provider => new StateEntryAbilities(plan, provider.GetService<IAbilityInvocations>));
-        services.AddSingleton(provider => new StageLifecycleEffects(plan, provider.GetRequiredService<ISemanticRuntime>(), provider.GetRequiredService<IWorkflows>(), provider.GetRequiredService<StateEntryAbilities>()));
+        services.AddSingleton(provider => new StageLifecycleEffects(plan, provider.GetRequiredService<ISemanticRuntime>(), provider.GetRequiredService<IWorkflows>(), provider.GetRequiredService<StateEntryAbilities>(), provider.GetRequiredService<IGrainFactory>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IInvocationOriginHandler, StateMachineEntryOriginHandler>());
     }
 

@@ -5,8 +5,8 @@ scaffold	3
 pin	Cratis	25.29.3
 pin	Cratis.Arc.Chronicle.Testing	25.29.3
 pin	Cratis.Arc.MongoDB	25.29.3
-pin	Cratis.Choreography	2.12.0
-pin	Cratis.Choreography.Chronicle	2.12.0
+pin	Cratis.Choreography	2.13.0
+pin	Cratis.Choreography.Chronicle	2.13.0
 pin	Cratis.Chronicle	19.225.0
 pin	Cratis.Chronicle.AspNetCore	19.225.0
 pin	Cratis.Chronicle.Testing	19.225.0
@@ -28,7 +28,7 @@ package	AS	BouncyCastle.Cryptography	2.7.0
 package	AS	Castle.Core	5.2.1
 package	AS	Cratis	25.29.3
 package	AS	Cratis.Arc	25.29.3
-package	AS	Cratis.Arc.Availability	24.6.0
+package	AS	Cratis.Arc.Availability	25.24.0
 package	AS	Cratis.Arc.Chronicle	25.29.3
 package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.29.3
 package	AS	Cratis.Arc.Chronicle.Testing	25.29.3
@@ -39,9 +39,9 @@ package	AS	Cratis.Arc.ProxyGenerator.Build	25.29.3
 package	AS	Cratis.Arc.Screenplay.Embedded	25.29.3
 package	AS	Cratis.Arc.Swagger	25.29.3
 package	AS	Cratis.Arc.Testing	25.29.3
-package	AS	Cratis.Choreography	2.12.0
-package	AS	Cratis.Choreography.Chronicle	2.12.0
-package	AS	Cratis.Choreography.Storage	2.12.0
+package	AS	Cratis.Choreography	2.13.0
+package	AS	Cratis.Choreography.Chronicle	2.13.0
+package	AS	Cratis.Choreography.Storage	2.13.0
 package	AS	Cratis.Choreography.Storage.MongoDB	2.12.0
 package	AS	Cratis.Chronicle	19.225.0
 package	AS	Cratis.Chronicle.AspNetCore	19.225.0
@@ -194,7 +194,7 @@ package	AS	Polly	8.6.4
 package	AS	Polly.Core	8.6.5
 package	AS	Polly.Extensions	8.6.5
 package	AS	Polly.RateLimiting	8.4.2
-package	AS	SharpCompress	0.50.11
+package	AS	SharpCompress	0.50.12
 package	AS	Snappier	1.3.3
 package	AS	Swashbuckle.AspNetCore	11.0.1
 package	AS	Swashbuckle.AspNetCore.Swagger	11.0.1
@@ -362,6 +362,8 @@ namespace	AS	Cratis.Arc.Availability
 namespace	AS	Cratis.Arc.Availability.Audiences
 namespace	AS	Cratis.Arc.Availability.Context
 namespace	AS	Cratis.Arc.Availability.Context.Providers
+namespace	AS	Cratis.Arc.Availability.ManifestFile
+namespace	AS	Cratis.Arc.Availability.Suspensions
 namespace	AS	Cratis.Arc.Calendar
 namespace	AS	Cratis.Arc.Capabilities
 namespace	AS	Cratis.Arc.Chronicle
@@ -2782,23 +2784,32 @@ type	AS	Cratis.Arc.Availability	Audience	class
 type	AS	Cratis.Arc.Availability	AudienceDeclaration	class
 type	AS	Cratis.Arc.Availability	AudienceTerm	class
 type	AS	Cratis.Arc.Availability	AvailabilityAlternative	class
+type	AS	Cratis.Arc.Availability	AvailabilityAlternativeModel	class
 type	AS	Cratis.Arc.Availability	AvailabilityAnd	class
+type	AS	Cratis.Arc.Availability	AvailabilityAudienceModel	class
 type	AS	Cratis.Arc.Availability	AvailabilityBlock	class
 type	AS	Cratis.Arc.Availability	AvailabilityBlockEntry	class
+type	AS	Cratis.Arc.Availability	AvailabilityBlockModel	class
 type	AS	Cratis.Arc.Availability	AvailabilityCatalog	class
+type	AS	Cratis.Arc.Availability	AvailabilityContextValueModel	class
 type	AS	Cratis.Arc.Availability	AvailabilityContextValueSource	class
 type	AS	Cratis.Arc.Availability	AvailabilityDecision	class
 type	AS	Cratis.Arc.Availability	AvailabilityDefinition	class
+type	AS	Cratis.Arc.Availability	AvailabilityDevelopmentEndpoints	class
 type	AS	Cratis.Arc.Availability	AvailabilityEnvironments	static
 type	AS	Cratis.Arc.Availability	AvailabilityEvaluator	class
 type	AS	Cratis.Arc.Availability	AvailabilityExpression	class
 type	AS	Cratis.Arc.Availability	AvailabilityGateEntry	class
+type	AS	Cratis.Arc.Availability	AvailabilityGateModel	class
 type	AS	Cratis.Arc.Availability	AvailabilityInvocation	class
 type	AS	Cratis.Arc.Availability	AvailabilityManifest	class
+type	AS	Cratis.Arc.Availability	AvailabilityModel	class
 type	AS	Cratis.Arc.Availability	AvailabilityNotDecidedException	class
 type	AS	Cratis.Arc.Availability	AvailabilityOptions	class
 type	AS	Cratis.Arc.Availability	AvailabilityOr	class
 type	AS	Cratis.Arc.Availability	AvailabilityOutcome	enum
+type	AS	Cratis.Arc.Availability	AvailabilityOverrides	class
+type	AS	Cratis.Arc.Availability	AvailabilityPersonaModel	class
 type	AS	Cratis.Arc.Availability	AvailabilityReason	static
 type	AS	Cratis.Arc.Availability	AvailabilityReasons	static
 type	AS	Cratis.Arc.Availability	AvailabilityRequestContext	class
@@ -2832,6 +2843,9 @@ type	AS	Cratis.Arc.Availability	ContextComparison	class
 type	AS	Cratis.Arc.Availability	ContextNames	static
 type	AS	Cratis.Arc.Availability	ContextOperand	class
 type	AS	Cratis.Arc.Availability	ContextValueEntry	class
+type	AS	Cratis.Arc.Availability	DevelopmentAudienceResolver	class
+type	AS	Cratis.Arc.Availability	DevelopmentAvailability	class
+type	AS	Cratis.Arc.Availability	DevelopmentSwitch	enum
 type	AS	Cratis.Arc.Availability	EnvironmentSwitchRefusedException	class
 type	AS	Cratis.Arc.Availability	IAvailabilityAttribute	interface
 type	AS	Cratis.Arc.Availability	IAvailabilityCondition	interface
@@ -2842,6 +2856,7 @@ type	AS	Cratis.Arc.Availability	IAvailabilityManifest	interface
 type	AS	Cratis.Arc.Availability	IAvailabilitySubjectProvider	interface
 type	AS	Cratis.Arc.Availability	IUnavailableParts	interface
 type	AS	Cratis.Arc.Availability	InMemoryAvailabilityManifest	class
+type	AS	Cratis.Arc.Availability	PartQuestion	class
 type	AS	Cratis.Arc.Availability	PersonaEntry	class
 type	AS	Cratis.Arc.Availability	ProvideContextAttribute`1	attribute
 type	AS	Cratis.Arc.Availability	TypedAvailability	static
@@ -2882,6 +2897,38 @@ type	AS	Cratis.Arc.Availability.Context.Providers	InMemoryHostContextValues	clas
 type	AS	Cratis.Arc.Availability.Context.Providers	InMemoryReadModelQuery	class
 type	AS	Cratis.Arc.Availability.Context.Providers	LiteralContextValueProvider	class
 type	AS	Cratis.Arc.Availability.Context.Providers	ReadModelContextValueProvider	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestAll	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestAllConditions	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestAny	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestAnyConditions	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestAudience	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestBlock	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestCompare	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestCondition	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestContext	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestContextValue	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestExpression	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestExpressions	static
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestFileBuilder	static
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestFileDocument	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestFileEvaluator	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestFor	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestNamedCondition	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestNamedConditionEntry	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestNot	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestPart	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestScope	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestSuspendable	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestWhen	class
+type	AS	Cratis.Arc.Availability.ManifestFile	ManifestWith	class
+type	AS	Cratis.Arc.Availability.Suspensions	DiscoveredParts	class
+type	AS	Cratis.Arc.Availability.Suspensions	ISuspensionSource	interface
+type	AS	Cratis.Arc.Availability.Suspensions	InMemorySuspensionSource	class
+type	AS	Cratis.Arc.Availability.Suspensions	PartEntry	class
+type	AS	Cratis.Arc.Availability.Suspensions	PartPaths	static
+type	AS	Cratis.Arc.Availability.Suspensions	PartSuspensionDecision	class
+type	AS	Cratis.Arc.Availability.Suspensions	SuspendedParts	class
+type	AS	Cratis.Arc.Availability.Suspensions	SuspensionChange	class
 type	AS	Cratis.Arc.Calendar	ApplicationCalendar	class
 type	AS	Cratis.Arc.Calendar	CalendarOptions	class
 type	AS	Cratis.Arc.Calendar	CalendarOptionsValidator	class
@@ -4298,11 +4345,16 @@ type	AS	Cratis.Choreography.Workflows.Journal	WorkflowRecordedFact	class
 type	AS	Cratis.Choreography.Workflows.Journal	WorkflowRunJournalSnapshot	class
 type	AS	Cratis.Choreography.Workflows.Journal	WorkflowRunJournalState	class
 type	AS	Cratis.Choreography.Workflows.Journal	WorkflowStoredFact	class
+type	AS	Cratis.Choreography.Workflows.Runs	DecisionReceipt	class
+type	AS	Cratis.Choreography.Workflows.Runs	DecisionReceiptOutcome	enum
+type	AS	Cratis.Choreography.Workflows.Runs	DecisionRequestId	class
 type	AS	Cratis.Choreography.Workflows.Runs	IWorkflowRun	interface
+type	AS	Cratis.Choreography.Workflows.Runs	IWorkflowRunReceipts	interface
 type	AS	Cratis.Choreography.Workflows.Runs	MalformedNodeExecutionKey	class
 type	AS	Cratis.Choreography.Workflows.Runs	NodeExecutionKey	class
 type	AS	Cratis.Choreography.Workflows.Runs	NodeExecutionSnapshot	class
 type	AS	Cratis.Choreography.Workflows.Runs	NodeExecutionStatus	enum
+type	AS	Cratis.Choreography.Workflows.Runs	RecordedDecision	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowAdmission	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowAttempt	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowBranch	class
@@ -4319,6 +4371,7 @@ type	AS	Cratis.Choreography.Workflows.Runs	WorkflowNodeInputPinned	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowNodeOperationCompleted	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowNodeOutcomeAmbiguous	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowNodeReconciled	class
+type	AS	Cratis.Choreography.Workflows.Runs	WorkflowNodeReconciledByRequest	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowNodeScheduled	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowNodeSkipped	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowNodeSucceeded	class
@@ -4336,10 +4389,12 @@ type	AS	Cratis.Choreography.Workflows.Runs	WorkflowRunSucceeded	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowWaitCancelled	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowWaitOpened	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowWaitResolved	class
+type	AS	Cratis.Choreography.Workflows.Runs	WorkflowWaitResolvedByRequest	class
 type	AS	Cratis.Choreography.Workflows.Runs	WorkflowWave	class
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	ActivationAnalysis	class
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	CoordinatorDecision	class
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	CoordinatorWork	class
+type	AS	Cratis.Choreography.Workflows.Runs.Coordination	DecisionReceipts	static
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	FailureRouting	static
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	ForEachExpansion	static
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	JoinEvaluation	static
@@ -4354,6 +4409,7 @@ type	AS	Cratis.Choreography.Workflows.Runs.Coordination	WorkflowCoordinator	stat
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	WorkflowFanOut	class
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	WorkflowOpenWait	class
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	WorkflowPlanner	static
+type	AS	Cratis.Choreography.Workflows.Runs.Coordination	WorkflowReconciliation	class
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	WorkflowRoute	class
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	WorkflowRunFold	static
 type	AS	Cratis.Choreography.Workflows.Runs.Coordination	WorkflowRunState	class
@@ -14877,6 +14933,7 @@ extensions	AS		CreateTestClass DiagnosticMessages DiagnosticMessagesOrDefault Di
 extensions	AS	Cratis.Arc	AddCratisArc AddCratisArcActivitySource AddCratisArcCore AddCratisArcMeter ConfigureArcDefaults ConvertTo IsEnumerableOfQueryArgumentElement MapFallbackToFile MapGet MapPost RunAsync SanitizeUrl ToKebabCase UseCratisArc UsePathBase UseStaticFiles WithCapabilities WithChronicle WithVerifiedCallers WithoutControllers
 extensions	AS	Cratis.Arc.Authorization	AddArcAnonymousAspNetAuthorizationPolicy AddArcAuthorizationPolicy IsAnonymousAllowed
 extensions	AS	Cratis.Arc.Availability	WithAvailability
+extensions	AS	Cratis.Arc.Availability.ManifestFile	ToCondition ToExpression ToManifest
 extensions	AS	Cratis.Arc.Calendar	ReevaluateAtBoundaries
 extensions	AS	Cratis.Arc.Capabilities	HasCapabilities
 extensions	AS	Cratis.Arc.Chronicle.Aggregates	GetEventStreamType
@@ -15088,7 +15145,7 @@ base	AS	Cratis.Arc.Authorization.CurrentPrincipalAccessor	System.Object	BeginSco
 base	AS	Cratis.Arc.Authorization.InvalidAuthorizationConfiguration	System.Exception	-	-
 base	AS	Cratis.Arc.Authorization.StateAwareAuthorizationPolicy`1	System.Object	Decide GetKey IsAuthorized OnDenied Read	-
 base	AS	Cratis.Arc.Authorization.SystemExecution	System.Object	As AsSystem	-
-base	AS	Cratis.Arc.Availability.ArcAvailabilityGate	System.Object	Decide GatedParts IsGated OnChanged	-
+base	AS	Cratis.Arc.Availability.ArcAvailabilityGate	System.Object	Decide GatedParts GatesOf IsGated OnChanged Scopes SwitchedOff	-
 base	AS	Cratis.Arc.Availability.ArcAvailabilityOptions	System.Object	Gate GateNamespace ScopeFor	-
 base	AS	Cratis.Arc.Availability.Audience	System.Object	-	-
 base	AS	Cratis.Arc.Availability.AudienceDeclaration	System.Object	Deconstruct Description EqualityContract Equals GetHashCode Name PrintMembers Source ToString	-
@@ -15101,21 +15158,30 @@ base	AS	Cratis.Arc.Availability.Audiences.DeclaredAudiences	System.Object	All De
 base	AS	Cratis.Arc.Availability.Audiences.EffectiveAudiences	System.Object	Deconstruct EqualityContract Equals GetHashCode Holds Matching None PrintMembers ToString Undeclared	-
 base	AS	Cratis.Arc.Availability.Audiences.InMemoryAudienceSource	System.Object	GetGrants Grant OnChanged Withdraw	-
 base	AS	Cratis.Arc.Availability.AvailabilityAlternative	System.Object	And Audiences Conditions Deconstruct EqualityContract Equals Excluded GetHashCode NotHeld PrintMembers ToString Unconditional	-
+base	AS	Cratis.Arc.Availability.AvailabilityAlternativeModel	System.Object	Audiences Conditions Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.AvailabilityAnd	Cratis.Arc.Availability.AvailabilityExpression	Deconstruct EqualityContract Equals GetHashCode Parts PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.AvailabilityAudienceModel	System.Object	Deconstruct Description EqualityContract Equals GetHashCode Name PrintMembers Source ToString	-
 base	AS	Cratis.Arc.Availability.AvailabilityBlock	System.Object	Define For Lines NameOf Not When With	-
 base	AS	Cratis.Arc.Availability.AvailabilityBlockEntry	System.Object	Alternatives Deconstruct Description EqualityContract Equals From GetHashCode Name PrintMembers Source ToString	-
+base	AS	Cratis.Arc.Availability.AvailabilityBlockModel	System.Object	Alternatives Deconstruct Description EqualityContract Equals GetHashCode Name PrintMembers Source ToString	-
 base	AS	Cratis.Arc.Availability.AvailabilityCatalog	System.Object	Add Definitions Get Validate	-
+base	AS	Cratis.Arc.Availability.AvailabilityContextValueModel	System.Object	Deconstruct EqualityContract Equals GetHashCode Name Origin PrintMembers Required ToString Type	-
 base	AS	Cratis.Arc.Availability.AvailabilityContextValueSource	System.Object	Read ReadForExecution	-
 base	AS	Cratis.Arc.Availability.AvailabilityDecision	System.Object	Available Causes Deconstruct EqualityContract Equals GetHashCode IsAvailable PrintMembers Reason ToString Verdict	-
 base	AS	Cratis.Arc.Availability.AvailabilityDefinition	System.Object	Deconstruct Description EqualityContract Equals Expression FromLines GetHashCode Name PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.AvailabilityDevelopmentEndpoints	System.Object	Map ModelRoute OverridesRoute	-
 base	AS	Cratis.Arc.Availability.AvailabilityEvaluator	System.Object	Evaluate EvaluatePath	-
 base	AS	Cratis.Arc.Availability.AvailabilityExpression	System.Object	AllOf Alternatives AnyOf EqualityContract Equals For GetHashCode PrintMembers ToString When With	-
 base	AS	Cratis.Arc.Availability.AvailabilityGateEntry	System.Object	Alternatives Deconstruct EqualityContract Equals From GetHashCode PrintMembers Target ToString	-
-base	AS	Cratis.Arc.Availability.AvailabilityManifest	System.Object	Audiences Blocks ContextValues Deconstruct Empty EqualityContract Equals Gates GetHashCode Origin Personas PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.AvailabilityGateModel	System.Object	Alternatives Deconstruct EqualityContract Equals GetHashCode PrintMembers Target ToString	-
+base	AS	Cratis.Arc.Availability.AvailabilityManifest	System.Object	Audiences Blocks ContextValues Deconstruct Empty EqualityContract Equals Gates GetHashCode Origin Parts Personas PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.AvailabilityModel	System.Object	Audiences Blocks ContextValues Deconstruct EqualityContract Equals From Gates GetHashCode Overrides Personas PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.AvailabilityNotDecidedException	System.Exception	-	-
 base	AS	Cratis.Arc.Availability.AvailabilityOptions	System.Object	EnvironmentName GrantAllDeclaredAudiences Validate	-
 base	AS	Cratis.Arc.Availability.AvailabilityOr	Cratis.Arc.Availability.AvailabilityExpression	Deconstruct EqualityContract Equals GetHashCode Parts PrintMembers ToString	-
-base	AS	Cratis.Arc.Availability.AvailabilityRequestContext	System.Object	Reset ResolverFor	-
+base	AS	Cratis.Arc.Availability.AvailabilityOverrides	System.Object	Deconstruct DisabledAudiences DisabledPaths EnabledAudiences EnabledPaths EqualityContract Equals GetHashCode IsEmpty None Normalize PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.AvailabilityPersonaModel	System.Object	Audiences Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.AvailabilityRequestContext	System.Object	Reset ResolverFor Subject Suspended	-
 base	AS	Cratis.Arc.Availability.AvailabilityResult	System.Object	Available Causes Deconstruct EqualityContract Equals GetHashCode IsAvailable Outcome PrintMembers Reason ToString	-
 base	AS	Cratis.Arc.Availability.AvailabilityScope	System.Object	-	-
 base	AS	Cratis.Arc.Availability.AvailabilityStartupValidation	System.Object	StartAsync StopAsync	-
@@ -15126,7 +15192,7 @@ base	AS	Cratis.Arc.Availability.AvailableNotAudience	Cratis.Arc.Availability.Ava
 base	AS	Cratis.Arc.Availability.AvailableWhen	Cratis.Arc.Availability.AvailabilityExpression	Condition Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.AvailableWith	Cratis.Arc.Availability.AvailabilityExpression	Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.CircularAvailabilityException	System.Exception	Chain	-
-base	AS	Cratis.Arc.Availability.CompositeCondition	System.Object	Description Evaluate	-
+base	AS	Cratis.Arc.Availability.CompositeCondition	System.Object	All Description Evaluate Left Right	-
 base	AS	Cratis.Arc.Availability.ConditionTerm	Cratis.Arc.Availability.AvailabilityTerm	EqualityContract Equals GetHashCode PrintMembers ToCondition ToExpression ToString	-
 base	AS	Cratis.Arc.Availability.Context.ContextScope	System.Object	Application Deconstruct Encloses EqualityContract Equals GetHashCode Of Path PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.Context.ContextValueCatalog	System.Object	CreateResolver Declarations Declare Find Validate	-
@@ -15143,12 +15209,43 @@ base	AS	Cratis.Arc.Availability.Context.Providers.LiteralContextValueProvider	Sy
 base	AS	Cratis.Arc.Availability.Context.Providers.ReadModelContextValueProvider	System.Object	Dependencies Provide	-
 base	AS	Cratis.Arc.Availability.Context.RequiredContextValueAbsentException	System.Exception	Name	-
 base	AS	Cratis.Arc.Availability.Context.ReservedContextValueNameException	System.Exception	Name	-
-base	AS	Cratis.Arc.Availability.ContextComparison	System.Object	Description Evaluate	-
+base	AS	Cratis.Arc.Availability.ContextComparison	System.Object	Description Evaluate Operands Operator Path	-
 base	AS	Cratis.Arc.Availability.ContextValueEntry	System.Object	Deconstruct EqualityContract Equals From GetHashCode Name Origin PrintMembers Required Scope ToString Type	-
+base	AS	Cratis.Arc.Availability.DevelopmentAudienceResolver	System.Object	Resolve	-
+base	AS	Cratis.Arc.Availability.DevelopmentAvailability	System.Object	Apply Current IsActive OnChanged	-
 base	AS	Cratis.Arc.Availability.EnvironmentSwitchRefusedException	System.Exception	EnvironmentName	-
 base	AS	Cratis.Arc.Availability.InMemoryAvailabilityManifest	System.Object	Current	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestAll	Cratis.Arc.Availability.ManifestFile.ManifestExpression	Deconstruct EqualityContract Equals GetHashCode Items PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestAllConditions	Cratis.Arc.Availability.ManifestFile.ManifestCondition	Deconstruct EqualityContract Equals GetHashCode Items PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestAny	Cratis.Arc.Availability.ManifestFile.ManifestExpression	Deconstruct EqualityContract Equals GetHashCode Items PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestAnyConditions	Cratis.Arc.Availability.ManifestFile.ManifestCondition	Deconstruct EqualityContract Equals GetHashCode Items PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestAudience	System.Object	Deconstruct Description EqualityContract Equals GetHashCode Name PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestBlock	System.Object	Deconstruct Description EqualityContract Equals Gate GetHashCode Name PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestCompare	Cratis.Arc.Availability.ManifestFile.ManifestCondition	Deconstruct EqualityContract Equals GetHashCode Operands Operator Path PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestCondition	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestContext	System.Object	Arguments Audiences Deconstruct Empty EqualityContract Equals GetHashCode PrintMembers Suspended Tenant ToString User Values	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestContextValue	System.Object	Deconstruct EqualityContract Equals GetHashCode Name Origin PrintMembers Required Scope ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestExpression	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestFileDocument	System.Object	Audiences Blocks Conditions ContextValues CurrentVersion Deconstruct Empty EqualityContract Equals FileName Format FormatName GetHashCode JsonOptions Origin Parse Parts PrintMembers Scopes Suspendable ToJson ToString Version	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestFileEvaluator	System.Object	Decide	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestFor	Cratis.Arc.Availability.ManifestFile.ManifestExpression	Audience Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestNamedCondition	Cratis.Arc.Availability.ManifestFile.ManifestCondition	Deconstruct Description EqualityContract Equals GetHashCode Name PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestNamedConditionEntry	System.Object	Deconstruct Description EqualityContract Equals GetHashCode Name PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestNot	Cratis.Arc.Availability.ManifestFile.ManifestExpression	Audience Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestPart	System.Object	Deconstruct EqualityContract Equals Feature Gates GetHashCode Kind Module Name PrintMembers Slice ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestScope	System.Object	Deconstruct EqualityContract Equals Gate GetHashCode Namespace PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestSuspendable	System.Object	Deconstruct EqualityContract Equals GetHashCode Kind Name Path PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestWhen	Cratis.Arc.Availability.ManifestFile.ManifestExpression	Condition Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.ManifestFile.ManifestWith	Cratis.Arc.Availability.ManifestFile.ManifestExpression	Block Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.PartQuestion	System.Object	Arguments Deconstruct EqualityContract Equals From GetHashCode Part PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.PersonaEntry	System.Object	Audiences Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString	-
-base	AS	Cratis.Arc.Availability.UnavailablePart	System.Object	Deconstruct EqualityContract Equals Feature For GetHashCode Module Name PrintMembers Slice ToString	-
+base	AS	Cratis.Arc.Availability.Suspensions.DiscoveredParts	System.Object	All Entries	-
+base	AS	Cratis.Arc.Availability.Suspensions.InMemorySuspensionSource	System.Object	GetDecisions OnChanged Resume Suspend	-
+base	AS	Cratis.Arc.Availability.Suspensions.PartEntry	System.Object	Deconstruct EqualityContract Equals FeatureKind GetHashCode Kind ModuleKind Name PartKind Path PrintMembers SliceKind ToString	-
+base	AS	Cratis.Arc.Availability.Suspensions.PartSuspensionDecision	System.Object	DecidedAt Deconstruct EqualityContract Equals GetHashCode IsSuspended Level Path PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.Suspensions.SuspendedParts	System.Object	Covers From None	-
+base	AS	Cratis.Arc.Availability.Suspensions.SuspensionChange	System.Object	Deconstruct EqualityContract Equals GetHashCode Key Level PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.UnavailablePart	System.Object	Deconstruct EqualityContract Equals Feature For GetHashCode Module Name PrintMembers Reason Slice ToString	-
 base	AS	Cratis.Arc.Availability.UnavailableParts	System.Object	Get OnChanged	-
 base	AS	Cratis.Arc.Availability.UndefinedAvailabilityException	System.Exception	Name	-
 base	AS	Cratis.Arc.Calendar.ApplicationCalendar	System.Object	Read ResolveZone	-
@@ -15913,17 +16010,21 @@ base	AS	Cratis.Choreography.Workflows.Journal.WorkflowRunJournalState	System.Obj
 base	AS	Cratis.Choreography.Workflows.Journal.WorkflowStoredFact	System.Object	Content OccurredTicks Type	-
 base	AS	Cratis.Choreography.Workflows.MalformedWorkflowGrainKey	System.Exception	-	-
 base	AS	Cratis.Choreography.Workflows.Runs.Coordination.ActivationAnalysis	System.Object	Activations ArrivalOf ForEachOf IsActivated JoinOf Of	-
-base	AS	Cratis.Choreography.Workflows.Runs.Coordination.CoordinatorDecision	System.Object	Deconstruct EqualityContract Equals Events GetHashCode IsEmpty JobFor PrintMembers State ToSchedule ToStop ToString Wave	-
+base	AS	Cratis.Choreography.Workflows.Runs.Coordination.CoordinatorDecision	System.Object	Deconstruct EqualityContract Equals Events GetHashCode IsEmpty JobFor PrintMembers Receipt State ToSchedule ToStop ToString Wave	-
 base	AS	Cratis.Choreography.Workflows.Runs.Coordination.CoordinatorWork	System.Object	Decide Now Record Run Schedule State Stop Wave	-
 base	AS	Cratis.Choreography.Workflows.Runs.Coordination.NodeExecution	System.Object	Attempt Clone Evidence FailureKind IsInFlight Job Key NextAttempt NotBefore Outlet Output Reason Status Wave	-
 base	AS	Cratis.Choreography.Workflows.Runs.Coordination.WorkflowBranchOrigin	System.Object	Deconstruct EqualityContract Equals ForEach GetHashCode Item PrintMembers ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.Coordination.WorkflowFanOut	System.Object	Branches Deconstruct EqualityContract Equals ForEach GetHashCode IsJoined PrintMembers ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.Coordination.WorkflowOpenWait	System.Object	Deadline Deconstruct EqualityContract Equals Execution GetHashCode Kind PrintMembers ToString Wait	-
+base	AS	Cratis.Choreography.Workflows.Runs.Coordination.WorkflowReconciliation	System.Object	Actor Attempt Deconstruct EqualityContract Equals GetHashCode PrintMembers Request ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.Coordination.WorkflowRoute	System.Object	ActivatesJoin Deconstruct EqualityContract Equals From GetHashCode Into Outlet PrintMembers ToString	-
-base	AS	Cratis.Choreography.Workflows.Runs.Coordination.WorkflowRunState	System.Object	Admission Branches Clone ExecutionFor Executions FanOuts Graph Inputs IsAdmitted IsCancelled IsOver LastWave NextDueAt OpenWaits Operations Outcome PendingJobStops Routes Run Status UnroutedFailure	-
+base	AS	Cratis.Choreography.Workflows.Runs.Coordination.WorkflowRunState	System.Object	Admission Branches Clone DecidedWaits ExecutionFor Executions FanOuts Graph Inputs IsAdmitted IsCancelled IsOver LastWave NextDueAt OpenWaits Operations Outcome PendingJobStops Reconciliations Routes Run Status UnroutedFailure	-
+base	AS	Cratis.Choreography.Workflows.Runs.DecisionReceipt	System.Object	Deconstruct EqualityContract Equals GetHashCode Outcome PrintMembers Request ToString Winner	-
+base	AS	Cratis.Choreography.Workflows.Runs.DecisionRequestId	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode None PrintMembers	-
 base	AS	Cratis.Choreography.Workflows.Runs.MalformedNodeExecutionKey	System.Exception	-	-
 base	AS	Cratis.Choreography.Workflows.Runs.NodeExecutionKey	System.Object	Branch Deconstruct EqualityContract Equals GetHashCode Node Parse PrintMembers RootOf ToString Visit	-
 base	AS	Cratis.Choreography.Workflows.Runs.NodeExecutionSnapshot	System.Object	Attempt Deconstruct EqualityContract Equals Execution GetHashCode IdempotencyKey Outlet PrintMembers Reason Status ToString	-
+base	AS	Cratis.Choreography.Workflows.Runs.RecordedDecision	System.Object	Actor Data Deconstruct EqualityContract Equals GetHashCode Outlet PrintMembers Request Status ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowAdmission	System.Object	Admitted Deconstruct EqualityContract Equals GetHashCode PrintMembers Rejected Rejections Run To ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowAttempt	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals First GetHashCode Next PrintMembers	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowBranch	System.Object	Deconstruct EqualityContract Equals GetHashCode Item Key PrintMembers ToString	-
@@ -15939,6 +16040,7 @@ base	AS	Cratis.Choreography.Workflows.Runs.WorkflowNodeInputPinned	System.Object
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowNodeOperationCompleted	System.Object	Attempt Deconstruct EqualityContract Equals Execution GetHashCode Operation Output PrintMembers ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowNodeOutcomeAmbiguous	System.Object	Attempt Deconstruct EqualityContract Equals Execution GetHashCode PrintMembers Reason ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowNodeReconciled	System.Object	Actor Attempt Deconstruct EqualityContract Equals Execution GetHashCode PrintMembers ToString	-
+base	AS	Cratis.Choreography.Workflows.Runs.WorkflowNodeReconciledByRequest	System.Object	Attempt Deconstruct EqualityContract Equals Execution GetHashCode PrintMembers Request ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowNodeScheduled	System.Object	Attempt Deconstruct EqualityContract Equals Execution GetHashCode Job PrintMembers ToString Wave	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowNodeSkipped	System.Object	Deconstruct EqualityContract Equals Execution GetHashCode PrintMembers Reason ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowNodeSucceeded	System.Object	Attempt Deconstruct EqualityContract Equals Evidence Execution GetHashCode Outlet Output PrintMembers ToString	-
@@ -15954,6 +16056,7 @@ base	AS	Cratis.Choreography.Workflows.Runs.WorkflowRunSucceeded	System.Object	Eq
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowWaitCancelled	System.Object	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString Wait	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowWaitOpened	System.Object	Correlation Deadline Deconstruct EqualityContract Equals Execution GetHashCode Kind PrintMembers Signal ToString Wait	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowWaitResolved	System.Object	Actor Deconstruct EqualityContract Equals GetHashCode Outlet Payload PrintMembers ToString Wait	-
+base	AS	Cratis.Choreography.Workflows.Runs.WorkflowWaitResolvedByRequest	System.Object	Deconstruct EqualityContract Equals GetHashCode PrintMembers Request ToString Wait	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowWave	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode PrintMembers	-
 base	AS	Cratis.Choreography.Workflows.Scopes.DefaultWorkflowExecutionScopes	System.Object	Enter JobsManagerFor ScopeOf	-
 base	AS	Cratis.Choreography.Workflows.Sweeping.WorkflowJobsManagerKeys	System.Object	GetKeys	-

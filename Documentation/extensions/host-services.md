@@ -80,7 +80,7 @@ of the outcomes the ability declares.
 | --- | --- |
 | `ANSWERED` | The answer was taken. Answering twice is harmless. |
 | `UNKNOWN_INVOCATION` | No invocation has this identity. |
-| `NOT_WAITING` | The invocation is not waiting for an answer: it already finished or has not been accepted yet. |
+| `NOT_WAITING` | The invocation is not waiting for an answer: it already finished, was already decided by a different answer, or has not been accepted yet. |
 | `FORBIDDEN` | The invocation belongs to another system. |
 | `UNKNOWN_OUTLET` | The ability does not declare this outlet. |
 

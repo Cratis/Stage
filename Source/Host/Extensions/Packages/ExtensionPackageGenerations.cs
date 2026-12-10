@@ -58,8 +58,12 @@ internal static class ExtensionPackageGenerations
     }
 
     // A delayed writer must not publish to a name that a faster writer has already published and pruned.
-    internal static SafeFileHandle LockPublication(SafeFileHandle root) =>
-        OperatingSystem.IsWindows() ? Windows.LockPublication(root) : Unix.LockPublication(root);
+    internal static string WithPublicationLock(SafeFileHandle root, Func<string> publish)
+    {
+        if (OperatingSystem.IsWindows()) return Windows.WithPublicationLock(root, publish);
+        Unix.LockPublication(root);
+        return publish();
+    }
 
     internal static bool Move(SafeFileHandle root, string rootPath, string staging, string generation)
     {
@@ -128,28 +132,26 @@ internal static class ExtensionPackageGenerations
         internal static SafeFileHandle OpenChild(SafeFileHandle directory, string name, Kind kind) =>
             VerifyKind(OpenAt(directory.DangerousGetHandle().ToInt32(), name, NoFollow | CloseOnExec | (kind == Kind.Directory ? DirectoryOnly : NonBlocking)), kind);
 
-        internal static SafeFileHandle CreatePart(SafeFileHandle directory, string name) =>
-            CreateFile(directory, name, 1 | 0x40); // PAL_O_WRONLY | PAL_O_EXCL
-
-        internal static SafeFileHandle LockPublication(SafeFileHandle directory)
+        internal static SafeFileHandle CreatePart(SafeFileHandle directory, string name)
         {
-            const string name = ".publish.lock";
-            var handle = CreateFile(directory, name, 2 | 0x40); // PAL_O_RDWR | PAL_O_EXCL
-            if (handle.IsInvalid)
+            const int createPart = 1 | 0x40 | 0x230; // PAL_O_WRONLY | PAL_O_EXCL | PAL_O_NOFOLLOW | PAL_O_CREAT | PAL_O_CLOEXEC
+            try
             {
-                handle.Dispose();
-                handle = VerifyKind(OpenAt(directory.DangerousGetHandle().ToInt32(), name, 2 | NonBlocking | NoFollow | CloseOnExec), Kind.File);
+                return VerifyKind(CreateAt(directory, name, createPart, PermissionUserReadWrite).ToInt32(), Kind.File);
             }
-            if (!handle.IsInvalid)
+            catch (EntryPointNotFoundException exception)
             {
-                int result;
-                do { result = Flock(handle, 2); } // LOCK_EX, released on close.
-                while (result != 0 && Marshal.GetLastPInvokeError() == 4); // EINTR
-                if (result == 0) return handle;
+                // A managed path open would lose the handle-relative no-follow guarantee.
+                throw new IOException("This .NET runtime cannot safely publish extension packages: SystemNative_OpenAt is unavailable.", exception);
             }
+        }
 
-            handle.Dispose();
-            throw new IOException("Could not lock the extension package cache for publication.");
+        internal static void LockPublication(SafeFileHandle root)
+        {
+            int result;
+            do { result = Flock(root, 2); } // LOCK_EX, released when the publisher closes the root.
+            while (result != 0 && Marshal.GetLastPInvokeError() == 4); // EINTR
+            if (result != 0) throw new IOException("Could not lock the extension package cache for publication.");
         }
 
         internal static IEnumerable<string> Names(SafeFileHandle directory)
@@ -157,9 +159,11 @@ internal static class ExtensionPackageGenerations
             var cursor = OpenCursor(directory);
             try
             {
-                while (ReadName(cursor) is { } name)
+                for (var entry = ReadEntry(cursor); entry != 0; entry = ReadEntry(cursor))
                 {
-                    if (!IsDotEntry(name)) yield return name;
+                    // d_name follows d_type (and d_namlen on Darwin). Never open or unlink an entry by a lossy name.
+                    var name = Marshal.PtrToStringUTF8(entry + (IsMac ? 21 : 19))!;
+                    if (!name.Contains('\uFFFD') && !IsDotEntry(name)) yield return name;
                 }
             }
             finally
@@ -194,23 +198,12 @@ internal static class ExtensionPackageGenerations
             throw new IOException("Could not enumerate a cache directory.");
         }
 
-        static string? ReadName(nint cursor)
+        static nint ReadEntry(nint cursor)
         {
             var entry = IsMacIntel ? MacReadDirectory(cursor) : ReadDirectory(cursor);
-            if (entry == 0)
-            {
-                if (Marshal.GetLastPInvokeError() != 0) throw new IOException("Could not enumerate a cache directory.");
-                return null;
-            }
-
-            // d_name follows d_type (and d_namlen on Darwin). Do not use a lossy name for a later open or unlink.
-            var name = Marshal.PtrToStringUTF8(entry + (IsMac ? 21 : 19))!;
-            if (name.Contains('\uFFFD')) throw new IOException("A cache directory entry has an unsupported name.");
-            return name;
+            if (entry == 0 && Marshal.GetLastPInvokeError() != 0) throw new IOException("Could not enumerate a cache directory.");
+            return entry;
         }
-
-        static SafeFileHandle CreateFile(SafeFileHandle directory, string name, int flags) =>
-            VerifyKind(CreateAt(directory, name, flags | 0x230, PermissionUserReadWrite).ToInt32(), Kind.File); // PAL_O_NOFOLLOW | PAL_O_CREAT | PAL_O_CLOEXEC
 
         static SafeFileHandle VerifyKind(int fd, Kind kind)
         {
@@ -347,7 +340,6 @@ internal static class ExtensionPackageGenerations
         const uint Synchronize = 0x100000;
         const uint Open = 1;
         const uint Create = 2;
-        const uint OpenIf = 3;
         const uint ShareRead = 1;
         const uint ShareAll = 7;
         const uint OpenReparsePoint = 0x200000;
@@ -367,13 +359,26 @@ internal static class ExtensionPackageGenerations
         internal static SafeFileHandle CreatePart(SafeFileHandle parent, string name) =>
             VerifyKind(OpenRelative(parent, name, WriteData | ReadAttributes, Create), Kind.File);
 
-        internal static SafeFileHandle LockPublication(SafeFileHandle parent)
+        internal static string WithPublicationLock(SafeFileHandle root, Func<string> publish)
         {
-            var handle = VerifyKind(OpenRelative(parent, ".publish.lock", ReadData | WriteData | ReadAttributes, OpenIf), Kind.File);
-            var overlapped = default(Overlapped);
-            if (!handle.IsInvalid && LockFileEx(handle, 2, 0, 1, 0, ref overlapped)) return handle;
-            handle.Dispose();
-            throw new IOException("Could not lock the extension package cache for publication.");
+            using var mutex = OpenPublicationMutex(root);
+            try
+            {
+                _ = mutex.WaitOne();
+            }
+            catch (AbandonedMutexException)
+            {
+                // Ownership was transferred. An interrupted publisher's staging is not a generation.
+            }
+
+            try
+            {
+                return publish();
+            }
+            finally
+            {
+                mutex.ReleaseMutex();
+            }
         }
 
         internal static IEnumerable<string> Names(SafeFileHandle directory)
@@ -396,6 +401,22 @@ internal static class ExtensionPackageGenerations
         {
             using var entry = OpenRelative(parent, name, ReadData | ReadAttributes | Delete);
             if (KindOf(entry) == Kind.Directory) RemoveTree(entry);
+        }
+
+        static Mutex OpenPublicationMutex(SafeFileHandle root)
+        {
+            // Use the directory's identity so aliases of the root share a mutex.
+            const int fileIdInfo = 18;
+            if (!GetFileId(root, fileIdInfo, out var id, 24)) throw new IOException("Could not identify the extension package cache for publication.");
+            var name = $@"Global\Cratis.Stage.ExtensionPackageCache.{id.Volume:X16}.{id.Low:X16}{id.High:X16}";
+            try
+            {
+                return new(initiallyOwned: false, name);
+            }
+            catch (WaitHandleCannotBeOpenedException exception)
+            {
+                throw new IOException("Could not lock the extension package cache for publication.", exception);
+            }
         }
 
         static IEnumerable<string> ReadNameBatch(byte[] buffer, nuint bytes)
@@ -497,9 +518,9 @@ internal static class ExtensionPackageGenerations
         static extern bool SetDisposition(SafeFileHandle file, int informationClass, in int delete, uint length);
 
         [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
-        [DllImport(Kernel)]
+        [DllImport(Kernel, EntryPoint = "GetFileInformationByHandleEx")]
         [return: MarshalAs(UnmanagedType.Bool)]
-        static extern bool LockFileEx(SafeFileHandle file, uint flags, uint reserved, uint bytesLow, uint bytesHigh, ref Overlapped overlapped);
+        static extern bool GetFileId(SafeFileHandle file, int informationClass, out FileIdInfo info, uint length);
 
         [StructLayout(LayoutKind.Sequential)]
         readonly record struct UnicodeString(ushort Length, ushort MaximumLength, nint Buffer);
@@ -517,6 +538,6 @@ internal static class ExtensionPackageGenerations
         readonly record struct StandardInfo(long AllocationSize, long EndOfFile, uint NumberOfLinks, byte DeletePending, byte Directory);
 
         [StructLayout(LayoutKind.Sequential)]
-        readonly record struct Overlapped(nuint Internal, nuint InternalHigh, uint Offset, uint OffsetHigh, nint Event);
+        readonly record struct FileIdInfo(ulong Volume, ulong Low, ulong High);
     }
 }

@@ -105,8 +105,7 @@ public sealed class ExtensionPackageCache(string root)
         try
         {
             StageParts(directory, staging, artifact);
-            using var publication = LockPublication(directory);
-            return PublishStaging(directory, root, stem, staging);
+            return WithPublicationLock(directory, () => PublishStaging(directory, root, stem, staging));
         }
         finally
         {

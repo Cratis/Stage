@@ -20,6 +20,9 @@ public static partial class ExtensionPackageLog
     [LoggerMessage(LogLevel.Warning, "The cached copy of {Digest} no longer verifies and is downloaded again: {Details}")]
     internal static partial void CacheRejected(ILogger logger, string digest, string details);
 
+    [LoggerMessage(LogLevel.Warning, "The verified extension package {Digest} could not be published to the cache; loading the downloaded copy")]
+    internal static partial void CachePublicationFailed(ILogger logger, string digest, Exception exception);
+
     [LoggerMessage(LogLevel.Warning, "Extension packages are not required to be signed in this deployment; a package is trusted by its digest and the allow-list only")]
     internal static partial void SignaturesNotRequired(ILogger logger);
 }

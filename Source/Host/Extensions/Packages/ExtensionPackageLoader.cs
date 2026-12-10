@@ -91,16 +91,34 @@ public sealed class ExtensionPackageLoader(
         var contents = new PackageArchiveReader(options.MaxPackageBytes, options.MaxPackageFiles).Read(streams, fetched.ArchiveRoot);
         var contract = admission.Admit(entry, contents);
 
-        var generation = downloaded is not null ? cache.Publish(entry.Digest, downloaded) : cachedGeneration!;
+        var generation = downloaded is not null ? TryPublish(entry.Digest, downloaded) : cachedGeneration;
+        var unpack = generation is null ? UnpackDownload(fetched) : UnpackCached(channel, entry, generation);
         contracts.Store(entry.Digest, contents.Contract!);
-        return new(entry, contract, contents, channel is NpmPackageChannel ? "npm" : "oci", signed, folder => UnpackBackend(channel, entry, generation, folder));
+        return new(entry, contract, contents, channel is NpmPackageChannel ? "npm" : "oci", signed, unpack);
     }
 
-    void UnpackBackend(IPackageChannel channel, ExtensionLockEntry entry, string generation, string folder)
+    string? TryPublish(string digest, PackageArtifact artifact)
     {
-        var fetched = ReopenBackend(channel, entry, generation);
-        new PackageArchiveReader(options.MaxPackageBytes, options.MaxPackageFiles).ExtractBackend(fetched.Archives.Select(archive => (Stream)new MemoryStream(archive, writable: false)), fetched.ArchiveRoot, folder);
+        try
+        {
+            return cache.Publish(digest, artifact);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ExtensionPackageLog.CachePublicationFailed(logger, digest, exception);
+            return null;
+        }
     }
+
+    // Keep downloaded bytes alive only when there is no published generation to reopen.
+    Action<string> UnpackDownload(FetchedPackage fetched) => folder => ExtractBackend(fetched, folder);
+
+    Action<string> UnpackCached(IPackageChannel channel, ExtensionLockEntry entry, string generation) =>
+        folder => ExtractBackend(ReopenBackend(channel, entry, generation), folder);
+
+    void ExtractBackend(FetchedPackage fetched, string folder) =>
+        new PackageArchiveReader(options.MaxPackageBytes, options.MaxPackageFiles)
+            .ExtractBackend(fetched.Archives.Select(archive => (Stream)new MemoryStream(archive, writable: false)), fetched.ArchiveRoot, folder);
 
     FetchedPackage ReopenBackend(IPackageChannel channel, ExtensionLockEntry entry, string generation)
     {

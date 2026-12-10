@@ -57,8 +57,8 @@ public class when_recording_declaring_slice_sources
         { when_rendering_scoped_projections.ScopedSource, "12a3c13a91b8c9e603092bafee31187701d5bfee5189e1d5cc968afd9ff156b3" },
         { QuerySource, "593e95a70877d953aa788243bb021925a7ac07762a4fdaaabc89593f12a5d442" },
         { DeniedQuerySource(), "d45d344c09ce37bf5a41c6d292c81fc81deba6726e8ac7756624fa2d47a30186" },
-        { a_reaction_specification.ProductionSource, "6c211eb14541824cc2e064f98614fe05fa7da434c48eb6a0878e17eaf3d3a1d4" },
-        { a_redelivery_specification.RedeliverySource, "eddf3cdb309d1e26b163ac02c410814af987398276582de0f4cfbeb3b8625db2" },
+        { a_reaction_specification.ProductionSource, "e1b57260f2bfe110f43f358a60a73ecacaabf95c3fadf82214f387e42b6587da" },
+        { a_redelivery_specification.RedeliverySource, "71a83ba6d9e8a899d40f2abd597c4300d133b9abaf547947fc675da7071a6f6f" },
         { a_specification_case_table.Source, "6ca60f1c765682df171c58ec29112df9d9d125e31e041e88f54a2c107f83e653" }
     };
 

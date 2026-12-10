@@ -176,10 +176,18 @@ public sealed class ExtensionActivator(ActivatedSystems systems, IEnumerable<IBa
         ActivationLog.Activating(logger, slot.System, slot.Plan.Tier, reason);
         var execution = options.Value.Execution;
         var address = IPAddress.Parse(execution.ListenAddress);
-        var uri = new Uri($"http://{execution.ListenAddress}:{BackendReadiness.FreePort(address)}");
+        var container = runtime as ContainerBackendRuntime;
+
+        // The port picked for native and shared-host backends remains unowned until the backend binds it.
+        var requestedAddress = container is null
+            ? new Uri($"http://{execution.ListenAddress}:{BackendReadiness.FreePort(address)}")
+            : new UriBuilder(Uri.UriSchemeHttp, address.ToString(), 0).Uri;
+        var launch = new BackendLaunch(slot.System, slot.Package, slot.Plan, requestedAddress);
         try
         {
-            var backend = await runtime.Start(new(slot.System, slot.Package, slot.Plan, uri), cancellationToken);
+            var (backend, uri) = container is not null
+                ? await container.StartWithAssignedPort(launch, cancellationToken)
+                : (await runtime.Start(launch, cancellationToken), requestedAddress);
             slot.Backend = backend;
             slot.Address = uri;
             slot.State = BackendState.Active;

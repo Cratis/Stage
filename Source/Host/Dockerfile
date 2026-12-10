@@ -15,7 +15,7 @@ COPY Source/Frontend/package.json Source/Frontend/package-lock.json ./
 COPY Source/Frontend/Runtime/package.json ./Runtime/package.json
 RUN npm ci
 COPY Source/Frontend/ ./
-# The frontend specs are type-checked by `npm run build`, and sceneEnumerationNaming.spec.ts imports the checked-in
+# The frontend specs are type-checked by `npm run build:clean`, and sceneEnumerationNaming.spec.ts imports the checked-in
 # enumeration map from Source/Conformance.Specs (three directories above Runtime/src/). Mirror that location in this stage.
 COPY Source/Conformance.Specs/for_SceneEnumerationNaming/scene-model-enumerations.json /Conformance.Specs/for_SceneEnumerationNaming/scene-model-enumerations.json
 COPY Source/Conformance.Specs/for_UiProfileRootVector/uiprofile-root.scene.json Source/Conformance.Specs/for_UiProfileRootVector/uiprofile-root.shells.json /Conformance.Specs/for_UiProfileRootVector/
@@ -28,7 +28,7 @@ COPY Source/Conformance.Specs/for_UiProfileRootVector/uiprofile-root.scene.json 
 # banner - see main.tsx.
 ARG STAGE_PRIMEUI_LICENSE=""
 ENV STAGE_PRIMEUI_LICENSE=$STAGE_PRIMEUI_LICENSE
-RUN npm run build
+RUN npm run build:clean
 
 # Stage runs on .NET 11 while the bundled Chronicle kernel retains its .NET 10 runtime.
 FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute AS stage-runtime

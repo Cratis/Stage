@@ -348,7 +348,7 @@ class RoutingTests(unittest.TestCase):
         self.assertIn("    needs: routing\n", JOBS["release-pack"])
         moved = {
             "frontend": ("npm ci --prefix Source/Frontend", "npm test --prefix Source/Frontend",
-                         "npm run build --prefix Source/Frontend", "verify-stage-entrypoint.py"),
+                         "npm run build:clean --prefix Source/Frontend", "verify-stage-entrypoint.py"),
             "release-pack": ("dotnet build --configuration Release -p:Version=9999.0.0", "dotnet pack --no-build",
                              "verify-packed-reducer-consumer.py"),
         }

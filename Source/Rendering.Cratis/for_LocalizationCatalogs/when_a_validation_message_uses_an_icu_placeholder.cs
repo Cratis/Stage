@@ -19,8 +19,8 @@ public class when_a_validation_message_uses_an_icu_placeholder : given.a_localiz
             .Replace("name not empty message $strings.project.name", rule, StringComparison.Ordinal);
         var strings = new Dictionary<string, string>
         {
-            ["projects.en.strings"] = "project.name = \"Don''t use '{braces}' at {number}\"\nshared.required = \"Required\"\n",
-            ["projects.nb.strings"] = "project.name = \"Bruk {number}\"\n"
+            ["projects.en.strings"] = "project.name = \"Don''t use '{braces}' at {number} or {name}\"\nshared.required = \"Required\"\n",
+            ["projects.nb.strings"] = "project.name = \"Bruk {number} eller {name}\"\n"
         };
         _plan = Plan(strings, source: source);
 

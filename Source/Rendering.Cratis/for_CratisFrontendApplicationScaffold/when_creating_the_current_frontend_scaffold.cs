@@ -42,7 +42,7 @@ public class when_creating_the_current_frontend_scaffold : a_current_frontend_sc
     [Fact] void should_pin_every_dependency_exactly() => DependencyVersions().ShouldEqual(ExpectedDependencyVersions());
 
     // The npm Arc packages are on the Arc 25 line (see when_pinning_the_current_frontend_package_set).
-    [Fact] void should_pin_emitted_npm_arc_to_the_arc_25_line() => PackageJson().RootElement.GetProperty("dependencies").GetProperty("@cratis/arc").GetString().ShouldEqual("25.20.1");
+    [Fact] void should_pin_emitted_npm_arc_to_the_arc_25_line() => PackageJson().RootElement.GetProperty("dependencies").GetProperty("@cratis/arc").GetString().ShouldEqual("25.29.3");
 
     /// <summary>
     /// The shell declares what a composed screen imports.

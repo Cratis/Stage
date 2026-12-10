@@ -1,8 +1,15 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import type { Screen, SceneElement } from '@cratis/scene.model';
+import type { ExternalComponent, Screen, SceneElement } from '@cratis/scene.model';
 import { humanizeScreenName } from './humanize';
+
+export const stageTitleScreen = 'stageTitleScreen';
+
+export function withActiveBreadcrumbTitle<T extends { label: string }>(items: T[], title?: string): T[] {
+    const last = items.at(-1);
+    return last && title !== undefined ? [...items.slice(0, -1), { ...last, label: title }] : items;
+}
 
 const titleComponent = 'core:title';
 const bodySlots = ['content', 'main'];
@@ -14,13 +21,29 @@ function titleText(element: SceneElement): string | undefined {
     return typeof text === 'string' && text.trim().length > 0 ? text : undefined;
 }
 
-function titleAmong(elements: readonly SceneElement[] | undefined): string | undefined {
-    for (const element of elements ?? []) {
-        const text = titleText(element);
-        if (text !== undefined) return text;
+function screenHeading(screen: Pick<Screen, 'slotContent'>) {
+    const slots = screen.slotContent ?? {};
+    const ordered = [...bodySlots, ...Object.keys(slots).filter(name => !bodySlots.includes(name))];
+    for (const slot of ordered) {
+        const elements = slots[slot] ?? [];
+        for (const [index, element] of elements.entries()) {
+            const text = titleText(element);
+            if (text !== undefined) return { slot, index, element: element as ExternalComponent, text };
+        }
     }
 
     return undefined;
+}
+
+// Mark the authored heading before Scene wraps it in templates. The mounted component consumes the title without recomposing slots.
+export function markScreenHeading(screen: Screen): Screen {
+    const heading = screenHeading(screen);
+    if (!heading) return screen;
+
+    const { slot, index, element } = heading;
+    const elements = [...screen.slotContent[slot]];
+    elements[index] = { ...element, properties: { ...element.properties, [stageTitleScreen]: screen.name } };
+    return { ...screen, slotContent: { ...screen.slotContent, [slot]: elements } };
 }
 
 /**
@@ -33,12 +56,5 @@ function titleAmong(elements: readonly SceneElement[] | undefined): string | und
  * otherwise the screen's name humanized, without a trailing Screen, Page or Dialog.
  */
 export function screenTitle(screen: Pick<Screen, 'name' | 'slotContent'>): string {
-    const slots = screen.slotContent ?? {};
-    const ordered = [...bodySlots, ...Object.keys(slots).filter(name => !bodySlots.includes(name))];
-    for (const name of ordered) {
-        const title = titleAmong(slots[name] as SceneElement[] | undefined);
-        if (title !== undefined) return title;
-    }
-
-    return humanizeScreenName(screen.name);
+    return screenHeading(screen)?.text ?? humanizeScreenName(screen.name);
 }

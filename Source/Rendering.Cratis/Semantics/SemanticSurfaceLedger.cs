@@ -722,9 +722,10 @@ internal static class SemanticSurfaceLedger
         // ESM v64 authored refusal messages must not fall back to the default (#1291).
         Add(entries, "SemanticDecisionRead", refused, "Message");
 
-        // ESM v65 title bindings are UI metadata. For v66, Stage attaches fixed query arguments to each screen data source.
-        Add(entries, "SemanticScreen", screenMetadata, "TitleFrom");
-        Add(entries, "SemanticScreenTitleBinding", screenMetadata, "Data Property");
+        // Stage attaches title bindings and fixed query arguments to the screen's data declarations.
+        var titleBinding = new SemanticSurfaceDisposition(SemanticSurfaceDispositionKind.Ignored, "Rendered by the Stage runtime as heading/breadcrumb.");
+        Add(entries, "SemanticScreen", titleBinding, "TitleFrom");
+        Add(entries, "SemanticScreenTitleBinding", titleBinding, "Data Property");
         Add(entries, "SemanticScreenData", screenMetadata, "Query By Fields");
         Add(entries, "SemanticScreenData", rendered, "Filters");
 

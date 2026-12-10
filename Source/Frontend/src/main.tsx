@@ -56,7 +56,11 @@ async function start() {
     // Arc root, which the locale switcher changes and every `$strings.` reference is formatted through.
     const locale = isBrowserPath(window.location.pathname)
         ? undefined
-        : createStageDictionaryLocale(await stageLocales(abort.signal).catch(() => []), stageDictionary);
+        : createStageDictionaryLocale(
+            await stageLocales(abort.signal).catch(() => []),
+            stageDictionary,
+            new URLSearchParams(window.location.search).get('locale'),
+        );
 
     const application = (<>
         {isBrowserPath(window.location.pathname) ? (

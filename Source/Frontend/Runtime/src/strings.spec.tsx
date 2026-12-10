@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PrimeReactProvider } from '@primereact/core/config';
 import { stageTheme } from './stageTheme';
 import { App, StageSceneApplication } from './App';
-import { createStageDictionaryLocale, createStageLocale } from './stageLocale';
+import { createStageDictionaryLocale, createStageLocale, resolveStageDictionaryKey } from '@cratis/stage.runtime';
 import { StageLocalizedComponents } from './StageLocalizedComponents';
 
 function title(text: string): ExternalComponent {
@@ -71,25 +71,36 @@ describe('resolving a $strings. reference at runtime', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it.each([
-        { locales: ['nb', 'en'], title: 'Fakturaer' },
-        { locales: ['en', 'nb'], title: 'Invoices' },
-    ])('starts live preview in the first offered language ($locales)', async ({ locales, title }) => {
-        show('$strings.invoice.listTitle', createStageDictionaryLocale(locales, load));
+        { requested: null, title: 'Invoices' },
+        { requested: 'NB', title: 'Fakturaer' },
+        { requested: 'nb-NO', title: 'Invoices' },
+        { requested: 'fr', title: 'Invoices' },
+        { requested: 'not_a_locale', title: 'Invoices' },
+    ])('starts live preview in the offered language or default ($requested)', async ({ requested, title }) => {
+        show('$strings.invoice.listTitle', createStageDictionaryLocale(['en', 'nb'], load, requested));
 
         expect(await screen.findByRole('heading', { name: title })).toBeDefined();
     });
 
-    it('prefers a requested regional language or its parent, then the live default before English', async () => {
+    it.each([
+        { key: 'invoice.title', text: 'Factures', locale: 'fr-CA' },
+        { key: 'invoice.note', text: 'Brouillon', locale: 'fr' },
+        { key: 'invoice.total', text: 'Totalsumma', locale: 'sv-SE' },
+        { key: 'invoice.missing', text: 'invoice.missing', locale: undefined },
+    ])('renders $key from its first matching catalog and exposes the source locale', async ({ key, text, locale }) => {
         const labels: Record<string, Record<string, string>> = {
-            nb: { 'invoice.listTitle': 'Fakturaer' },
-            fr: { 'invoice.note': 'Brouillon' },
-            en: { 'invoice.listTitle': 'Invoices', 'invoice.note': 'Draft' },
+            'sv-SE': { 'invoice.title': 'Fakturor', 'invoice.note': 'Utkast', 'invoice.total': 'Totalsumma' },
+            sv: { 'invoice.missing': 'Får inte visas' },
+            'fr-CA': { 'invoice.title': 'Factures' },
+            fr: { 'invoice.title': 'Relevés', 'invoice.note': 'Brouillon' },
+            en: { 'invoice.missing': 'Must not display', 'invoice.total': 'Total' },
         };
-        const locale = createStageDictionaryLocale(['nb', 'en', 'fr'], async tag => labels[tag] ?? {});
+        const locales = Object.keys(labels);
+        const requested = 'fr-CA';
+        show(`$strings.${key}`, createStageDictionaryLocale(locales, async tag => labels[tag], requested));
 
-        expect(await locale?.setLanguage('fr-CA')).toBe(true);
-        expect(locale?.getSnapshot().t?.('app.invoice.note')).toBe('Brouillon');
-        expect(locale?.getSnapshot().t?.('app.invoice.listTitle')).toBe('Fakturaer');
+        expect(await screen.findByRole('heading', { name: locale ? text : `$strings.${key}` })).toBeDefined();
+        expect(resolveStageDictionaryKey(locales, labels, requested, key)).toEqual({ text, locale });
     });
 
     it('shows the text of the Arc locale root, not the literal token', async () => {
@@ -150,12 +161,6 @@ describe('resolving a $strings. reference at runtime', () => {
         show('$strings.invoice.greeting', createStageLocale({ default: 'nb-NO', languages: ['en', 'nb-NO'] }, loaders));
 
         expect(await screen.findByRole('heading', { name: 'Hello {name}' })).toBeDefined();
-    });
-
-    it('leaves a key no catalog has as written', async () => {
-        show('$strings.invoice.missing', createStageDictionaryLocale(['en'], load));
-
-        expect(await screen.findByRole('heading', { name: '$strings.invoice.missing' })).toBeDefined();
     });
 
     it('switches the language of the locale store from the locale switcher', async () => {

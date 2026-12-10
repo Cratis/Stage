@@ -315,7 +315,7 @@ internal static partial class SemanticCratisAdmission
             if (FirstValidationPlaceholder(value) is not { } placeholder) continue;
 
             var position = FirstPlaceholderPosition(value);
-            diagnostics.Add(Error(LocalizationCatalogs.ValidationPlaceholder, $"The strings key '{key}' in locale '{locale}' uses placeholder '{{{placeholder.Name}}}' at position {position}. Validation messages do not take placeholder arguments.", artifact));
+            diagnostics.Add(Error(LocalizationCatalogs.ValidationPlaceholder, $"The strings key '{key}' in locale '{locale}' uses placeholder '{{{placeholder}}}' at position {position}. Validation messages do not take placeholder arguments.", artifact));
         }
     }
 
@@ -324,11 +324,20 @@ internal static partial class SemanticCratisAdmission
 
     static bool IsUnpreservable(char character) => char.IsControl(character) || char.IsSurrogate(character);
 
-    static StringsPlaceholder? FirstValidationPlaceholder(string value)
+    static string? FirstValidationPlaceholder(string value)
     {
         try
         {
-            return StringsValue.Parse(value).OfType<StringsPlaceholder>().FirstOrDefault();
+            var parts = StringsValue.Parse(value);
+            if (StringsValue.GetPlaceholderNames(parts).Count == 0) return null;
+
+            // Match the name to the first opening brace, not the traversal order of the name set.
+            return parts.Select(part => part switch
+            {
+                StringsPlaceholder placeholder => placeholder.Name,
+                StringsChoice choice => choice.Name,
+                _ => null
+            }).First(name => name is not null);
         }
         catch (InvalidStringsValue)
         {

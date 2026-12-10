@@ -29,7 +29,7 @@ internal static class SemanticDependencyDiscriminators
         SemanticSliceKind:StateChange StateView Automation Translate
         SemanticPerformedQueryArgumentKind:Key Filter
         SemanticClaimTargetKind:Artifact Literal Subject
-        SemanticProjectionValueKind:Literal EventProperty EventSourceIdentity EventContext
+        SemanticProjectionValueKind:Literal EventProperty EventSourceIdentity EventContext Template
         SemanticProjectionKeyKind:Value Composite Parts
         SemanticProjectionOperation:Set Clear Add Subtract Increment Decrement
         SemanticEventVisibility:Private Public

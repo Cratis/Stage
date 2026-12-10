@@ -376,9 +376,11 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticProjectionOperation", rendered, "Set Add Subtract Increment Decrement Clear");
         Add(entries, "SemanticProjectionOperation", rejected("STAGE-ESM-017"), "Unknown");
         Add(entries, "SemanticProjectionRemoval", rendered, "EventContract Key ParentKey");
+        Add(entries, "SemanticProjectionTemplate", rendered, "Parts");
+        Add(entries, "SemanticProjectionTemplatePart", rendered, "Text Value");
         Add(entries, "SemanticProjectionValue", rendered, "Kind");
         Add(entries, "SemanticProjectionValueKey", rendered, "Value");
-        Add(entries, "SemanticProjectionValueKind", rendered, "EventProperty EventSourceIdentity Literal");
+        Add(entries, "SemanticProjectionValueKind", rendered, "EventProperty EventSourceIdentity Literal Template");
         Add(entries, "SemanticProjectionValueKind", rejected("STAGE-ESM-017"), "Unknown EventContext");
 
         // Specifications render command actions with exact scalar fixtures and supported outcomes.

@@ -122,6 +122,8 @@ internal static class SemanticDependencyReferences
         SemanticProjectionJoinRemoval:EventContract Key
         SemanticProjectionValueKey:Value
         SemanticProjectionMapping:Source Target Factor
+        SemanticProjectionTemplate:Parts
+        SemanticProjectionTemplatePart:Value
         SemanticGraphProjection:Nodes Edges DeclaringSlice
         SemanticGraphElementHandlers:Handlers
         SemanticGraphHandler:Event Mappings Key Source Target Identity ForEach

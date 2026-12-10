@@ -76,6 +76,13 @@ internal static class SemanticRunScopedMappings
         mapping = SemanticScopedProjectionSupport.LowerUnitTotal(mapping);
         try
         {
+            if (mapping.Source is SemanticProjectionTemplate)
+            {
+                var setter = mapping.Operation == SemanticProjectionOperation.SetOnce ? from.SetOnce(property) : from.Set(property);
+                setter.ToTemplate(source!);
+                return;
+            }
+
             switch (mapping.Operation)
             {
                 case SemanticProjectionOperation.Set:
@@ -216,7 +223,7 @@ internal static class SemanticRunScopedMappings
         foreach (var mapping in mappings)
         {
             var target = properties.Single(property => property.Id == mapping.Target[0]);
-            var source = mapping.Source is SemanticProjectionEventProperty property ? SourceName(plan, @event, property.Path) : null;
+            var source = MappingSource(plan, @event, properties, mapping);
             typeof(SemanticRunScopedMappings).GetMethod(nameof(Apply), BindingFlags.NonPublic | BindingFlags.Static)!
                 .MakeGenericMethod(typeof(TReadModel), typeof(TEvent), typeof(TReadModel).GetProperty(target.Name)!.PropertyType, typeof(TBuilder))
                 .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [builder, mapping, target.Name, source], null);
@@ -226,7 +233,12 @@ internal static class SemanticRunScopedMappings
     static string? MappingSource(SemanticExecutionPlan plan, SemanticEventContract @event, ImmutableArray<SemanticProperty> targets, SemanticProjectionMapping mapping)
     {
         if (mapping.Factor is not null) return ProductSource(plan, @event, targets, mapping);
-        return mapping.Source is SemanticProjectionEventProperty property ? SourceName(plan, @event, property.Path) : null;
+        return mapping.Source switch
+        {
+            SemanticProjectionTemplate template => SemanticProjectionTemplates.Build(template, @event, new(plan), static name => name),
+            SemanticProjectionEventProperty property => SourceName(plan, @event, property.Path),
+            _ => null
+        };
     }
 
     // The member a product is carried in: the event holds the multiplied value, which Chronicle's Add and Subtract then read as one property.

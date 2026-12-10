@@ -17,8 +17,7 @@ public sealed class InvocationGrain([PersistentState("invocation", WellKnownGrai
     public async Task<InvocationRecord> Record(InvocationRecord proposed)
     {
         if (state.State.Record is { } existing) return existing;
-        state.State.Record = proposed;
-        await state.WriteStateAsync();
+        await Write(proposed);
         return proposed;
     }
 
@@ -110,8 +109,18 @@ public sealed class InvocationGrain([PersistentState("invocation", WellKnownGrai
 
     async Task Write(InvocationRecord record)
     {
+        // A write that fails must not leave the record in memory: a retry would find it terminal and deliver what was never persisted.
+        var previous = state.State.Record;
         state.State.Record = record;
-        await state.WriteStateAsync();
+        try
+        {
+            await state.WriteStateAsync();
+        }
+        catch
+        {
+            state.State.Record = previous;
+            throw;
+        }
     }
 }
 

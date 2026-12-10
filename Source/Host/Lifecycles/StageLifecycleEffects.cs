@@ -35,6 +35,19 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
 
     readonly ConcurrentDictionary<(string Workflow, string Key), ConcurrentBag<WorkflowRunId>> _runs = new();
 
+    /// <summary>
+    /// Folds one receipt into the result so far; a conflict on any run wins over a decision on another, because a matching approval took the opposite branch.
+    /// </summary>
+    /// <param name="result">The result so far.</param>
+    /// <param name="outcome">The outcome of the next receipt.</param>
+    /// <returns>The combined result.</returns>
+    public static ApprovalResult Combine(ApprovalResult result, DecisionReceiptOutcome outcome) => outcome switch
+    {
+        DecisionReceiptOutcome.Conflict => ApprovalResult.Conflict,
+        DecisionReceiptOutcome.Accepted or DecisionReceiptOutcome.AlreadyDecided => result == ApprovalResult.Conflict ? result : ApprovalResult.Decided,
+        _ => result
+    };
+
     /// <inheritdoc/>
     public async Task Send(SemanticCommand command, SemanticValue key, ImmutableArray<SemanticPropertyValue> subject)
     {
@@ -145,8 +158,7 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
             foreach (var execution in snapshot.Executions.Where(execution => execution.Status == NodeExecutionStatus.Waiting && execution.Execution.Node.Value == wait.Node))
             {
                 var receipt = await receipts.ResolveWait(WaitHandling.WaitIdFor(id, execution.Execution), resolution.Outlet, new WorkflowData("{}"), resolution.Actor, new DecisionRequestId(Guid.NewGuid().ToString("N")));
-                if (receipt.Outcome is DecisionReceiptOutcome.Accepted or DecisionReceiptOutcome.AlreadyDecided) result = ApprovalResult.Decided;
-                else if (receipt.Outcome == DecisionReceiptOutcome.Conflict && result == ApprovalResult.NotWaiting) result = ApprovalResult.Conflict;
+                result = Combine(result, receipt.Outcome);
             }
         }
 

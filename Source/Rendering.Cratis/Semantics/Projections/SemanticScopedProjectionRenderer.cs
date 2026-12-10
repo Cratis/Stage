@@ -235,6 +235,13 @@ internal static class SemanticScopedProjectionRenderer
                 source = $"evt => evt.{product.Name}";
             }
 
+            if (mapping.Source is SemanticProjectionTemplate template)
+            {
+                var text = CSharpCodeBuilder.StringLiteral(SemanticProjectionTemplates.Build(template, @event, context, Identifiers.ToPascalCase));
+                code.Line($"{receiver}.{mapping.Operation}(model => model.{target}).ToTemplate({text});");
+                continue;
+            }
+
             var expression = mapping.Operation switch
             {
                 SemanticProjectionOperation.Set when mapping.Source is SemanticProjectionEventContextValue value => $"Set(model => model.{target}).ToEventContextProperty(c => c.{SemanticScopedProjectionSupport.EventContextProperty(value)})",

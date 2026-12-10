@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
 using Cratis.Chronicle.Events;
+using Cratis.Chronicle.Identities;
 using Cratis.Chronicle.Projections;
 using Cratis.Chronicle.Properties;
 using Cratis.Chronicle.Testing;
@@ -161,6 +162,8 @@ internal static partial class SemanticRunProjections
     static void CollectEvents<TReadModel>(ReadModelScenario<TReadModel> scenario, SemanticProjection projection, SemanticRunContext context, SemanticRuntimeTypes types)
         where TReadModel : class
     {
+        var readsActor = projection.Scope is { } projectionScope && SemanticProjectionTemplates.ReadsActor(projectionScope);
+        var hasClock = readsActor && SemanticRunContext.OccurrenceOf(context.WorldFixture) is not null;
         for (var index = 0; index < context.Facts.Count; index++)
         {
             var fact = context.Facts[index];
@@ -218,7 +221,26 @@ internal static partial class SemanticRunProjections
                     continue;
                 }
             }
-            scenario.CollectEventsFor(new EventSourceId(key), [types.Materialize(fact)]);
+            var payload = types.Materialize(fact);
+            if (readsActor)
+            {
+                var metadata = EventContext.EmptyWithEventSourceId(key) with
+                {
+                    EventType = context.Plan.Events[fact.EventContract].ContractId.ToString(),
+                    SequenceNumber = new((ulong)index),
+                    Occurred = context.Occurrences[index] ?? context.Occurred,
+
+                    // Screenplay attaches this identity to given facts that have an authored clock.
+                    CausedBy = hasClock && index < context.WorldFixture.GivenEvents.Length
+                        ? new Identity("specification", "specification", "specification")
+                        : new Identity(string.Empty, string.Empty, string.Empty)
+                };
+                _ = scenario.ProcessAppendedEvents([new(metadata, payload)]);
+            }
+            else
+            {
+                scenario.CollectEventsFor(new EventSourceId(key), [payload]);
+            }
         }
     }
 

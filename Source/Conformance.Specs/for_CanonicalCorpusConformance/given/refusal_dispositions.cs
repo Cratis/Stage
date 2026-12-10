@@ -28,6 +28,10 @@ public static class refusal_dispositions
             new("STAGE-ESM-030", null, "sem1:0000000000000000000000000000000000000000000000000000000000002333")
         ]),
 
+        // Both v68 fixtures declare events in a state-change slice without a command to render.
+        (["EsmGoldenVectors.V68"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:764f553313baac364ffe0f9b11cde4f8afe19ac8a161cc5a9d729bd99748d2dd")]),
+        (["ProjectionTemplatesCorpus.V68"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:24cd1234aea7987e1c715a7ec4c46217bcdabddd2f80fca08563b52ed13ecf0b")]),
+
         // A generate rule has an implementation body the interpreter never runs: the Host refuses the command by design (Stage#510).
         (["GenerationFixturesCorpus.V21", "GenerationFixturesCorpus.V21R2"], conformance_surface.Host, [new("STAGE-ESM-028", "command", "sem1:cb7e91a776653c53ea020a87d6d589bb82d105ed85303402d8081ebf9d62a964")]),
 

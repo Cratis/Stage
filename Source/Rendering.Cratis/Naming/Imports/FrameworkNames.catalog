@@ -10,8 +10,8 @@ pin	Cratis.Choreography.Chronicle	2.13.0
 pin	Cratis.Chronicle	19.225.0
 pin	Cratis.Chronicle.AspNetCore	19.225.0
 pin	Cratis.Chronicle.Testing	19.225.0
-pin	Cratis.Screenplay	7.11.0
-pin	Cratis.Screenplay.Matching	7.11.0
+pin	Cratis.Screenplay	7.12.0
+pin	Cratis.Screenplay.Matching	7.12.0
 pin	Cratis.Specifications	5.2.3
 pin	Cratis.Specifications.XUnit	5.2.3
 pin	Microsoft.NET.Test.Sdk	18.11.0
@@ -51,9 +51,9 @@ package	AS	Cratis.Chronicle.Testing	19.225.0
 package	AS	Cratis.Fundamentals	7.36.1
 package	AS	Cratis.Metrics.Roslyn	7.36.1
 package	AS	Cratis.Observability.SourceGenerators	7.36.1
-package	AS	Cratis.Screenplay	7.11.0
-package	AS	Cratis.Screenplay.Contexts	7.11.0
-package	AS	Cratis.Screenplay.Matching	7.11.0
+package	AS	Cratis.Screenplay	7.12.0
+package	AS	Cratis.Screenplay.Contexts	7.12.0
+package	AS	Cratis.Screenplay.Matching	7.12.0
 package	AS	Cratis.Specifications	5.2.3
 package	AS	Cratis.Specifications.XUnit	5.2.3
 package	AS	DnsClient	1.8.0
@@ -6236,6 +6236,7 @@ type	AS	Cratis.Screenplay.Semantics	EsmSchemaV64Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV65Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV66Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV67Support	static
+type	AS	Cratis.Screenplay.Semantics	EsmSchemaV68Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV6Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV7Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV8Support	static
@@ -6500,6 +6501,8 @@ type	AS	Cratis.Screenplay.Semantics	SemanticProjectionPartsKey	class
 type	AS	Cratis.Screenplay.Semantics	SemanticProjectionRemoval	class
 type	AS	Cratis.Screenplay.Semantics	SemanticProjectionScope	class
 type	AS	Cratis.Screenplay.Semantics	SemanticProjectionTargetKind	enum
+type	AS	Cratis.Screenplay.Semantics	SemanticProjectionTemplate	class
+type	AS	Cratis.Screenplay.Semantics	SemanticProjectionTemplatePart	class
 type	AS	Cratis.Screenplay.Semantics	SemanticProjectionTransition	class
 type	AS	Cratis.Screenplay.Semantics	SemanticProjectionValue	class
 type	AS	Cratis.Screenplay.Semantics	SemanticProjectionValueKey	class

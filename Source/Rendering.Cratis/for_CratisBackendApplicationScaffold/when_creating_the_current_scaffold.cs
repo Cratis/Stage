@@ -182,6 +182,7 @@ public class when_creating_the_current_scaffold : a_current_scaffold
             $"Microsoft.Identity.Web={Scaffolding.ScaffoldPackageVersions.IdentityWeb}",
             $"Microsoft.NET.Test.Sdk={_profile.MicrosoftNetTestSdkPackageVersion}",
             $"NSubstitute={_profile.NSubstitutePackageVersion}",
+            $"Microsoft.Bcl.Cryptography={Scaffolding.ScaffoldPackageVersions.BclCryptography}",
             $"System.Security.Cryptography.Pkcs={Scaffolding.ScaffoldPackageVersions.CryptographyPkcs}",
             $"xunit={_profile.XunitPackageVersion}",
             $"xunit.runner.visualstudio={_profile.XunitRunnerVisualStudioPackageVersion}"

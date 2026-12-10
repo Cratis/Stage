@@ -9,9 +9,9 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Specifications;
 using Cratis.Stage.Host.for_SemanticFactAppender.given;
+using Cratis.Stage.Host.for_SemanticInbox.given;
 using Cratis.Stage.Host.for_SemanticRuntime.given;
 using Cratis.Stage.Semantics;
-using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Cratis.Stage.Host.for_SemanticInbox;
@@ -92,23 +92,108 @@ public class when_an_inbox_event_is_redelivered_after_its_settlement_was_appende
         _outbox.Count.ShouldEqual(publishes ? 2 : 0);
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData(" pii")]
-    async Task should_keep_the_legacy_append_and_publication_when_the_intent_cannot_be_recorded(string classification)
+    [Fact]
+    async Task should_keep_the_legacy_append_and_publication_when_the_intent_cannot_be_recorded()
     {
-        _plan = Plan(classification);
-        var status = classification.Length == 0 ? new string('x', 64 * 1024) : "protected-spec-value";
+        _plan = Plan(" pii");
+        const string Status = "protected-spec-value";
         var logger = new PublicationWarnings();
         var appender = new SemanticFactAppender(_client, new("Compliance"), _plan, logger);
         using var runtime = new SemanticRuntime(_plan, appender);
-        await Deliver(runtime, InboxEvent("order-1", status, 7));
+        await Deliver(runtime, InboxEvent("order-1", Status, 7));
 
         _log.Single().Context.EventType.Id.ShouldEqual("OrderDispatched");
-        PublishedStatus().ShouldEqual(status);
+        PublishedStatus().ShouldEqual(Status);
         _appends.Count.ShouldEqual(2);
         _appends.TrueForAll(request => request.EffectReceipt is null).ShouldBeTrue();
-        logger.Warnings.Single().Contains(status, StringComparison.Ordinal).ShouldBeFalse();
+        logger.Warnings.Single().Contains(Status, StringComparison.Ordinal).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    async Task should_settle_and_recover_a_delivery_with_many_slow_chunks(bool publicationInterrupted)
+    {
+        _plan = Plan(string.Empty);
+        _failNextPublication = publicationInterrupted;
+        var status = new string('x', 512 * 1024);
+        var received = InboxEvent("order-1", status, 7);
+        var clock = new ChunkRpcClock();
+        var deadline = new SemanticAppendDeadline(clock);
+        var logger = new PublicationWarnings();
+        var appender = new SemanticFactAppender(_client, new("Compliance"), _plan, logger) { AppendDeadline = deadline };
+        var beforeWrite = clock.GetUtcNow();
+        using (var runtime = new SemanticRuntime(_plan, appender) { AppendDeadline = deadline })
+        {
+            if (publicationInterrupted)
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => DeliverWithSlowChunks(runtime, received, clock));
+                _outbox.ShouldBeEmpty();
+            }
+            else
+            {
+                await DeliverWithSlowChunks(runtime, received, clock);
+                PublishedStatus().ShouldEqual(status);
+            }
+        }
+
+        Assert.True(clock.GetUtcNow() - beforeWrite > TimeSpan.FromSeconds(15));
+        _log.Single().Context.EventType.Id.ShouldEqual("OrderDispatched");
+        using var restarted = new SemanticRuntime(_plan, appender, StoredWorld()) { AppendDeadline = deadline };
+        if (publicationInterrupted)
+        {
+            var beforeRead = clock.GetUtcNow();
+            await DeliverWithSlowChunks(restarted, received, clock);
+            Assert.True(clock.GetUtcNow() - beforeRead > TimeSpan.FromSeconds(15));
+        }
+
+        // Once the outbox receipt is durable, neither the commit receipt nor its chunks are needed.
+        _rejectReadsOfPublishedIntents = true;
+        DropReceipt("publication-chunk:");
+        var callsBeforeRedelivery = _kernelCalls.Count;
+        await DeliverWithSlowChunks(restarted, received, clock);
+        _kernelCalls.Count.ShouldEqual(callsBeforeRedelivery);
+        _log.Single().Context.EventType.Id.ShouldEqual("OrderDispatched");
+        PublishedStatus().ShouldEqual(status);
+        logger.Warnings.ShouldBeEmpty();
+    }
+
+    [Fact]
+    async Task should_cancel_a_stalled_chunk_without_dispatching_a_late_commit()
+    {
+        _plan = Plan(string.Empty);
+        var clock = new ChunkRpcClock();
+        var deadline = new SemanticAppendDeadline(clock);
+        var chunkStarted = new TaskCompletionSource<CancellationToken>();
+        var chunkFinished = new TaskCompletionSource();
+        _chunkDelay = token =>
+        {
+            chunkStarted.SetResult(token);
+            return chunkFinished.Task;
+        };
+        var appender = new SemanticFactAppender(_client, new("Compliance"), _plan) { AppendDeadline = deadline };
+        using var runtime = new SemanticRuntime(_plan, appender) { AppendDeadline = deadline };
+        try
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            {
+                var settlement = Deliver(runtime, InboxEvent("order-1", new string('x', 65_537), 7));
+                await chunkStarted.Task;
+                clock.Advance(TimeSpan.FromSeconds(16));
+                await settlement;
+            });
+            var cancellation = await chunkStarted.Task;
+            cancellation.IsCancellationRequested.ShouldBeTrue();
+        }
+        finally
+        {
+            // The kernel can still finish writing this inert receipt after cancellation.
+            chunkFinished.SetResult();
+        }
+
+        _log.ShouldBeEmpty();
+        _outbox.ShouldBeEmpty();
+        Assert.DoesNotContain(_kernelCalls, call => call.StartsWith("append:", StringComparison.Ordinal));
     }
 
     static SemanticExecutionPlan Plan(string classification, bool publishes = true) =>
@@ -123,6 +208,19 @@ public class when_an_inbox_event_is_redelivered_after_its_settlement_was_appende
         },
         new JsonObject { ["orderId"] = source, ["status"] = status },
         new Dictionary<int, string>());
+
+    Task DeliverWithSlowChunks(SemanticRuntime runtime, ReactorEvent received, ChunkRpcClock clock)
+    {
+        var start = new TaskCompletionSource();
+        _chunkDelay = async _ =>
+        {
+            await start.Task;
+            clock.Advance(TimeSpan.FromSeconds(2));
+        };
+        var delivery = Deliver(runtime, received);
+        start.SetResult();
+        return delivery;
+    }
 
     Task Deliver(SemanticRuntime runtime, ReactorEvent received) => SemanticInbox.Deliver(_plan, runtime, "shipping", received);
 
@@ -139,23 +237,5 @@ public class when_an_inbox_event_is_redelivered_after_its_settlement_was_appende
         using var document = JsonDocument.Parse(appended.Content);
         var values = SemanticWorldRebuilder.Values(document.RootElement, contract.Properties, _plan.Model.Application);
         return SemanticWorld.Create([new SemanticFact(contract.Id, SemanticValue.Text(appended.Context.EventSourceId), values)], []);
-    }
-
-    sealed class PublicationWarnings : ILogger<SemanticFactAppender>
-    {
-        internal List<string> Warnings { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            if (IsEnabled(logLevel))
-            {
-                Warnings.Add(formatter(state, exception));
-            }
-        }
     }
 }

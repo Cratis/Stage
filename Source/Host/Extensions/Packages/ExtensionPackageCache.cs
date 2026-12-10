@@ -18,6 +18,12 @@ public sealed class ExtensionPackageCache(string root)
     // Generation 0 is the legacy digest directory; later generations are sibling directories suffixed with .<number>.
     // Staging directories are siblings too, but their .<guid>.tmp suffix keeps them out of the generation scan.
     const int PublishAttempts = 16;
+    static readonly TimeSpan _defaultPublicationLockTimeout = TimeSpan.FromSeconds(10);
+
+    readonly TimeSpan _publicationLockTimeout = _defaultPublicationLockTimeout;
+
+    internal ExtensionPackageCache(string root, TimeSpan publicationLockTimeout)
+        : this(root) => _publicationLockTimeout = publicationLockTimeout;
 
     /// <summary>
     /// Gets the folder Stage keeps by default, in the local application data folder.
@@ -105,7 +111,7 @@ public sealed class ExtensionPackageCache(string root)
         try
         {
             StageParts(directory, staging, artifact);
-            return WithPublicationLock(directory, () => PublishStaging(directory, root, stem, staging));
+            return WithPublicationLock(directory, _publicationLockTimeout, () => PublishStaging(directory, root, stem, staging));
         }
         finally
         {

@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
@@ -13,6 +14,8 @@ namespace Cratis.Stage.Host.Extensions.Packages;
 [SuppressMessage("Interoperability", "SYSLIB1054", Justification = "Native cache operations do not require enabling unsafe compilation in the host.")]
 internal static class ExtensionPackageGenerations
 {
+    const string PublicationLockTimedOut = "Timed out waiting to lock the extension package cache for publication.";
+
     internal enum Kind
     {
         Other,
@@ -58,10 +61,10 @@ internal static class ExtensionPackageGenerations
     }
 
     // A delayed writer must not publish to a name that a faster writer has already published and pruned.
-    internal static string WithPublicationLock(SafeFileHandle root, Func<string> publish)
+    internal static string WithPublicationLock(SafeFileHandle root, TimeSpan timeout, Func<string> publish)
     {
-        if (OperatingSystem.IsWindows()) return Windows.WithPublicationLock(root, publish);
-        Unix.LockPublication(root);
+        if (OperatingSystem.IsWindows()) return Windows.WithPublicationLock(root, timeout, publish);
+        Unix.LockPublication(root, timeout);
         return publish();
     }
 
@@ -146,12 +149,24 @@ internal static class ExtensionPackageGenerations
             }
         }
 
-        internal static void LockPublication(SafeFileHandle root)
+        internal static void LockPublication(SafeFileHandle root, TimeSpan timeout)
         {
-            int result;
-            do { result = Flock(root, 2); } // LOCK_EX, released when the publisher closes the root.
-            while (result != 0 && Marshal.GetLastPInvokeError() == 4); // EINTR
-            if (result != 0) throw new IOException("Could not lock the extension package cache for publication.");
+            const int lockExclusiveNonBlocking = 2 | 4; // LOCK_EX | LOCK_NB
+            const int interrupted = 4; // EINTR
+            const int retryDelayMilliseconds = 10;
+            var wouldBlock = IsMac ? 35 : 11; // EWOULDBLOCK
+            var started = Stopwatch.GetTimestamp();
+            do
+            {
+                // The lock is released when the publisher closes the root.
+                if (Flock(root, lockExclusiveNonBlocking) == 0) return;
+                var error = Marshal.GetLastPInvokeError();
+                if (error == wouldBlock) Thread.Sleep(retryDelayMilliseconds);
+                else if (error != interrupted) throw new IOException("Could not lock the extension package cache for publication.");
+            }
+            while (Stopwatch.GetElapsedTime(started) < timeout);
+
+            throw new IOException(PublicationLockTimedOut);
         }
 
         internal static IEnumerable<string> Names(SafeFileHandle directory)
@@ -359,12 +374,12 @@ internal static class ExtensionPackageGenerations
         internal static SafeFileHandle CreatePart(SafeFileHandle parent, string name) =>
             VerifyKind(OpenRelative(parent, name, WriteData | ReadAttributes, Create), Kind.File);
 
-        internal static string WithPublicationLock(SafeFileHandle root, Func<string> publish)
+        internal static string WithPublicationLock(SafeFileHandle root, TimeSpan timeout, Func<string> publish)
         {
             using var mutex = OpenPublicationMutex(root);
             try
             {
-                _ = mutex.WaitOne();
+                if (!mutex.WaitOne(timeout)) throw new IOException(PublicationLockTimedOut);
             }
             catch (AbandonedMutexException)
             {

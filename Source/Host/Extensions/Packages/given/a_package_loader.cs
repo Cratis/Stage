@@ -50,9 +50,9 @@ public abstract class a_package_loader : Specification
 
     protected Task<ExtensionPackageSet> Load() => Loader().Load(ExtensionLock.Empty.With(_entry));
 
-    protected ExtensionPackageLoader Loader() => new(
+    protected ExtensionPackageLoader Loader(ExtensionPackageCache? cache = null) => new(
         [_channel],
-        new(_options.CacheDirectory),
+        cache ?? new(_options.CacheDirectory),
         new(_options, _project),
         new(PackageFixtures.StageVersion, PackageFixtures.ScreenplayVersion),
         _options,

@@ -10,7 +10,7 @@ internal static partial class SemanticCratisAdmission
 {
     static void ValidateRefusalValues(SemanticApplicationContext context, SemanticReaction reaction, List<ArtifactRenderDiagnostic> diagnostics)
     {
-        foreach (var invocation in reaction.Triggers.SelectMany(trigger => trigger.Invokes))
+        foreach (var invocation in reaction.Triggers.SelectMany(trigger => trigger.Invokes).Where(invocation => invocation.Ability is null))
         {
             var members = invocation.OnRefused.SelectMany(branch => branch.Produces).SelectMany(produced => produced.Mappings)
                 .Select(mapping => mapping.Source).OfType<SemanticRefusalExpression>().Select(refusal => refusal.Member).ToHashSet(StringComparer.Ordinal);

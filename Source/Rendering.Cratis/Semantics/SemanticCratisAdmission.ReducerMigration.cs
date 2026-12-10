@@ -23,11 +23,7 @@ internal static partial class SemanticCratisAdmission
     {
         var applicationId = context.Application.Id;
         var overrides = context.ReducerConvention.Overrides;
-        foreach (var readModel in overrides.Keys.Where(readModel => MigratedReducer(context, readModel) is null).OrderBy(readModel => readModel.ToString(), StringComparer.Ordinal))
-        {
-            diagnostics.Add(Error("STAGE-REDUCER-001", $"The reducer convention migrates '{readModel}', which is not a read model built by exactly one reducer.", applicationId));
-        }
-
+        AdmitPersistedOverrides(context, diagnostics);
         ReducerMigrationInput.TryRead(context.Request.Profile, out var migration);
         if (migration.Evidence.IsEmpty)
         {
@@ -65,6 +61,20 @@ internal static partial class SemanticCratisAdmission
         }
 
         return removals.ToImmutable();
+    }
+
+    static void AdmitPersistedOverrides(SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var overrides = context.ReducerConvention.Overrides;
+        if (overrides.IsEmpty) return;
+
+        var excluded = ExcludedReadModelsInput.Matching(context.Request);
+        foreach (var readModel in overrides.Keys.OrderBy(readModel => readModel.ToString(), StringComparer.Ordinal))
+        {
+            if (excluded.Contains(readModel) && !context.ReadModels.ContainsKey(readModel)) continue;
+            if (MigratedReducer(context, readModel) is not null) continue;
+            diagnostics.Add(Error("STAGE-REDUCER-001", $"The reducer convention migrates '{readModel}', which is not a read model built by exactly one reducer.", context.Application.Id));
+        }
     }
 
     static (LocatedSemanticSlice Slice, SemanticReducer Reducer)? MigratedReducer(SemanticApplicationContext context, SemanticId readModel)

@@ -76,7 +76,7 @@ internal static partial class SemanticCratisAdmission
 
         return ReactionConditionIsRenderable(context, source, trigger.Where) &&
             trigger.Produces.All(produced => CanRenderProduction(context, source, produced)) &&
-            trigger.Invokes.All(invocation => CanRenderInvocation(context, source, invocation));
+            trigger.Invokes.Where(invocation => invocation.Ability is null).All(invocation => CanRenderInvocation(context, source, invocation));
     }
 
     static bool ReactionConditionIsRenderable(SemanticApplicationContext context, SemanticEventContract source, SemanticCondition? condition) =>

@@ -14,7 +14,7 @@ internal static partial class SemanticReactionSpecificationRenderer
         var located = context.DeclaringSlice(specification.Id);
         var behavior = SemanticSpecificationClassNames.Behavior(specification);
         var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, specification) };
-        var invoked = prelude.Selection.Trigger.Invokes.Select(invocation => context.Commands[invocation.Command]).ToArray();
+        var invoked = prelude.Selection.Trigger.Invokes.Where(invocation => invocation.Ability is null).Select(invocation => context.Commands[invocation.Command]).ToArray();
 
         // One invoked command runs in a scenario typed by it: Arc derives the decision mode from that command's assembly. Several run in an untyped scenario that enables decision reads up front, before any seeding or execution.
         // A recording scenario never runs the invoked command: the event log only enforces the append's constraints, so it needs no typed scenario.
@@ -39,7 +39,7 @@ internal static partial class SemanticReactionSpecificationRenderer
 
         builder
             .BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Because()");
-        if (!recordOnly && prelude.Selection.Trigger.Invokes.Any(invocation => context.Commands[invocation.Command].Authorization is not null))
+        if (!recordOnly && invoked.Any(command => command.Authorization is not null))
         {
             builder.Line($"global::{context.RootNamespace}.GeneratedPolicies.Registration.Register(_scenario.Services);");
         }

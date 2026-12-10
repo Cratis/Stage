@@ -27,6 +27,6 @@ internal static partial class SemanticSpecificationAdmission
 
         var active = ReactionCandidates(context, specification)
             .Where(candidate => specification.ThenNoEvents || specification.WhenRedelivered is not null || candidate.Fires).ToArray();
-        return active.Length == 1 ? active[0].Trigger.Invokes.Select(invocation => invocation.Command) : [];
+        return active.Length == 1 ? active[0].Trigger.Invokes.Where(invocation => invocation.Ability is null).Select(invocation => invocation.Command) : [];
     }
 }

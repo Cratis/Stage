@@ -146,7 +146,7 @@ class SpecShardsTests(unittest.TestCase):
                 both = SHARDS["matrix"](blueprint_templates_lane=lane)["include"]
                 rendering = [shard for shard in both if SHARDS["RENDERING"] in shard["projects"]]
                 self.assertEqual([shard for shard in alone if SHARDS["RENDERING"] in shard["projects"]], rendering)
-                self.assertEqual([f"rendering-{index}" for index in range(1, 8)] + ["rendering-remainder"],
+                self.assertEqual([f"rendering-{index}" for index in range(1, SHARDS["RENDERING_SHARDS"])] + ["rendering-remainder"],
                                  [shard["name"] for shard in rendering])
 
     def test_ci_spec_run_step_allows_two_generated_application_builds(self):

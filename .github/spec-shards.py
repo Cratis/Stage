@@ -7,7 +7,7 @@
 Refresh measured prefix weights from directories of successful runs:
     python3 .github/spec-shards.py refresh-timings .ai-work/318/trx
 Each immediate child of the TRX root is one run. A sharded project is refreshed from
-the runs that contain its TRX files, which must be one per shard (eight Rendering,
+the runs that contain its TRX files, which must be one per shard (ten Rendering,
 six Conformance); a project without TRX files keeps its stored weights.
 A Rendering prefix weighs its share of the shard's test wall time (concurrent classes split the
 time they overlap; idle time before a class starts, where its shared fixture runs, goes to that class), so a
@@ -45,7 +45,7 @@ DEDICATED_FIXTURES = (
 )
 EXCLUSIONS = "&".join("FullyQualifiedName!~" + fixture for fixture in DEDICATED_FIXTURES)
 BLUEPRINT_TEMPLATES_FIXTURE = "when_building_the_blueprint_templates_application"
-RENDERING_SHARDS = 8
+RENDERING_SHARDS = 10
 TIMINGS = ROOT / ".github/spec-shard-timings.json"
 TRX_NAMESPACE = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 CONFORMANCE = "Source/Conformance.Specs/Conformance.Specs.csproj"
@@ -413,7 +413,7 @@ def refresh_timings(directory):
         refreshed.append(f"{len(measured)} {sharding.name} prefixes from {len(project_runs)} runs")
     if not refreshed:
         raise SystemExit("Provide one directory per successful run, each containing every TRX file of a "
-                         "sharded project (eight Rendering, six Conformance).")
+                         "sharded project (ten Rendering, six Conformance).")
     TIMINGS.write_text(json.dumps(data, indent=2) + "\n")
     print(f"Wrote {'; '.join(refreshed)} to {TIMINGS}.")
 

@@ -96,7 +96,8 @@ internal static partial class SemanticCratisAdmission
         var messages = context.Application.Concepts.SelectMany(concept => concept.Validations.Select(rule => (rule.Message, concept.Id)))
             .Concat(slices.SelectMany(located => located.Slice.Commands.SelectMany(command =>
                 command.Validations.Select(rule => (rule.Message, command.Id))
-                    .Concat(command.Requirements.Select(requirement => (requirement.Message, command.Id))))));
+                    .Concat(command.Requirements.Select(requirement => (requirement.Message, command.Id)))
+                    .Concat(command.Reads.IsDefaultOrEmpty ? [] : command.Reads.Select(read => (read.Message, command.Id))))));
         foreach (var (message, artifact) in messages.Where(_ => _.Message?.StartsWith("$strings.", StringComparison.Ordinal) == true))
         {
             ValidateStringKey(context.Strings, message!, artifact, diagnostics);

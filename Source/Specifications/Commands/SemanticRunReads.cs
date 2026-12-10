@@ -54,7 +54,7 @@ internal sealed class SemanticRunReads(SemanticRuntimeTypes types)
             if (instance is null)
             {
                 // Screenplay decision 0170: report the view, never the requested key.
-                return new($"{context.Plan.ReadModels[read.ReadModel].Name} does not exist.", SemanticValidationSeverity.Error);
+                return new(read.Message ?? $"{context.Plan.ReadModels[read.ReadModel].Name} does not exist.", SemanticValidationSeverity.Error);
             }
             _values.Add(read.Name, instance.Values.ToDictionary(value => value.TargetProperty, value => value.Value));
         }

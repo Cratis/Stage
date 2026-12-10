@@ -7,19 +7,11 @@ using Cratis.Screenplay.Semantics;
 namespace Cratis.Stage.Contracts.Scene;
 
 /// <summary>Resolves fixed screen data arguments from the semantic model, not the Scene bridge's data properties.</summary>
-internal sealed class ScreenDataFilters(SemanticApplication application, Func<string, string> argumentName)
+internal sealed class ScreenDataFilters(ScreenDataLookup lookup, Func<string, string> argumentName)
 {
-    readonly ILookup<string, (SemanticScreen Screen, string Path, string? Owner)> _screens = Screens(application).ToLookup(entry => entry.Screen.Name, StringComparer.Ordinal);
-    readonly Dictionary<SemanticId, (SemanticKeyedQuery Query, string Owner)> _queries = application.Modules
-        .SelectMany(module => Slices(module.Features, module.Name))
-        .SelectMany(entry => entry.Slice.Queries.Select(query => (Query: query, Owner: $"{entry.Path}.{entry.Slice.Name}")))
-        .ToDictionary(entry => entry.Query.Id);
-
     internal Bindings? ForScreen(string name, IReadOnlyList<string>? path, string? owner)
     {
-        var fullPath = path is null ? null : string.Join('.', path);
-        var screens = _screens[name].Where(entry => owner is not null && entry.Owner is not null ? entry.Owner == owner : fullPath is null || entry.Path == fullPath)
-            .Select(entry => entry.Screen).ToArray();
+        var screens = lookup.ScreensNamed(name, path, owner);
         var filtered = screens.FirstOrDefault(screen => screen.Data.Any(data => !data.Filters.IsDefaultOrEmpty));
         if (filtered is null) return null;
         if (screens.Length != 1)
@@ -43,20 +35,9 @@ internal sealed class ScreenDataFilters(SemanticApplication application, Func<st
     static bool BrowserPreserves(decimal number) =>
         decimal.TryParse(((double)number).ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var roundTrip) && roundTrip == number;
 
-    static IEnumerable<(SemanticScreen Screen, string Path, string? Owner)> Screens(SemanticApplication application) => application.Screens
-        .Select(screen => (screen, screen.Scope ?? string.Empty, (string?)null))
-        .Concat(application.Modules.SelectMany(module => Slices(module.Features, module.Name))
-            .SelectMany(entry => entry.Slice.Screens.Select(screen => (screen, entry.Path, (string?)$"{entry.Path}.{entry.Slice.Name}"))));
-
-    static IEnumerable<(SemanticSlice Slice, string Path)> Slices(IEnumerable<SemanticFeature> features, string parent) => features.SelectMany(feature =>
-    {
-        var path = $"{parent}.{feature.Name}";
-        return feature.Slices.Select(slice => (slice, path)).Concat(Slices(feature.Features, path));
-    });
-
     Binding Resolve(SemanticScreen screen, SemanticScreenData data)
     {
-        if (!_queries.TryGetValue(data.Query, out var target))
+        if (lookup.Query(data.Query) is not { } target)
         {
             throw new InvalidScreenDataFilter(screen, data.Query.ToString(), data.Filters[0].Filter.ToString(), "the query could not be resolved");
         }
@@ -84,7 +65,7 @@ internal sealed class ScreenDataFilters(SemanticApplication application, Func<st
 
         internal IReadOnlyDictionary<string, object>? ForData(string? queryName, string? by)
         {
-            var matching = bindings.Where(binding => NamesQuery(queryName, binding) && by == binding.By).ToArray();
+            var matching = bindings.Where(binding => ScreenDataLookup.NamesQuery(queryName, binding.QualifiedQuery) && by == binding.By).ToArray();
             if (matching.Length == 0) return null;
 
             var binding = matching[0];
@@ -103,9 +84,6 @@ internal sealed class ScreenDataFilters(SemanticApplication application, Func<st
                 throw Failure(missing, "the Scene data declaration could not be found");
             }
         }
-
-        static bool NamesQuery(string? declared, Binding binding) =>
-            declared is not null && (declared == binding.QualifiedQuery || binding.QualifiedQuery.EndsWith($".{declared}", StringComparison.Ordinal));
 
         InvalidScreenDataFilter Failure(Binding binding, string reason) => new(screen, binding.Query, string.Join(", ", binding.Arguments.Keys), reason);
     }

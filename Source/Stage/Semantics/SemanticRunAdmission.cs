@@ -106,7 +106,7 @@ public static partial class SemanticRunAdmission
 
     /// <summary>
     /// Says how the live runtime runs a public-event or translation construct without an external integration: public events
-    /// are appended to the application's own outbox, and foreign events arrive through seeds or its inbox.
+    /// are appended to the application's own outbox, and foreign events arrive through its inbox (a seed cannot produce a foreign event).
     /// </summary>
     /// <param name="application">The application the feature belongs to.</param>
     /// <param name="feature">The feature found by <see cref="ModelFeatures(SemanticApplication)"/>.</param>
@@ -498,7 +498,7 @@ public static partial class SemanticRunAdmission
 
     static string? ForeignEventNote(SemanticAdmissionFeature feature) =>
         HasTag(feature, SemanticVersionFeatures.ForeignEvents) && IsKind(feature, "event", "capture")
-            ? $"{SemanticVersionFeatures.ForeignEvents}: Inbound translation runs on what reaches the application's inbox: foreign events arrive through seeds or through the event store's subscription to the origin store's outbox; captures do not poll external sources."
+            ? $"{SemanticVersionFeatures.ForeignEvents}: Inbound translation runs on what reaches the application's inbox: foreign events arrive through the event store's subscription to the origin store's outbox; captures do not poll external sources."
             : null;
 
     static string? AutomationNote(SemanticApplication application, SemanticAdmissionFeature feature) =>

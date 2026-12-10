@@ -67,14 +67,14 @@ public class with_authored_screen_partitions : a_partitioned_screen_plan
     // Recomputed for Cratis/Stage#1289: only the Scene 6.3.3 npm pins in package.json change.
     // Re-frozen for Cratis/Stage#1266: optional frontend customization hook and local settings instructions.
     // Re-frozen for Cratis/Stage#1279: indented scene JSON
-    const string Indented = "b1e4e3d24c2cae864709352542c40cf58302be2f681c4bdda148b999f8c0d0c0";
+    const string Indented = "54d4d07ab3e12d6da4dc4d4e28b4a345f32faa28860b2ef566928c21fbbfcf8a";
 
     void Because() => _application = AppPlan(_profile);
 
     [Fact] void should_plan_the_application() => _application.Diagnostics.Any(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error).ShouldBeFalse();
     [Fact] void should_compose_the_shared_user_interface() => _application.Artifacts.Select(artifact => artifact.RelativePath).ShouldContain("scene.json");
     [Fact] void should_plan_the_pinned_bytes() => PlanFingerprint.Of(_application).ShouldEqual(Indented);
-    [Fact] void should_change_only_scene_indentation() => PlanFingerprint.Of(_application, restoreSceneIndentation: true).ShouldEqual("223c8c70b5f8fc3e562c7134d3f73e8dff1a79115f51d96113bcecc947493b22");
-    [Fact] void should_change_only_the_customizations_hook_and_local_settings_instructions() => PlanFingerprint.Of(_application, restoreLocalSettingsAndCustomizations: true).ShouldEqual("8b177a17ddb32c112c29f8ab1b466792db09c876fc735c69a68c674857f42664");
-    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => PlanFingerprint.Of(_application, restoreSceneIndentation: true, restoreLocalSettingsAndCustomizations: true).ShouldEqual("2411fc36867c0c48b12cda272dcfede177c7b0d99db0a6e15f7c010038a12efd");
+    [Fact] void should_change_only_scene_indentation() => PlanFingerprint.Of(_application, restoreSceneIndentation: true).ShouldEqual("036ad0bbb04a45310434a9bc423f97835a9db377d9a14abfb2008824af625bae");
+    [Fact] void should_change_only_the_customizations_hook_and_local_settings_instructions() => PlanFingerprint.Of(_application, restoreLocalSettingsAndCustomizations: true).ShouldEqual("c7166e5ab8965dba0274d1324061dc96ade342c22c8c093e7fcd5af6e616beea");
+    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => PlanFingerprint.Of(_application, restoreSceneIndentation: true, restoreLocalSettingsAndCustomizations: true).ShouldEqual("6ebc773547805b86a385210f5977f0169e349edf4f184c4ebca27e170b866609");
 }

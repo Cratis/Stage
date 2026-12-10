@@ -284,6 +284,12 @@ static class CratisArtifactRenderProfileAdmission
             return false;
         }
 
+        if (!ExcludedReadModelsInput.IsValid(profile, target.Model))
+        {
+            mismatch = "The Cratis profile carries invalid, stale, or duplicate excluded read-model metadata.";
+            return false;
+        }
+
         if (!SourceLineMappingInput.TryRead(profile, out _))
         {
             mismatch = "The Cratis profile carries invalid or duplicate source line mapping.";

@@ -255,7 +255,9 @@ public static partial class CratisRendering
     /// <param name="physicalModelRoot">The folder holding the <c language="text">.play</c> files on disk, which the images of the onboarding emails are read from; omitted, there are none.</param>
     /// <returns>The profile carrying realization, explicit passive identities and named sinks, or unchanged when none are declared.</returns>
     public static ArtifactRenderProfile WithRealization(ArtifactRenderProfile profile, SemanticCompilation compilation, string? physicalModelRoot = null) =>
-        WithSinks(WithPassiveReadModels(WithRealization(profile, ApplicationRealization.From(compilation, physicalModelRoot)), compilation), compilation);
+        ExcludedReadModelsInput.With(
+            WithSinks(WithPassiveReadModels(WithRealization(profile, ApplicationRealization.From(compilation, physicalModelRoot)), compilation), compilation),
+            compilation);
 
     /// <summary>
     /// Attaches binary assets independently of identity providers, personas and onboarding.

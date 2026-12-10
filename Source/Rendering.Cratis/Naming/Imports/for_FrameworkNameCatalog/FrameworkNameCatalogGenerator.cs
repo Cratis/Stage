@@ -16,11 +16,11 @@ static class FrameworkNameCatalogGenerator
     /// The namespace prefixes whose types are recorded in full, besides every imported namespace and the global namespace.
     /// They cover what generated code names: Arc, Chronicle and the rest of Cratis, the BCL, FluentValidation, the
     /// MongoDB driver, OneOf for protected-read handler results, ASP.NET authentication and Identity.Web for the
-    /// authentication scaffold, and the test libraries of the specifications project.
+    /// authentication scaffold, Microsoft options for workflow routing, and the test libraries of the specifications project.
     /// </summary>
     public static readonly ImmutableArray<string> Scopes =
     [
-        "Cratis", "FluentValidation", "Microsoft.AspNetCore.Authentication", "Microsoft.Identity.Web",
+        "Cratis", "FluentValidation", "Microsoft.AspNetCore.Authentication", "Microsoft.Extensions.Options", "Microsoft.Identity.Web",
         "MongoDB", "NSubstitute", "OneOf", "System", "Xunit"
     ];
 

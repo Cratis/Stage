@@ -26,8 +26,9 @@ internal static class SemanticWorkflowDecisionRenderer
             var modelType = types.SliceType(model.Id, model.Name);
             var cls = $"Decide{Identifiers.ToPascalCase(workflow.Name)}{Identifiers.ToPascalCase(node.Name)}";
             var missing = CSharpCodeBuilder.StringLiteral($"The subject of {workflow.Name} is not in the read model {model.Name}.");
+            var applicationStore = CSharpCodeBuilder.StringLiteral(context.Application.Name);
             builder.Summary($"Decides {node.Name} of the {workflow.Name} workflow from the {model.Name} of its subject.")
-                .OpenBlock($"public sealed class {cls}(global::Cratis.Chronicle.ReadModels.IReadModels readModels) : {Workflows}.Adapters.IWorkflowNodePerformer")
+                .OpenBlock($"public sealed class {cls}(global::Cratis.Choreography.Chronicle.StateMachines.IStateMachineEventStores stores, global::Microsoft.Extensions.Options.IOptions<global::Cratis.Choreography.Chronicle.Workflows.EventSourcedWorkflowsOptions> workflowOptions, global::Microsoft.Extensions.Configuration.IConfiguration configuration) : {Workflows}.Adapters.IWorkflowNodePerformer")
                 .Line("/// <inheritdoc/>")
                 .Line($"public {Workflows}.Graphs.CapabilityReference Capability => new({CSharpCodeBuilder.StringLiteral(WorkflowGraphSpecs.DecideCapability(workflow.Name, node.Name))}, 1);")
                 .BlankLine()
@@ -36,7 +37,11 @@ internal static class SemanticWorkflowDecisionRenderer
                 .Line("var key = global::System.Text.Json.Nodes.JsonNode.Parse(invocation.Input.Value)?[\"trigger\"]?[\"subject\"]?[\"id\"]?.GetValue<string>() ?? string.Empty;")
                 .Line($"{modelType} model = null!;")
                 .OpenBlock("try")
-                .Line($"model = await readModels.GetInstanceById<{modelType}>(key);")
+                .Line("var options = workflowOptions.Value;")
+                .Line("var tenant = options.NamespaceFor(invocation.Run.Scope);")
+                .Line($"if (tenant is null || string.IsNullOrWhiteSpace(tenant.Value) || tenant == global::Cratis.Chronicle.EventStoreNamespaceName.NotSet || options.ScopeFor(tenant) != invocation.Run.Scope) return {Workflows}.Adapters.WorkflowNodeOutcome.Failed({missing});")
+                .Line($"var store = await stores.Get(configuration[\"Cratis:Chronicle:EventStore\"] is {{ Length: > 0 }} name ? name : {applicationStore}, tenant);")
+                .Line($"model = await store.ReadModels.GetInstanceById<{modelType}>(key);")
                 .EndBlock()
                 .Line("#pragma warning disable CA1031 // A missing or unreadable subject fails the node.")
                 .OpenBlock("catch (global::System.Exception exception) when (!(exception is global::System.OperationCanceledException && cancellationToken.IsCancellationRequested))")

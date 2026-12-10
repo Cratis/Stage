@@ -10,12 +10,22 @@ namespace Cratis.Stage.Contracts.Semantics.for_StageReleaseBaseline.when_checkin
 
 public class and_a_slice_is_excluded : given.a_release_baseline
 {
+    const string ExcludedSlice = """
+
+            slice StateView Review
+              event Reviewed
+              readmodel ReviewView
+                id String
+              query AllReviews => ReviewView[]
+                scoped to identity
+        """;
+
     SemanticCompilation _candidate = null!;
 
     void Establish()
     {
         var source = Source.Replace("value String", "value Bool", StringComparison.Ordinal)
-            .Replace("      event Removed\n", string.Empty, StringComparison.Ordinal) + "\n        scoped to identity\n";
+            .Replace("      event Removed", string.Empty, StringComparison.Ordinal) + ExcludedSlice;
         var previous = _workspace.IdentityCatalog;
         var catalog = SemanticIdentityCatalog.Create(
             previous.Application,

@@ -43,6 +43,14 @@ Nothing needs to be discovered by hand — start at the Scalar reference and cli
 | `/stage/extensions`, `/stage/extensions/*` (see [extension packages](../extensions/packages.md), [execution tiers](../extensions/execution-tiers.md) and [inbound traffic](../extensions/inbound-traffic.md)) | yes, when extensions are loaded | not mapped |
 | `/stage/sandbox/acting-user` (see [Sandbox acting-user selection](#sandbox-acting-user-selection)) | yes, with development users enabled | not mapped |
 
+## Session language
+
+To open a live Stage session in a specific language, add `?locale=fr-CA` to the session URL, before any `#` screen fragment. Stage matches the tag against `/stage/locales` without regard to case. If the tag is missing, invalid, or not offered, Stage starts in the first locale on that list: the model's default.
+
+Each `$strings` key resolves independently: Stage tries the selected locale, its parent cultures, and then the default locale. If none supplies the key, the screen shows the original `$strings` reference.
+
+To measure translation coverage, pass the ordered locale list and the dictionaries from `/stage/strings/{locale}` to `resolveStageDictionaryKey(locales, catalogs, locale, key)` from `@cratis/stage.runtime`. The result contains the stored text and the locale that supplied it, or the key itself with no locale. For each offered locale, count the keys whose source locale differs from that locale, including keys without any source.
+
 ## Model assets
 
 Place model-owned images and other static files in `assets/` beside the model sources.

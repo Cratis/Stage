@@ -11,6 +11,8 @@ export type { StageCustomizationRegistrar, StageCustomize, StageCustomizations }
 export { StageSourceProvider, staticStageSource, useStageSource, stageEndpoints } from './stageSource';
 export type { StageSource, StageStaticContent } from './stageSource';
 export { createStageDictionaryLocale, createStageLocale, stageMessageId, useStageStrings } from './stageLocale';
+export { resolveStageDictionaryKey } from './resolveStageDictionaryKey';
+export type { StageDictionaryResolution } from './StageDictionaryResolution';
 export { StageLocalizedComponents } from './StageLocalizedComponents';
 export type { StageCatalogLoaders, StageLocalizationPolicy, StageStrings } from './stageLocale';
 export type { StageRoutes } from './stageRoutes';

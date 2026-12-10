@@ -853,13 +853,13 @@ jobs:
           --filter "FullyQualifiedName~when_verifying_billing_mongo_deletion.should_match_model_bound_read_model_query_in_mongo_container_when_configured|FullyQualifiedName~when_verifying_scoped_projections_against_mongo.should_report_both_mongo_shapes_when_configured|FullyQualifiedName~when_verifying_routed_appends_against_mongo.should_append_all_routes_when_configured|FullyQualifiedName~when_verifying_reducer_filters_against_mongo.should_filter_reducer_appends_when_configured|FullyQualifiedName~when_verifying_reactions_against_the_pinned_kernel.should_settle_event_reactions_when_configured|FullyQualifiedName~when_verifying_reducer_migration_against_the_pinned_kernel.should_keep_one_builder_with_the_previous_observer_id_when_configured|FullyQualifiedName~when_verifying_inline_code_against_the_pinned_kernel.should_verify_demo_when_configured|FullyQualifiedName~when_verifying_inline_code_against_the_pinned_kernel.should_verify_min_a3_when_configured|FullyQualifiedName~when_verifying_application_trigger_reactions_against_the_pinned_kernel.should_append_once_per_namespace_and_skip_a_receipted_redelivery_when_configured|FullyQualifiedName~when_verifying_application_trigger_invocations_against_the_pinned_kernel.should_resume_commands_and_retain_refusals_when_configured|FullyQualifiedName~when_verifying_reaction_bodies_against_the_pinned_kernel.should_settle_native_reaction_bodies_when_configured"
           --logger "trx;LogFileName=billing-mongo.trx" --results-directory ./TestResults/reducer-mongo
 
-      - name: Run Stage projection reconnect probe
+      - name: Run Stage projection reconnect, encryption and settlement replay probes
         if: matrix.probe == 'reconnect'
         env:
           STAGE_CHRONICLE_MONGO_CONNECTION: chronicle://localhost:35000
         run: >-
           dotnet test Source/Host/Host.csproj --configuration Debug --no-build --framework net11.0
-          --filter "FullyQualifiedName~when_reconnecting_against_the_pinned_kernel.should_keep_stage_projections_updating_when_configured|FullyQualifiedName~when_encrypting_against_the_pinned_kernel.should_encrypt_and_release_concepts_when_configured"
+          --filter "FullyQualifiedName~when_reconnecting_against_the_pinned_kernel.should_keep_stage_projections_updating_when_configured|FullyQualifiedName~when_encrypting_against_the_pinned_kernel.should_encrypt_and_release_concepts_when_configured|FullyQualifiedName~when_redelivering_a_settlement_against_the_pinned_kernel.should_recognize_the_committed_delivery_without_appending_facts_when_configured"
           --logger "trx;LogFileName=stage-reconnect.trx" --results-directory ./TestResults/reducer-mongo
 
       # A zero exit from dotnet test can mean that nothing ran. Require every named probe to
@@ -897,6 +897,7 @@ jobs:
               prefix + "when_verifying_inline_code_against_the_pinned_kernel.should_verify_min_a3_when_configured",
               "Cratis.Stage.Host.for_CratisServiceConfiguration.when_reconnecting_against_the_pinned_kernel.should_keep_stage_projections_updating_when_configured",
               "Cratis.Stage.Host.for_CratisServiceConfiguration.when_encrypting_against_the_pinned_kernel.should_encrypt_and_release_concepts_when_configured",
+              "Cratis.Stage.Host.for_SemanticFactAppender.when_redelivering_a_settlement_against_the_pinned_kernel.should_recognize_the_committed_delivery_without_appending_facts_when_configured",
           }
           project_prefix = {"rendering-probes": prefix, "reconnect": "Cratis.Stage.Host."}[probe]
           expected = {name for name in expected if name.startswith(project_prefix)}

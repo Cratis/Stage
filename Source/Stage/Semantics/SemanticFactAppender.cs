@@ -119,8 +119,8 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             return false;
         }
 
-        // The duplicate append also lets Chronicle reconcile an earlier storage commit that lost its acknowledgment.
-        var replay = Request(store.Name, EventSequenceId.Log, [], occurrence, null);
+        // A zero-event append needs a scope to reach the receipt lookup. The existing receipt wins even if the log has advanced.
+        var replay = Request(store.Name, EventSequenceId.Log, [], occurrence, [TailScope(receipt.LastSequenceNumber ?? ulong.MaxValue)]);
         replay.EffectReceipt = new() { OccurrenceId = occurrenceId, EffectKey = SemanticPublicationIntent.CommitEffect };
         return !await AppendLog(accessor.Services.Sequences, replay);
     }

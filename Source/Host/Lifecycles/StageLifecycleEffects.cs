@@ -27,12 +27,26 @@ namespace Cratis.Stage.Host.Lifecycles;
 /// <param name="runtime">The semantic runtime commands are sent through.</param>
 /// <param name="workflows">The workflow engine runs are admitted to.</param>
 /// <param name="abilities">Invokes the abilities a state entry invokes.</param>
-internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanticRuntime runtime, IWorkflows workflows, StateEntryAbilities abilities) : ILifecycleEffects
+/// <param name="grains">The grain factory, for the receipts of the runs.</param>
+internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanticRuntime runtime, IWorkflows workflows, StateEntryAbilities abilities, IGrainFactory grains) : ILifecycleEffects
 {
     /// <summary>The workflow scope every Stage run belongs to; it is the Chronicle namespace the sandbox uses.</summary>
     internal static readonly WorkflowScope Scope = new("Default");
 
     readonly ConcurrentDictionary<(string Workflow, string Key), ConcurrentBag<WorkflowRunId>> _runs = new();
+
+    /// <summary>
+    /// Folds one receipt into the result so far; a conflict on any run wins over a decision on another, because a matching approval took the opposite branch.
+    /// </summary>
+    /// <param name="result">The result so far.</param>
+    /// <param name="outcome">The outcome of the next receipt.</param>
+    /// <returns>The combined result.</returns>
+    public static ApprovalResult Combine(ApprovalResult result, DecisionReceiptOutcome outcome) => outcome switch
+    {
+        DecisionReceiptOutcome.Conflict => ApprovalResult.Conflict,
+        DecisionReceiptOutcome.Accepted or DecisionReceiptOutcome.AlreadyDecided => result == ApprovalResult.Conflict ? result : ApprovalResult.Decided,
+        _ => result
+    };
 
     /// <inheritdoc/>
     public async Task Send(SemanticCommand command, SemanticValue key, ImmutableArray<SemanticPropertyValue> subject)
@@ -91,13 +105,13 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
     /// <param name="node">The approval node.</param>
     /// <param name="approved">Whether the person approved.</param>
     /// <param name="actor">Who decided.</param>
-    /// <returns>Whether a run was waiting at the approval.</returns>
-    internal Task<bool> Decide(string workflow, string subject, string node, bool approved, string actor)
+    /// <returns>What came of the decision: taken, lost to a different decision already recorded, or no run waiting at the approval.</returns>
+    internal Task<ApprovalResult> Decide(string workflow, string subject, string node, bool approved, string actor)
     {
         var wait = new WorkflowWait { Workflow = workflow, Subject = subject, Node = node };
         return IsApproval(wait)
             ? Resolve(wait, new WaitResolution(approved ? WellKnownOutlets.Approved.Value : WellKnownOutlets.Rejected.Value, new WorkflowActor(actor)))
-            : Task.FromResult(false);
+            : Task.FromResult(ApprovalResult.NotWaiting);
     }
 
     /// <summary>
@@ -133,22 +147,22 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
         plan.Model.Application.Workflows.FirstOrDefault(candidate => candidate.Name == wait.Workflow)?.Nodes
             .Any(candidate => candidate.Name == wait.Node && candidate.Kind == SemanticWorkflowNodeKind.Approval) == true;
 
-    async Task<bool> Resolve(WorkflowWait wait, WaitResolution resolution)
+    async Task<ApprovalResult> Resolve(WorkflowWait wait, WaitResolution resolution)
     {
-        var resolved = false;
-        if (!_runs.TryGetValue((wait.Workflow, wait.Subject), out var ids)) return false;
+        var result = ApprovalResult.NotWaiting;
+        if (!_runs.TryGetValue((wait.Workflow, wait.Subject), out var ids)) return result;
         foreach (var id in ids.Distinct())
         {
-            var run = workflows.GetRun(Scope, id);
-            var snapshot = await run.GetSnapshot();
+            var snapshot = await workflows.GetRun(Scope, id).GetSnapshot();
+            var receipts = grains.GetGrain<IWorkflowRunReceipts>(new WorkflowRunKey(Scope, id).ToString());
             foreach (var execution in snapshot.Executions.Where(execution => execution.Status == NodeExecutionStatus.Waiting && execution.Execution.Node.Value == wait.Node))
             {
-                await run.ResolveWait(WaitHandling.WaitIdFor(id, execution.Execution), resolution.Outlet, new WorkflowData("{}"), resolution.Actor);
-                resolved = true;
+                var receipt = await receipts.ResolveWait(WaitHandling.WaitIdFor(id, execution.Execution), resolution.Outlet, new WorkflowData("{}"), resolution.Actor, new DecisionRequestId(Guid.NewGuid().ToString("N")));
+                result = Combine(result, receipt.Outcome);
             }
         }
 
-        return resolved;
+        return result;
     }
 
     sealed record WorkflowWait

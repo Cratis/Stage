@@ -38,8 +38,8 @@
     -->
     <!-- The Orleans silo hosted by the Stage runtime and by every rendered application. Cratis.Choreography.Chronicle requires the Chronicle client pinned below. -->
     <PackageVersion Include="Grpc.AspNetCore" Version="2.83.0" />
-    <PackageVersion Include="Cratis.Choreography" Version="2.12.0" />
-    <PackageVersion Include="Cratis.Choreography.Chronicle" Version="2.12.0" />
+    <PackageVersion Include="Cratis.Choreography" Version="2.13.0" />
+    <PackageVersion Include="Cratis.Choreography.Chronicle" Version="2.13.0" />
     <PackageVersion Include="Cratis.Chronicle" Version="19.225.0" />
     <!-- Only the multi-service repository scaffold emits this pin (Stage references no Aspire package). It matches the Aspire version of Chronicle and Studio. -->
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="13.6.5" />
@@ -99,6 +99,8 @@
     <PackageVersion Include="Microsoft.Identity.Web" Version="4.17.0" />
     <!-- Direct references activate these patched versions above the vulnerable Identity.Web transitive minimums. -->
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
+    <!-- GHSA-jhxf-6qff-p2jg: Microsoft.Bcl.Cryptography 10.0.0-10.0.15 is vulnerable (NU1903); transitive pinning lifts it to the patched 10.0.16. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <!-- Cratis.Chronicle 19.187 and later reference System.Diagnostics.DiagnosticSource 11 from their net10.0 build too, so a net10.0 application has to resolve it at 11 as well. -->
     <PackageVersion Include="System.Diagnostics.DiagnosticSource" Version="11.0.0" />
     <PackageVersion Include="System.Security.Cryptography.Xml" Version="11.0.0" />

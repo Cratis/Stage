@@ -60,7 +60,8 @@ internal static class FrozenScaffoldPins
             text = text.Replace($"Include=\"{pin.Id}\" Version=\"{pin.Current}\"", $"Include=\"{pin.Id}\" Version=\"{pin.Baseline}\"", StringComparison.Ordinal);
         }
 
-        return text;
+        // The Microsoft.Bcl.Cryptography security pin (GHSA-jhxf-6qff-p2jg) postdates the frozen bytes: drop it, with its comment.
+        return string.Join('\n', text.Split('\n').Where(line => !line.Contains("GHSA-jhxf-6qff-p2jg", StringComparison.Ordinal) && !line.Contains("Include=\"Microsoft.Bcl.Cryptography\"", StringComparison.Ordinal)));
     }
 
     static string NormalizeFrontendPins(string text, CratisFrontendPackageSet frontend, bool previous)

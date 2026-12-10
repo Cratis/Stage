@@ -32,6 +32,7 @@ public static class StageInvocationHosting
         services.TryAddSingleton<SystemGates>();
         services.TryAddSingleton<IInvocationLedger, InvocationLedger>();
         services.TryAddSingleton<InvocationSettlements>();
+        services.TryAddSingleton<InvocationDecisions>();
         services.TryAddSingleton<AbilityWorkflowDefinitions>();
         services.AddSingleton<IWorkflowDefinitions>(provider => provider.GetRequiredService<AbilityWorkflowDefinitions>());
         services.TryAddSingleton<AbilityWorkflowPerformers>();

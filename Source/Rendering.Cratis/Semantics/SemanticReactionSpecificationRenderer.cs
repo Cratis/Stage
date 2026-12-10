@@ -34,8 +34,17 @@ internal static partial class SemanticReactionSpecificationRenderer
         return RenderProductions(specification, context, prelude);
     }
 
-    internal static void RenderHeader(CSharpCodeBuilder builder, SemanticReactionSpecificationPrelude prelude, SemanticApplicationContext context) =>
-        builder.Line($"readonly global::Cratis.Chronicle.Testing.Reactors.ReactorScenario<{ReactorType(prelude, context)}> _reactor = new();");
+    internal static void RenderHeader(CSharpCodeBuilder builder, SemanticReactionSpecificationPrelude prelude, SemanticApplicationContext context, string behavior)
+    {
+        const string defaults = "global::Cratis.Chronicle.Testing.Defaults";
+
+        // xUnit requires a single public constructor; in-process hosts can use the factory instead.
+        builder.Line($"readonly global::Cratis.Chronicle.Testing.Reactors.ReactorScenario<{ReactorType(prelude, context)}> _reactor;")
+            .BlankLine()
+            .ExpressionMember($"public {behavior}()", "_reactor = new()")
+            .ExpressionMember($"public static {behavior} WithReactorDefaults({defaults} defaults)", "new(defaults)")
+            .ExpressionMember($"{behavior}({defaults} defaults)", "_reactor = new(defaults: defaults)");
+    }
 
     /// <summary>
     /// The recorded reactor effects as commands: a reaction with refusal branches returns an Arc command invocation wrapper, which is unwrapped to the command it carries.
@@ -132,7 +141,7 @@ internal static partial class SemanticReactionSpecificationRenderer
             .Using("Cratis.Specifications");
         context.Docs(specification.Id).Render(builder, $"Specifies {Identifiers.ToWords(specification.Name)}.")
             .OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable");
-        RenderHeader(builder, prelude, context);
+        RenderHeader(builder, prelude, context, behavior);
         builder.Line(SemanticSpecificationValuesRenderer.Declarations).BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Because()");
         RenderAppend(builder, prelude, context, types);
         builder.EndBlock().BlankLine();

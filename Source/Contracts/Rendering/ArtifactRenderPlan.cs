@@ -70,6 +70,11 @@ public sealed record ArtifactRenderDiagnostic(
     string Message,
     SemanticId Artifact)
 {
+    /// <summary>
+    /// Gets the slices that reference the artifact, for a diagnostic raised for an event artifact; empty when the diagnostic is not about an event or no slice is known.
+    /// </summary>
+    public ImmutableArray<SemanticId> ReferencingSlices { get; init; } = [];
+
     internal BodyCompilerDiagnostic? WorkerDiagnostic { get; init; }
 }
 

@@ -65,6 +65,8 @@ public sealed partial class CratisBackendApplicationScaffold
                  System.Security.Cryptography.Xml is part of the ASP.NET Core shared framework, so it is pruned
                  and serviced by the ASP.NET Core 10.0.x runtime. -->
             <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="{{ScaffoldPackageVersions.CryptographyPkcs}}" />
+            <!-- GHSA-jhxf-6qff-p2jg: transitive Microsoft.Bcl.Cryptography below 10.0.16 fails restore with NU1903. -->
+            <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="{{ScaffoldPackageVersions.BclCryptography}}" />
             <PackageVersion Include="System.Diagnostics.DiagnosticSource" Version="{{ScaffoldPackageVersions.DiagnosticSource}}" />
             <PackageVersion Include="Cratis.Arc.ProxyGenerator.Build" Version="{{ScaffoldPackageVersions.ProxyGenerator}}" />
             <PackageVersion Include="xunit" Version="{{profile.XunitPackageVersion}}" />

@@ -27,15 +27,16 @@ internal sealed class AbilityWorkflowPerformers : IWorkflowNodePerformers
     /// <param name="gates">The <see cref="SystemGates"/>.</param>
     /// <param name="durability">The <see cref="InvocationDurability"/>.</param>
     /// <param name="settlements">The <see cref="InvocationSettlements"/>.</param>
+    /// <param name="decisions">The <see cref="InvocationDecisions"/>.</param>
     /// <param name="loggers">The logger factory.</param>
-    public AbilityWorkflowPerformers(IAbilityCatalog catalog, IInvocationLedger ledger, IAbilityBackend backend, SystemGates gates, InvocationDurability durability, InvocationSettlements settlements, ILoggerFactory loggers)
+    public AbilityWorkflowPerformers(IAbilityCatalog catalog, IInvocationLedger ledger, IAbilityBackend backend, SystemGates gates, InvocationDurability durability, InvocationSettlements settlements, InvocationDecisions decisions, ILoggerFactory loggers)
     {
         var logger = loggers.CreateLogger("Cratis.Stage.Invocations");
         _abilities = catalog.All.ToDictionary(
             descriptor => descriptor.Reference.Capability,
             descriptor => new AbilityPerformer(descriptor, ledger, backend, gates, durability, logger),
             StringComparer.Ordinal);
-        _settle = new(ledger, settlements);
+        _settle = new(ledger, settlements, decisions);
     }
 
     /// <inheritdoc/>

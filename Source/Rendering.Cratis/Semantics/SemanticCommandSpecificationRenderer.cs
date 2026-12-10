@@ -104,7 +104,7 @@ internal static partial class SemanticCommandSpecificationRenderer
 
         if (scope.ReactionPrelude is { } reaction)
         {
-            SemanticReactionSpecificationRenderer.RenderHeader(scope.Builder, reaction, scope.Context);
+            SemanticReactionSpecificationRenderer.RenderHeader(scope.Builder, reaction, scope.Context, behavior);
         }
         builder.BlankLine();
     }

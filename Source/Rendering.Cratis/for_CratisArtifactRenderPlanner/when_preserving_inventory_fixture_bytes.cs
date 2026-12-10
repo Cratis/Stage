@@ -30,7 +30,7 @@ public class when_preserving_inventory_fixture_bytes
         // Re-frozen for Cratis/Stage#120 merged with train 10: authentication artifacts and host wiring on top of the train 10 output.
         // Re-frozen again for Cratis/Stage#850 (denied query, policy typed contexts): only the Policies.cs concept-base comparisons differ from train 10's pin; every other pin equals train 10's after restoring the hashed names.
         ["append refusal"] = "70bcd3a8451ecd10c97c7ffbde8f95a052093fdefc3486ac3cee5afe8c9ffe00",
-        ["cascade with trigger"] = "450e7b9c440c51a9eadd4b46acd56840a2f92875d517aaf154c56358890fd0bd",
+        ["cascade with trigger"] = "13b19d9c29a33d0455924e5f9fef2e75b986f8673f0140876f5acdba64639e1d",
         ["case table"] = "d852363f8f711b91f1d620389659e4a7b0c8313618b475fcbee13d6b8c112b7e",
         ["composite keys"] = "6982f12b3e8311c3eab43eea7185635fc070ebaac435a357d6da1c7b05fcb979",
 
@@ -39,8 +39,8 @@ public class when_preserving_inventory_fixture_bytes
         ["folder"] = "ea8d031a2c39d5acd03f925fddfe02b7f6a9ac7b47b061c330d9f502f8673535",
         ["policy typed contexts"] = "edf910a2398cc26f52beafcb5177e9fb493f6c40f2cc490c212125811deb5dea",
         ["query"] = "64e8e28d211976cc7d794e9d98a8570918c288438976266e4ac5c2f98f38f32c",
-        ["reaction production"] = "d376de61358c6a6d0f874bebb68fbcddbb5ab5326c21461a383c9b18a6162d5a",
-        ["redelivery"] = "aabe5a9cbfbbfb011ffca27023fc1cc5cd1f3ac303ee447a3da0b5cbf3085281",
+        ["reaction production"] = "6f6958d7a87d711c85bbac68d55962defa4b3c25870297e40a9bfe73c0d0ea66",
+        ["redelivery"] = "8dd248fb6f30307655b774d4775886b9f6d4e3b5e7f8ffc86a0dfa7aa5a146c4",
         ["reducer typed contexts"] = "745c03955ce9e0e82dd36b157ef04afa414521b26dfee71a9460c231502a1b46",
         ["relocated"] = "ea8d031a2c39d5acd03f925fddfe02b7f6a9ac7b47b061c330d9f502f8673535",
         ["reordered"] = "ea8d031a2c39d5acd03f925fddfe02b7f6a9ac7b47b061c330d9f502f8673535",

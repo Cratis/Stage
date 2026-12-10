@@ -5,7 +5,7 @@ import { PackageKind, type SceneElement, type Screen, type UiProfile } from '@cr
 import { hostProfilePackages, type PackageCatalog } from '@cratis/scene.engine';
 import { coreComponents, type ComponentRegistry } from '@cratis/scene.react';
 import { authoredNavigationEntries, navigationPathTo, navigationTree, unlistedNavigationEntries } from './navigationTree';
-import { screenTitle } from './screenTitle';
+import { screenTitle, stageTitleScreen, withActiveBreadcrumbTitle } from './screenTitle';
 import { humanizeScreenName } from './humanize';
 import { cratisComponents, cratisComponentsPackageManifest } from '@cratis/scene.components/runtime';
 import {
@@ -153,6 +153,8 @@ function logo(id: string, application: ApplicationIdentity | undefined, landing:
 
 /** What the chrome around a screen is asked to draw besides the screen itself. */
 export interface ChromeOptions {
+    activeTitle?: string;
+
     /** Whether the model declares navigation regions, which the topbar and sidebar then draw instead of the menu. Off unless stated. */
     regions?: boolean;
 
@@ -200,6 +202,7 @@ export function applicationChrome(screens: Screen[], activeScreen: string, local
     // A screen no entry lists is still somewhere in the hierarchy when the model recorded where it was declared.
     const placed = screens.find(screen => screen.name === activeScreen)?.path?.length ? navigationPathTo(tree, activeScreen) : [];
     const trail = authoredTrail.length > 0 ? authoredTrail : placed;
+    const breadcrumb = (trail.length > 0 ? trail : [activeTitle]).map(label => ({ label }));
     const menu = authored.length > 0
         ? externalComponent('menu-hierarchy', stageNavigationTreeComponent, { nodes: tree, activeScreen })
         : externalComponent('menu-screens', ComponentName.Menu, { title: 'Screens', label: 'Screens' }, { items: entries });
@@ -212,7 +215,8 @@ export function applicationChrome(screens: Screen[], activeScreen: string, local
         ...(regions ? {} : { [SlotName.Menu]: [menu] }),
         [SlotName.Breadcrumb]: [externalComponent('breadcrumb', ComponentName.Breadcrumb, {
             homeTargetScreen: first,
-            items: (trail.length > 0 ? trail : [activeTitle]).map(label => ({ label })),
+            items: withActiveBreadcrumbTitle(breadcrumb, options.activeTitle),
+            [stageTitleScreen]: activeScreen,
         })],
         ...(showFooter ? { [SlotName.Footer]: [externalComponent('footer', ComponentName.Footer, { text: title })] } : {}),
         [SlotName.ConfigPanel]: [externalComponent(ComponentName.ConfigPanel, ComponentName.ConfigPanel, {

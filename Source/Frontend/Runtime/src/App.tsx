@@ -29,6 +29,7 @@ import {
     ComponentName,
     SlotName,
     composeApplicationScreen,
+    defaultBlueprintName,
     effectiveShellOf,
     galleryScreenTemplates,
     externalComponent,
@@ -63,6 +64,8 @@ import { StageDesignProvider } from './stageDesign';
 import { StageShellSettingsApplier, systemPrefersDark } from './StageShellSettings';
 import { declaresRegions, stageNavigationModel } from './stageNavigationModel';
 import { bindDataSources } from './stageDataSources';
+import { StageBoundBreadcrumb, StageBoundHeading, StageScreenTitleContext, type ScreenTitleValue } from './StageScreenTitle';
+import { markScreenHeading } from './screenTitle';
 import { navigateToScreen, screenArguments, useStageRouting, type StageRouting } from './stageNavigation';
 import { registeredCommand, useStageCommandExecutor } from './commandExecutor';
 import { createStageSliceInvoker, sliceFieldsFrom } from './stageSlices';
@@ -121,7 +124,13 @@ interface SceneNavigateDetail {
  * @returns The registry.
  */
 export function stageApplicationRegistry(components: ComponentRegistry = {}): ComponentRegistry {
-    return stageRegistry({ ...components, ...stageComponents, ...stageChromeComponents });
+    return stageRegistry({
+        [`${defaultBlueprintName}:${ComponentName.Breadcrumb}`]: StageBoundBreadcrumb,
+        ...components,
+        ...stageComponents,
+        'core:title': StageBoundHeading,
+        ...stageChromeComponents,
+    });
 }
 
 function commandFormElement(screenName: string, form: Form): SceneElement {
@@ -360,6 +369,8 @@ function StageApplication({ scene, registry, routing, routeState, strings, packa
     const { showFooter, showThemeSwitcher } = shellChromeOf(shellSettings);
     const source = useStageSource();
     const showActingUser = !!source.actingUser && !!source.selectActingUser;
+    // The mounted heading and breadcrumb consume title updates without rebuilding the composed screen.
+    const [title, setTitle] = useState<ScreenTitleValue>();
     const composition = useMemo(
         () => ({ ...stageComposition(navigableScene, strings.locales, strings.locale, packageCatalog, strings.dictionary, navigableScene.navigationTemplates, showFooter, showThemeSwitcher, showActingUser), blueprintTemplates: navigableScene.navigationTemplates }),
         [navigableScene, strings.locales, strings.locale, strings.dictionary, packageCatalog, showFooter, showThemeSwitcher, showActingUser]);
@@ -368,7 +379,7 @@ function StageApplication({ scene, registry, routing, routeState, strings, packa
     // Own templates come first: a template of the application wins over a blueprint's of the same name, as in composition.
     const document = useMemo(() => ({
         ...safeScene,
-        screens: [...asDialogScreens(withoutSeededSlots(navigableScene.screens, [...navigableScene.screenTemplates, ...(navigableScene.dialogTemplates ?? []), ...navigableScene.navigationTemplates]), ownTemplatesOf(navigableScene)), ...refusedRoutes],
+        screens: [...asDialogScreens(withoutSeededSlots(navigableScene.screens, [...navigableScene.screenTemplates, ...(navigableScene.dialogTemplates ?? []), ...navigableScene.navigationTemplates]), ownTemplatesOf(navigableScene)).map(markScreenHeading), ...refusedRoutes],
     }) as ApplicationDocument, [navigableScene, safeScene, refusedRoutes]);
 
     if (!initial) return <EmptyScene scene={scene} isAvailable={isScreenAvailable} />;
@@ -406,7 +417,9 @@ function StageApplication({ scene, registry, routing, routeState, strings, packa
 
     const routed = (
         <StageRouteShapeContext.Provider value={routeShape}>
-            <SceneRouterProvider router={router}>{host}</SceneRouterProvider>
+            <StageScreenTitleContext.Provider value={{ title, setTitle }}>
+                <SceneRouterProvider router={router}>{host}</SceneRouterProvider>
+            </StageScreenTitleContext.Provider>
         </StageRouteShapeContext.Provider>
     );
     return notes.enabled ? <NotesProvider enabled knownSlices={knownSlicesOf(scene.structure)}>{routed}</NotesProvider> : routed;
@@ -595,7 +608,7 @@ function StageScreen({ element, configuration, registry }: { element: SceneEleme
     return (
         <ScreenSlice screen={navigation?.primaryScreen}>
             <StageScreenTables element={element} outputScope={publishOutputs.scope}>
-                <StageQueryBindings element={element} />
+                <StageQueryBindings element={element} publishTitle />
                 <SceneElementView element={element} registry={registry} resolveBinding={data.resolveBinding} queryResults={data.queryResults} onComponentOutputsChanged={publishOutputs} configuration={configuration} />
             </StageScreenTables>
         </ScreenSlice>

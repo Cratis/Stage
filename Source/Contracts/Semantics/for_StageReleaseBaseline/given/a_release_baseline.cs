@@ -18,6 +18,11 @@ public class a_release_baseline : Specification
               event Recorded
                 value String
               event Removed
+            slice StateView Review
+              event Reviewed
+              readmodel ReviewView
+                id String
+              query AllReviews => ReviewView[]
         """;
     protected static readonly string Key = Convert.ToHexString(Encoding.UTF8.GetBytes("source.play"));
     protected ScreenplayWorkspace _workspace = null!;

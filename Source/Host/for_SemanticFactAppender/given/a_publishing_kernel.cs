@@ -79,7 +79,12 @@ public class a_publishing_kernel : a_translating_application
     {
         if (request.EffectReceipt is { } receipt && !_receipts.TryAdd((receipt.OccurrenceId, receipt.EffectKey), receipt.Response))
         {
-            return AppendResult.Success(Guid.Empty, new() { IsSuccess = true, EffectAlreadyRecorded = true });
+            return AppendResult.Success(Guid.Empty, new()
+            {
+                IsSuccess = true,
+                EffectAlreadyRecorded = true,
+                EffectReceipt = new() { OccurrenceId = receipt.OccurrenceId, Response = _receipts[(receipt.OccurrenceId, receipt.EffectKey)] }
+            });
         }
 
         var events = request.EventSequenceId == EventSequenceId.Outbox ? _outbox : _log;

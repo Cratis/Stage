@@ -15,6 +15,7 @@ internal interface ISemanticForeignFacts
     /// </summary>
     /// <param name="fact">The foreign fact.</param>
     /// <param name="occurrence">The occurrence the settlement runs under.</param>
+    /// <param name="delivery">The durable inbox identity, when the fact came from an inbox.</param>
     /// <returns>A task that completes once the fact is settled and its consequences are persisted.</returns>
-    Task Receive(SemanticFact fact, SemanticCommandOccurrence occurrence);
+    Task Receive(SemanticFact fact, SemanticCommandOccurrence occurrence, SemanticInboxDelivery? delivery = null);
 }

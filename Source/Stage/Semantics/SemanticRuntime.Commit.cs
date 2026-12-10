@@ -9,7 +9,7 @@ namespace Cratis.Stage.Semantics;
 internal sealed partial class SemanticRuntime
 {
     // Also used by the corpus specs to replay one prepared decision against several durable worlds.
-    internal async Task<SemanticExecutionResult> Commit(Func<SemanticWorld, SemanticExecutionResult> decision, SemanticCommandOccurrence occurrence)
+    internal async Task<SemanticExecutionResult> Commit(Func<SemanticWorld, SemanticExecutionResult> decision, SemanticCommandOccurrence occurrence, SemanticInboxDelivery? delivery = null)
     {
         var decidedWorld = _world;
         var initial = decision(decidedWorld);
@@ -48,20 +48,10 @@ internal sealed partial class SemanticRuntime
             var before = _knownTail;
             try
             {
-                if (_appender is IAppendSemanticFactsAtTail guarded)
+                if (!await AppendSettlement(settled, occurrence, tail, delivery))
                 {
-                    // Empty successes validate the same durable pre-batch boundary as nonempty batches.
-                    await guarded.Append(settled.Facts, occurrence, before).WaitAsync(_appendTimeout);
-                }
-                else if (SemanticPublicEvents.Logged(Plan, settled.Facts) > 0)
-                {
-                    // Legacy appenders retain their preflight check but cannot close the append race.
-                    await _appender.Append(settled.Facts, occurrence).WaitAsync(_appendTimeout);
-                }
-                else if (await tail.Tail().WaitAsync(_appendTimeout) != before)
-                {
-                    Fault("The event-log tail changed outside this session; the legacy appender cannot guard an empty batch.");
-                    return Faulted();
+                    // A receipt confirms the redelivery without applying its re-evaluated facts.
+                    return FaultReason is null ? settled : Faulted();
                 }
             }
             catch (SemanticFactTailChanged)
@@ -95,6 +85,33 @@ internal sealed partial class SemanticRuntime
         }
 
         return TailConflict();
+    }
+
+    async Task<bool> AppendSettlement(SemanticAccepted settled, SemanticCommandOccurrence occurrence, ISemanticFactTail tail, SemanticInboxDelivery? delivery)
+    {
+        var before = _knownTail;
+        if (delivery is not null && _appender is IAppendSemanticSettlements settling)
+        {
+            return await settling.Append(settled.Facts, occurrence, before, delivery).WaitAsync(_appendTimeout);
+        }
+
+        if (_appender is IAppendSemanticFactsAtTail guarded)
+        {
+            // Empty successes validate the same durable pre-batch boundary as nonempty batches.
+            await guarded.Append(settled.Facts, occurrence, before).WaitAsync(_appendTimeout);
+        }
+        else if (SemanticPublicEvents.Logged(Plan, settled.Facts) > 0)
+        {
+            // Legacy appenders retain their preflight check but cannot close the append race.
+            await _appender.Append(settled.Facts, occurrence).WaitAsync(_appendTimeout);
+        }
+        else if (await tail.Tail().WaitAsync(_appendTimeout) != before)
+        {
+            Fault("The event-log tail changed outside this session; the legacy appender cannot guard an empty batch.");
+            return false;
+        }
+
+        return true;
     }
 
     // A fault changes every answer the world gives, so live subscriptions must hear it and fail closed.

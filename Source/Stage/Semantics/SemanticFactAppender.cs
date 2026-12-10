@@ -68,7 +68,7 @@ internal sealed class SemanticFactTailChanged(ulong actualTail) : Exception("The
 }
 
 [IgnoreConvention]
-internal sealed class SemanticFactAppender(IChronicleClient client, StageEventStoreName eventStore, SemanticExecutionPlan plan, ILogger<SemanticFactAppender> logger) : IAppendSemanticFacts, IAppendSemanticFactsAtTail, ISemanticFactTail
+internal sealed class SemanticFactAppender(IChronicleClient client, StageEventStoreName eventStore, SemanticExecutionPlan plan, ILogger<SemanticFactAppender> logger) : IAppendSemanticFacts, IAppendSemanticSettlements, ISemanticFactTail
 {
     // The key is only a label when EventSourceId is false; even an identically named fact source does not narrow the lookup.
     const string TailScopeLabel = "__stage:event-log-tail__";
@@ -97,6 +97,33 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
 
     public Task Append(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, ulong expectedTail) =>
         AppendCore(facts, occurrence, [TailScope(expectedTail)]);
+
+    public Task<bool> Append(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, ulong expectedTail, SemanticInboxDelivery delivery) =>
+        AppendCore(facts, occurrence, [TailScope(expectedTail)], new(Delivery: delivery));
+
+    public async Task<bool> Replay(SemanticInboxDelivery delivery, SemanticCommandOccurrence occurrence)
+    {
+        var store = await client.GetEventStore(eventStore.Value);
+        await store.Connection.Connect();
+        var accessor = (IChronicleServicesAccessor)store.Connection;
+        var occurrenceId = delivery.OccurrenceId;
+        var receipt = (await accessor.Services.Occurrences.GetEffectReceipt(new()
+        {
+            EventStore = store.Name,
+            Namespace = EventStoreNamespaceName.Default,
+            OccurrenceId = occurrenceId,
+            EffectKey = SemanticPublicationIntent.CommitEffect
+        })).EnsureSuccess();
+        if (receipt?.OccurrenceId != occurrenceId)
+        {
+            return false;
+        }
+
+        // The duplicate append also lets Chronicle reconcile an earlier storage commit that lost its acknowledgment.
+        var replay = Request(store.Name, EventSequenceId.Log, [], occurrence, null);
+        replay.EffectReceipt = new() { OccurrenceId = occurrenceId, EffectKey = SemanticPublicationIntent.CommitEffect };
+        return !await AppendLog(accessor.Services.Sequences, replay);
+    }
 
     /// <summary>
     /// Serializes the values of a fact to the content Chronicle stores for its event.
@@ -134,7 +161,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
     }
 
     internal Task<bool> AppendSeeds(string source, IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, ulong expectedTail) =>
-        AppendCore(facts, occurrence, [TailScope(expectedTail), EmptySourceScope(source)], seedSource: source);
+        AppendCore(facts, occurrence, [TailScope(expectedTail), EmptySourceScope(source)], new(SeedSource: source));
 
     static Cratis.Chronicle.Contracts.Occurrences.EffectReceipt SeedCompletion(string source) => new()
     {
@@ -165,7 +192,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         }
     };
 
-    static async Task AppendLog(ChronicleSequences.IEventSequences sequences, ChronicleSequences.AppendManyForEventSourcesRequest request)
+    static async Task<bool> AppendLog(ChronicleSequences.IEventSequences sequences, ChronicleSequences.AppendManyForEventSourcesRequest request)
     {
         var result = (await sequences.AppendManyForEventSources(request)).EnsureSuccess();
         if (result.ConcurrencyViolations.FirstOrDefault() is { } violation)
@@ -175,9 +202,27 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         }
 
         ThrowIfRejected(result);
+        if (result.EffectAlreadyRecorded && result.EffectReceipt is { Response.Length: > 0 } receipt)
+        {
+            var intent = SemanticPublicationIntent.Parse(receipt.Response);
+            await Publish(sequences, intent.OutboxRequest(request.EventStore, receipt.OccurrenceId, request.CausedBy!));
+        }
+
+        return !result.EffectAlreadyRecorded;
     }
 
-    async Task<bool> AppendCore(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, IReadOnlyList<ChronicleSequences.EventSourceConcurrencyScope>? scopes, string? seedSource = null)
+    static async Task<bool> Publish(ChronicleSequences.IEventSequences sequences, ChronicleSequences.AppendManyForEventSourcesRequest request)
+    {
+        var result = (await sequences.AppendManyForEventSources(request)).EnsureSuccess();
+        ThrowIfRejected(result);
+        return !result.EffectAlreadyRecorded;
+    }
+
+    async Task<bool> AppendCore(
+        IReadOnlyList<SemanticFact> facts,
+        SemanticCommandOccurrence occurrence,
+        IReadOnlyList<ChronicleSequences.EventSourceConcurrencyScope>? scopes,
+        AppendIdentity? identity = null)
     {
         if (facts.Count == 0 && scopes is null)
         {
@@ -198,7 +243,11 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         if (privateFacts.Length > 0 || scopes is not null)
         {
             var log = Request(store.Name, EventSequenceId.Log, privateFacts, occurrence, scopes);
-            publication = await AppendLogWithPublication(accessor.Services.Sequences, log, published, occurrence);
+            publication = PrepareLogReceipt(log, published, occurrence, identity?.Delivery);
+            if (!await AppendLog(accessor.Services.Sequences, log))
+            {
+                return false;
+            }
         }
 
         if (published.Length == 0)
@@ -207,29 +256,41 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         }
 
         var request = publication ?? Request(store.Name, EventSequenceId.Outbox, published, occurrence, null);
-        if (seedSource is not null && privateFacts.Length == 0)
+        if (identity?.SeedSource is { } seedSource && privateFacts.Length == 0)
         {
             // A public-only seed leaves no history in the log. Chronicle settles the completion
             // receipt with the batch, so a restart does not publish even if the seed changed.
             request.EffectReceipt = SeedCompletion(seedSource);
         }
 
-        var result = (await accessor.Services.Sequences.AppendManyForEventSources(request)).EnsureSuccess();
-        ThrowIfRejected(result);
+        var publishedHere = await Publish(accessor.Services.Sequences, request);
 
-        // A relay may already have published this mixed batch; its private facts still committed here.
-        return publication?.EffectReceipt is not null || !result.EffectAlreadyRecorded;
+        // A relay may already have published this batch; the event log still committed it here.
+        return publication?.EffectReceipt is not null || publishedHere;
     }
 
-    async Task<ChronicleSequences.AppendManyForEventSourcesRequest?> AppendLogWithPublication(ChronicleSequences.IEventSequences sequences, ChronicleSequences.AppendManyForEventSourcesRequest log, SemanticFact[] published, SemanticCommandOccurrence occurrence)
+    ChronicleSequences.AppendManyForEventSourcesRequest? PrepareLogReceipt(
+        ChronicleSequences.AppendManyForEventSourcesRequest log,
+        SemanticFact[] published,
+        SemanticCommandOccurrence occurrence,
+        SemanticInboxDelivery? delivery)
     {
-        var publication = log.Events.Any() && published.Length > 0 ? PreparePublication(log, published, occurrence) : null;
-        await AppendLog(sequences, log);
-        return publication;
-    }
+        if (published.Length == 0)
+        {
+            if (delivery is not null)
+            {
+                // Even a settlement with no events must survive a restart before the checkpoint.
+                log.EffectReceipt = new() { OccurrenceId = delivery.OccurrenceId, EffectKey = SemanticPublicationIntent.CommitEffect };
+            }
 
-    ChronicleSequences.AppendManyForEventSourcesRequest? PreparePublication(ChronicleSequences.AppendManyForEventSourcesRequest log, IReadOnlyList<SemanticFact> published, SemanticCommandOccurrence occurrence)
-    {
+            return null;
+        }
+
+        if (delivery is null && !log.Events.Any())
+        {
+            return null;
+        }
+
         if (SemanticPublicationIntent.HasProtectedFields(plan, published))
         {
             logger.PublicationContainsProtectedFields();
@@ -246,7 +307,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             return request;
         }
 
-        var occurrenceId = SemanticPublicationIntent.NewOccurrenceId();
+        var occurrenceId = delivery?.OccurrenceId ?? SemanticPublicationIntent.NewOccurrenceId();
         log.Causation = [SemanticPublicationIntent.Marker(occurrenceId, occurrence.Occurred)];
         log.EffectReceipt = new() { OccurrenceId = occurrenceId, EffectKey = SemanticPublicationIntent.CommitEffect, Response = response };
         return intent.OutboxRequest(log.EventStore, occurrenceId, log.CausedBy!);
@@ -278,4 +339,6 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
                 Occurred = (Cratis.Chronicle.Contracts.Primitives.SerializableDateTimeOffset?)occurrence.Occurred ?? new(),
             })]
         };
+
+    sealed record AppendIdentity(string? SeedSource = null, SemanticInboxDelivery? Delivery = null);
 }

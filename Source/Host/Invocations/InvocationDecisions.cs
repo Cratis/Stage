@@ -21,6 +21,11 @@ namespace Cratis.Stage.Host.Invocations;
 public sealed class InvocationDecisions(IServiceProvider services, IGrainFactory grains)
 {
     /// <summary>
+    /// The reason an invocation ends with when no answer arrived in time.
+    /// </summary>
+    internal const string ExpiredReason = "No answer arrived before the invocation expired.";
+
+    /// <summary>
     /// Takes an answer for the wait of the invocation.
     /// </summary>
     /// <param name="record">The invocation.</param>
@@ -86,8 +91,7 @@ public sealed class InvocationDecisions(IServiceProvider services, IGrainFactory
     {
         if (winner.Outlet == AbilityDescriptor.ExpiredOutlet)
         {
-            await grain.AttemptEnded("No answer arrived before the invocation expired.", true);
-            return await grain.Settle(AbilityDescriptor.FailedOutlet, string.Empty, winner.Actor.Value);
+            return await grain.Expire(ExpiredReason, winner.Actor.Value);
         }
 
         if (winner.Status == WorkflowNodeOutcomeStatus.Failed)

@@ -92,13 +92,13 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
     /// <param name="node">The approval node.</param>
     /// <param name="approved">Whether the person approved.</param>
     /// <param name="actor">Who decided.</param>
-    /// <returns>Whether a run was waiting at the approval.</returns>
-    internal Task<bool> Decide(string workflow, string subject, string node, bool approved, string actor)
+    /// <returns>What came of the decision: taken, lost to a different decision already recorded, or no run waiting at the approval.</returns>
+    internal Task<ApprovalResult> Decide(string workflow, string subject, string node, bool approved, string actor)
     {
         var wait = new WorkflowWait { Workflow = workflow, Subject = subject, Node = node };
         return IsApproval(wait)
             ? Resolve(wait, new WaitResolution(approved ? WellKnownOutlets.Approved.Value : WellKnownOutlets.Rejected.Value, new WorkflowActor(actor)))
-            : Task.FromResult(false);
+            : Task.FromResult(ApprovalResult.NotWaiting);
     }
 
     /// <summary>
@@ -134,10 +134,10 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
         plan.Model.Application.Workflows.FirstOrDefault(candidate => candidate.Name == wait.Workflow)?.Nodes
             .Any(candidate => candidate.Name == wait.Node && candidate.Kind == SemanticWorkflowNodeKind.Approval) == true;
 
-    async Task<bool> Resolve(WorkflowWait wait, WaitResolution resolution)
+    async Task<ApprovalResult> Resolve(WorkflowWait wait, WaitResolution resolution)
     {
-        var resolved = false;
-        if (!_runs.TryGetValue((wait.Workflow, wait.Subject), out var ids)) return false;
+        var result = ApprovalResult.NotWaiting;
+        if (!_runs.TryGetValue((wait.Workflow, wait.Subject), out var ids)) return result;
         foreach (var id in ids.Distinct())
         {
             var snapshot = await workflows.GetRun(Scope, id).GetSnapshot();
@@ -145,11 +145,12 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
             foreach (var execution in snapshot.Executions.Where(execution => execution.Status == NodeExecutionStatus.Waiting && execution.Execution.Node.Value == wait.Node))
             {
                 var receipt = await receipts.ResolveWait(WaitHandling.WaitIdFor(id, execution.Execution), resolution.Outlet, new WorkflowData("{}"), resolution.Actor, new DecisionRequestId(Guid.NewGuid().ToString("N")));
-                if (receipt.Outcome is DecisionReceiptOutcome.Accepted or DecisionReceiptOutcome.AlreadyDecided) resolved = true;
+                if (receipt.Outcome is DecisionReceiptOutcome.Accepted or DecisionReceiptOutcome.AlreadyDecided) result = ApprovalResult.Decided;
+                else if (receipt.Outcome == DecisionReceiptOutcome.Conflict && result == ApprovalResult.NotWaiting) result = ApprovalResult.Conflict;
             }
         }
 
-        return resolved;
+        return result;
     }
 
     sealed record WorkflowWait

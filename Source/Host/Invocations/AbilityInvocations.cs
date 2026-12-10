@@ -126,11 +126,10 @@ public sealed class AbilityInvocations(IAbilityCatalog catalog, IInvocationLedge
         if (!IsStopped(record)) return InvocationReconciliation.NotStopped;
         if (Describe(record) is not { } descriptor || !descriptor.Outlets.Contains(outcome)) return InvocationReconciliation.UnknownOutcome;
 
-        var execution = NodeExecutionKey.Parse(record.Execution);
-        if (!await ReadyToReconcile(RunOf(record), execution, record))
-        {
-            return InvocationReconciliation.NotStopped;
-        }
+        // A failure carries no output: the run's recorded failure has nowhere to keep it, so it is refused rather than dropped.
+        if (outcome == AbilityDescriptor.FailedOutlet && output.Length > 0) return InvocationReconciliation.OutputNotAllowed;
+
+        await RegisterPendingAmbiguity(RunOf(record), NodeExecutionKey.Parse(record.Execution), record);
 
         var chosen = outcome == AbilityDescriptor.FailedOutlet
             ? WorkflowNodeOutcome.Failed($"An operator recorded that {record.Capability} failed.")
@@ -166,7 +165,7 @@ public sealed class AbilityInvocations(IAbilityCatalog catalog, IInvocationLedge
         }
     }
 
-    static async Task<bool> ReadyToReconcile(IWorkflowRun run, NodeExecutionKey execution, InvocationRecord record)
+    static async Task RegisterPendingAmbiguity(IWorkflowRun run, NodeExecutionKey execution, InvocationRecord record)
     {
         var snapshot = await run.GetSnapshot();
         var pending = snapshot.Executions.FirstOrDefault(candidate => candidate.Execution == execution);
@@ -175,10 +174,7 @@ public sealed class AbilityInvocations(IAbilityCatalog catalog, IInvocationLedge
             // Stopped is persisted before the performer returns Ambiguous. Report that known outcome now;
             // the engine ignores the performer's duplicate report when it eventually arrives.
             await run.CompleteNode(execution, pending.Attempt, WorkflowNodeOutcome.Ambiguous(record.Reason));
-            snapshot = await run.GetSnapshot();
         }
-
-        return snapshot.Executions.Any(candidate => candidate.Execution == execution && candidate.Status == NodeExecutionStatus.ReconciliationRequired);
     }
 
     static bool IsJson(string text)

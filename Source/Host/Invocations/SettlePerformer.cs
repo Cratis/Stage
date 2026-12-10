@@ -42,8 +42,9 @@ internal sealed class SettlePerformer(IInvocationLedger ledger, InvocationSettle
         else
         {
             // An answer that did not come in time ends the invocation as a failure of its own kind.
-            if (outcome == AbilityDescriptor.ExpiredOutlet) await grain.AttemptEnded("No answer arrived before the invocation expired.", true);
-            record = await grain.Settle(outcome == AbilityDescriptor.ExpiredOutlet ? AbilityDescriptor.FailedOutlet : outcome, string.Empty, string.Empty);
+            record = outcome == AbilityDescriptor.ExpiredOutlet
+                ? await grain.Expire(InvocationDecisions.ExpiredReason, string.Empty)
+                : await grain.Settle(outcome, string.Empty, string.Empty);
         }
 
         await settlements.Deliver(record);

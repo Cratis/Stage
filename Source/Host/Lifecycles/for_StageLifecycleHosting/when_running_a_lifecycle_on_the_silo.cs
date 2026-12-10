@@ -192,7 +192,7 @@ public class when_running_a_lifecycle_on_the_silo
         public async Task<IReadOnlyList<string>> States() =>
             [.. (await driver.States(plan.Model.Application.StateMachines.Single())).Select(item => item.State.ToLowerInvariant())];
 
-        public Task<bool> Decide(string node, bool approved, string workflow = "Collect") => Effects.Decide(workflow, Invoice, node, approved, "spec");
+        public async Task<bool> Decide(string node, bool approved, string workflow = "Collect") => await Effects.Decide(workflow, Invoice, node, approved, "spec") == ApprovalResult.Decided;
 
         public async Task Eventually(Func<bool> condition) => await Eventually(() => Task.FromResult(condition()));
 

@@ -68,6 +68,16 @@ public interface IInvocationGrain : IGrainWithStringKey
     Task Stopped(string reason);
 
     /// <summary>
+    /// Ends the invocation because no answer arrived in time, in one write: the reason, the actor of the recorded expiry and the time.
+    /// Does nothing when the invocation already ended.
+    /// </summary>
+    /// <param name="reason">Why it ended.</param>
+    /// <param name="decidedBy">The actor the run recorded for the expiry, or empty.</param>
+    /// <returns>The record.</returns>
+    [Alias("Expire")]
+    Task<InvocationRecord> Expire(string reason, string decidedBy);
+
+    /// <summary>
     /// Ends the invocation in an outcome.
     /// </summary>
     /// <param name="outcome">The outcome: <c lang="text">returned</c>, a named outcome, or <c lang="text">failed</c>.</param>

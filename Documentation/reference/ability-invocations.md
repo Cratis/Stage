@@ -209,7 +209,7 @@ from that choice. The extension is not called again.
 | Response | Meaning |
 | --- | --- |
 | 404 | No such invocation. |
-| 400 | The outcome is not one the ability declares. |
+| 400 | The outcome is not one the ability declares, or the outcome is `failed` and output was supplied (a failure carries no output). |
 | 409 | The invocation is not stopped, including when it was already reconciled, or a different outcome was already recorded and the invocation settled with that one. |
 | 202 | The outcome was recorded and the origin continues from it. |
 

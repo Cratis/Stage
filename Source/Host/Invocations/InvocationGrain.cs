@@ -68,6 +68,24 @@ public sealed class InvocationGrain([PersistentState("invocation", WellKnownGrai
     public Task Stopped(string reason) => Change(record => record with { Status = InvocationStatus.Stopped, Reason = reason });
 
     /// <inheritdoc/>
+    public async Task<InvocationRecord> Expire(string reason, string decidedBy)
+    {
+        var record = Current;
+        if (record.Status is InvocationStatus.Settled or InvocationStatus.Failed) return record;
+        var expired = record with
+        {
+            AttemptInFlight = 0,
+            Status = InvocationStatus.Failed,
+            Outcome = AbilityDescriptor.FailedOutlet,
+            Reason = reason,
+            DecidedBy = decidedBy.Length > 0 ? decidedBy : record.DecidedBy,
+            Settled = DateTimeOffset.UtcNow
+        };
+        await Write(expired);
+        return expired;
+    }
+
+    /// <inheritdoc/>
     public async Task<InvocationRecord> Settle(string outcome, string output, string decidedBy)
     {
         var record = Current;

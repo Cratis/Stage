@@ -31,5 +31,10 @@ public enum InvocationReconciliation
     /// <summary>
     /// A different decision was already recorded; the invocation settled with that one.
     /// </summary>
-    Conflict = 4
+    Conflict = 4,
+
+    /// <summary>
+    /// The outcome is <c lang="text">failed</c> and output was supplied; a failure carries no output.
+    /// </summary>
+    OutputNotAllowed = 5
 }

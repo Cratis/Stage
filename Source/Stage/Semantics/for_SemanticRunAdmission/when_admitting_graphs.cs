@@ -32,10 +32,8 @@ public class when_admitting_graphs : Specification
 
     [Fact] void should_run_the_v38_pair() => SemanticRunAdmission.SupportsRun(_graphs).ShouldBeTrue();
     [Fact] void should_read_a_graph_without_queries_back() => SemanticRunAdmission.ModelFeatures(_graphs).ShouldBeEmpty();
-    [Fact] void should_say_that_graph_queries_are_not_read_back() => SemanticRunAdmission.ModelFeatures(_queried).Single().Details.ShouldContain($"{SemanticRunAdmission.GraphsNotProjected}:");
-    [Fact] void should_attribute_it_to_the_application() => SemanticRunAdmission.ModelFeatures(_queried).Single().Artifact.ShouldEqual(_queried.Application.Id.ToString());
-    [Fact] void should_not_let_it_block_the_model() => SemanticRunAdmission.RunsAround(_queried.Application, SemanticRunAdmission.ModelFeatures(_queried).Single()).ShouldNotBeNull();
-    [Fact] void should_not_block_the_model_with_it() => SemanticRunAdmission.BlockingModelFeatures(_queried.Application).ShouldBeEmpty();
+    [Fact] void should_not_raise_a_feature_for_a_model_with_graph_queries() => SemanticRunAdmission.ModelFeatures(_queried).ShouldBeEmpty();
+    [Fact] void should_not_block_a_model_with_graph_queries() => SemanticRunAdmission.BlockingModelFeatures(_queried.Application).ShouldBeEmpty();
     [Fact] void should_say_nothing_about_a_model_without_graphs() => SemanticRunAdmission.ModelFeatures(_plain).ShouldBeEmpty();
     [Fact] void should_admit_context_calendar_declarations_in_a_v38_model() => SemanticRunAdmission.ModelFeatures(_clock).ShouldBeEmpty();
 }

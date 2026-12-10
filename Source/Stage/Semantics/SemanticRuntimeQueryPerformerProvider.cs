@@ -86,14 +86,16 @@ public sealed class SemanticRuntimeQueryPerformerProvider : IQueryPerformerProvi
                 }
             }
 
-            if (GraphSessions(services, runtime) is { } sessions)
+            var sessions = GraphSessions(services, runtime);
+            var graphs = runtime as ISemanticGraphs;
+            if (sessions is not null || graphs is not null)
             {
                 foreach (var graphQuery in runtime.Plan.Model.Application.GraphQueries.Where(candidate => located.Slice.Queries.All(query => query.Name != candidate.Name) && OwnedBy(located, candidate)))
                 {
                     var model = runtime.Plan.ReadModels[graphQuery.ReadModel];
                     var graph = runtime.Plan.Model.Application.Graphs.Single(candidate => candidate.Name == graphQuery.Graph);
                     var type = factory.CreateReadModelType(located.TypeNamespace, ModelNaming.ToIdentifier(model.Name));
-                    _performers.Add(new SemanticGraphQueryPerformer(type, ModelNaming.ToIdentifier(graphQuery.Name), located.CanonicalLocation, runtime, graphQuery, graph, model, sessions, context));
+                    _performers.Add(new SemanticGraphQueryPerformer(type, ModelNaming.ToIdentifier(graphQuery.Name), located.CanonicalLocation, runtime, graphQuery, graph, model, sessions, graphs, context));
                 }
             }
 
@@ -122,7 +124,7 @@ public sealed class SemanticRuntimeQueryPerformerProvider : IQueryPerformerProvi
         located.Slice.ReadModels.Any(readModel => readModel.Id == query.ReadModel);
 
     // A model without a graph query never asks for the factory, so a host without Neo4j never builds one. A model that has one but no
-    // configured Neo4j is not served: its endpoints are simply absent, and admission still reports the model as running.
+    // configured Neo4j is served from the runtime's own fold of the committed facts instead.
     static IGraphSessionFactory? GraphSessions(IServiceProvider? services, ISemanticRuntime runtime)
     {
         if (services is null || runtime.Plan.Model.Application.GraphQueries.IsDefaultOrEmpty)

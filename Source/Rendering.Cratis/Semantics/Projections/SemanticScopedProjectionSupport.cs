@@ -190,6 +190,11 @@ internal static class SemanticScopedProjectionSupport
             return false;
         }
 
+        if (mapping.Source is SemanticProjectionTemplate)
+        {
+            return SemanticProjectionTemplates.Refusal(mapping, target, @event, context) is null;
+        }
+
         // A set-once mapping keeps the first value it receives, so it takes exactly the sources a plain set takes.
         if (mapping.Operation == SemanticProjectionOperation.SetOnce)
         {
@@ -913,6 +918,11 @@ internal static class SemanticScopedProjectionSupport
             if (target.Type.IsCollection)
             {
                 return "a collection requires Set from one direct event property of exactly the same non-optional collection type";
+            }
+
+            if (mapping.Source is SemanticProjectionTemplate)
+            {
+                return SemanticProjectionTemplates.Refusal(mapping, target, @event, context) ?? "the projection template is not admitted here";
             }
 
             return mapping.Operation switch

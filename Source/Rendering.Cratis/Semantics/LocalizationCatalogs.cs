@@ -428,17 +428,20 @@ internal static class LocalizationCatalogs
         }
     }
 
-    // The placeholder names of every value that parses; a value that does not is reported with where it stops parsing.
-    static Dictionary<(string Locale, string Key), HashSet<string>> Placeholders(StringsCatalogInput.Catalog? strings, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)
+    // The arguments of every value that parses; a value that does not is reported with where it stops parsing.
+    static Dictionary<(string Locale, string Key), MessageArguments> Placeholders(StringsCatalogInput.Catalog? strings, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)
     {
-        var placeholders = new Dictionary<(string Locale, string Key), HashSet<string>>();
+        var placeholders = new Dictionary<(string Locale, string Key), MessageArguments>();
         foreach (var (locale, values) in strings?.Locales ?? [])
         {
             foreach (var (key, value) in values)
             {
                 try
                 {
-                    placeholders[(locale, key)] = [.. StringsValue.Parse(value).OfType<StringsPlaceholder>().Select(placeholder => placeholder.Name)];
+                    var parts = StringsValue.Parse(value);
+                    placeholders[(locale, key)] = new(
+                        StringsValue.GetPlaceholderNames(parts),
+                        ArgumentKinds(parts).ToLookup(argument => argument.Name, argument => argument.Kind, StringComparer.Ordinal));
                 }
                 catch (InvalidStringsValue invalid)
                 {
@@ -449,22 +452,60 @@ internal static class LocalizationCatalogs
         return placeholders;
     }
 
-    static void ComparePlaceholders(StringsCatalogInput.Catalog strings, Dictionary<(string Locale, string Key), HashSet<string>> placeholders, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)
+    static IEnumerable<(string Name, StringsChoiceKind? Kind)> ArgumentKinds(IReadOnlyList<StringsPart> parts)
+    {
+        var pending = new Stack<StringsPart>(parts);
+        while (pending.TryPop(out var part))
+        {
+            switch (part)
+            {
+                case StringsPlaceholder placeholder:
+                    yield return (placeholder.Name, null);
+                    break;
+                case StringsChoice choice:
+                    yield return (choice.Name, choice.Kind);
+                    foreach (var branchPart in choice.Branches.Values.SelectMany(branch => branch))
+                    {
+                        pending.Push(branchPart);
+                    }
+                    break;
+            }
+        }
+    }
+
+    static void ComparePlaceholders(StringsCatalogInput.Catalog strings, Dictionary<(string Locale, string Key), MessageArguments> placeholders, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)
     {
         var english = strings.Locales.Keys.First(IsEnglish);
         foreach (var ((locale, key), translated) in placeholders.Where(entry => !IsEnglish(entry.Key.Locale)).OrderBy(entry => entry.Key.Key, StringComparer.Ordinal).ThenBy(entry => entry.Key.Locale, StringComparer.Ordinal))
         {
             if (!placeholders.TryGetValue((english, key), out var source)) continue;
-            foreach (var missing in source.Except(translated).Order(StringComparer.Ordinal))
+            foreach (var missing in source.Names.Except(translated.Names).Order(StringComparer.Ordinal))
             {
                 diagnostics.Add(Error(PlaceholderMismatch, $"The strings key '{key}' in locale '{locale}' is missing the placeholder '{{{missing}}}' that the English message has. A translation uses exactly the placeholders of the English message.", application));
             }
-            foreach (var unknown in translated.Except(source).Order(StringComparer.Ordinal))
+            foreach (var unknown in translated.Names.Except(source.Names).Order(StringComparer.Ordinal))
             {
                 diagnostics.Add(Error(PlaceholderMismatch, $"The strings key '{key}' in locale '{locale}' has the placeholder '{{{unknown}}}' that the English message does not have. A translation uses exactly the placeholders of the English message.", application));
             }
+            foreach (var (name, expected, actual) in ChangedArgumentKinds(source, translated))
+            {
+                diagnostics.Add(Error(PlaceholderMismatch, $"The strings key '{key}' in locale '{locale}' uses argument '{{{name}}}' as {actual}, but the English message uses it as {expected}. A translation uses the same argument kinds as the English message.", application));
+            }
         }
     }
+
+    static IEnumerable<(string Name, string Expected, string Actual)> ChangedArgumentKinds(MessageArguments source, MessageArguments translated)
+    {
+        foreach (var name in source.Names.Intersect(translated.Names).Order(StringComparer.Ordinal))
+        {
+            var expected = source.Kinds[name].ToHashSet();
+            var actual = translated.Kinds[name];
+            if (!expected.SetEquals(actual)) yield return (name, KindNames(expected), KindNames(actual));
+        }
+    }
+
+    static string KindNames(IEnumerable<StringsChoiceKind?> kinds) =>
+        Quoted(kinds.Distinct().Select(kind => kind?.ToString().ToLowerInvariant() ?? "simple").Order(StringComparer.Ordinal));
 
     // English is the source Arc falls back to: a key only another locale defines would be shown as written.
     static void RequireEnglish(StringsCatalogInput.Catalog? strings, IEnumerable<string> references, SemanticId application, List<ArtifactRenderDiagnostic> diagnostics)
@@ -570,4 +611,6 @@ internal static class LocalizationCatalogs
 
     static ArtifactRenderDiagnostic Error(string code, string message, SemanticId artifact) =>
         new(code, ArtifactRenderDiagnosticSeverity.Error, message, artifact);
+
+    sealed record MessageArguments(IReadOnlySet<string> Names, ILookup<string, StringsChoiceKind?> Kinds);
 }

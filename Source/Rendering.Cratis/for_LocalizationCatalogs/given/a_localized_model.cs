@@ -72,6 +72,18 @@ public class a_localized_model : Specification
         ["projects.nb-no.strings"] = Norwegian
     };
 
+    protected static ArtifactRenderPlan PlanInvoiceSummary(params (string Locale, string Message)[] summaries)
+    {
+        var catalogs = new Dictionary<string, string> { ["projects.en.strings"] = English };
+        foreach (var (locale, message) in summaries)
+        {
+            var path = $"projects.{locale}.strings";
+            catalogs[path] = catalogs.GetValueOrDefault(path) + $"invoices.summary = \"{message}\"\n";
+        }
+
+        return Plan(catalogs);
+    }
+
     protected static ArtifactRenderPlan Plan(IReadOnlyDictionary<string, string>? strings, string? defaultLocale = "en", string source = Source, string playPath = "Projects.play", string? slice = null)
     {
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("Projects"));

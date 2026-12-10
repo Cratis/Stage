@@ -14,6 +14,7 @@ namespace Cratis.Stage.Host.Extensions.Packages.for_ExtensionPackageCache;
 public class when_a_root_entry_name_is_not_utf8 : a_cache
 {
     byte[] _invalidName = [];
+    PackageArtifact? _artifact;
 
     void Establish()
     {
@@ -22,12 +23,23 @@ public class when_a_root_entry_name_is_not_utf8 : a_cache
         MakeDirectory(_invalidName, 0x1c0).ShouldEqual(0); // 0700
     }
 
-    void Because() => Store(1);
-
-    void Destroy() => RemoveDirectory(_invalidName).ShouldEqual(0);
+    // The planted name is removed here, not in Destroy: the shared cache cleanup deletes the whole folder recursively and
+    // cannot enumerate a name that is not valid UTF-8, so the entry must be gone before it runs whatever the cleanup order.
+    void Because()
+    {
+        try
+        {
+            Store(1);
+            _artifact = _cache.TryRead(_digest);
+        }
+        finally
+        {
+            RemoveDirectory(_invalidName).ShouldEqual(0);
+        }
+    }
 
     [LinuxFact]
-    void should_publish_and_read_the_artifact() => _cache.TryRead(_digest)!.Parts[Part].ShouldEqual([1]);
+    void should_publish_and_read_the_artifact() => _artifact!.Parts[Part].ShouldEqual([1]);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
     [DllImport("libc", EntryPoint = "mkdir")]

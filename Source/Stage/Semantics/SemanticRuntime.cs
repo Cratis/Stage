@@ -20,7 +20,6 @@ namespace Cratis.Stage.Semantics;
 [IgnoreConvention]
 internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForeignFacts, ISemanticRuntimeStatus, ISemanticGraphs, IDisposable
 {
-    static readonly TimeSpan _appendTimeout = TimeSpan.FromSeconds(15);
     readonly IAppendSemanticFacts _appender;
     readonly SemaphoreSlim _gate = new(1, 1);
     readonly SemanticEvaluator _evaluator;
@@ -51,6 +50,8 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
 
     /// <inheritdoc/>
     public string? FaultReason { get; private set; }
+
+    internal SemanticAppendDeadline AppendDeadline { get; init; } = SemanticAppendDeadline.SystemClock;
 
     internal ISemanticFactReader? FactReader { get; init; }
 
@@ -107,7 +108,7 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
                 throw new InvalidOperationException(FaultReason);
             }
 
-            if (delivery is not null && _appender is IAppendSemanticSettlements settling && await settling.Replay(delivery, occurrence).WaitAsync(_appendTimeout))
+            if (delivery is not null && _appender is IAppendSemanticSettlements settling && await settling.Replay(delivery, occurrence))
             {
                 return;
             }

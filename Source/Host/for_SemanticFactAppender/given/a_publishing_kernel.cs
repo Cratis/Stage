@@ -11,9 +11,11 @@ using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Host.for_SemanticChronicleRegistration.given;
 using Cratis.Stage.Runtime;
 using Cratis.Stage.Semantics;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using AppendResult = Cratis.Chronicle.Contracts.Commands.CommandResult<Cratis.Chronicle.Contracts.Sequences.AppendManyResponse>;
 using EventSequenceId = Cratis.Chronicle.EventSequences.EventSequenceId;
+using RecordResult = Cratis.Chronicle.Contracts.Commands.CommandResult<Cratis.Chronicle.Contracts.Occurrences.RecordEffectReceiptResponse>;
 
 namespace Cratis.Stage.Host.for_SemanticFactAppender.given;
 
@@ -24,6 +26,8 @@ public class a_publishing_kernel : a_translating_application
 
     protected readonly List<AppendedEventResponse> _log = [];
     protected readonly List<AppendedEventResponse> _outbox = [];
+    protected readonly List<string> _kernelCalls = [];
+    protected bool _failSecondChunkWrite;
     protected bool _failNextPublication;
     protected bool _publishDuringOutboxRead;
     protected bool _omitCausationProperties;
@@ -33,10 +37,16 @@ public class a_publishing_kernel : a_translating_application
 
     internal SemanticFactAppender Appender => new(_client, new StageEventStoreName("Compliance"), _plan);
 
+    protected IReadOnlyDictionary<(string Occurrence, string Effect), string?> Receipts => _receipts;
+
+    protected void DropReceipt(string effectKeyPrefix) =>
+        _receipts.Remove(_receipts.Keys.First(key => key.Effect.StartsWith(effectKeyPrefix, StringComparison.Ordinal)));
+
     void Establish()
     {
         _occurrence = new(DateTimeOffset.UtcNow, "caller", "Caller", "user");
         var occurrences = Substitute.For<IOccurrences>();
+        occurrences.RecordEffectReceipt(Arg.Any<RecordEffectReceiptRequest>()).Returns(call => RecordReceipt(call.Arg<RecordEffectReceiptRequest>()));
         occurrences.GetEffectReceipt(Arg.Any<GetEffectReceiptRequest>()).Returns(call =>
         {
             var request = call.Arg<GetEffectReceiptRequest>();
@@ -66,6 +76,7 @@ public class a_publishing_kernel : a_translating_application
         _contracts.Sequences.AppendManyForEventSources(Arg.Any<AppendManyForEventSourcesRequest>()).Returns(call =>
         {
             var request = call.Arg<AppendManyForEventSourcesRequest>();
+            _kernelCalls.Add($"append:{request.EventSequenceId}");
             if (request.EventSequenceId == EventSequenceId.Outbox && _failNextPublication)
             {
                 _failNextPublication = false;
@@ -74,6 +85,24 @@ public class a_publishing_kernel : a_translating_application
             }
 
             return Append(request);
+        });
+    }
+
+    RecordResult RecordReceipt(RecordEffectReceiptRequest request)
+    {
+        var receipt = request.EffectReceipt;
+        _kernelCalls.Add($"receipt:{receipt.EffectKey}");
+        if (_failSecondChunkWrite && receipt.EffectKey.EndsWith(":1", StringComparison.Ordinal))
+        {
+            return RecordResult.Error(Guid.Empty, new IOException("The chunk receipt was not recorded."));
+        }
+
+        var key = (receipt.OccurrenceId, receipt.EffectKey);
+        var recorded = _receipts.TryAdd(key, receipt.Response);
+        return RecordResult.Success(Guid.Empty, new()
+        {
+            Status = recorded ? EffectReceiptStatus.Recorded : EffectReceiptStatus.AlreadyRecorded,
+            Receipt = new() { OccurrenceId = receipt.OccurrenceId, Response = _receipts[key], Outcome = request.Outcome }
         });
     }
 
@@ -158,5 +187,23 @@ public class a_publishing_kernel : a_translating_application
         }
 
         return AppendResult.Success(Guid.Empty, new() { IsSuccess = true });
+    }
+
+    internal sealed class PublicationWarnings : ILogger<SemanticFactAppender>
+    {
+        internal List<string> Warnings { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                Warnings.Add(formatter(state, exception));
+            }
+        }
     }
 }

@@ -15,8 +15,7 @@ namespace Cratis.Stage.Semantics;
 internal sealed record SemanticPublicationIntent(int Version, IReadOnlyList<SemanticPublicationEvent> Events)
 {
     internal const string CommitEffect = "commit";
-    internal const int MaximumResponseBytes = 64 * 1024;
-    const int CurrentVersion = 1;
+    internal const int CurrentVersion = 1;
     const string PublishEffect = "publish";
     const string MarkerType = "stage-publication";
     const string MarkerPrefix = $"{MarkerType}:";

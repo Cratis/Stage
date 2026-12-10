@@ -129,7 +129,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         // A zero-event append needs a scope to reach the receipt lookup. The existing receipt wins even if the log has advanced.
         var replay = Request(store.Name, EventSequenceId.Log, [], occurrence, [TailScope(receipt.LastSequenceNumber ?? ulong.MaxValue)]);
         replay.EffectReceipt = new() { OccurrenceId = occurrenceId, EffectKey = SemanticPublicationIntent.CommitEffect };
-        return !await AppendLog(accessor.Services.Sequences, replay);
+        return !await AppendLog(accessor.Services, replay);
     }
 
     /// <summary>
@@ -209,9 +209,9 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         }
     };
 
-    static async Task<bool> AppendLog(ChronicleSequences.IEventSequences sequences, ChronicleSequences.AppendManyForEventSourcesRequest request)
+    static async Task<bool> AppendLog(IServices services, ChronicleSequences.AppendManyForEventSourcesRequest request)
     {
-        var result = (await sequences.AppendManyForEventSources(request)).EnsureSuccess();
+        var result = (await services.Sequences.AppendManyForEventSources(request)).EnsureSuccess();
         if (result.ConcurrencyViolations.FirstOrDefault() is { } violation)
         {
             // Chronicle rejected the entire batch before appending anything; the outcome is known.
@@ -221,8 +221,8 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         ThrowIfRejected(result);
         if (result.EffectAlreadyRecorded && result.EffectReceipt is { Response.Length: > 0 } receipt)
         {
-            var intent = SemanticPublicationIntent.Parse(receipt.Response);
-            await Publish(sequences, intent.OutboxRequest(request.EventStore, receipt.OccurrenceId, request.CausedBy!));
+            var intent = await SemanticPublicationIntentReceipts.Read(() => services.Occurrences, request.EventStore, receipt.OccurrenceId, receipt.Response);
+            await Publish(services.Sequences, intent.OutboxRequest(request.EventStore, receipt.OccurrenceId, request.CausedBy!));
         }
 
         return !result.EffectAlreadyRecorded;
@@ -263,10 +263,10 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             var log = Request(store.Name, EventSequenceId.Log, privateFacts, occurrence, scopes);
             if (useReceipts)
             {
-                publication = PrepareLogReceipt(log, published, occurrence, identity?.Delivery);
+                publication = await PrepareLogReceipt(accessor.Services, log, published, occurrence, identity?.Delivery);
             }
 
-            if (!await AppendLog(accessor.Services.Sequences, log))
+            if (!await AppendLog(accessor.Services, log))
             {
                 return false;
             }
@@ -307,7 +307,8 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         return false;
     }
 
-    ChronicleSequences.AppendManyForEventSourcesRequest? PrepareLogReceipt(
+    async Task<ChronicleSequences.AppendManyForEventSourcesRequest?> PrepareLogReceipt(
+        IServices services,
         ChronicleSequences.AppendManyForEventSourcesRequest log,
         SemanticFact[] published,
         SemanticCommandOccurrence occurrence,
@@ -337,15 +338,8 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
 
         var request = Request(log.EventStore, EventSequenceId.Outbox, published, occurrence, null);
         var intent = SemanticPublicationIntent.From(request);
-        var response = intent.Serialize();
-        var responseBytes = Encoding.UTF8.GetByteCount(response);
-        if (responseBytes > SemanticPublicationIntent.MaximumResponseBytes)
-        {
-            logger.PublicationIntentTooLarge(responseBytes, SemanticPublicationIntent.MaximumResponseBytes);
-            return request;
-        }
-
         var occurrenceId = delivery?.OccurrenceId ?? SemanticPublicationIntent.NewOccurrenceId();
+        var response = await SemanticPublicationIntentReceipts.Record(() => services.Occurrences, log.EventStore, occurrenceId, intent.Serialize());
         log.Causation = [SemanticPublicationIntent.Marker(occurrenceId, occurrence.Occurred)];
         log.EffectReceipt = new() { OccurrenceId = occurrenceId, EffectKey = SemanticPublicationIntent.CommitEffect, Response = response };
         return intent.OutboxRequest(log.EventStore, occurrenceId, log.CausedBy!);

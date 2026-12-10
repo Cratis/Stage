@@ -41,7 +41,7 @@ internal static class SemanticReactorArtifactRenderer
                 {
                     builder.Line($"effects.Add({Production(produced, source, types, context)});");
                 }
-                foreach (var invocation in trigger.Invokes)
+                foreach (var invocation in trigger.Invokes.Where(invocation => invocation.Ability is null))
                 {
                     var command = context.Commands[invocation.Command];
                     var arguments = command.Properties.Where(property => !property.IsGenerated).Select(property =>

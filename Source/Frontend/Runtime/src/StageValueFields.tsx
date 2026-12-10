@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { asCommandFormField, type WrappedFieldProps } from '@cratis/arc.react/commands';
+import { DatePickerInput } from '@cratis/components/Common';
 import { canonicalUtcInstant, localDateTimeInputValue } from './utcInstant';
 import { humanize, type SchemaProperty } from './stageFormSchema';
 
@@ -120,7 +121,14 @@ function ScalarEditor({ descriptor, label, value, onChange, onBlur, invalid }: V
             return (
                 <label className='stage-value-field'>
                     <span>{label}</span>
-                    <input {...common} type={descriptor.withTime ? 'datetime-local' : 'date'} step={descriptor.withTime ? 1 : undefined} value={descriptor.withTime ? localDateTimeInputValue(value) : typeof value === 'string' ? value.slice(0, 10) : ''} onChange={event => onChange(event.target.value === '' ? undefined : dateValue(event.target.value, descriptor.withTime === true))} />
+                    <DatePickerInput
+                        aria-label={label}
+                        isNonModal
+                        showTime={descriptor.withTime === true}
+                        invalid={invalid}
+                        value={pickerDate(value, descriptor.withTime === true)}
+                        onBlur={onBlur}
+                        onChange={date => onChange(date && !Number.isNaN(date.getTime()) ? dateValue(date, descriptor.withTime === true) : undefined)} />
                 </label>
             );
         default:
@@ -138,9 +146,19 @@ function emptyValueOf(descriptor: SchemaProperty): unknown {
     return descriptor.members ? {} : undefined;
 }
 
-function dateValue(value: string, withTime: boolean): string {
-    if (!withTime) return value;
-    return canonicalUtcInstant(value) as string;
+function pickerDate(value: unknown, withTime: boolean): Date | null {
+    if (withTime) {
+        const text = localDateTimeInputValue(value);
+        return text === '' ? null : new Date(text);
+    }
+    const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+    return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+}
+
+function dateValue(date: Date, withTime: boolean): string {
+    if (withTime) return canonicalUtcInstant(date) as string;
+    const pad = (n: number, length = 2) => String(n).padStart(length, '0');
+    return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

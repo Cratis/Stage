@@ -86,36 +86,81 @@ public sealed class ExtensionPackageLoader(
         var channel = channels.FirstOrDefault(candidate => candidate.Handles(entry.Resolved))
             ?? throw new PackageRefusedException(PackageRefusalReason.Malformed, $"No channel serves '{entry.Resolved}'.");
 
-        var (fetched, signed, downloaded) = await Fetch(channel, entry, decision, cancellationToken);
+        var (fetched, signed, downloaded, cachedGeneration) = await Fetch(channel, entry, decision, cancellationToken);
         var streams = fetched.Archives.Select(archive => (Stream)new MemoryStream(archive, writable: false)).ToList();
         var contents = new PackageArchiveReader(options.MaxPackageBytes, options.MaxPackageFiles).Read(streams, fetched.ArchiveRoot);
         var contract = admission.Admit(entry, contents);
 
-        if (downloaded is not null) cache.Store(entry.Digest, downloaded);
+        var generation = downloaded is not null ? TryPublish(entry.Digest, downloaded) : cachedGeneration;
+        var unpack = generation is null ? UnpackDownload(fetched) : UnpackCached(channel, entry, generation);
         contracts.Store(entry.Digest, contents.Contract!);
-        return new(entry, contract, contents, channel is NpmPackageChannel ? "npm" : "oci", signed, folder => UnpackBackend(channel, entry, folder));
+        return new(entry, contract, contents, channel is NpmPackageChannel ? "npm" : "oci", signed, unpack);
     }
 
-    void UnpackBackend(IPackageChannel channel, ExtensionLockEntry entry, string folder)
+    string? TryPublish(string digest, PackageArtifact artifact)
     {
-        var artifact = cache.TryRead(entry.Digest) ?? throw new PackageRefusedException(PackageRefusalReason.NotFound, "The package is no longer in the cache.");
-        var fetched = channel.Open(entry, artifact);
-        new PackageArchiveReader(options.MaxPackageBytes, options.MaxPackageFiles).ExtractBackend(fetched.Archives.Select(archive => (Stream)new MemoryStream(archive, writable: false)), fetched.ArchiveRoot, folder);
+        try
+        {
+            return cache.Publish(digest, artifact);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ExtensionPackageLog.CachePublicationFailed(logger, digest, exception);
+            return null;
+        }
     }
 
-    async Task<(FetchedPackage Fetched, bool Signed, PackageArtifact? Downloaded)> Fetch(
+    // Keep downloaded bytes alive only when there is no published generation to reopen.
+    Action<string> UnpackDownload(FetchedPackage fetched) => folder => ExtractBackend(fetched, folder);
+
+    Action<string> UnpackCached(IPackageChannel channel, ExtensionLockEntry entry, string generation) =>
+        folder => ExtractBackend(ReopenBackend(channel, entry, generation), folder);
+
+    void ExtractBackend(FetchedPackage fetched, string folder) =>
+        new PackageArchiveReader(options.MaxPackageBytes, options.MaxPackageFiles)
+            .ExtractBackend(fetched.Archives.Select(archive => (Stream)new MemoryStream(archive, writable: false)), fetched.ArchiveRoot, folder);
+
+    FetchedPackage ReopenBackend(IPackageChannel channel, ExtensionLockEntry entry, string generation)
+    {
+        PackageRefusedException? firstRefusal = null;
+        foreach (var candidate in Candidates())
+        {
+            if (cache.Read(candidate) is not { } artifact) continue;
+            try
+            {
+                return channel.Open(entry, artifact);
+            }
+            catch (PackageRefusedException refused)
+            {
+                firstRefusal ??= refused;
+            }
+        }
+
+        throw firstRefusal ?? new PackageRefusedException(PackageRefusalReason.NotFound, "The package is no longer in the cache.");
+
+        IEnumerable<string> Candidates()
+        {
+            yield return generation;
+            foreach (var other in cache.Generations(entry.Digest))
+            {
+                if (other != generation) yield return other;
+            }
+        }
+    }
+
+    async Task<(FetchedPackage Fetched, bool Signed, PackageArtifact? Downloaded, string? Generation)> Fetch(
         IPackageChannel channel,
         ExtensionLockEntry entry,
         PackageTrust decision,
         CancellationToken cancellationToken)
     {
         var recoveringInvalidSignature = false;
-        if (cache.TryRead(entry.Digest) is { } kept)
+        if (cache.ReadCurrent(entry.Digest) is { } kept)
         {
             try
             {
-                var cached = channel.Open(entry, kept);
-                return (cached, Verify(cached, decision), null);
+                var cached = channel.Open(entry, kept.Artifact);
+                return (cached, Verify(cached, decision), null, kept.Generation);
             }
             catch (PackageRefusedException refused)
             {
@@ -130,6 +175,6 @@ public sealed class ExtensionPackageLoader(
         var signed = Verify(fetched, decision);
         if (recoveringInvalidSignature && !signed) throw InvalidSignature();
 
-        return (fetched, signed, artifact);
+        return (fetched, signed, artifact, null);
     }
 }

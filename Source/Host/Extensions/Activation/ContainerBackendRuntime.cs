@@ -6,6 +6,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Net;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Options;
 
@@ -46,56 +47,31 @@ public sealed class ContainerBackendRuntime(IOptions<ExtensionOptions> options, 
     public static IReadOnlyList<string> RunArguments(BackendLaunch launch, ContainerOptions container) => LaunchArguments(launch, container, "run");
 
     /// <inheritdoc/>
-    public async Task<StartedBackend> Start(BackendLaunch launch, CancellationToken cancellationToken)
+    public async Task<StartedBackend> Start(BackendLaunch launch, CancellationToken cancellationToken) =>
+        (await Start(launch, assignHostPort: false, cancellationToken)).Backend;
+
+    internal Task<(StartedBackend Backend, Uri Address)> StartWithAssignedPort(BackendLaunch launch, CancellationToken cancellationToken) =>
+        Start(launch, assignHostPort: true, cancellationToken);
+
+    static List<string> LaunchArguments(BackendLaunch launch, ContainerOptions container, string verb, bool assignHostPort = false)
     {
-        var execution = options.Value.Execution;
-        if (!execution.Containers.TryGetValue(launch.System, out var container) || container.Image.Length == 0) throw new BackendStartException($"No container is configured for {launch.System}.");
-
-        if (_instances.TryGetValue(launch.System, out var previous))
-        {
-            await Reconcile(previous, launch.System, execution.StopTimeout, cancellationToken);
-            _instances.TryRemove(launch.System, out _);
-        }
-
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(execution.StartTimeout);
-        try
-        {
-            var instance = await Create(launch, container, limit.Token);
-            _instances[launch.System] = instance;
-            limit.Token.ThrowIfCancellationRequested();
-            var info = new ProcessStartInfo(instance.Command);
-            foreach (var argument in new[] { "start", "--attach", "--", instance.Id }) info.ArgumentList.Add(argument);
-
-            var backend = ProcessBackend.Start(
-                info,
-                execution.StopTimeout,
-                line => ActivationLog.BackendOutput(logger, launch.System, line),
-                stopper: timeout => Stop(instance, launch.System, timeout));
-            try
-            {
-                await BackendReadiness.WaitUntilListening(launch.Address, backend.Exited, execution.StartTimeout, limit.Token);
-                return backend;
-            }
-            catch
-            {
-                await backend.DisposeAsync();
-                throw;
-            }
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && limit.IsCancellationRequested)
-        {
-            throw new BackendStartException($"The backend did not listen on {launch.Address} within {execution.StartTimeout}.");
-        }
-    }
-
-    static List<string> LaunchArguments(BackendLaunch launch, ContainerOptions container, string verb)
-    {
-        var arguments = new List<string> { verb, "--rm", "--name", NameOf(launch), "--publish", $"{launch.Address.Host}:{launch.Address.Port}:{ContainerPort}" };
+        var hostPort = assignHostPort ? string.Empty : launch.Address.Port.ToString(CultureInfo.InvariantCulture);
+        var containerName = assignHostPort ? $"stage-extension-{launch.System.ToLowerInvariant()}-{Guid.NewGuid():N}" : NameOf(launch);
+        var arguments = new List<string> { verb, "--rm", "--name", containerName, "--publish", $"{launch.Address.Host}:{hostPort}:{ContainerPort}" };
         foreach (var (name, value) in BackendFolders.Environment(launch, $"0.0.0.0:{ContainerPort}")) arguments.AddRange(["--env", $"{name}={value}"]);
         arguments.AddRange(container.Arguments);
         arguments.Add(container.Image);
         return arguments;
+    }
+
+    static Uri WithAssignedPort(BackendLaunch launch, string value)
+    {
+        if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is <= 0 or > IPEndPoint.MaxPort)
+        {
+            throw new BackendStartException($"The container client reported an invalid assigned host port for {launch.System}.");
+        }
+
+        return new UriBuilder(launch.Address) { Port = port }.Uri;
     }
 
     static bool IsContainerId(string value) => value.Length == 64 && value.All(char.IsAsciiHexDigitLower);
@@ -116,10 +92,65 @@ public sealed class ContainerBackendRuntime(IOptions<ExtensionOptions> options, 
     [DllImport("libc", EntryPoint = "kill", SetLastError = true)]
     static extern int Kill(int pid, int signal);
 
-    async Task<ContainerInstance> Create(BackendLaunch launch, ContainerOptions container, CancellationToken cancellationToken)
+    async Task<(StartedBackend Backend, Uri Address)> Start(BackendLaunch launch, bool assignHostPort, CancellationToken cancellationToken)
+    {
+        var execution = options.Value.Execution;
+        if (!execution.Containers.TryGetValue(launch.System, out var container) || container.Image.Length == 0) throw new BackendStartException($"No container is configured for {launch.System}.");
+
+        if (_instances.TryGetValue(launch.System, out var previous))
+        {
+            await Reconcile(previous, launch.System, execution.StopTimeout, cancellationToken);
+            _instances.TryRemove(launch.System, out _);
+        }
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(execution.StartTimeout);
+        var address = launch.Address;
+        var awaitingAssignedPort = false;
+        try
+        {
+            var instance = await Create(launch, container, assignHostPort, limit.Token);
+            _instances[launch.System] = instance;
+            ProcessBackend? backend = null;
+            try
+            {
+                limit.Token.ThrowIfCancellationRequested();
+                var info = new ProcessStartInfo(instance.Command);
+                foreach (var argument in new[] { "start", "--attach", "--", instance.Id }) info.ArgumentList.Add(argument);
+
+                backend = ProcessBackend.Start(
+                    info,
+                    execution.StopTimeout,
+                    line => ActivationLog.BackendOutput(logger, launch.System, line),
+                    stopper: timeout => Stop(instance, launch.System, timeout));
+                if (assignHostPort)
+                {
+                    awaitingAssignedPort = true;
+                    address = await ReadAssignedAddress(instance, launch, backend.Exited, limit.Token);
+                    awaitingAssignedPort = false;
+                }
+
+                await BackendReadiness.WaitUntilListening(address, backend.Exited, execution.StartTimeout, limit.Token);
+                return (backend, address);
+            }
+            catch
+            {
+                await CleanUpFailedStart(instance, launch.System, backend, execution.StopTimeout);
+                throw;
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && limit.IsCancellationRequested)
+        {
+            throw new BackendStartException(awaitingAssignedPort
+                ? $"The container client did not report an assigned host port for {launch.System} within {execution.StartTimeout}."
+                : $"The backend did not listen on {address} within {execution.StartTimeout}.");
+        }
+    }
+
+    async Task<ContainerInstance> Create(BackendLaunch launch, ContainerOptions container, bool assignHostPort, CancellationToken cancellationToken)
     {
         // Do not attach or start until the daemon has given us the full ID. A name or label can identify someone else's container.
-        var arguments = LaunchArguments(launch, container, "create");
+        var arguments = LaunchArguments(launch, container, "create", assignHostPort);
         arguments.InsertRange(1, ["--label", $"io.cratis.stage.extension.instance={Guid.NewGuid():N}"]);
         var (status, output) = await RunClient(container.Command, arguments, launch.System, cancellationToken, logErrors: true);
         if (status != 0)
@@ -133,6 +164,47 @@ public sealed class ContainerBackendRuntime(IOptions<ExtensionOptions> options, 
         }
 
         return new(container.Command, id);
+    }
+
+    async Task<Uri> ReadAssignedAddress(ContainerInstance instance, BackendLaunch launch, Task<string> exited, CancellationToken cancellationToken)
+    {
+        var format = $$$"""{{if .State.Running}}{{range index .NetworkSettings.Ports "{{{ContainerPort}}}/tcp"}}{{if eq .HostIp "{{{launch.Address.DnsSafeHost}}}"}}{{.HostPort}}{{break}}{{end}}{{end}}{{end}}""";
+        while (true)
+        {
+            if (exited.IsCompleted) throw new BackendStartException($"The container for {launch.System} exited before its assigned host port was available: {await exited}");
+
+            var (status, output) = await RunClient(instance.Command, ["inspect", "--type", "container", "--format", format, "--", instance.Id], launch.System, cancellationToken, logErrors: true);
+            if (status != 0) throw new BackendStartException($"Could not inspect the assigned host port for {launch.System}: the container client exited with code {status}.");
+
+            var value = output.Trim();
+            if (value.Length > 0) return WithAssignedPort(launch, value);
+
+            // The attached start is asynchronous; inspect is empty until the daemon starts the container.
+            await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
+        }
+    }
+
+    async Task CleanUpFailedStart(ContainerInstance instance, string system, ProcessBackend? backend, TimeSpan timeout)
+    {
+        try
+        {
+            if (backend is not null) await backend.DisposeAsync();
+        }
+        catch (Exception exception)
+        {
+            ActivationLog.StopFailed(logger, system, exception);
+        }
+
+        try
+        {
+            await Reconcile(instance, system, timeout, CancellationToken.None);
+            _instances.TryRemove(system, out _);
+        }
+        catch (Exception exception)
+        {
+            // Keep the ID so a later activation must reconcile this container before creating another.
+            ActivationLog.StopFailed(logger, system, exception);
+        }
     }
 
     async Task Stop(ContainerInstance instance, string system, TimeSpan timeout)

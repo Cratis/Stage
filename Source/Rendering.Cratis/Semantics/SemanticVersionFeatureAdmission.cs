@@ -55,9 +55,43 @@ internal static class SemanticVersionFeatureAdmission
                 .Except(SemanticOccurrenceAdmission.AdmittedTriggers(context)).Concat(features);
         }
 
+        var referencing = ReferencingSlices(context, slices);
         return [.. features.Where(feature => !AdmittedCommandHandler(feature, context)).Distinct()
             .Select(feature => Diagnostic(feature, context))
+            .Select(diagnostic => referencing.TryGetValue(diagnostic.Artifact, out var owners) && diagnostic.ReferencingSlices.IsEmpty && context.Events.ContainsKey(diagnostic.Artifact)
+                ? diagnostic with { ReferencingSlices = [.. owners] }
+                : diagnostic)
             .Concat(slices.SelectMany(located => SemanticReactionBodyRendering.ReturnDiagnostics(located, context)))];
+    }
+
+    // Maps each event to the selected slices that declare or reference it, so an event diagnostic can be attributed.
+    static Dictionary<SemanticId, List<SemanticId>> ReferencingSlices(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices)
+    {
+        var owners = new Dictionary<SemanticId, List<SemanticId>>();
+        void Add(SemanticId @event, SemanticId slice)
+        {
+            if (!owners.TryGetValue(@event, out var list)) owners[@event] = list = [];
+            if (!list.Contains(slice)) list.Add(slice);
+        }
+
+        foreach (var located in slices)
+        {
+            var slice = located.Slice;
+            foreach (var feature in SemanticVersionFeatures.InSlice(slice).Concat(SemanticVersionFeatures.EventReferences(slice, context.Events)).Where(feature => feature.Kind == "event"))
+            {
+                Add(feature.Artifact, slice.Id);
+            }
+        }
+
+        foreach (var (slice, constraint) in SemanticCratisAdmission.SelectedConstraints(context, slices))
+        {
+            foreach (var feature in SemanticVersionFeatures.EventReferences([constraint], context.Events))
+            {
+                Add(feature.Artifact, slice.Id);
+            }
+        }
+
+        return owners;
     }
 
     static ArtifactRenderDiagnostic Diagnostic(SemanticVersionFeature feature, SemanticApplicationContext context)

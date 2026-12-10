@@ -17,35 +17,46 @@ public sealed class InboundDeliveryGrain(
     IOptions<ExtensionOptions> options,
     TimeProvider time) : Grain, IInboundDeliveryGrain
 {
+    // The same grain turn owns the delivery decision and the index update, so cleanup cannot close a newer delivery.
+    IInboundIndexGrain Index => GrainFactory.GetGrain<IInboundIndexGrain>(IInboundIndexGrain.Key);
+
     /// <inheritdoc/>
     public async Task<InboundReceipt> Receive(InboundDelivery proposed, TimeSpan window)
     {
-        if (state.State.Delivery is { } existing && InboundDeliveryRules.IsReplay(existing, time.GetUtcNow(), window))
-        {
-            var counted = existing with { Replays = existing.Replays + 1 };
-            state.State.Delivery = counted;
-            await state.WriteStateAsync();
-            return new(counted, true);
-        }
+        var receipt = state.State.Delivery is { } existing && InboundDeliveryRules.IsReplay(existing, time.GetUtcNow(), window)
+            ? new InboundReceipt(existing with { Replays = existing.Replays + 1 }, true)
+            : new InboundReceipt(proposed with { Status = InboundStatus.Pending, NextAttempt = proposed.Received }, false);
 
-        var stored = proposed with { Status = InboundStatus.Pending, NextAttempt = proposed.Received };
-        state.State.Delivery = stored;
-        await state.WriteStateAsync();
-        return new(stored, false);
+        await Store(receipt.Delivery);
+
+        // Redelivery repairs admission if the last receive persisted the delivery but could not index it.
+        if (receipt.Delivery.IsOpen) await Index.Open(this.GetPrimaryKeyString());
+        return receipt;
     }
 
     /// <inheritdoc/>
     public Task<InboundDelivery?> Get() => Task.FromResult(state.State.Delivery);
 
     /// <inheritdoc/>
+    public async Task<InboundDelivery?> GetOpen()
+    {
+        if (state.State.Delivery is { IsOpen: true } open) return open;
+
+        await Index.Close(this.GetPrimaryKeyString());
+        return null;
+    }
+
+    /// <inheritdoc/>
     public async Task<InboundDelivery> Settle(InboundOutcome outcome, int responseStatus, string reason)
     {
-        var current = state.State.Delivery ?? throw new InvalidOperationException($"The inbound request {this.GetPrimaryKeyString()} was never stored.");
-        if (!current.IsOpen) return current;
+        var settled = state.State.Delivery ?? throw new InvalidOperationException($"The inbound request {this.GetPrimaryKeyString()} was never stored.");
+        if (settled.IsOpen)
+        {
+            settled = InboundDeliveryRules.Settle(settled, outcome, responseStatus, reason, time.GetUtcNow(), options.Value.Inbound);
+            await Store(settled);
+        }
 
-        var settled = InboundDeliveryRules.Settle(current, outcome, responseStatus, reason, time.GetUtcNow(), options.Value.Inbound);
-        state.State.Delivery = settled;
-        await state.WriteStateAsync();
+        if (!settled.IsOpen) await Index.Close(this.GetPrimaryKeyString());
         return settled;
     }
 
@@ -55,9 +66,25 @@ public sealed class InboundDeliveryGrain(
         if (state.State.Delivery is not { } current || current.Status is not (InboundStatus.Failed or InboundStatus.Rejected)) return null;
 
         var requeued = current with { Status = InboundStatus.Pending, Attempts = 0, NextAttempt = time.GetUtcNow(), Completed = null, Reason = "Retried by an operator." };
-        state.State.Delivery = requeued;
-        await state.WriteStateAsync();
+
+        // If interrupted, a closed delivery remains retryable and the dispatcher can prune its unused entry.
+        await Index.Open(this.GetPrimaryKeyString());
+        await Store(requeued);
         return requeued;
+    }
+
+    async Task Store(InboundDelivery delivery)
+    {
+        state.State.Delivery = delivery;
+        try
+        {
+            await state.WriteStateAsync();
+        }
+        catch
+        {
+            DeactivateOnIdle();
+            throw;
+        }
     }
 }
 

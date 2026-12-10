@@ -102,12 +102,13 @@ public sealed class ContainerOptions
     public string Image { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the container client. It must accept the <c lang="text">docker run</c> and <c lang="text">docker stop</c> command lines.
+    /// Gets or sets the container client. It must accept the <c lang="text">docker create</c>, <c lang="text">docker start</c>,
+    /// <c lang="text">docker stop</c>, <c lang="text">docker ps</c> and <c lang="text">docker rm</c> command lines.
     /// </summary>
     public string Command { get; set; } = "docker";
 
     /// <summary>
-    /// Gets or sets arguments added to <c lang="text">run</c>, before the image, such as a network or resource limit.
+    /// Gets or sets arguments added to <c lang="text">create</c>, before the image, such as a network or resource limit.
     /// </summary>
     public string[] Arguments { get; set; } = [];
 }

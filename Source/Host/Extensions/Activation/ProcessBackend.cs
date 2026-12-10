@@ -68,6 +68,7 @@ public sealed class ProcessBackend : StartedBackend
     {
         if (!_process.HasExited)
         {
+            using var limit = new CancellationTokenSource(_stopTimeout);
             try
             {
                 if (_stopper is not null) await _stopper(_stopTimeout);
@@ -90,7 +91,6 @@ public sealed class ProcessBackend : StartedBackend
                 }
             }
 
-            using var limit = new CancellationTokenSource(_stopTimeout);
             try
             {
                 await _process.WaitForExitAsync(limit.Token);

@@ -1,7 +1,12 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Options;
 
 namespace Cratis.Stage.Host.Extensions.Activation;
@@ -18,11 +23,15 @@ public sealed class ContainerBackendRuntime(IOptions<ExtensionOptions> options, 
     /// </summary>
     public const int ContainerPort = 8080;
 
+    static readonly TimeSpan _clientCleanupTimeout = TimeSpan.FromSeconds(1);
+
+    readonly ConcurrentDictionary<string, ContainerInstance> _instances = new(StringComparer.OrdinalIgnoreCase);
+
     /// <inheritdoc/>
     public ExecutionTier Tier => ExecutionTier.Container;
 
     /// <summary>
-    /// Gets the name of the container of a launch, which is how it is stopped.
+    /// Gets the name of the container of a launch.
     /// </summary>
     /// <param name="launch">The <see cref="BackendLaunch"/>.</param>
     /// <returns>The container name.</returns>
@@ -34,14 +43,7 @@ public sealed class ContainerBackendRuntime(IOptions<ExtensionOptions> options, 
     /// <param name="launch">The <see cref="BackendLaunch"/>.</param>
     /// <param name="container">The system's <see cref="ContainerOptions"/>.</param>
     /// <returns>The arguments, one by one, so no shell reads them.</returns>
-    public static IReadOnlyList<string> RunArguments(BackendLaunch launch, ContainerOptions container)
-    {
-        var arguments = new List<string> { "run", "--rm", "--name", NameOf(launch), "--publish", $"{launch.Address.Host}:{launch.Address.Port}:{ContainerPort}" };
-        foreach (var (name, value) in BackendFolders.Environment(launch, $"0.0.0.0:{ContainerPort}")) arguments.AddRange(["--env", $"{name}={value}"]);
-        arguments.AddRange(container.Arguments);
-        arguments.Add(container.Image);
-        return arguments;
-    }
+    public static IReadOnlyList<string> RunArguments(BackendLaunch launch, ContainerOptions container) => LaunchArguments(launch, container, "run");
 
     /// <inheritdoc/>
     public async Task<StartedBackend> Start(BackendLaunch launch, CancellationToken cancellationToken)
@@ -49,28 +51,210 @@ public sealed class ContainerBackendRuntime(IOptions<ExtensionOptions> options, 
         var execution = options.Value.Execution;
         if (!execution.Containers.TryGetValue(launch.System, out var container) || container.Image.Length == 0) throw new BackendStartException($"No container is configured for {launch.System}.");
 
-        var info = new ProcessStartInfo(container.Command);
-        foreach (var argument in RunArguments(launch, container)) info.ArgumentList.Add(argument);
+        if (_instances.TryGetValue(launch.System, out var previous))
+        {
+            await Reconcile(previous, launch.System, execution.StopTimeout, cancellationToken);
+            _instances.TryRemove(launch.System, out _);
+        }
 
-        var name = NameOf(launch);
-        var backend = ProcessBackend.Start(info, execution.StopTimeout, line => ActivationLog.BackendOutput(logger, launch.System, line), stopper: timeout => Stop(container, name, timeout));
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(execution.StartTimeout);
         try
         {
-            await BackendReadiness.WaitUntilListening(launch.Address, backend.Exited, execution.StartTimeout, cancellationToken);
-            return backend;
+            var instance = await Create(launch, container, limit.Token);
+            _instances[launch.System] = instance;
+            limit.Token.ThrowIfCancellationRequested();
+            var info = new ProcessStartInfo(instance.Command);
+            foreach (var argument in new[] { "start", "--attach", "--", instance.Id }) info.ArgumentList.Add(argument);
+
+            var backend = ProcessBackend.Start(
+                info,
+                execution.StopTimeout,
+                line => ActivationLog.BackendOutput(logger, launch.System, line),
+                stopper: timeout => Stop(instance, launch.System, timeout));
+            try
+            {
+                await BackendReadiness.WaitUntilListening(launch.Address, backend.Exited, execution.StartTimeout, limit.Token);
+                return backend;
+            }
+            catch
+            {
+                await backend.DisposeAsync();
+                throw;
+            }
         }
-        catch
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && limit.IsCancellationRequested)
         {
-            await backend.DisposeAsync();
-            throw;
+            throw new BackendStartException($"The backend did not listen on {launch.Address} within {execution.StartTimeout}.");
         }
     }
 
-    static async Task Stop(ContainerOptions container, string name, TimeSpan timeout)
+    static List<string> LaunchArguments(BackendLaunch launch, ContainerOptions container, string verb)
     {
-        var info = new ProcessStartInfo(container.Command) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { "stop", "--time", ((int)Math.Max(1, timeout.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture), name }) info.ArgumentList.Add(argument);
-        using var stop = Process.Start(info);
-        if (stop is not null) await stop.WaitForExitAsync();
+        var arguments = new List<string> { verb, "--rm", "--name", NameOf(launch), "--publish", $"{launch.Address.Host}:{launch.Address.Port}:{ContainerPort}" };
+        foreach (var (name, value) in BackendFolders.Environment(launch, $"0.0.0.0:{ContainerPort}")) arguments.AddRange(["--env", $"{name}={value}"]);
+        arguments.AddRange(container.Arguments);
+        arguments.Add(container.Image);
+        return arguments;
     }
+
+    static bool IsContainerId(string value) => value.Length == 64 && value.All(char.IsAsciiHexDigitLower);
+
+    static void KillProcessGroup(int pid)
+    {
+        const int sigKill = 9;
+        const int noSuchProcess = 3;
+
+        // StartDetached makes the client the session leader. Its group can outlive the wrapper and still hold the pipes.
+        if (Kill(-pid, sigKill) == 0) return;
+        var error = Marshal.GetLastPInvokeError();
+        if (error != noSuchProcess) throw new Win32Exception(error);
+    }
+
+    [SuppressMessage("Interoperability", "SYSLIB1054", Justification = "The signature is blittable and does not require enabling unsafe compilation in the host.")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    [DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+    static extern int Kill(int pid, int signal);
+
+    async Task<ContainerInstance> Create(BackendLaunch launch, ContainerOptions container, CancellationToken cancellationToken)
+    {
+        // Do not attach or start until the daemon has given us the full ID. A name or label can identify someone else's container.
+        var arguments = LaunchArguments(launch, container, "create");
+        arguments.InsertRange(1, ["--label", $"io.cratis.stage.extension.instance={Guid.NewGuid():N}"]);
+        var (status, output) = await RunClient(container.Command, arguments, launch.System, cancellationToken, logErrors: true);
+        if (status != 0)
+        {
+            throw new BackendStartException($"The backend exited before it listened on {launch.Address}: The process exited with code {status}.");
+        }
+        var id = output.Trim();
+        if (!IsContainerId(id))
+        {
+            throw new BackendStartException($"The container client did not report a full container ID for {launch.System}.");
+        }
+
+        return new(container.Command, id);
+    }
+
+    async Task Stop(ContainerInstance instance, string system, TimeSpan timeout)
+    {
+        using var limit = new CancellationTokenSource(timeout);
+        var seconds = ((int)Math.Max(1, timeout.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        try
+        {
+            await RunClient(instance.Command, ["stop", "--time", seconds, instance.Id], system, limit.Token);
+        }
+        catch (OperationCanceledException) when (limit.IsCancellationRequested)
+        {
+            // Stop client cleanup was attempted. The attached client is cleaned up by ProcessBackend.
+        }
+    }
+
+    async Task Reconcile(ContainerInstance instance, string system, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(timeout);
+        try
+        {
+            // The container may already have been auto-removed. Never act on an ID returned by the listing.
+            var (status, output) = await RunClient(instance.Command, ["ps", "--all", "--quiet", "--no-trunc", "--filter", $"id={instance.Id}"], system, limit.Token);
+            var listed = output.Trim();
+            if (status == 0 && listed.Length == 0) return;
+            if (status == 0 && listed == instance.Id)
+            {
+                var (removed, _) = await RunClient(instance.Command, ["rm", "--force", "--", instance.Id], system, limit.Token);
+                if (removed == 0) return;
+            }
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new BackendStartException($"The previous container for {system} could not be reconciled within {timeout}.");
+        }
+
+        throw new BackendStartException($"The previous container for {system} could not be reconciled.");
+    }
+
+    async Task<(int ExitCode, string Output)> RunClient(string command, IReadOnlyList<string> arguments, string system, CancellationToken cancellationToken, bool logErrors = false)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var info = new ProcessStartInfo(command)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StartDetached = !OperatingSystem.IsWindows()
+        };
+        foreach (var argument in arguments) info.ArgumentList.Add(argument);
+        var client = new Process { StartInfo = info };
+        var cleanupOwnsClient = false;
+        try
+        {
+            try
+            {
+                if (!client.Start()) throw new BackendStartException($"{command} did not start.");
+            }
+            catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
+            {
+                throw new BackendStartException($"{command} could not be started: {exception.Message}", exception);
+            }
+
+            var pid = client.Id;
+            try
+            {
+                var output = client.StandardOutput.ReadToEndAsync(cancellationToken);
+                var error = logErrors
+                    ? LogErrors(client.StandardError, system, cancellationToken)
+                    : client.StandardError.BaseStream.CopyToAsync(Stream.Null, cancellationToken);
+                await Task.WhenAll(output, error, client.WaitForExitAsync(cancellationToken)).WaitAsync(cancellationToken);
+                return (client.ExitCode, await output);
+            }
+            catch
+            {
+                cleanupOwnsClient = true;
+                await CleanUpClient(client, pid, system);
+                throw;
+            }
+        }
+        finally
+        {
+            if (!cleanupOwnsClient) client.Dispose();
+        }
+    }
+
+    async Task LogErrors(StreamReader errors, string system, CancellationToken cancellationToken)
+    {
+        while (await errors.ReadLineAsync(cancellationToken) is { } line)
+        {
+            ActivationLog.BackendOutput(logger, system, line);
+        }
+    }
+
+    async Task CleanUpClient(Process client, int pid, string system)
+    {
+        // Tree enumeration can block. Let the worker keep the process handle if the cleanup wait expires.
+        var cleanup = Task.Run(() =>
+        {
+            try
+            {
+                using (client)
+                {
+                    if (OperatingSystem.IsWindows()) client.Kill(entireProcessTree: true);
+                    else KillProcessGroup(pid);
+                }
+            }
+            catch (Exception exception)
+            {
+                ActivationLog.StopFailed(logger, system, exception);
+            }
+        });
+        try
+        {
+            await cleanup.WaitAsync(_clientCleanupTimeout, TimeProvider.System);
+        }
+        catch (TimeoutException exception)
+        {
+            ActivationLog.StopFailed(logger, system, exception);
+        }
+    }
+
+    sealed record ContainerInstance(string Command, string Id);
 }

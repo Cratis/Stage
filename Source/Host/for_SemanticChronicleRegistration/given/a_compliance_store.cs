@@ -4,6 +4,7 @@
 using Cratis.Chronicle;
 using Cratis.Chronicle.Connections;
 using Cratis.Chronicle.Contracts;
+using Cratis.Chronicle.Contracts.Clients;
 using Cratis.Chronicle.Contracts.EventStores;
 using Cratis.Chronicle.Contracts.EventTypes;
 using Cratis.Chronicle.Contracts.Queries;
@@ -66,6 +67,8 @@ public class a_compliance_store : Specification
     protected readonly List<RegisterEventTypesRequest> _registrations = [];
     protected readonly List<AppendManyForEventSourcesRequest> _appends = [];
 
+    internal KernelConnection Connection { get; private set; } = null!;
+
     void Establish()
     {
         _plan = compiled_plan.From(Source);
@@ -74,14 +77,29 @@ public class a_compliance_store : Specification
         _contracts.EventTypes.RegisterEventTypes(Arg.Do<RegisterEventTypesRequest>(_registrations.Add)).Returns(CommandResult.Success(Guid.Empty));
         _contracts.Sequences.TailSequenceNumber(Arg.Any<TailSequenceNumberRequest>()).Returns(QueryResult<EventSequenceTailResponse>.Success(Guid.Empty, new() { SequenceNumber = ulong.MaxValue }));
         _contracts.Sequences.AppendManyForEventSources(Arg.Do<AppendManyForEventSourcesRequest>(_appends.Add)).Returns(AppendResult.Success(Guid.Empty, new() { IsSuccess = true }));
-        var connection = Substitute.For<IChronicleConnection, IChronicleServicesAccessor>();
-        connection.Lifecycle.Returns(new ConnectionLifecycle(NullLogger<ConnectionLifecycle>.Instance));
-        ((IChronicleServicesAccessor)connection).Services.Returns(_contracts);
+        Connection = new(_contracts);
         var store = Substitute.For<IEventStore>();
         store.Name.Returns(new EventStoreName("Compliance"));
-        store.Connection.Returns(connection);
+        store.Connection.Returns(Connection);
         _client = Substitute.For<IChronicleClient>();
         _client.GetEventStore(Arg.Any<EventStoreName>(), Arg.Any<EventStoreNamespaceName?>()).Returns(store);
         _runtime = SemanticRuntimeHosting.Create(_plan, new SemanticFactAppender(_client, new StageEventStoreName("Compliance"), _plan));
+    }
+
+    internal sealed class KernelConnection(IServices services) : IChronicleConnection, IChronicleServicesAccessor, IKernelCapabilities
+    {
+        public IServices Services { get; set; } = services;
+
+        public IConnectionLifecycle Lifecycle { get; } = new ConnectionLifecycle(NullLogger<ConnectionLifecycle>.Instance);
+
+        public IReadOnlyCollection<string> Capabilities { get; set; } = [KernelCapabilities.EffectReceipts];
+
+        public bool CapabilitiesAreKnown { get; set; } = true;
+
+        public Task Connect() => Task.CompletedTask;
+
+        public void Dispose()
+        {
+        }
     }
 }

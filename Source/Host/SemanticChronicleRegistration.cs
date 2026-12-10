@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Chronicle;
+using Cratis.Chronicle.Connections;
 using Cratis.Chronicle.Contracts;
 using Cratis.Chronicle.Contracts.Commands;
 using Cratis.Chronicle.Contracts.EventStores;
@@ -12,6 +13,8 @@ using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Runtime;
 using Cratis.Stage.Semantics;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using ChronicleEvents = Cratis.Chronicle.Contracts.Events;
 using ChronicleEventSources = Cratis.Chronicle.Contracts.EventSources;
 using ChronicleEventTypes = Cratis.Chronicle.Contracts.EventTypes;
@@ -53,7 +56,8 @@ internal static class SemanticChronicleRegistration
     /// <param name="graphSinks">The named sink each graph that chooses one stores to, by graph name; omitted, every graph stores to the kernel's default graph sink.</param>
     /// <returns>The world the log holds, seeds included.</returns>
     /// <param name="notes">Where the warnings about event types a restart will refuse are added; omitted, they are dropped.</param>
-    internal static async Task<SemanticWorld> Register(IChronicleClient client, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, IReadOnlyDictionary<string, string>? graphSinks = null, List<SemanticModelLoadDiagnostic>? notes = null)
+    /// <param name="seedLogger">The logger for the startup seed appender.</param>
+    internal static async Task<SemanticWorld> Register(IChronicleClient client, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, IReadOnlyDictionary<string, string>? graphSinks = null, List<SemanticModelLoadDiagnostic>? notes = null, ILogger<SemanticFactAppender>? seedLogger = null)
     {
         var plan = replay.Plan;
         var store = await client.GetEventStore(name);
@@ -106,7 +110,8 @@ internal static class SemanticChronicleRegistration
         var tail = await Tail();
         if (!seeds.IsEmpty)
         {
-            var (seeded, lostRace) = await Seed(client, accessor, store.Name, replay, seeds, (tail, evidence));
+            var appender = new SemanticFactAppender(client, new StageEventStoreName(store.Name), plan, seedLogger ?? NullLogger<SemanticFactAppender>.Instance);
+            var (seeded, lostRace) = await Seed(appender, store.Connection, store.Name, replay, seeds, (tail, evidence));
             if (seeded.Count > 0 && IsEmpty(tail) && !lostRace)
             {
                 // The host appended these events itself, moments ago, and holds them in memory: the world is theirs, not read back through storage.
@@ -119,7 +124,14 @@ internal static class SemanticChronicleRegistration
             }
         }
 
-        return IsEmpty(tail) ? SemanticWorld.Empty : await Rebuild(accessor, store.Name, replay, tail, evidence);
+        if (IsEmpty(tail))
+        {
+            return SemanticWorld.Empty;
+        }
+
+        var history = await ReadHistory(accessor, store.Name, tail);
+        await SemanticPublicationRelay.Replay(store.Connection, store.Name, history);
+        return SemanticWorldRebuilder.Create(replay, history, tail, evidence: evidence);
 
         async Task<ulong> Tail() => (await accessor.Services.Sequences.TailSequenceNumber(new ChronicleSequences.TailSequenceNumberRequest
         {
@@ -197,16 +209,16 @@ internal static class SemanticChronicleRegistration
     }
 
     // Each event source is seeded once. Validate the proposed history against the same tail that guards the append.
-    static async Task<(IReadOnlyList<SemanticFact> Appended, bool LostRace)> Seed(IChronicleClient client, IChronicleServicesAccessor accessor, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, (ulong Tail, SemanticStorageEvidence Evidence) snapshot)
+    static async Task<(IReadOnlyList<SemanticFact> Appended, bool LostRace)> Seed(SemanticFactAppender appender, IChronicleConnection connection, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, (ulong Tail, SemanticStorageEvidence Evidence) snapshot)
     {
-        var appender = new SemanticFactAppender(client, new StageEventStoreName(name), replay.Plan);
+        var accessor = (IChronicleServicesAccessor)connection;
         var appended = new List<SemanticFact>();
         var tail = snapshot.Tail;
         var history = await HistoryAtTail();
         var lostRace = false;
         foreach (var group in seeds.Groups)
         {
-            if (InHistory(group.EventSourceId) || await SemanticFactAppender.HasCompletedSeed(accessor, name, group.EventSourceId))
+            if (InHistory(group.EventSourceId) || await SemanticFactAppender.HasCompletedSeed(connection, name, group.EventSourceId))
             {
                 continue;
             }

@@ -664,7 +664,7 @@ class ReducerMongoMatrixTests(unittest.TestCase):
         rendering = self.expected_names("rendering-probes")
         reconnect = self.expected_names("reconnect")
         self.assertEqual(11, len(rendering))
-        self.assertEqual(2, len(reconnect))
+        self.assertEqual(3, len(reconnect))
         self.assertFalse(rendering & reconnect)
         for probe, names in (("rendering-probes", rendering), ("reconnect", reconnect)):
             with self.subTest(probe=probe):

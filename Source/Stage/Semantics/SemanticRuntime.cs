@@ -96,7 +96,7 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
     }
 
     /// <inheritdoc/>
-    public async Task Receive(SemanticFact fact, SemanticCommandOccurrence occurrence)
+    public async Task Receive(SemanticFact fact, SemanticCommandOccurrence occurrence, SemanticInboxDelivery? delivery = null)
     {
         await _gate.WaitAsync();
         try
@@ -107,7 +107,12 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
                 throw new InvalidOperationException(FaultReason);
             }
 
-            var result = await Commit(world => _evaluator.ExtendWorld(Plan, world, [fact]), occurrence);
+            if (delivery is not null && _appender is IAppendSemanticSettlements settling && await settling.Replay(delivery, occurrence).WaitAsync(_appendTimeout))
+            {
+                return;
+            }
+
+            var result = await Commit(world => _evaluator.ExtendWorld(Plan, world, [fact]), occurrence, delivery);
             if (result is not SemanticAccepted)
             {
                 throw new InvalidOperationException($"A foreign event could not be settled: {result}");

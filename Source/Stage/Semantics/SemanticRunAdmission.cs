@@ -22,7 +22,7 @@ namespace Cratis.Stage.Semantics;
 public static partial class SemanticRunAdmission
 {
     /// <summary>
-    /// The code for graph queries and graph specifications that expect query results, which the live runtime does not read back: it registers graphs with the kernel for its graph sink to project, and reads a graph back by folding its facts only when the model declares no graph query.
+    /// Retired: STAGE-ESM-065 is no longer raised, since the sandbox reads graphs back and evaluates graph queries over its fold of the committed facts. The number is not reused.
     /// </summary>
     public const string GraphsNotProjected = "STAGE-ESM-065";
 
@@ -92,7 +92,7 @@ public static partial class SemanticRunAdmission
         return SemanticVersionFeatures.InApplication(application).Except(SemanticVersionFeatures.RoutesInApplication(application))
             .Except(slices.SelectMany(slice => slice.Commands).SelectMany(SemanticVersionFeatures.DescribedHandlersInCommand))
             .Concat(slices.SelectMany(slice => LiveSliceFeatures(slice).Concat(SemanticVersionFeatures.EventReferences(slice, events))))
-            .Distinct().Select(Feature).Concat(AnonymousFeatures(application)).Concat(GraphFeatures(application));
+            .Distinct().Select(Feature).Concat(AnonymousFeatures(application));
     }
 
     /// <summary>
@@ -112,24 +112,7 @@ public static partial class SemanticRunAdmission
     /// <param name="feature">The feature found by <see cref="ModelFeatures(SemanticApplication)"/>.</param>
     /// <returns>The note describing what is and is not executed, or null when the live runtime does not run the construct at all.</returns>
     public static string? RunsAround(SemanticApplication application, SemanticAdmissionFeature feature) =>
-        PublicEventNote(feature) ?? ForeignEventNote(feature) ?? AutomationNote(application, feature) ?? GraphNote(feature);
-
-    /// <summary>
-    /// Finds the graph constructs the live runtime does not read back: graph queries and graph specifications that expect query results.
-    /// </summary>
-    /// <param name="application">The application.</param>
-    /// <returns>One note when the application declares a graph query or a graph specification expecting query results.</returns>
-    public static IEnumerable<SemanticAdmissionFeature> GraphFeatures(SemanticApplication application)
-    {
-        var queries = application.GraphQueries.IsDefault ? 0 : application.GraphQueries.Length;
-        var expecting = application.GraphSpecifications.IsDefault ? 0 : application.GraphSpecifications.Count(specification => !specification.ThenQueries.IsDefaultOrEmpty);
-        if (!DeclaresGraphs(application) || (queries == 0 && expecting == 0)) yield break;
-        yield return new(
-            application.Id.ToString(),
-            "graph",
-            nameof(StageExecutionCapability.Projection),
-            $"{GraphsNotProjected}: The application declares {queries} graph quer{(queries == 1 ? "y" : "ies")} and {expecting} graph specification(s) expecting query results, which the sandbox does not read back yet.");
-    }
+        PublicEventNote(feature) ?? ForeignEventNote(feature) ?? AutomationNote(application, feature);
 
     /// <summary>
     /// Finds later-version constructs in a command.
@@ -512,15 +495,7 @@ public static partial class SemanticRunAdmission
         IsKind(feature, "slice") && SemanticVersionFeatures.Slices(application)
             .Any(slice => slice.Id.ToString() == feature.Artifact && slice.Kind == SemanticSliceKind.Translate);
 
-    static string? GraphNote(SemanticAdmissionFeature feature) =>
-        HasTag(feature, GraphsNotProjected) && IsKind(feature, "graph")
-            ? $"{GraphsNotProjected}: The sandbox reads a graph back by folding its committed facts through the graph projections and decides graph specifications with that fold; graph queries and query expectations in graph specifications are still served by the kernel's graph sink and decided by Screenplay's reference graph runner."
-            : null;
-
     static bool HasTag(SemanticAdmissionFeature feature, string tag) => feature.Details.StartsWith($"{tag}:", StringComparison.Ordinal);
-
-    static bool DeclaresGraphs(SemanticApplication application) =>
-        !application.Graphs.IsDefaultOrEmpty || !application.GraphProjections.IsDefaultOrEmpty || !application.GraphSpecifications.IsDefaultOrEmpty;
 
     static bool IsKind(SemanticAdmissionFeature feature, params string[] kinds) =>
         kinds.Any(kind => string.Equals(feature.Kind, kind, StringComparison.Ordinal));

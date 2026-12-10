@@ -30,7 +30,8 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
     readonly SemanticGraphQuery _query;
     readonly SemanticGraph _graph;
     readonly SemanticReadModel _model;
-    readonly IGraphSessionFactory _sessions;
+    readonly IGraphSessionFactory? _sessions;
+    readonly ISemanticGraphs? _graphs;
     readonly IHttpContextAccessor _context;
     readonly ISemanticRuntime _runtime;
 
@@ -42,7 +43,8 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
         SemanticGraphQuery query,
         SemanticGraph graph,
         SemanticReadModel model,
-        IGraphSessionFactory sessions,
+        IGraphSessionFactory? sessions,
+        ISemanticGraphs? graphs,
         IHttpContextAccessor context)
     {
         ReadModelType = type;
@@ -55,6 +57,7 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
         _graph = graph;
         _model = model;
         _sessions = sessions;
+        _graphs = graphs;
         _context = context;
         Parameters = [];
         foreach (var argument in query.Arguments)
@@ -147,6 +150,11 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
             if (context.Arguments?.TryGetValue(argument.Name, out var value) == true && value is not null) arguments[argument.Name] = value.ToString();
         }
 
+        if (_sessions is null)
+        {
+            return await EvaluateOverFold(arguments);
+        }
+
         if (SemanticGraphViews.Collects(_query))
         {
             await using var viewSession = _sessions.Open(Neo4jAccessMode.Read);
@@ -163,6 +171,32 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
         }
 
         return rows;
+    }
+
+    // Without a configured Neo4j the sandbox answers over its own fold of the committed facts. As in the Cypher lowering, an omitted
+    // argument leaves its condition out.
+    async Task<IReadOnlyList<object>> EvaluateOverFold(Dictionary<string, object?> arguments)
+    {
+        var supplied = arguments.ToDictionary(argument => argument.Key, argument => argument.Value?.ToString(), StringComparer.Ordinal);
+        var query = _query with { Conditions = [.. _query.Conditions.Where(condition => condition.Argument is null || supplied.ContainsKey(condition.Argument))] };
+        var rows = await _graphs!.Query(query, supplied) ?? throw new SemanticQueryUnsupported("The sandbox world could not be read to answer the graph query.");
+        return [.. rows.Select(FoldRow)];
+    }
+
+    DynamicReadModel FoldRow(Dictionary<string, SemanticValue> values)
+    {
+        var row = (DynamicReadModel)JsonSerializer.Deserialize("{}", ReadModelType)!;
+        var key = new List<string>();
+        foreach (var property in _model.Properties.Where(candidate => values.ContainsKey(candidate.Name)))
+        {
+            var value = SemanticJsonValues.ToObject(values[property.Name], property.Type, _runtime.Plan.Model.Application);
+            row.Values[property.Name] = JsonSerializer.SerializeToElement(value);
+            if (property.IsIdentifier) key.Add(value?.ToString() ?? string.Empty);
+        }
+
+        return JsonSerializer.Deserialize(JsonSerializer.Serialize(new { Id = string.Join('|', key) }), ReadModelType) is DynamicReadModel withId
+            ? SemanticGraphRows.Merge(withId, row)
+            : row;
     }
 
     DynamicReadModel Row(IRecord record, IReadOnlyList<SemanticGraphColumn> columns)

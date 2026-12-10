@@ -708,6 +708,10 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticWorkflowNodeKind", lifecycleNotRendered, "Decision Approval ForEach Join");
         Add(entries, "SemanticWorkflowNode", lifecycleNotRendered, "System Ability Inputs Returns RequirementId");
         Add(entries, "SemanticWorkflowNodeKind", lifecycleNotRendered, "Compute");
+        Add(entries, "SemanticWorkflowTriggerKind", rendered, "Event StateEntered Manual");
+        Add(entries, "SemanticWorkflowTriggerKind", scheduled, "Schedule");
+        Add(entries, "SemanticApproverKind", lifecycleNotRendered, "Persona Policy");
+        Add(entries, "SemanticJoinMode", lifecycleNotRendered, "All Any AtLeast");
         Add(entries, "SemanticLifecycleSpecification", verifiedByTheReferenceEvaluator, "Name Given WhenAppended WhenStarted Outcomes Then");
         Add(entries, "SemanticLifecycleOutcome", verifiedByTheReferenceEvaluator, "Node Outlet");
         Add(entries, "SemanticLifecycleExpectation", verifiedByTheReferenceEvaluator, "Kind Target Command");

@@ -282,6 +282,26 @@ class RoutingToolSelectionTests(unittest.TestCase):
         self.assertEqual(b"raw policy\r\n", (selected.parent.parent / name).read_bytes())
         self.assertNotEqual(default, base)
 
+    def test_every_tree_entry_is_extracted_as_raw_bytes(self):
+        self.publish_tools("base policy")
+        fixtures = self.directory / "policy" / "nested"
+        fixtures.mkdir(parents=True)
+        (fixtures / "binary").write_bytes(b"first\r\n\x00second\r\n")
+        executable = fixtures / "executable"
+        executable.write_bytes(b"#!/bin/sh\nexit 0\n")
+        executable.chmod(0o755)
+        (fixtures / "link").symlink_to("binary")
+        for index in range(50):
+            (fixtures / f"entry-{index}").write_bytes(bytes(range(index)))
+        base = self.publish("Trusted policy with mixed tree entries")
+        self.create_head()
+
+        tools_root = self.selected_script("routing", base, base).parent.parent
+        for path in self.git("ls-tree", "-r", "--name-only", base).splitlines():
+            with self.subTest(path=path):
+                expected = subprocess.check_output(["git", "cat-file", "blob", f"{base}:{path}"], cwd=self.directory)
+                self.assertEqual(expected, (tools_root / path).read_bytes())
+
     def test_invalid_pinned_default_revision_fails_closed_without_using_head(self):
         self.create_head()
         self.default_revision = "main;not-a-sha"

@@ -168,10 +168,61 @@ jobs:
           fi
           tools=$(mktemp -d "$RUNNER_TEMP/gate-tools.XXXXXX")
           # Read raw blobs: archive/checkout attributes must not omit or rewrite trusted policy.
-          git ls-tree -r -z --name-only "$revision" | while IFS= read -r -d '' path; do
-            mkdir -p "$tools/$(dirname -- "$path")"
-            git cat-file blob "$revision:$path" > "$tools/$path"
-          done
+          NODE_OPTIONS= NODE_PATH= node --input-type=module - "$revision" "$tools" <<'JS'
+          import { execFileSync } from 'node:child_process';
+          import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+
+          const [revision, tools] = process.argv.slice(2);
+          const git = (args, input) => execFileSync('git', args, { input, maxBuffer: Infinity });
+          function fail(message) {
+            console.error(`::error::${message}`);
+            process.exit(1);
+          }
+
+          const tree = git(['ls-tree', '-r', '-z', '--full-tree', revision]);
+          const entries = [];
+          for (let start = 0; start < tree.length;) {
+            const end = tree.indexOf(0, start);
+            const tab = tree.indexOf(9, start);
+            if (end === -1 || tab === -1 || tab >= end) fail('Invalid trusted routing tools tree entry');
+            const [, type, oid] = tree.toString('ascii', start, tab).split(' ');
+            if (type !== 'blob') fail('Trusted routing tools contain a non-blob tree entry');
+            // Keep Git path bytes intact, including names that are not valid UTF-8.
+            const path = tree.subarray(tab + 1, end);
+            if (path.toString('latin1').split('/').some(part => part === '' || part === '.' || part === '..')) {
+              fail('Invalid trusted routing tools path');
+            }
+            entries.push({ oid, path });
+            start = end + 1;
+          }
+
+          const batch = git(['cat-file', '--batch'], entries.map(({ oid }) => `${oid}\n`).join(''));
+          const root = realpathSync.native(tools, { encoding: 'buffer' });
+          const rootPrefix = Buffer.concat([root, Buffer.from('/')]);
+          let start = 0;
+          for (const { oid, path } of entries) {
+            const end = batch.indexOf(10, start);
+            if (end === -1) fail('Incomplete trusted routing tools blob batch');
+            const header = batch.toString('ascii', start, end);
+            const size = Number(header.split(' ')[2]);
+            const next = end + 1 + size;
+            if (!Number.isSafeInteger(size) || size < 0 || header !== `${oid} blob ${size}` || batch[next] !== 10) {
+              fail('Invalid trusted routing tools blob batch');
+            }
+
+            const target = Buffer.concat([rootPrefix, path]);
+            const parent = target.subarray(0, target.lastIndexOf(47));
+            mkdirSync(parent, { recursive: true });
+            const resolved = realpathSync.native(parent, { encoding: 'buffer' });
+            if (!resolved.equals(root) && !resolved.subarray(0, rootPrefix.length).equals(rootPrefix)) {
+              fail('Trusted routing tools path escapes the extraction directory');
+            }
+            // Exclusive creation keeps even Git symlink blobs as regular files.
+            writeFileSync(target, batch.subarray(end + 1, next), { flag: 'wx' });
+            start = next + 1;
+          }
+          if (start !== batch.length) fail('Unexpected data in trusted routing tools blob batch');
+          JS
           echo "CI routing tools revision: $revision ($source)"
           echo "CI_ROUTING_SCRIPT=$tools/.github/ci-routing.py" >> "$GITHUB_ENV"
 

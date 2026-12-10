@@ -244,6 +244,7 @@ internal static class SemanticHost
             InvocationEndpoints.Map(app);
             if (app.Services.GetService<IInboundDeliveries>() is not null) InboundDeliveryEndpoints.Map(app);
             SemanticReadModelBrowser.Map(app, new(app.Services.GetRequiredService<ISemanticRuntime>(), () => world is not null, context => issues.Count > 0 ? RefusedResponse(context, issues) : null, admission));
+            SemanticGraphBrowser.Map(app, app.Services.GetRequiredService<ISemanticRuntime>(), () => world is not null, context => issues.Count > 0 ? RefusedResponse(context, issues) : null);
             if (sandboxNotes is { Enabled: true })
             {
                 ModelReferencesEndpoint.Map(app, sandboxNotes.Document(builder.Configuration, loaded.Model, scene));
@@ -483,6 +484,7 @@ internal static class SemanticHost
         {
             app.MapGet(SemanticReadModelBrowser.Route, (HttpContext context) => RefusedResponse(context, issues));
             app.MapGet($"{SemanticReadModelBrowser.Route}/{{id}}", (HttpContext context, string id) => RefusedResponse(context, issues));
+            app.MapGet($"{SemanticGraphBrowser.Route}/{{name}}", (HttpContext context, string name) => RefusedResponse(context, issues));
             app.MapFallbackToFile("/read-models", "index.html");
         }
         MapRefusedApi(app, issues);

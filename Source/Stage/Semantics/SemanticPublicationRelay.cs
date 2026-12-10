@@ -3,6 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using Cratis.Chronicle;
+using Cratis.Chronicle.Connections;
 using Cratis.Chronicle.Contracts;
 using Cratis.Chronicle.Contracts.Commands;
 using Cratis.Chronicle.Contracts.Queries;
@@ -13,7 +14,9 @@ namespace Cratis.Stage.Semantics;
 
 internal static class SemanticPublicationRelay
 {
-    internal static async Task Replay(IChronicleServicesAccessor accessor, string store, IReadOnlyList<AppendedEventResponse> history)
+    const int OutboxPageSize = 100;
+
+    internal static async Task Replay(IChronicleConnection connection, string store, IReadOnlyList<AppendedEventResponse> history)
     {
         var intents = CommittedIntents(history);
         if (intents.Count == 0)
@@ -21,18 +24,56 @@ internal static class SemanticPublicationRelay
             return;
         }
 
-        var outbox = (await accessor.Services.Sequences.FromSequenceNumber(new()
+        var accessor = (IChronicleServicesAccessor)connection;
+        var pending = intents.Select(intent => intent.OccurrenceId).ToHashSet(StringComparer.Ordinal);
+        await RemovePublished(accessor.Services.Sequences, store, pending);
+        foreach (var (occurrenceId, causedBy) in intents.Where(intent => pending.Contains(intent.OccurrenceId)))
+        {
+            if (!SemanticFactAppender.SupportsEffectReceipts(connection))
+            {
+                throw new SemanticPublicationIntentUnavailable();
+            }
+
+            await Publish(accessor, store, occurrenceId, causedBy);
+        }
+    }
+
+    static async Task RemovePublished(IEventSequences sequences, string store, HashSet<string> pending)
+    {
+        var tail = (await sequences.TailSequenceNumber(new()
         {
             EventStore = store,
             Namespace = EventStoreNamespaceName.Default,
-            EventSequenceId = EventSequenceId.Outbox,
-            FromEventSequenceNumber = 0
-        })).EnsureSuccess();
-        var published = outbox.Select(entry => SemanticPublicationIntent.OccurrenceIdOf(entry.Context.Causation)).ToHashSet(StringComparer.Ordinal);
-        foreach (var (occurrenceId, causedBy) in intents.Where(intent => !published.Contains(intent.OccurrenceId)))
+            EventSequenceId = EventSequenceId.Outbox
+        })).EnsureSuccess().SequenceNumber;
+        if (tail == ulong.MaxValue)
         {
-            await Publish(accessor, store, occurrenceId, causedBy);
+            return;
         }
+
+        ulong? next = 0;
+        do
+        {
+            var page = (await sequences.Page(new()
+            {
+                EventStore = store,
+                Namespace = EventStoreNamespaceName.Default,
+                EventSequenceId = EventSequenceId.Outbox,
+                From = next,
+                Until = tail,
+                Count = OutboxPageSize
+            })).EnsureSuccess();
+            foreach (var entry in page.Events)
+            {
+                if (SemanticPublicationIntent.OccurrenceIdOf(entry.Context.Causation) is { } occurrenceId)
+                {
+                    pending.Remove(occurrenceId);
+                }
+            }
+
+            next = page.Next;
+        }
+        while (next is not null && pending.Count > 0);
     }
 
     static List<(string OccurrenceId, Identity CausedBy)> CommittedIntents(IReadOnlyList<AppendedEventResponse> history)

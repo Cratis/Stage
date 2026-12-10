@@ -12,4 +12,7 @@ internal static partial class SemanticFactAppenderLogging
 
     [LoggerMessage(LogLevel.Warning, "Publishing without crash recovery because the publication intent is {SizeBytes} bytes, above the {LimitBytes}-byte receipt limit.")]
     internal static partial void PublicationIntentTooLarge(this ILogger logger, int sizeBytes, int limitBytes);
+
+    [LoggerMessage(LogLevel.Warning, "Continuing without crash recovery because Chronicle did not advertise effect receipt support.")]
+    internal static partial void EffectReceiptsNotAdvertised(this ILogger logger);
 }

@@ -26,27 +26,43 @@ public class a_publishing_kernel : a_translating_application
     protected readonly List<AppendedEventResponse> _outbox = [];
     protected bool _failNextPublication;
     protected bool _publishDuringOutboxRead;
+    protected bool _omitCausationProperties;
+    protected bool _requirePagedOutbox;
+    protected bool _rejectReadsOfPublishedIntents;
     protected SemanticCommandOccurrence _occurrence = null!;
 
     internal SemanticFactAppender Appender => new(_client, new StageEventStoreName("Compliance"), _plan);
 
-    async Task Establish()
+    void Establish()
     {
         _occurrence = new(DateTimeOffset.UtcNow, "caller", "Caller", "user");
         var occurrences = Substitute.For<IOccurrences>();
         occurrences.GetEffectReceipt(Arg.Any<GetEffectReceiptRequest>()).Returns(call =>
         {
             var request = call.Arg<GetEffectReceiptRequest>();
+            if (_rejectReadsOfPublishedIntents && request.EffectKey == "commit" && _receipts.ContainsKey((request.OccurrenceId, "publish")))
+            {
+                throw new IOException("The completed intent payload must not be needed to restart.");
+            }
+
             return QueryResult<EffectReceiptRecordResponse?>.Success(Guid.Empty, _receipts.TryGetValue((request.OccurrenceId, request.EffectKey), out var content)
                 ? new() { OccurrenceId = request.OccurrenceId, Response = content }
                 : null);
         });
-        var store = await _client.GetEventStore(new EventStoreName("Compliance"));
-        var services = seed_services.WithOccurrences(_contracts, occurrences);
-        ((IChronicleServicesAccessor)store.Connection).Services.Returns(services);
-        _contracts.Sequences.TailSequenceNumber(Arg.Any<TailSequenceNumberRequest>()).Returns(_ =>
-            QueryResult<EventSequenceTailResponse>.Success(Guid.Empty, new() { SequenceNumber = _log.Count == 0 ? ulong.MaxValue : (ulong)(_log.Count - 1) }));
+        Connection.Services = seed_services.WithOccurrences(_contracts, occurrences);
+        _contracts.Sequences.TailSequenceNumber(Arg.Any<TailSequenceNumberRequest>()).Returns(call =>
+        {
+            var isOutbox = call.Arg<TailSequenceNumberRequest>().EventSequenceId == EventSequenceId.Outbox;
+            var count = isOutbox ? _outbox.Count : _log.Count;
+            if (isOutbox && count == 0)
+            {
+                PublishAfterSnapshot();
+            }
+
+            return QueryResult<EventSequenceTailResponse>.Success(Guid.Empty, new() { SequenceNumber = count == 0 ? ulong.MaxValue : (ulong)(count - 1) });
+        });
         _contracts.Sequences.FromSequenceNumber(Arg.Any<FromSequenceNumberRequest>()).Returns(call => Read(call.Arg<FromSequenceNumberRequest>()));
+        _contracts.Sequences.Page(Arg.Any<PageRequest>()).Returns(call => ReadPage(call.Arg<PageRequest>()));
         _contracts.Sequences.AppendManyForEventSources(Arg.Any<AppendManyForEventSourcesRequest>()).Returns(call =>
         {
             var request = call.Arg<AppendManyForEventSourcesRequest>();
@@ -64,15 +80,45 @@ public class a_publishing_kernel : a_translating_application
     QueryResult<IEnumerable<AppendedEventResponse>> Read(FromSequenceNumberRequest request)
     {
         var isOutbox = request.EventSequenceId == EventSequenceId.Outbox;
+        if (isOutbox && _requirePagedOutbox)
+        {
+            throw new IOException("The full outbox exceeds the receive limit.");
+        }
+
         var events = (isOutbox ? _outbox : _log).Where(entry => entry.Context.SequenceNumber >= request.FromEventSequenceNumber).ToArray();
-        if (isOutbox && _publishDuringOutboxRead && _failedPublication is { } publication)
+        if (isOutbox)
+        {
+            PublishAfterSnapshot();
+        }
+
+        return QueryResult<IEnumerable<AppendedEventResponse>>.Success(Guid.Empty, events);
+    }
+
+    QueryResult<EventSequencePageResponse> ReadPage(PageRequest request)
+    {
+        if (request.EventSequenceId != EventSequenceId.Outbox || request.Count is <= 0 or > 100)
+        {
+            throw new IOException("The relay must request a bounded outbox page.");
+        }
+
+        var events = _outbox.Where(entry => entry.Context.SequenceNumber >= (request.From ?? 0) && entry.Context.SequenceNumber <= (request.Until ?? ulong.MaxValue))
+            .Take(request.Count + 1).ToArray();
+        PublishAfterSnapshot();
+        return QueryResult<EventSequencePageResponse>.Success(Guid.Empty, new()
+        {
+            Events = events.Take(request.Count),
+            Next = events.Length > request.Count ? events[^1].Context.SequenceNumber : null
+        });
+    }
+
+    void PublishAfterSnapshot()
+    {
+        if (_publishDuringOutboxRead && _failedPublication is { } publication)
         {
             // Another host commits the publication after our scan took its snapshot.
             _publishDuringOutboxRead = false;
             Append(publication);
         }
-
-        return QueryResult<IEnumerable<AppendedEventResponse>>.Success(Guid.Empty, events);
     }
 
     AppendResult Append(AppendManyForEventSourcesRequest request)
@@ -101,7 +147,8 @@ public class a_publishing_kernel : a_translating_application
                     EventSourceType = entry.EventSourceType.Length == 0 ? EventSourceType.Default : entry.EventSourceType,
                     EventStreamType = entry.EventStreamType.Length == 0 ? EventStreamType.All : entry.EventStreamType,
                     EventStreamId = entry.EventStreamId.Length == 0 ? EventStreamId.Default : entry.EventStreamId,
-                    Causation = request.Causation ?? [],
+                    Causation = !_omitCausationProperties ? request.Causation ?? [] :
+                        [.. (request.Causation ?? []).Select(cause => new Causation { Type = cause.Type, Occurred = cause.Occurred })],
                     CausedBy = request.CausedBy ?? new(),
                     Occurred = entry.Occurred,
                     SequenceNumber = (ulong)events.Count,

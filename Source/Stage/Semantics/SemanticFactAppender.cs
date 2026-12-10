@@ -5,7 +5,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Cratis.Chronicle;
+using Cratis.Chronicle.Connections;
 using Cratis.Chronicle.Contracts;
+using Cratis.Chronicle.Contracts.Clients;
 using Cratis.Chronicle.Contracts.Commands;
 using Cratis.Chronicle.Contracts.Queries;
 using Cratis.Chronicle.EventSequences;
@@ -105,6 +107,11 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
     {
         var store = await client.GetEventStore(eventStore.Value);
         await store.Connection.Connect();
+        if (!SupportsEffectReceipts(store.Connection))
+        {
+            return false;
+        }
+
         var accessor = (IChronicleServicesAccessor)store.Connection;
         var occurrenceId = delivery.OccurrenceId;
         var receipt = (await accessor.Services.Occurrences.GetEffectReceipt(new()
@@ -139,8 +146,18 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             return SemanticJsonValues.ToObject(entry.Value, property.Type, plan.Model.Application);
         }));
 
-    internal static async Task<bool> HasCompletedSeed(IChronicleServicesAccessor accessor, string store, string source)
+    internal static bool SupportsEffectReceipts(IChronicleConnection connection) =>
+        connection is IKernelCapabilities { CapabilitiesAreKnown: true } capabilities &&
+        capabilities.Capabilities.Contains(KernelCapabilities.EffectReceipts);
+
+    internal static async Task<bool> HasCompletedSeed(IChronicleConnection connection, string store, string source)
     {
+        if (!SupportsEffectReceipts(connection))
+        {
+            return false;
+        }
+
+        var accessor = (IChronicleServicesAccessor)connection;
         var receipt = SeedCompletion(source);
         var response = (await accessor.Services.Occurrences.GetEffectReceipt(new()
         {
@@ -237,13 +254,18 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         var published = facts.Where(fact => SemanticPublicEvents.IsPublished(plan.Events[fact.EventContract])).ToArray();
         var privateFacts = facts.Where(fact => !SemanticPublicEvents.IsPublished(plan.Events[fact.EventContract]) && !SemanticPublicEvents.IsForeign(plan.Events[fact.EventContract])).ToArray();
 
+        var useReceipts = UseEffectReceipts(store.Connection, privateFacts.Length > 0, published.Length > 0, identity);
         ChronicleSequences.AppendManyForEventSourcesRequest? publication = null;
 
         // The event log decides first: its tail guard is what a concurrent writer trips, and nothing may be published for facts that were never appended.
         if (privateFacts.Length > 0 || scopes is not null)
         {
             var log = Request(store.Name, EventSequenceId.Log, privateFacts, occurrence, scopes);
-            publication = PrepareLogReceipt(log, published, occurrence, identity?.Delivery);
+            if (useReceipts)
+            {
+                publication = PrepareLogReceipt(log, published, occurrence, identity?.Delivery);
+            }
+
             if (!await AppendLog(accessor.Services.Sequences, log))
             {
                 return false;
@@ -256,7 +278,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         }
 
         var request = publication ?? Request(store.Name, EventSequenceId.Outbox, published, occurrence, null);
-        if (identity?.SeedSource is { } seedSource && privateFacts.Length == 0)
+        if (useReceipts && privateFacts.Length == 0 && identity?.SeedSource is { } seedSource)
         {
             // A public-only seed leaves no history in the log. Chronicle settles the completion
             // receipt with the batch, so a restart does not publish even if the seed changed.
@@ -267,6 +289,22 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
 
         // A relay may already have published this batch; the event log still committed it here.
         return publication?.EffectReceipt is not null || publishedHere;
+    }
+
+    bool UseEffectReceipts(IChronicleConnection connection, bool hasPrivateFacts, bool hasPublicFacts, AppendIdentity? identity)
+    {
+        if (SupportsEffectReceipts(connection))
+        {
+            return true;
+        }
+
+        var hasPublicationIntent = hasPublicFacts && (hasPrivateFacts || identity?.SeedSource is not null);
+        if (hasPublicationIntent || identity?.Delivery is not null)
+        {
+            logger.EffectReceiptsNotAdvertised();
+        }
+
+        return false;
     }
 
     ChronicleSequences.AppendManyForEventSourcesRequest? PrepareLogReceipt(

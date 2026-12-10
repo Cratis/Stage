@@ -19,6 +19,7 @@ internal sealed record SemanticPublicationIntent(int Version, IReadOnlyList<Sema
     const int CurrentVersion = 1;
     const string PublishEffect = "publish";
     const string MarkerType = "stage-publication";
+    const string MarkerPrefix = $"{MarkerType}:";
     const string OccurrenceProperty = "occurrence";
 
     internal static SemanticPublicationIntent From(AppendManyForEventSourcesRequest request) => new(
@@ -43,14 +44,29 @@ internal sealed record SemanticPublicationIntent(int Version, IReadOnlyList<Sema
 
     internal static Causation Marker(string occurrenceId, DateTimeOffset occurred) => new()
     {
-        Type = MarkerType,
-        Occurred = occurred,
-        Properties = { [OccurrenceProperty] = occurrenceId }
+        // Chronicle can discard causation properties but retains the type. Store only the opaque receipt identity here.
+        Type = $"{MarkerPrefix}{occurrenceId}",
+        Occurred = occurred
     };
 
-    internal static string? OccurrenceIdOf(IEnumerable<Causation> causation) =>
-        causation.FirstOrDefault(cause => cause.Type == MarkerType) is { } marker &&
-        marker.Properties.TryGetValue(OccurrenceProperty, out var occurrenceId) ? occurrenceId : null;
+    internal static string? OccurrenceIdOf(IEnumerable<Causation> causation)
+    {
+        foreach (var cause in causation)
+        {
+            if (cause.Type.StartsWith(MarkerPrefix, StringComparison.Ordinal) && cause.Type.Length > MarkerPrefix.Length)
+            {
+                return cause.Type[MarkerPrefix.Length..];
+            }
+
+            // Keep discovering intents committed before the marker moved out of the properties.
+            if (cause.Type == MarkerType && cause.Properties.TryGetValue(OccurrenceProperty, out var occurrenceId))
+            {
+                return occurrenceId;
+            }
+        }
+
+        return null;
+    }
 
     internal static bool HasProtectedFields(SemanticExecutionPlan plan, IReadOnlyList<SemanticFact> facts)
     {

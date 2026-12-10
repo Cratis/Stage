@@ -11,10 +11,12 @@ namespace Cratis.Stage.Host.for_SemanticFactAppender;
 public class when_restarting_after_the_outbox_append_fails : given.a_publishing_kernel
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    async Task should_recover_the_publication_once_even_if_another_host_publishes_during_startup(bool anotherHostPublishes)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    async Task should_recover_the_publication_once(bool anotherHostPublishes, bool omitCausationProperties)
     {
+        _omitCausationProperties = omitCausationProperties;
         _failNextPublication = true;
         var error = await Catch.Exception(() => Appender.Append(MixedBatch(), _occurrence, ulong.MaxValue));
 

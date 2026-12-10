@@ -22,7 +22,7 @@ public class when_restarting_with_a_changed_public_seed : given.a_translating_ap
 {
     readonly List<string> _published = [];
 
-    async Task Establish()
+    void Establish()
     {
         var receipts = new HashSet<(string Occurrence, string Effect)>();
         var occurrences = Substitute.For<IOccurrences>();
@@ -33,9 +33,7 @@ public class when_restarting_with_a_changed_public_seed : given.a_translating_ap
                 ? new() { OccurrenceId = request.OccurrenceId }
                 : null);
         });
-        var store = await _client.GetEventStore(new EventStoreName("Compliance"));
-        var services = for_SemanticChronicleRegistration.given.seed_services.WithOccurrences(_contracts, occurrences);
-        ((IChronicleServicesAccessor)store.Connection).Services.Returns(services);
+        Connection.Services = for_SemanticChronicleRegistration.given.seed_services.WithOccurrences(_contracts, occurrences);
         _contracts.Sequences.AppendManyForEventSources(Arg.Any<AppendManyForEventSourcesRequest>()).Returns(call =>
         {
             var request = call.Arg<AppendManyForEventSourcesRequest>();

@@ -155,7 +155,7 @@ internal static partial class SemanticSpecificationAdmission
             return "Refusal scenarios cannot supply deterministic $context values.";
         }
 
-        var commands = trigger.Invokes.Select(invocation => context.Commands[invocation.Command]).ToArray();
+        var commands = trigger.Invokes.Where(invocation => invocation.Ability is null).Select(invocation => context.Commands[invocation.Command]).ToArray();
         if (commands.Any(command => command.Properties.Any(property => !IsRefusalScalarType(property.Type))))
         {
             return "Refusal scenarios require scalar commands.";

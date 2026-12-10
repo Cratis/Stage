@@ -32,7 +32,8 @@ internal sealed record SemanticReactionSpecification(SemanticReaction Reaction, 
 
     internal SemanticSpecification Lower(SemanticSpecification specification, SemanticApplicationContext context)
     {
-        var invocation = Trigger.Invokes.Single();
+        var invocations = Trigger.Invokes.Where(invocation => invocation.Ability is null);
+        var invocation = invocations.Single();
         var command = context.Commands[invocation.Command];
         var values = command.Properties.Where(property => !property.IsGenerated).Select(property => new SemanticPropertyValue(
             property.Id,
@@ -51,8 +52,9 @@ internal sealed record SemanticReactionSpecification(SemanticReaction Reaction, 
 
     internal IEnumerable<SemanticProducedEvent> InvokedProductions(SemanticSpecification specification, SemanticApplicationContext context)
     {
-        if (Trigger.Invokes.IsEmpty) return [];
-        var command = context.Commands[Trigger.Invokes.Single().Command];
+        var invocations = Trigger.Invokes.Where(invocation => invocation.Ability is null).ToArray();
+        if (invocations.Length == 0) return [];
+        var command = context.Commands[invocations.Single().Command];
         var conditionProperties = command.Produces.Where(produced => produced.When is not null)
             .SelectMany(produced => SemanticProductionSelection.Properties(produced.When!)).ToHashSet();
 

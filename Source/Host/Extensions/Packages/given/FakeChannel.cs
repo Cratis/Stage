@@ -13,23 +13,29 @@ namespace Cratis.Stage.Host.Extensions.Packages.given;
 /// <param name="signatures">The signatures it reports.</param>
 public sealed class FakeChannel(byte[] archive, string root, IReadOnlyList<PackageSignature> signatures) : IPackageChannel
 {
-    public int Downloads { get; private set; }
+    int _downloads;
+    int _opens;
 
-    public int Opens { get; private set; }
+    public int Downloads => _downloads;
+
+    public int Opens => _opens;
+
+    public Task? DownloadGate { get; set; }
 
     public byte[] Archive { get; set; } = archive;
 
     public bool Handles(string resolved) => true;
 
-    public Task<PackageArtifact> Download(ExtensionLockEntry entry, CancellationToken cancellationToken)
+    public async Task<PackageArtifact> Download(ExtensionLockEntry entry, CancellationToken cancellationToken)
     {
-        Downloads++;
-        return Task.FromResult(new PackageArtifact(new Dictionary<string, byte[]> { ["archive"] = Archive }));
+        Interlocked.Increment(ref _downloads);
+        if (DownloadGate is { } gate) await gate.WaitAsync(cancellationToken);
+        return new(new Dictionary<string, byte[]> { ["archive"] = Archive });
     }
 
     public FetchedPackage Open(ExtensionLockEntry entry, PackageArtifact artifact)
     {
-        Opens++;
+        Interlocked.Increment(ref _opens);
         var bytes = artifact.Parts["archive"];
         if (ExtensionHashes.Of(bytes) != entry.Digest) throw new PackageRefusedException(PackageRefusalReason.DigestMismatch, "The archive does not have the locked digest.");
         return new([bytes], root, signatures, payload => PackageSignatureVerifier.PayloadNamesDigest(payload, entry.Digest));

@@ -22,7 +22,7 @@ namespace Cratis.Stage.Semantics;
 public static partial class SemanticRunAdmission
 {
     /// <summary>
-    /// The code for graph declarations and graph projections, which the live runtime registers with the kernel for its graph sink to project, and decides specifications for with the reference graph runner.
+    /// The code for graph queries and graph specifications that expect query results, which the live runtime does not read back: it registers graphs with the kernel for its graph sink to project, and reads a graph back by folding its facts only when the model declares no graph query.
     /// </summary>
     public const string GraphsNotProjected = "STAGE-ESM-065";
 
@@ -115,18 +115,20 @@ public static partial class SemanticRunAdmission
         PublicEventNote(feature) ?? ForeignEventNote(feature) ?? AutomationNote(application, feature) ?? GraphNote(feature);
 
     /// <summary>
-    /// Finds the graph declarations, graph projections and graph specifications of the application, which the live runtime does not project.
+    /// Finds the graph constructs the live runtime does not read back: graph queries and graph specifications that expect query results.
     /// </summary>
     /// <param name="application">The application.</param>
-    /// <returns>One note when the application declares any graph construct.</returns>
+    /// <returns>One note when the application declares a graph query or a graph specification expecting query results.</returns>
     public static IEnumerable<SemanticAdmissionFeature> GraphFeatures(SemanticApplication application)
     {
-        if (!DeclaresGraphs(application)) yield break;
+        if (!DeclaresGraphs(application) || SemanticGraphFold.ReadsBack(application)) yield break;
+        var queries = application.GraphQueries.IsDefault ? 0 : application.GraphQueries.Length;
+        var expecting = application.GraphSpecifications.IsDefault ? 0 : application.GraphSpecifications.Count(specification => !SemanticGraphFold.Decides(specification));
         yield return new(
             application.Id.ToString(),
             "graph",
             nameof(StageExecutionCapability.Projection),
-            $"{GraphsNotProjected}: The application declares {application.Graphs.Length} graph(s) and {application.GraphProjections.Length} graph projection(s), which this runtime registers with the kernel's graph sink and does not read back.");
+            $"{GraphsNotProjected}: The application declares {queries} graph quer{(queries == 1 ? "y" : "ies")} and {expecting} graph specification(s) expecting query results, which the sandbox does not read back yet.");
     }
 
     /// <summary>
@@ -512,7 +514,7 @@ public static partial class SemanticRunAdmission
 
     static string? GraphNote(SemanticAdmissionFeature feature) =>
         HasTag(feature, GraphsNotProjected) && IsKind(feature, "graph")
-            ? $"{GraphsNotProjected}: Graphs are projected by the kernel's graph sink: the sandbox registers each graph and its projection with the kernel it runs against, embedded or external, and the kernel writes the nodes and edges. The sandbox itself does not read a graph back, and graph specifications are decided by Screenplay's reference graph runner."
+            ? $"{GraphsNotProjected}: The sandbox reads a graph back by folding its committed facts through the graph projections and decides graph specifications with that fold; graph queries and query expectations in graph specifications are still served by the kernel's graph sink and decided by Screenplay's reference graph runner."
             : null;
 
     static bool HasTag(SemanticAdmissionFeature feature, string tag) => feature.Details.StartsWith($"{tag}:", StringComparison.Ordinal);

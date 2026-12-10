@@ -27,6 +27,30 @@ internal static class SemanticReadModelBrowser
         app.MapGet($"{Route}/{{id}}", (string id) => EventModelResponse());
     }
 
+    internal static IResult? Unavailable(HttpContext context, ISemanticRuntime runtime, Func<bool> ready, Func<HttpContext, IResult?>? refusal)
+    {
+        if (refusal?.Invoke(context) is { } refused)
+        {
+            return refused;
+        }
+        if (Fault(runtime) is { } fault)
+        {
+            return fault;
+        }
+        if (ready())
+        {
+            return null;
+        }
+
+        context.Response.Headers.RetryAfter = "1";
+
+        return Results.Json(new { state = "loading" }, StageJson.Options, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    internal static IResult? Fault(ISemanticRuntime runtime) => runtime is ISemanticRuntimeStatus { FaultReason: { } reason }
+        ? Results.Json(new { state = "faulted", reason }, StageJson.Options, statusCode: StatusCodes.Status503ServiceUnavailable)
+        : null;
+
     static IResult EventModelResponse() => Results.Json(
         new
         {
@@ -129,30 +153,6 @@ internal static class SemanticReadModelBrowser
             },
             StageJson.Options);
     }
-
-    static IResult? Unavailable(HttpContext context, ISemanticRuntime runtime, Func<bool> ready, Func<HttpContext, IResult?>? refusal)
-    {
-        if (refusal?.Invoke(context) is { } refused)
-        {
-            return refused;
-        }
-        if (Fault(runtime) is { } fault)
-        {
-            return fault;
-        }
-        if (ready())
-        {
-            return null;
-        }
-
-        context.Response.Headers.RetryAfter = "1";
-
-        return Results.Json(new { state = "loading" }, StageJson.Options, statusCode: StatusCodes.Status503ServiceUnavailable);
-    }
-
-    static IResult? Fault(ISemanticRuntime runtime) => runtime is ISemanticRuntimeStatus { FaultReason: { } reason }
-        ? Results.Json(new { state = "faulted", reason }, StageJson.Options, statusCode: StatusCodes.Status503ServiceUnavailable)
-        : null;
 
     static IEnumerable<object> Properties(SemanticReadModel model, SemanticApplication application) =>
         model.Properties.Select(property => new { property.Name, type = TypeName(property.Type, application) });

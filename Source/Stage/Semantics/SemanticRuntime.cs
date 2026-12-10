@@ -18,7 +18,7 @@ namespace Cratis.Stage.Semantics;
 /// Maintains the isolated semantic world for one Stage session.
 /// </summary>
 [IgnoreConvention]
-internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForeignFacts, ISemanticRuntimeStatus, IDisposable
+internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForeignFacts, ISemanticRuntimeStatus, ISemanticGraphs, IDisposable
 {
     static readonly TimeSpan _appendTimeout = TimeSpan.FromSeconds(15);
     readonly IAppendSemanticFacts _appender;

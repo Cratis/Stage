@@ -45,12 +45,14 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     // Re-frozen for Cratis/Stage#1266: only main.tsx adds the optional frontend customization hook.
     // Re-frozen for Cratis/Stage#1266: only README.md documents the local settings file and Development run command.
     // Re-frozen for Cratis/Stage#1279: indented scene JSON
-    const string Digest = "5abc59ad59dd11de92cf5a7cfa853538eef6a4a134ec11a89d318583a2e0ea71";
+    // Re-frozen for Cratis/Stage#995: only Program.cs gains a terminal 404 for /.cratis/on-behalf before the SPA fallback.
+    const string Digest = "300adf91f0903db4607ca36870a5b8518ffb851c388d23bf9de0a15bc48bee94";
 
     // Arc#3975 changes only Program.cs: before 502d23cf522c85ee2e4bd302bbe604112ed3f65614c814a52f127a251d8456c1, 2183 bytes.
     // Re-frozen for Cratis/Stage#1266: only the main.tsx hash and length change.
     // Re-frozen for Cratis/Stage#1266: only the README.md hash and length change.
     // Re-frozen for Cratis/Stage#1279: indented scene JSON
+    // Re-frozen for Cratis/Stage#995: only the Program.cs hash and length change.
     const string Manifest = """
         .editorconfig 0071ecdc7a762e5966d5f6e6c72cc6b53d96c918c2e32dbe74059ffbc792859f 741
         .frontend/index.css c43098e7d8431ead00fe49644e97b14cbdb4e97a994850e810acb8a801bc24b2 436
@@ -74,7 +76,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
         GeneratedPolicyRegistration.cs 7962c40dc5f71ab971cf01ae185b06e584594e03161c3db0fed18363ca166100 593
         GeneratedProvideRegistration.cs 555e9abc6df7e08445cec29299a70dcbad34b5409f9dd28254d1527c918862f3 598
         GlobalUsings.cs 74b2438fda9d5bc192e6fcd6b44837b6129b532faa99555d77013f62f1ec3f8e 137
-        Program.cs d19bf1f55d094e7975f4795ed0165cc0edfdffdd87d2fa50725197a2b6cf5ff3 2281
+        Program.cs 47867751063c0fbfcb0be8e5071ab675f2d244d2fd884526d573a9cc11923ca9 2359
         README.md 3c8d0abfac12d02ba6460e85b9a7d0bc00fb1cb0297423b6a568d34d7867eaba 2804
         Workspaces.csproj 9cd2e1b6cfc6374842249494bca9c2c53dc884161735b66ddf4b9f193dfbf31a 4245
         Workspaces.slnx f74d3ddcde0097a4bdb2ce376128f76d0ed516c309d01f273f9b92c394ba2166 62
@@ -188,10 +190,18 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
 
     [Theory]
     [MemberData(nameof(Forms))]
+    public void should_change_only_the_on_behalf_reservation_from_the_previous_frozen_plan(string form)
+    {
+        var plan = PlanOf(form);
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(OnBehalfReservation.Restore)).ShouldEqual("5abc59ad59dd11de92cf5a7cfa853538eef6a4a134ec11a89d318583a2e0ea71");
+    }
+
+    [Theory]
+    [MemberData(nameof(Forms))]
     public void should_change_only_the_local_settings_instructions_from_the_previous_frozen_plan(string form)
     {
         var plan = PlanOf(form);
-        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore)).ShouldEqual("9b7d66f7e5a38559986e59ec9618fd1cc760603ff6d4afe2fe5a7bde020c770f");
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore)).ShouldEqual("9b7d66f7e5a38559986e59ec9618fd1cc760603ff6d4afe2fe5a7bde020c770f");
     }
 
     [Theory]
@@ -199,7 +209,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     public void should_change_only_the_customizations_hook_from_the_previous_frozen_plan(string form)
     {
         var plan = PlanOf(form);
-        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("77edbe6f5bd5b3001bda8d801f74c0bb687454c645abb5d90039105076a45311");
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(OnBehalfReservation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("77edbe6f5bd5b3001bda8d801f74c0bb687454c645abb5d90039105076a45311");
     }
 
     [Theory]
@@ -207,7 +217,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     public void should_change_only_scene_indentation(string form)
     {
         var plan = PlanOf(form);
-        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(SceneJsonIndentation.Restore)).ShouldEqual("d42ea8376c0c9fd6af217e8bfb17169ae0a6b1384619cc06c26a88d0a1d5e0b7");
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore)).ShouldEqual("d42ea8376c0c9fd6af217e8bfb17169ae0a6b1384619cc06c26a88d0a1d5e0b7");
     }
 
     [Theory]
@@ -215,7 +225,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     public void should_recover_the_previous_frozen_plan_after_restoring_both_changes(string form)
     {
         var plan = PlanOf(form);
-        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("8aa0d197cb5f17b98252d668e200a5f6d3c61119f22472fe7f6c2e913d08a2b4");
+        FrozenScaffoldPins.Digest(plan, plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("8aa0d197cb5f17b98252d668e200a5f6d3c61119f22472fe7f6c2e913d08a2b4");
     }
 
     [Theory]
@@ -265,7 +275,7 @@ public class when_planning_the_screens_vector : given.the_planned_screen_composi
     static string[] Pinned(string manifest) => [.. manifest.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Trim())];
 
     // Restore only Arc#3975's exact Program.cs host-order change when proving the older Common/using and runtime-only boundaries.
-    static IEnumerable<PlannedArtifact> Legacy(IEnumerable<PlannedArtifact> artifacts) => SeparateSpecificationsLayout.RestoreWithLicenseHeader(artifacts, ApplicationName, ApplicationName)
+    static IEnumerable<PlannedArtifact> Legacy(IEnumerable<PlannedArtifact> artifacts) => SeparateSpecificationsLayout.RestoreWithLicenseHeader(artifacts.Select(OnBehalfReservation.Restore), ApplicationName, ApplicationName)
         .Select(artifact => AvailabilityRegistrationOrder.Restore(artifact, ApplicationName))
 
         // Cratis/Stage#1242 hands the strings to Arc's localization: restore only the frontend shell and Stage module edits that does.

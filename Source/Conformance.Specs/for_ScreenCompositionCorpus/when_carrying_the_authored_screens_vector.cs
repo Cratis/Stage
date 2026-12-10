@@ -149,11 +149,13 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
     // Re-frozen for Cratis/Stage#1266: only main.tsx adds the optional frontend customization hook.
     // Re-frozen for Cratis/Stage#1266: only README.md documents the local settings file and Development run command.
     // Re-frozen for Cratis/Stage#1279: indented scene JSON
-    [Fact] void should_pin_the_partitioned_artifact_digest() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("6e146526be67b42b69cf0c84129abf73e411d651d6b6e2f2444f7374f45cbef5");
-    [Fact] void should_change_only_the_local_settings_instructions_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore)).ShouldEqual("4beefca64bcfdfada8b915c18c3c864c673c3b14e2a1587e167decf1dfc2392d");
-    [Fact] void should_change_only_the_customizations_hook_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("27220175b9fe15f6fc166f185d0b2f033c17d77e27c1d7b503a539a671a54aa9");
-    [Fact] void should_change_only_scene_indentation() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(SceneJsonIndentation.Restore)).ShouldEqual("03430d2c809d684aa663a785f1327879f8a605b4aa481af43e756a95dea6a9f9");
-    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("cf170230ea5edadcdb86284a3198923fd6ed6077429a14f98a422b4f910e7736");
+    // Re-frozen for Cratis/Stage#995: only Program.cs gains a terminal 404 for /.cratis/on-behalf before the SPA fallback.
+    [Fact] void should_pin_the_partitioned_artifact_digest() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("4e409047926902613faa7924799d3a1d5e40c608494bcf0f0fb6c979fb7f8c79");
+    [Fact] void should_change_only_the_on_behalf_reservation_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore)).ShouldEqual("6e146526be67b42b69cf0c84129abf73e411d651d6b6e2f2444f7374f45cbef5");
+    [Fact] void should_change_only_the_local_settings_instructions_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore)).ShouldEqual("4beefca64bcfdfada8b915c18c3c864c673c3b14e2a1587e167decf1dfc2392d");
+    [Fact] void should_change_only_the_customizations_hook_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("27220175b9fe15f6fc166f185d0b2f033c17d77e27c1d7b503a539a671a54aa9");
+    [Fact] void should_change_only_scene_indentation() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore)).ShouldEqual("03430d2c809d684aa663a785f1327879f8a605b4aa481af43e756a95dea6a9f9");
+    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("cf170230ea5edadcdb86284a3198923fd6ed6077429a14f98a422b4f910e7736");
 
     // The #209 restoration removed 34 details bytes and 273 list bytes on Scene 4.86.0.
     // Train 11 adds the authored submit navigation: details 9773 -> 9929; list 6402 -> 6555; comments is unchanged.
@@ -166,7 +168,7 @@ public partial class when_carrying_the_authored_screens_vector : given.the_plann
         """);
 
     // Restore only Arc#3975's exact Program.cs host-order change; the older Common/using-only assertion stays unchanged.
-    static IEnumerable<PlannedArtifact> Legacy(IEnumerable<PlannedArtifact> artifacts) => SeparateSpecificationsLayout.RestoreWithLicenseHeader(artifacts, ApplicationName, ApplicationName)
+    static IEnumerable<PlannedArtifact> Legacy(IEnumerable<PlannedArtifact> artifacts) => SeparateSpecificationsLayout.RestoreWithLicenseHeader(artifacts.Select(OnBehalfReservation.Restore), ApplicationName, ApplicationName)
         .Select(artifact => AvailabilityRegistrationOrder.Restore(artifact, ApplicationName))
 
         // Cratis/Stage#1242 hands the strings to Arc's localization: restore only the frontend shell and Stage module edits that does.

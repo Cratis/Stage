@@ -174,11 +174,13 @@ var result = await invocations.Answer(identity, "approved", """{"note":"ok"}""",
 | `Forbidden` | The identity is not authenticated, or does not satisfy the policy the invocation names. |
 | `UnknownOutlet` | The outlet is not `returned` or an outcome the ability declares. |
 | `NotWaiting` | The invocation is not suspended, including when it was already answered. |
+| `Conflict` | A different decision was already recorded; the invocation settled with that one. |
 | `Unknown` | No such invocation was recorded. |
 
 The identity that answers is checked first, by the invocation's `AnswerPolicy` against the host's authorization (any authenticated identity when no
-policy is named). Then the identity is recorded with the invocation (`InvocationRecord.DecidedBy`) before the run takes the answer, so the record
-says who decided whichever node ends the invocation. This is how an `approval ... via` records its answering identity.
+policy is named). Then the run records the answer as its one decision, and the invocation settles from that recorded decision (`InvocationRecord.DecidedBy`
+is its actor), whichever node ends the invocation. Two deciders therefore act on one outcome: the loser gets `Conflict` and the origin is
+delivered to once, with the winner. This is how an `approval ... via` records its answering identity.
 
 An answer that does not arrive within `AnswerExpiresAfter` takes the `expired` outlet. The invocation ends as `failed` with the reason that no answer
 arrived, and the origin takes the `failed` branch. A zero expiry never expires.
@@ -207,8 +209,8 @@ from that choice. The extension is not called again.
 | Response | Meaning |
 | --- | --- |
 | 404 | No such invocation. |
-| 400 | The outcome is not one the ability declares. |
-| 409 | The invocation is not stopped, including when it was already reconciled. Reconciling is safe to repeat. |
+| 400 | The outcome is not one the ability declares, or the outcome is `failed` and output was supplied (a failure carries no output). |
+| 409 | The invocation is not stopped, including when it was already reconciled, or a different outcome was already recorded and the invocation settled with that one. |
 | 202 | The outcome was recorded and the origin continues from it. |
 
 Answering a suspended invocation uses `POST /stage/invocations/{identity}/answer` with `{ "outlet": "approved", "payload": "{}" }` and the

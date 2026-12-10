@@ -43,10 +43,21 @@ internal static class StageLifecycleEndpoints
         app.MapPost($"{Route}/workflows/{{workflow}}/subjects/{{subject}}/approvals/{{node}}", async (string workflow, string subject, string node, ApprovalDecision decision) =>
         {
             var effects = app.Services.GetRequiredService<StageLifecycleEffects>();
-            var decided = await effects.Decide(workflow, subject, node, decision.Approved, decision.Actor ?? "sandbox");
-            return decided ? Results.Accepted() : Results.NotFound();
+            return Respond(await effects.Decide(workflow, subject, node, decision.Approved, decision.Actor ?? "sandbox"));
         });
     }
+
+    /// <summary>
+    /// Maps what came of an approval decision to the response.
+    /// </summary>
+    /// <param name="result">What came of the decision.</param>
+    /// <returns>202 when taken, 409 when a different decision was already recorded, otherwise 404.</returns>
+    internal static IResult Respond(ApprovalResult result) => result switch
+    {
+        ApprovalResult.Decided => Results.Accepted(),
+        ApprovalResult.Conflict => Results.Conflict("A different decision was already recorded for the approval."),
+        _ => Results.NotFound()
+    };
 
     /// <summary>
     /// The body of an approval decision.

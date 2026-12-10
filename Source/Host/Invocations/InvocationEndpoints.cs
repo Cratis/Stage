@@ -35,6 +35,8 @@ public static class InvocationEndpoints
                 InvocationReconciliation.Reconciled => Results.Accepted(),
                 InvocationReconciliation.Unknown => Results.NotFound(),
                 InvocationReconciliation.UnknownOutcome => Results.BadRequest($"'{reconciliation.Outcome}' is not an outcome of the ability."),
+                InvocationReconciliation.OutputNotAllowed => Results.BadRequest("A failed outcome carries no output."),
+                InvocationReconciliation.Conflict => Results.Conflict("A different outcome was already recorded for the invocation."),
                 _ => Results.Conflict("The invocation is not stopped for reconciliation.")
             });
 
@@ -45,6 +47,7 @@ public static class InvocationEndpoints
                 InvocationAnswer.Unknown => Results.NotFound(),
                 InvocationAnswer.Forbidden => Results.Forbid(),
                 InvocationAnswer.UnknownOutlet => Results.BadRequest($"'{answer.Outlet}' is not an outlet of the ability."),
+                InvocationAnswer.Conflict => Results.Conflict("A different answer was already recorded for the invocation."),
                 _ => Results.Conflict("The invocation is not waiting for an answer.")
             });
     }

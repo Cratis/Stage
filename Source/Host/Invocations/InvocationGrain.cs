@@ -17,8 +17,7 @@ public sealed class InvocationGrain([PersistentState("invocation", WellKnownGrai
     public async Task<InvocationRecord> Record(InvocationRecord proposed)
     {
         if (state.State.Record is { } existing) return existing;
-        state.State.Record = proposed;
-        await state.WriteStateAsync();
+        await Write(proposed);
         return proposed;
     }
 
@@ -68,6 +67,24 @@ public sealed class InvocationGrain([PersistentState("invocation", WellKnownGrai
     public Task Stopped(string reason) => Change(record => record with { Status = InvocationStatus.Stopped, Reason = reason });
 
     /// <inheritdoc/>
+    public async Task<InvocationRecord> Expire(string reason, string decidedBy)
+    {
+        var record = Current;
+        if (record.Status is InvocationStatus.Settled or InvocationStatus.Failed) return record;
+        var expired = record with
+        {
+            AttemptInFlight = 0,
+            Status = InvocationStatus.Failed,
+            Outcome = AbilityDescriptor.FailedOutlet,
+            Reason = reason,
+            DecidedBy = decidedBy.Length > 0 ? decidedBy : record.DecidedBy,
+            Settled = DateTimeOffset.UtcNow
+        };
+        await Write(expired);
+        return expired;
+    }
+
+    /// <inheritdoc/>
     public async Task<InvocationRecord> Settle(string outcome, string output, string decidedBy)
     {
         var record = Current;
@@ -86,18 +103,24 @@ public sealed class InvocationGrain([PersistentState("invocation", WellKnownGrai
         return settled;
     }
 
-    /// <inheritdoc/>
-    public Task Decided(string outcome, string output, string decidedBy) =>
-        Change(record => record with { Outcome = outcome, Output = output, DecidedBy = decidedBy });
-
     static string Keep(string current, string proposed) => current.Length == 0 ? proposed : current;
 
     Task Change(Func<InvocationRecord, InvocationRecord> change) => Write(change(Current));
 
     async Task Write(InvocationRecord record)
     {
+        // A write that fails must not leave the record in memory: a retry would find it terminal and deliver what was never persisted.
+        var previous = state.State.Record;
         state.State.Record = record;
-        await state.WriteStateAsync();
+        try
+        {
+            await state.WriteStateAsync();
+        }
+        catch
+        {
+            state.State.Record = previous;
+            throw;
+        }
     }
 }
 

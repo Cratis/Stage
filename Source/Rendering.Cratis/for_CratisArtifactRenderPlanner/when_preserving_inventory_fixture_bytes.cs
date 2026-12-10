@@ -83,7 +83,8 @@ public class when_preserving_inventory_fixture_bytes
 
         // Arc#3975 intentionally moves availability registration before AddCratis in Program.cs. Undo only that exact host change,
         // retaining every historical C# digest and the inventory-only guarantee rather than accepting unrelated byte changes.
-        var historical = plan.Artifacts.Select(artifact => AvailabilityRegistrationOrder.Restore(artifact, options.RootNamespace)).ToImmutableArray();
+        // Cratis/Stage#995 adds only a terminal 404 for /.cratis/on-behalf to Program.cs: undo that exact line first.
+        var historical = plan.Artifacts.Select(OnBehalfReservation.Restore).Select(artifact => AvailabilityRegistrationOrder.Restore(artifact, options.RootNamespace)).ToImmutableArray();
 
         // Cratis/Stage#850 made typed-context names readable; restoring the hashed spelling proves the names were the only change.
         var context = new Semantics.SemanticApplicationContext(request, options);

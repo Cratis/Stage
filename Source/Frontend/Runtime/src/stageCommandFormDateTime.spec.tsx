@@ -42,20 +42,25 @@ describe('a command form with a date-time', () => {
         return JSON.parse(String((fetched.mock.calls[0][1] as RequestInit).body));
     }
 
-    it.each([
-        ['2026-12-31T20:30', '2027-01-01T04:30:00.0000000Z', '2026-12-31T20:30'],
-        ['2026-12-31T20:30:45', '2027-01-01T04:30:45.0000000Z', '2026-12-31T20:30:45'],
-    ])('should send the nested local time %s as the UTC instant %s and show the local time back', async (typed, wire, shown) => {
+    function typeInto(segment: HTMLElement, text: string) {
+        segment.focus();
+        for (const character of text) fireEvent(segment, new InputEvent('beforeinput', { data: character, inputType: 'insertText', bubbles: true, cancelable: true }));
+    }
+
+    it('should send the nested local time 2026-12-31 8:30 PM as the UTC instant 2027-01-01T04:30:00.0000000Z and show the local time back', async () => {
         const fetched = vi.fn().mockResolvedValue({ ok: true, json: async () => commandResult() });
         vi.stubGlobal('fetch', fetched);
         view(['visit']);
 
-        const input = within(screen.getByRole('group', { name: 'visit' })).getByLabelText('At') as HTMLInputElement;
-        fireEvent.change(input, { target: { value: typed } });
-        await waitFor(() => expect(input.value).toBe(shown));
+        const group = within(screen.getByRole('group', { name: 'visit' }));
+        for (const [name, text] of [['month', '12'], ['day', '31'], ['year', '2026'], ['hour', '08'], ['minute', '30'], ['AM/PM', 'P']])
+            typeInto(group.getByRole('spinbutton', { name: new RegExp(`^${name}`) }), text);
+        await waitFor(() => expect(group.getByRole('spinbutton', { name: /^hour/ }).textContent).toBe('8'));
+        expect(group.getByRole('spinbutton', { name: /^minute/ }).textContent).toBe('30');
+        expect(group.getByRole('spinbutton', { name: /^AM\/PM/ }).textContent).toBe('PM');
         fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
 
-        expect((await posted(fetched)).visit.at).toBe(wire);
+        expect((await posted(fetched)).visit.at).toBe('2027-01-01T04:30:00.0000000Z');
     });
 
     it('should send a calendar-picked date-time as a canonical UTC instant on the picked local day', async () => {

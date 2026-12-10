@@ -34,9 +34,7 @@ internal static class SemanticRequirementRendering
 
         var condition = SemanticConditionRendering.Render(requirement.Condition, new(command.Properties, string.Empty, context, property => SemanticCommandResultRendering.PropertyValue(property, context), Reads: reads, Clock: clock, Calendar: calendar));
         var message = requirement.Message ?? SemanticRequirement.DefaultMessage;
-        var error = message.StartsWith("$strings.", StringComparison.Ordinal)
-            ? $"global::Cratis.Arc.Validation.ValidationResult.Error(global::{context.RootNamespace}.GeneratedStrings.Resolve({CSharpCodeBuilder.StringLiteral(message)}), state: {CSharpCodeBuilder.StringLiteral(message)})"
-            : $"global::Cratis.Arc.Validation.ValidationResult.Error({CSharpCodeBuilder.StringLiteral(message)})";
+        var error = SemanticValidationRendering.ErrorExpression(message, context.RootNamespace);
         builder.Line($"if (!{condition}) return {result}.FromT1({error});");
     }
 

@@ -15,11 +15,8 @@ internal static class EsmRangeSurface
     internal static ImmutableDictionary<string, SemanticSurfaceDisposition> Known { get; } = SemanticSurfaceLedger.Entries
         .Where(entry => !Gated.Contains(entry.Key)).ToImmutableDictionary(StringComparer.Ordinal);
 
-    internal static string RefusalReason(SemanticUnknownMember member) => member.Member switch
-    {
-        "SemanticDecisionRead.Message" => $"Authored protected-read refusal messages are not supported (Cratis/Stage#1291). ESM member {member.Member} at {member.Path}.",
-        _ => $"Unaudited ESM member {member.Member} at {member.Path}."
-    };
+    internal static string RefusalReason(SemanticUnknownMember member) =>
+        $"Unaudited ESM member {member.Member} at {member.Path}.";
 
     internal static bool UsesMembership(SemanticCondition? condition, SemanticReadModel? readModel) => condition switch
     {

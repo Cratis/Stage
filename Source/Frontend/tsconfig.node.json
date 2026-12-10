@@ -17,6 +17,7 @@
     "vite.config.ts",
     "stageSharedModules.ts",
     "stageSharedModules.spec.ts",
-    "shippedPackages.spec.ts"
+    "shippedPackages.spec.ts",
+    "incrementalBuild.spec.ts"
   ]
 }

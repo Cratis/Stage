@@ -454,8 +454,8 @@ jobs:
           STAGE_PRIMEUI_LICENSE: ${{ secrets.PRIMEUI_LICENSE }}
         run: |
           npm ci --prefix Source/Frontend
+          npm run build:clean --prefix Source/Frontend
           npm test --prefix Source/Frontend
-          npm run build --prefix Source/Frontend
 
   release-pack:
     if: ${{ needs.routing.outputs.skip != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}

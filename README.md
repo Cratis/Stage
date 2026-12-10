@@ -368,12 +368,16 @@ The container supervisor check uses Python 3 and Bash with fake kernel and host 
 python3 Verification/verify-runtime-compatibility.py --self-test
 python3 Verification/verify-stage-entrypoint.py
 npm ci --prefix Source/Frontend
+npm run build:clean --prefix Source/Frontend
 npm test --prefix Source/Frontend
-npm run build --prefix Source/Frontend
 dotnet build -c Debug
 dotnet test -c Debug --no-build
 dotnet build -c Release
 ```
+
+For local frontend edits, use `npm run build --prefix Source/Frontend` to reuse the Runtime and host build outputs.
+Use `npm run build:clean --prefix Source/Frontend` to rebuild both from scratch, as CI does. From `Source/Frontend`,
+add `--workspace @cratis/stage.runtime` to either command to build only the Runtime package and type-check its specs.
 
 Inner-loop builds may use `-p:RunAnalyzers=false`, but analyzer-complete Debug and Release gate builds remain mandatory before pushing.
 

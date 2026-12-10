@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Lifecycles;
+using Cratis.Stage.Rendering.Cratis.Realization;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics.Lifecycles;
 
@@ -59,12 +60,14 @@ internal static class SemanticLifecycleAdmission
 
     static LifecycleRefusal? CheckNode(SemanticApplicationContext context, SemanticWorkflow workflow, SemanticWorkflowNode node) => node.Kind switch
     {
-        SemanticWorkflowNodeKind.Decision =>
-            new(NotRendered, workflow.Name, $"Decision '{node.Name}' of workflow '{workflow.Name}' reads the subject read model, which a rendered performer cannot do yet."),
+        SemanticWorkflowNodeKind.Decision when node.Condition is null || !SemanticLifecycleExpressions.CanRender(node.Condition, context.ReadModels[workflow.Subject]) =>
+            new(NotRendered, workflow.Name, $"The condition of decision '{node.Name}' in workflow '{workflow.Name}' compares something other than a plain text, number or flag member of '{context.ReadModels[workflow.Subject].Name}'; the renderer emits only those."),
         SemanticWorkflowNodeKind.ForEach or SemanticWorkflowNodeKind.Join =>
             new(NotRendered, workflow.Name, $"Node '{node.Name}' of workflow '{workflow.Name}' fans out over the subject, whose items a rendered trigger does not carry yet."),
-        SemanticWorkflowNodeKind.Approval =>
-            new(NotRendered, workflow.Name, $"Approval '{node.Name}' of workflow '{workflow.Name}' is decided through the Stage runtime's approvals endpoint; a rendered application exposes none."),
+        SemanticWorkflowNodeKind.Approval when node.ApproverKind != SemanticApproverKind.Persona =>
+            new(NotRendered, workflow.Name, $"Approval '{node.Name}' of workflow '{workflow.Name}' is decided by the policy '{node.Approver}'; a rendered application authorizes approvers by persona only."),
+        SemanticWorkflowNodeKind.Approval when !Approver(context, node) =>
+            new(NotRendered, workflow.Name, $"Approval '{node.Name}' of workflow '{workflow.Name}' is decided by the persona '{node.Approver}', which the application realization does not declare as one a caller can hold; a rendered application authorizes approvers through that realization."),
         SemanticWorkflowNodeKind.Trigger when node.TriggerKind == SemanticWorkflowTriggerKind.Schedule =>
             new(LifecycleCodes.ScheduledTrigger, workflow.Name, $"Trigger '{node.Name}' of workflow '{workflow.Name}' is a schedule; the renderer emits event, state and manual triggers."),
         SemanticWorkflowNodeKind.Action when !string.IsNullOrEmpty(node.Ability) =>
@@ -73,4 +76,8 @@ internal static class SemanticLifecycleAdmission
             new(NotRendered, workflow.Name, $"Command '{context.Commands[node.Command].Name}' sent by '{node.Name}' has more than its identifier; a rendered action passes only the subject key."),
         _ => null
     };
+
+    static bool Approver(SemanticApplicationContext context, SemanticWorkflowNode node) =>
+        ApplicationRealizationInput.From(context.Request.Profile) is { } realization &&
+        realization.Personas.Any(persona => persona.Mappable && string.Equals(persona.Name, node.Approver, StringComparison.Ordinal));
 }

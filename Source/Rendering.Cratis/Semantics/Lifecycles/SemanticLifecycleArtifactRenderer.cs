@@ -39,6 +39,8 @@ internal static class SemanticLifecycleArtifactRenderer
         }
 
         if (RenderActions(context) is { } actions) yield return actions;
+        if (SemanticWorkflowDecisionRenderer.Render(context) is { } decisions) yield return decisions;
+        if (SemanticWorkflowApprovalRenderer.Render(context) is { } approvals) yield return approvals;
         if (RenderSignals(context) is { } signals) yield return signals;
         if (RenderTriggers(context) is { } triggers) yield return triggers;
     }

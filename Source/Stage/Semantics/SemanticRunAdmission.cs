@@ -121,9 +121,9 @@ public static partial class SemanticRunAdmission
     /// <returns>One note when the application declares a graph query or a graph specification expecting query results.</returns>
     public static IEnumerable<SemanticAdmissionFeature> GraphFeatures(SemanticApplication application)
     {
-        if (!DeclaresGraphs(application) || SemanticGraphFold.ReadsBack(application)) yield break;
         var queries = application.GraphQueries.IsDefault ? 0 : application.GraphQueries.Length;
-        var expecting = application.GraphSpecifications.IsDefault ? 0 : application.GraphSpecifications.Count(specification => !SemanticGraphFold.Decides(specification));
+        var expecting = application.GraphSpecifications.IsDefault ? 0 : application.GraphSpecifications.Count(specification => !specification.ThenQueries.IsDefaultOrEmpty);
+        if (!DeclaresGraphs(application) || (queries == 0 && expecting == 0)) yield break;
         yield return new(
             application.Id.ToString(),
             "graph",

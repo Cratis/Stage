@@ -15,7 +15,7 @@ namespace Cratis.Stage.Specifications;
 /// <remarks>
 /// A graph specification asserts the graph, not a slice's command or read model, so it is decided by Stage's own fold of the graph
 /// projections, the one the sandbox reads a graph back with: an in-memory property graph that applies the five operations of a graph
-/// projection. A specification that expects query results is still decided by Screenplay's reference graph runner. It is selected
+/// projection, and a specification that expects query results by the graph queries Stage evaluates over that fold. It is selected
 /// with the slice that owns it, or with the application scope (or no scope at all).
 /// </remarks>
 static class SemanticGraphSpecifications
@@ -32,11 +32,8 @@ static class SemanticGraphSpecifications
         var selected = application.Modules.SelectMany(module => SelectedSlices(module.Features, scopes, scopes.IsEmpty || scopes.Contains(application.Id) || scopes.Contains(module.Id))).ToHashSet();
         bool Selected(string owner) => slices[owner].Any(slice => selected.Contains(slice.Id));
 
-        var reference = new Lazy<Dictionary<(string Owner, string Name), SemanticGraphSpecificationResult>>(() =>
-            SemanticGraphRunner.RunAll(plan.Model).ToDictionary(result => (result.Owner, result.Name)));
-        var results = application.GraphSpecifications.Select(specification => SemanticGraphFold.Decides(specification)
-            ? new SemanticGraphSpecificationResult(specification.Owner, specification.Name, SemanticGraphFold.Decide(application, specification))
-            : reference.Value[(specification.Owner, specification.Name)]);
+        var results = application.GraphSpecifications.Select(specification =>
+            new SemanticGraphSpecificationResult(specification.Owner, specification.Name, SemanticGraphFold.Decide(application, specification)));
 
         return results.Where(result => Selected(result.Owner)).Select(result => new SemanticSpecificationRunRecord(
             $"{application.Id}/{GraphKind}/{result.Owner}/{result.Name}",

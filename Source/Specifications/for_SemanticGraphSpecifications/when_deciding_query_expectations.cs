@@ -1,0 +1,90 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+using Cratis.Screenplay.Semantics;
+using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Semantics;
+
+namespace Cratis.Stage.Specifications.for_SemanticGraphSpecifications;
+
+public class when_deciding_query_expectations : Specification
+{
+    const string Kari = "11111111-1111-4111-8111-111111111111";
+    const string Ola = "33333333-3333-4333-8333-333333333333";
+    const string Ops = "22222222-2222-4222-8222-222222222222";
+    const string Dev = "44444444-4444-4444-8444-444444444444";
+    const string Nobody = "55555555-5555-4555-8555-555555555555";
+
+    const string Model =
+        "command reads protected\n" +
+        "concept PersonId : Uuid\nconcept GroupId : Uuid\n" +
+        "module M\n  feature F\n    slice StateView S\n" +
+        "      event PersonRegistered\n        name String\n" +
+        "      graph G\n        node Person\n          personId PersonId key\n          name String\n" +
+        "        node Group\n          groupId GroupId key\n          title String\n" +
+        "        edge MEMBER_OF source Person target Group\n          since String optional\n" +
+        "        edge LEADS source Person target Group\n" +
+        "      readmodel Membership\n        personId PersonId key\n        person String\n        title String\n        since String optional\n" +
+        "      readmodel Leadership\n        groupId GroupId key\n        title String\n        leader String optional\n" +
+        "      query MembersOf => Membership[] graph G\n        filter groupId GroupId\n" +
+        "        match person:Person -link:MEMBER_OF-> group:Group\n        where group.groupId = $groupId\n" +
+        "        return\n          personId = person.personId\n          person = person.name\n          title = group.title\n          since = link.since\n" +
+        "      query Leaders => Leadership[] graph G\n" +
+        "        match group:Group\n        optional match group:Group <-LEADS- leader:Person\n" +
+        "        return\n          groupId = group.groupId\n          title = group.title\n          leader = leader.name\n" +
+        "      query OpsMembers => Membership[] graph G\n" +
+        "        match person:Person -link:MEMBER_OF-> group:Group\n        where group.title = \"Ops\"\n" +
+        "        return\n          personId = person.personId\n          person = person.name\n          title = group.title\n          since = link.since\n";
+
+    const string Seed =
+        "        given graph G\n" +
+        $"          has node Person \"{Kari}\"\n            name = \"Kari\"\n" +
+        $"          has node Person \"{Ola}\"\n            name = \"Ola\"\n" +
+        $"          has node Group \"{Ops}\"\n            title = \"Ops\"\n" +
+        $"          has node Group \"{Dev}\"\n            title = \"Dev\"\n" +
+        $"          has edge MEMBER_OF from \"{Kari}\" to \"{Ops}\"\n            since = \"2026\"\n" +
+        $"          has edge MEMBER_OF from \"{Ola}\" to \"{Dev}\"\n" +
+        $"          has edge LEADS from \"{Kari}\" to \"{Ops}\"\n";
+
+    static string Members(string group, string rows) => $"        then query MembersOf\n          arguments\n            groupId = \"{group}\"\n{rows}";
+
+    static (bool Passed, bool SameAsReference) Decide(string then)
+    {
+        var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("M"));
+        var source = $"{Model}      specification S\n{Seed}{then}";
+        var document = SemanticSourceDocument.Create(catalog.ResolveDocument("m"), "m", "M.play", source);
+        var compilation = new SemanticModelCompiler().Compile("M", SemanticDocumentSet.Create([document], catalog));
+        Assert.True(compilation.Success, string.Join("; ", compilation.Diagnostics));
+        var model = compilation.Value.Model;
+        var specification = model.Application.GraphSpecifications.Single();
+        var failures = SemanticGraphFold.Decide(model.Application, specification);
+        var reference = SemanticGraphRunner.RunAll(model).Single().Failures;
+        return (failures.IsEmpty, failures.SequenceEqual(reference));
+    }
+
+    [Theory]
+    [InlineData(Ops, "          result\n            person = \"Kari\"\n            title = \"Ops\"\n", true)]
+    [InlineData(Ops, "          result\n            since = \"2026\"\n", true)]
+    [InlineData(Dev, "          result\n            person = \"Ola\"\n", true)]
+    [InlineData(Ops, "          result\n            person = \"Ola\"\n", false)]
+    [InlineData(Ops, "", false)]
+    [InlineData(Nobody, "", true)]
+    public void should_decide_a_query_expectation_as_the_reference_runner_does(string group, string rows, bool passes)
+    {
+        var (passed, same) = Decide(Members(group, rows));
+        passed.ShouldEqual(passes);
+        same.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("        then query OpsMembers\n          result\n            person = \"Kari\"\n", true)]
+    [InlineData("        then query Leaders\n          result\n            title = \"Ops\"\n            leader = \"Kari\"\n          result\n            title = \"Dev\"\n", true)]
+    [InlineData("        then query Leaders\n          result\n            title = \"Ops\"\n            leader = \"Ola\"\n          result\n            title = \"Dev\"\n", false)]
+    [InlineData("        then query OpsMembers exactly\n          result\n            person = \"Kari\"\n", false)]
+    public void should_decide_a_literal_an_optional_match_and_an_exact_row_as_the_reference_runner_does(string then, bool passes)
+    {
+        var (passed, same) = Decide(then);
+        passed.ShouldEqual(passes);
+        same.ShouldBeTrue();
+    }
+}

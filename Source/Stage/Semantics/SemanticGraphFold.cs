@@ -10,15 +10,10 @@ namespace Cratis.Stage.Semantics;
 
 // Folds committed facts through the graph projections of a model into an in-memory property graph. It is the same fold
 // Screenplay's reference graph runner applies, owned here so the sandbox reads a graph back and decides graph specifications
-// with one implementation. Graph queries and query expectations are not covered by this fold.
+// with one implementation. Graph queries are evaluated over it by SemanticGraphQueries.
 public static class SemanticGraphFold
 {
     public const string DefaultClock = "2000-01-01T00:00:00.0000000Z";
-
-    public static bool Decides(SemanticGraphSpecification specification) => specification.ThenQueries.IsDefaultOrEmpty;
-
-    public static bool ReadsBack(SemanticApplication application) =>
-        application.GraphQueries.IsDefaultOrEmpty && (application.GraphSpecifications.IsDefaultOrEmpty || application.GraphSpecifications.All(Decides));
 
     public static ImmutableArray<string> Decide(SemanticApplication application, SemanticGraphSpecification specification)
     {
@@ -35,13 +30,14 @@ public static class SemanticGraphFold
             foreach (var element in step.Elements) state.Assert(step.Graph, element, failures);
         }
 
+        var readModels = SemanticGraphQueries.ReadModels(application);
+        foreach (var expectation in specification.ThenQueries) SemanticGraphQueries.Assert(application, readModels, state, expectation, failures);
+
         return failures.ToImmutable();
     }
 
-    public static SemanticGraphReadBack? Project(SemanticApplication application, string graph, IEnumerable<SemanticFact> facts)
+    public static SemanticGraphState Fold(SemanticApplication application, IEnumerable<SemanticFact> facts)
     {
-        if (application.Graphs.IsDefault || application.Graphs.All(candidate => candidate.Name != graph)) return null;
-
         var state = new SemanticGraphState(application);
         foreach (var fact in facts)
         {
@@ -49,7 +45,14 @@ public static class SemanticGraphFold
             state.Apply(@event, fact.Occurred?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture) ?? DefaultClock);
         }
 
-        return state.ReadBack(graph);
+        return state;
+    }
+
+    public static SemanticGraphReadBack? Project(SemanticApplication application, string graph, IEnumerable<SemanticFact> facts)
+    {
+        if (application.Graphs.IsDefault || application.Graphs.All(candidate => candidate.Name != graph)) return null;
+
+        return Fold(application, facts).ReadBack(graph);
     }
 
     internal static string? Canon(SemanticValue? value) => value switch
@@ -91,6 +94,12 @@ public sealed class SemanticGraphState(SemanticApplication application)
     {
         foreach (var projection in application.GraphProjections) Apply(_graphs[projection.Graph], projection, appended, clock);
     }
+
+    public IEnumerable<(string Key, Dictionary<string, SemanticValue> Properties)> Nodes(string graph, string label) =>
+        _nodes.Where(node => node.Key.Graph == graph && node.Key.Label == label).Select(node => (node.Key.Key, node.Value));
+
+    public IEnumerable<(string Source, string Target, string? Identity, Dictionary<string, SemanticValue> Properties)> Edges(string graph, string type) =>
+        _edges.Where(edge => edge.Key.Graph == graph && edge.Key.Type == type).Select(edge => (edge.Key.Source, edge.Key.Target, edge.Key.Identity, edge.Value));
 
     public void Assert(string graph, SemanticGraphElementStep element, ImmutableArray<string>.Builder failures)
     {

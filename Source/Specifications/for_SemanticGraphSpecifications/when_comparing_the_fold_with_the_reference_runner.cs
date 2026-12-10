@@ -11,32 +11,35 @@ namespace Cratis.Stage.Specifications.for_SemanticGraphSpecifications;
 
 public class when_comparing_the_fold_with_the_reference_runner : Specification
 {
-    [Fact]
-    public void should_decide_every_golden_graph_specification_as_the_reference_runner_does()
+    int _compared;
+    int _withQueries;
+    int _collecting;
+
+    void Establish()
     {
-        var compared = 0;
         foreach (var version in EsmGoldenVectors.Versions)
         {
             var model = SemanticModelSerializer.Deserialize(EsmGoldenVectors.Get(version).Bytes.AsSpan());
-            compared += Compare(model);
-        }
+            var application = model.Application;
+            if (application.GraphSpecifications.IsDefaultOrEmpty) continue;
 
-        compared.ShouldBeGreaterThan(0);
+            var reference = SemanticGraphRunner.RunAll(model).ToDictionary(result => (result.Owner, result.Name));
+            foreach (var specification in application.GraphSpecifications)
+            {
+                SemanticGraphFold.Decide(application, specification).ShouldEqual(reference[(specification.Owner, specification.Name)].Failures);
+                _compared++;
+                if (!specification.ThenQueries.IsDefaultOrEmpty)
+                {
+                    _withQueries++;
+                    if (application.GraphQueries.Any(query => !query.Collects.IsDefaultOrEmpty)) _collecting++;
+                }
+            }
+        }
     }
 
-    static int Compare(ExecutableSemanticModel model)
-    {
-        var application = model.Application;
-        if (application.GraphSpecifications.IsDefaultOrEmpty) return 0;
+    [Fact] void should_have_decided_every_golden_graph_specification_as_the_reference_runner_does() => _compared.ShouldBeGreaterThan(0);
 
-        var reference = SemanticGraphRunner.RunAll(model).ToDictionary(result => (result.Owner, result.Name));
-        var compared = 0;
-        foreach (var specification in application.GraphSpecifications.Where(SemanticGraphFold.Decides))
-        {
-            SemanticGraphFold.Decide(application, specification).ShouldEqual(reference[(specification.Owner, specification.Name)].Failures);
-            compared++;
-        }
+    [Fact] void should_have_covered_specifications_that_expect_query_results() => _withQueries.ShouldBeGreaterThan(0);
 
-        return compared;
-    }
+    [Fact] void should_have_covered_specifications_of_applications_with_collecting_queries() => _collecting.ShouldBeGreaterThan(0);
 }

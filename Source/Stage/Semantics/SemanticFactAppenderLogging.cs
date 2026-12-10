@@ -1,0 +1,15 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+using Microsoft.Extensions.Logging;
+
+namespace Cratis.Stage.Semantics;
+
+internal static partial class SemanticFactAppenderLogging
+{
+    [LoggerMessage(LogLevel.Warning, "Publishing without crash recovery because a public event contract contains personal or secret fields.")]
+    internal static partial void PublicationContainsProtectedFields(this ILogger logger);
+
+    [LoggerMessage(LogLevel.Warning, "Publishing without crash recovery because the publication intent is {SizeBytes} bytes, above the {LimitBytes}-byte receipt limit.")]
+    internal static partial void PublicationIntentTooLarge(this ILogger logger, int sizeBytes, int limitBytes);
+}

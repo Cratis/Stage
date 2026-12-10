@@ -16,10 +16,12 @@ import { isBrowserPath } from './read-models/path';
 import { httpStageSource, stageDictionary, stageLocales } from './httpStageSource';
 import { registerStageCommands } from './host/commandRegistration';
 import { registerStageQueries } from './host/queryRegistration';
+import { installFeedbackPointing } from './pointFeedback';
 
 const root = document.getElementById('root')!;
 
 async function start() {
+    installFeedbackPointing(window);
     // The Stage's own React is what an approved custom package loaded below renders with: register it for the
     // import map's shim modules before any package is imported.
     registerSharedModules();

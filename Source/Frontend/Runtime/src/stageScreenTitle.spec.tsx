@@ -38,9 +38,11 @@ function showDetails() {
     render(<PrimeReactProvider theme={stageTheme}><StageSourceProvider source={source}><App /></StageSourceProvider></PrimeReactProvider>);
 }
 
-function expectTitle(title: string) {
-    expect(screen.getByRole('heading', { name: title })).toBeDefined();
-    expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText(title)).toBeDefined();
+async function expectTitle(title: string) {
+    await waitFor(() => {
+        expect(screen.getByRole('heading', { name: title })).toBeDefined();
+        expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText(title)).toBeDefined();
+    });
 }
 
 describe('an item bound to a screen title', () => {
@@ -62,11 +64,11 @@ describe('an item bound to a screen title', () => {
         showDetails();
 
         await screen.findByRole('heading', { name: 'Project details' });
-        expectTitle('Project details');
+        await expectTitle('Project details');
         await waitFor(() => expect(perform).toHaveBeenCalledWith({ projectId: 'one' }));
         await act(() => reply.resolve(QueryResult.empty(rows)));
 
-        expectTitle(title);
+        await expectTitle(title);
         expect(screen.getByRole('link', { name: 'Project details' })).toBeDefined();
         expect(screen.getByRole('heading', { name: 'More information' })).toBeDefined();
         expect(perform).toHaveBeenCalledTimes(1);
@@ -82,10 +84,10 @@ describe('an item bound to a screen title', () => {
 
         act(() => { globalThis.location.hash = '#/Details?projectId=two'; });
         await waitFor(() => expect(perform).toHaveBeenLastCalledWith({ projectId: 'two' }));
-        expectTitle('Project details');
+        await expectTitle('Project details');
         await act(() => reply.resolve(QueryResult.empty([{ customer: { name: 'Contoso' } }])));
 
-        expectTitle('Contoso');
+        await expectTitle('Contoso');
         expect(perform).toHaveBeenCalledTimes(2);
     });
 });

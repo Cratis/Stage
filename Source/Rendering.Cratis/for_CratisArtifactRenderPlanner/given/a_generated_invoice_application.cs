@@ -22,6 +22,9 @@ public abstract class a_generated_invoice_application : a_generated_application
     {
         try
         {
+            // Arc query scenarios materialize read models through one process-wide Chronicle testing store, so two
+            // scenarios seeding the same event source in parallel collections can read each other's state (#1334).
+            AddGeneratedSpecification("SerialCollections.cs", "[assembly: global::Xunit.CollectionBehavior(DisableTestParallelization = true)]\n");
             DebugWarnings = BuildWarnings(await Run("debug-build.log", "build", "InvoiceApp.csproj", "-c", "Debug", "-t:Rebuild", "-warnaserror", "-m:3", "--nologo"));
             await Run("debug-test.log", "test", "InvoiceApp.csproj", "-c", "Debug", "--no-build", "--no-restore", "--nologo", "--logger", "trx;LogFileName=generated.trx", "--results-directory", _evidence.FullName, "-m:3", "--", "RunConfiguration.MaxCpuCount=3", "xUnit.MaxParallelThreads=3");
             ReleaseWarnings = BuildWarnings(await Run("release-build.log", "build", "InvoiceApp.csproj", "-c", "Release", "-t:Rebuild", "-warnaserror", "-m:3", "--nologo"));

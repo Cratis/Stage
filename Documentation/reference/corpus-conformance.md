@@ -80,10 +80,14 @@ The loader rejects legacy cell-level `issue`, `issueRefusals`, and `byDesign` fi
 | --- | --- | --- | --- |
 | `GenerationFixturesCorpus.V21` | `renderer` | `STAGE-ESM-019` | `sem1:25bdf5d2a8f97601c41d6bc30d4da1d2fd4123e1ebf894d79f96b9103b85caf4` |
 | `EsmGoldenVectors.V8`–`EsmGoldenVectors.V24` (inclusive) | `renderer` | `STAGE-ESM-030` | `sem1:000000000000000000000000000000000000000000000000000000000000232c`, `sem1:0000000000000000000000000000000000000000000000000000000000002333` |
+| `EsmGoldenVectors.V68` | `renderer` | `STAGE-ESM-004` | `sem1:764f553313baac364ffe0f9b11cde4f8afe19ac8a161cc5a9d729bd99748d2dd` |
+| `ProjectionTemplatesCorpus.V68` | `renderer` | `STAGE-ESM-004` | `sem1:24cd1234aea7987e1c715a7ec4c46217bcdabddd2f80fca08563b52ed13ecf0b` |
 
 The first entry is the intentionally invalid `TenantOrderId` generation fixture. The second entry covers exactly 34 refusals: the two listed artifacts on each of the 17 frozen golden vectors. Chronicle reserves their stored names (`All`/`Default`); [Screenplay#893](https://github.com/Cratis/Screenplay/issues/893) added authoring error `PLAY0802` to forbid those names in current models. By the decision on [Stage#536](https://github.com/Cratis/Stage/issues/536), Stage keeps refusing these frozen fixtures rather than mapping their stored names.
 
-Another artifact, vector, surface, code, or kind reports `unauthorized-by-design`, even if another part of the fingerprint is identical. Both entries require an omitted (null) kind. A new refusal on an otherwise allowed golden vector is not automatically exempt. A Stage limitation outside this allow-list still needs an issue.
+Both V68 fixtures declare events in a state-change slice with no command. Stage requires a command in every state-change slice it renders; the refusal is not about the projection template. The two separate refusals for rendering the template corpus's clock and append specifications remain tracked by [Stage#343](https://github.com/Cratis/Stage/issues/343).
+
+Another artifact, vector, surface, code, or kind reports `unauthorized-by-design`, even if another part of the fingerprint is identical. The entries above require an omitted (null) kind. A new refusal on an otherwise allowed golden vector is not automatically exempt. A Stage limitation outside this allow-list still needs an issue.
 
 When an exempt artifact no longer appears, its record becomes stale and must be removed.
 

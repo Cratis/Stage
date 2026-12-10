@@ -1,6 +1,6 @@
 {
   "corpusVersion": "7.12.0",
-  "minimumVectorCount": 122,
+  "minimumVectorCount": 123,
   "excludedTypes": {
     "ClockScheduleVectors": "Raw schedule bytes only; the package carries no model for it.",
     "EsmConformanceVectors": "Unknown-preserving reader fixtures under the reserved conformance version; not executable semantic models.",
@@ -2876,6 +2876,13 @@
       "host": { "outcome": "supported" },
       "renderer": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "artifact": "sem1:be1786e688658622f503be989b8d4104849b47294cc20d173e39c1d65bc221ca", "issue": 1295 } ] }
+    },
+    "EsmGoldenVectors.V68": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "n/a:no-specifications" },
+      "host": { "outcome": "supported" },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-004", "artifact": "sem1:764f553313baac364ffe0f9b11cde4f8afe19ac8a161cc5a9d729bd99748d2dd", "byDesign": "The state-change slice declares events but has no command to render." } ] }
     },
     "EsmGoldenVectors.V7": {
       "loader": { "outcome": "supported" },

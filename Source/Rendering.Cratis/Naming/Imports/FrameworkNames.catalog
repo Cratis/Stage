@@ -2,9 +2,9 @@
 # Regenerate: STAGE_WRITE_FRAMEWORK_NAME_CATALOG=1 dotnet test Source/Rendering.Cratis/Rendering.Cratis.csproj --filter "FullyQualifiedName~for_FrameworkNameCatalog"
 format	1
 scaffold	3
-pin	Cratis	25.29.3
-pin	Cratis.Arc.Chronicle.Testing	25.29.3
-pin	Cratis.Arc.MongoDB	25.29.3
+pin	Cratis	25.31.2
+pin	Cratis.Arc.Chronicle.Testing	25.31.2
+pin	Cratis.Arc.MongoDB	25.31.2
 pin	Cratis.Choreography	2.13.0
 pin	Cratis.Choreography.Chronicle	2.13.0
 pin	Cratis.Chronicle	19.225.0
@@ -26,19 +26,19 @@ package	AS	Azure.Security.KeyVault.Certificates	4.6.0
 package	AS	Azure.Security.KeyVault.Secrets	4.6.0
 package	AS	BouncyCastle.Cryptography	2.7.0
 package	AS	Castle.Core	5.2.1
-package	AS	Cratis	25.29.3
-package	AS	Cratis.Arc	25.29.3
+package	AS	Cratis	25.31.2
+package	AS	Cratis.Arc	25.31.2
 package	AS	Cratis.Arc.Availability	25.24.0
-package	AS	Cratis.Arc.Chronicle	25.29.3
-package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.29.3
-package	AS	Cratis.Arc.Chronicle.Testing	25.29.3
-package	AS	Cratis.Arc.Core	25.29.3
-package	AS	Cratis.Arc.Core.CodeAnalysis	25.29.3
-package	AS	Cratis.Arc.MongoDB	25.29.3
-package	AS	Cratis.Arc.ProxyGenerator.Build	25.29.3
-package	AS	Cratis.Arc.Screenplay.Embedded	25.29.3
-package	AS	Cratis.Arc.Swagger	25.29.3
-package	AS	Cratis.Arc.Testing	25.29.3
+package	AS	Cratis.Arc.Chronicle	25.31.2
+package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.31.2
+package	AS	Cratis.Arc.Chronicle.Testing	25.31.2
+package	AS	Cratis.Arc.Core	25.31.2
+package	AS	Cratis.Arc.Core.CodeAnalysis	25.31.2
+package	AS	Cratis.Arc.MongoDB	25.31.2
+package	AS	Cratis.Arc.ProxyGenerator.Build	25.31.2
+package	AS	Cratis.Arc.Screenplay.Embedded	25.31.2
+package	AS	Cratis.Arc.Swagger	25.31.2
+package	AS	Cratis.Arc.Testing	25.31.2
 package	AS	Cratis.Choreography	2.13.0
 package	AS	Cratis.Choreography.Chronicle	2.13.0
 package	AS	Cratis.Choreography.Storage	2.13.0
@@ -3059,6 +3059,7 @@ type	AS	Cratis.Arc.Chronicle.Reactors	CompleteStreamResultHandler	class
 type	AS	Cratis.Arc.Chronicle.Reactors	ConstraintNameIsRequired	class
 type	AS	Cratis.Arc.Chronicle.Reactors	EventsAndCommandsResultHandler	class
 type	AS	Cratis.Arc.Chronicle.Reactors	ExecuteCommandsAsSystemAttribute	attribute
+type	AS	Cratis.Arc.Chronicle.Reactors	ExecuteCommandsAtEventTimeAttribute	attribute
 type	AS	Cratis.Arc.Chronicle.Reactors	ICommandSideEffectExecutor	interface
 type	AS	Cratis.Arc.Chronicle.Reactors	Invoke	static
 type	AS	Cratis.Arc.Chronicle.Reactors	Refused	class
@@ -3166,6 +3167,7 @@ type	AS	Cratis.Arc.Commands	CommandHandlerProviders	class
 type	AS	Cratis.Arc.Commands	CommandHttpResponseExtensions	static
 type	AS	Cratis.Arc.Commands	CommandKeys	class
 type	AS	Cratis.Arc.Commands	CommandMethodExtensions	static
+type	AS	Cratis.Arc.Commands	CommandOperationAfterCommit	enum
 type	AS	Cratis.Arc.Commands	CommandOperationBoundary	static
 type	AS	Cratis.Arc.Commands	CommandOperationCompensation	enum
 type	AS	Cratis.Arc.Commands	CommandOperationFailure	class
@@ -3182,6 +3184,7 @@ type	AS	Cratis.Arc.Commands	CommandOptions	class
 type	AS	Cratis.Arc.Commands	CommandOptionsValidator	class
 type	AS	Cratis.Arc.Commands	CommandPipeline	class
 type	AS	Cratis.Arc.Commands	CommandPipelineCancellationExtensions	static
+type	AS	Cratis.Arc.Commands	CommandPipelineReceiptExtensions	static
 type	AS	Cratis.Arc.Commands	CommandProvideInvoker	class
 type	AS	Cratis.Arc.Commands	CommandRecoveryStatus	enum
 type	AS	Cratis.Arc.Commands	CommandRecoverySummary	class
@@ -14989,7 +14992,7 @@ extensions	AS	Cratis.Arc.Chronicle.Aggregates	GetEventStreamType
 extensions	AS	Cratis.Arc.Chronicle.Commands	GetEventRoute GetEventSource GetEventSourceId GetEventSourceType GetEventStream GetEventStreamId GetEventStreamType GetEventTags GetSubject HasEventSourceId HasSubject ResolveEventTags ToCommandResult ToValidationResult
 extensions	AS	Cratis.Arc.Chronicle.Testing.Commands	AppendConcurrently AppendedEvents CompletedStreams EnableDecisionReads EventLog EventRoutes EventScenario EventSequence Given ShouldBeEvent ShouldBeEventAssignableTo ShouldContainEvent ShouldContainEventAssignableTo ShouldHaveAppendedEvent ShouldHaveAppendedEventsInAnyOrder ShouldHaveAppendedEventsInOrder ShouldHaveCompletedStream ShouldHaveTailSequenceNumber ShouldNotHaveAppendedEvents ShouldTarget UseDecisionReads
 extensions	AS	Cratis.Arc.Chronicle.Testing.Queries	Given
-extensions	AS	Cratis.Arc.Commands	Execute GetRefusal GetResolvedKey IsCommand MapCommandEndpoints SetResponseStatusCode Validate
+extensions	AS	Cratis.Arc.Commands	Execute ExecuteReceivedAt GetRefusal GetResolvedKey IsCommand MapCommandEndpoints SetResponseStatusCode Validate
 extensions	AS	Cratis.Arc.Commands.ModelBound	GetHandleMethod GetProvideMethod HasHandleMethod HasProvideMethod IsCommand IsProtocolOnly
 extensions	AS	Cratis.Arc.DependencyInjection	AddProtectedDecisionValidator BuildProtectedDecisionServiceProvider
 extensions	AS	Cratis.Arc.EndpointGroups	EnsureEndpointGroupServed GetEndpointGroup GetEndpointGroupScope SetEndpointGroupScope
@@ -15004,7 +15007,7 @@ extensions	AS	Cratis.Arc.Queries.ControllerBased	AddScopedControllerQueryAuthori
 extensions	AS	Cratis.Arc.Queries.ModelBound	IsReadModel IsValidQueryFor
 extensions	AS	Cratis.Arc.Swagger	AddConcepts
 extensions	AS	Cratis.Arc.Tenancy	UseClaimTenancy UseDevelopmentTenancy UseFixedTenancy UseHeaderTenancy UseQueryTenancy UseSubdomainTenancy
-extensions	AS	Cratis.Arc.Testing.Commands	AllowGeneration Clock GeneratedValues PinGeneratedValue ShouldBeAccepted ShouldBeAuthorized ShouldBeDenied ShouldBeEvent ShouldBeEventAssignableTo ShouldBeRejected ShouldBeSuccessful ShouldBeUnsupported ShouldBeValid ShouldContainEvent ShouldContainEventAssignableTo ShouldHaveCompensatedOperation ShouldHaveConstraintViolationFor ShouldHaveExceptions ShouldHaveExecutedOperation ShouldHaveNoOperationInvocations ShouldHaveValidationErrorBecauseOf ShouldHaveValidationErrorFor ShouldHaveValidationErrors ShouldNotBeAuthorized ShouldNotBeSuccessful ShouldNotHaveExceptions Tenant
+extensions	AS	Cratis.Arc.Testing.Commands	AllowGeneration Clock GeneratedValues PinGeneratedValue ShouldBeAccepted ShouldBeAuthorized ShouldBeDenied ShouldBeEvent ShouldBeEventAssignableTo ShouldBeRejected ShouldBeSuccessful ShouldBeUnsupported ShouldBeValid ShouldContainEvent ShouldContainEventAssignableTo ShouldHaveCompensatedOperation ShouldHaveCompletedAfterCommit ShouldHaveConstraintViolationFor ShouldHaveExceptions ShouldHaveExecutedOperation ShouldHaveFailedAfterCommit ShouldHaveNoOperationInvocations ShouldHaveValidationErrorBecauseOf ShouldHaveValidationErrorFor ShouldHaveValidationErrors ShouldNotBeAuthorized ShouldNotBeSuccessful ShouldNotHaveExceptions Tenant
 extensions	AS	Cratis.Arc.Testing.Validation	ShouldAccept ShouldAcceptAsync ShouldReject ShouldRejectAsync
 extensions	AS	Cratis.Arc.Validation	GetCausedBy GetTenant IsCommand IsQuery IsSystem OverridePropertyName ProvidedValues SetCommand SetQuery ToValidationResult Values ValuesAs WhenCommand WhenQuery WithArcMessage WithSeverity WithState
 extensions	AS	Cratis.Choreography	AddCompleteSerializer AddCratisChoreographySerializers AddLinqCollectionCopier
@@ -15436,14 +15439,14 @@ base	AS	Cratis.Arc.Commands.CommandHandlerArgumentResolution	System.Object	Argum
 base	AS	Cratis.Arc.Commands.CommandHandlerArgumentResolver	System.Object	Resolve	-
 base	AS	Cratis.Arc.Commands.CommandHandlerProviders	System.Object	Handlers TryGetHandlerFor	-
 base	AS	Cratis.Arc.Commands.CommandKeys	System.Object	GetKeyFor	-
-base	AS	Cratis.Arc.Commands.CommandOperationOptions	System.Object	CompensationTimeout	-
+base	AS	Cratis.Arc.Commands.CommandOperationOptions	System.Object	AfterCommitTimeout CompensationTimeout	-
 base	AS	Cratis.Arc.Commands.CommandOptions	System.Object	IgnoreCallerAllowedSeverity MaximumCallerAllowedSeverity	-
 base	AS	Cratis.Arc.Commands.CommandOptionsValidator	System.Object	Validate	-
 base	AS	Cratis.Arc.Commands.CommandPipeline	System.Object	Execute ExecuteHosted Validate	-
 base	AS	Cratis.Arc.Commands.CommandProvideInvoker	System.Object	Invoke	-
 base	AS	Cratis.Arc.Commands.CommandRefusal	System.Object	ConstraintName ConstraintNames Deconstruct EqualityContract Equals GetHashCode Kind Message PrintMembers ToString	-
 base	AS	Cratis.Arc.Commands.CommandResponseValueHandlers	System.Object	CanHandle Handle UpdateContext	-
-base	AS	Cratis.Arc.Commands.CommandResult	System.Object	AuthorizationFailureReason ClearResponse CorrelationId Error ErrorCode ExceptionMessages ExceptionStackTrace Feedback FromException HasExceptions InvalidBody IsAuthorized IsMissingHandler IsRetryable IsSuccess IsValid MergeWith MissingHandler OperationOutcomes Recovery ResponsePayload ResponseValue Retryable Success Unauthorized ValidationResults	-
+base	AS	Cratis.Arc.Commands.CommandResult	System.Object	AuthorizationFailureReason ClearResponse CorrelationId Error ErrorCode ExceptionMessages ExceptionStackTrace Feedback FromException HasExceptions HasPostCommitOperationFailures InvalidBody IsAuthorized IsMissingHandler IsRetryable IsSuccess IsValid MergeWith MissingHandler OperationOutcomes Recovery ResponsePayload ResponseValue Retryable Success Unauthorized ValidationResults	-
 base	AS	Cratis.Arc.Commands.CommandResult`1	Cratis.Arc.Commands.CommandResult	ClearResponse Response ResponseValue Success	-
 base	AS	Cratis.Arc.Commands.CommandValidationRouteConvention	System.Object	OnProvidersExecuted OnProvidersExecuting Order	-
 base	AS	Cratis.Arc.Commands.CommandValidator`1	Cratis.Arc.Validation.DiscoverableValidator`1	-	-
@@ -15787,7 +15790,7 @@ base	AS	Cratis.Arc.Tenancy.TenantName	Cratis.Concepts.ConceptAs`1	Deconstruct Em
 base	AS	Cratis.Arc.Testing.Commands.CommandAuthorizationAssertionFailed	System.Exception	-	-
 base	AS	Cratis.Arc.Testing.Commands.CommandDecisionAssertionException	System.Exception	-	-
 base	AS	Cratis.Arc.Testing.Commands.CommandResultAssertionException	System.Exception	-	-
-base	AS	Cratis.Arc.Testing.Commands.CommandScenario`1	System.Object	Context Dispose DisposeAsync DisposeAsyncCore Execute IsInitialized LastResult Operations Services ShouldHaveCompensatedOperation ShouldHaveExecutedOperation ShouldHaveNoOperationInvocations Unauthenticated Validate WithClaims WithPrincipal	-
+base	AS	Cratis.Arc.Testing.Commands.CommandScenario`1	System.Object	Context Dispose DisposeAsync DisposeAsyncCore Execute IsInitialized LastResult Operations Services ShouldHaveCompensatedOperation ShouldHaveCompletedAfterCommit ShouldHaveExecutedOperation ShouldHaveFailedAfterCommit ShouldHaveNoOperationInvocations Unauthenticated Validate WithClaims WithPrincipal	-
 base	AS	Cratis.Arc.Testing.Commands.GeneratedValueNotPinned	System.Exception	-	-
 base	AS	Cratis.Arc.Testing.Commands.GeneratedValuesMustBePinnedBeforeExecution	System.Exception	-	-
 base	AS	Cratis.Arc.Testing.Commands.PinnedGeneratedValueHasWrongType	System.Exception	-	-

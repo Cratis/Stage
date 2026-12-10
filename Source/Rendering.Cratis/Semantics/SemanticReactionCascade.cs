@@ -105,13 +105,16 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
             .SelectMany(trigger => trigger.Invokes)
             .Where(invocation => invocation.Ability is null)
             .SelectMany(invocation => ReadAbsences(context, context.Commands[invocation.Command]))
-            .ToHashSet();
+            .ToHashSet(StringComparer.Ordinal);
 
         return specification.ThenErrors.All(error =>
-            (own.Contains(error.Message!) && !triggered.Contains(error.Message!)) ||
-            absences.Any(read => IsAbsence(error.Message!, read) && !triggeredAbsences.Contains(read)) ||
-            (!triggered.Contains(error.Message!) && IsOwnSharedReadAbsence(context, command, specification, error.Message!)) ||
-            ViolatesOwnConcept(context, command, specification, error.Message!));
+        {
+            var message = error.Message!;
+            var ownRuleOrUnsharedRead = !triggeredAbsences.Contains(message) &&
+                (own.Contains(message) || absences.Contains(message, StringComparer.Ordinal));
+            return (!triggered.Contains(message) && (ownRuleOrUnsharedRead || IsOwnSharedReadAbsence(context, command, specification, message))) ||
+                ViolatesOwnConcept(context, command, specification, message);
+        });
     }
 
     // The message no longer identifies the key (Screenplay decision 0170). Prove that a later read
@@ -121,7 +124,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
         if (command.Reads.IsDefaultOrEmpty) return false;
         var events = CascadeEvents(context, specification, command);
         var triggers = SemanticSpecificationAdmission.EventReactionTriggers(context, specification).Where(trigger => events.Contains(trigger.Source)).ToArray();
-        return command.Reads.Any(read => IsAbsence(message, context.ReadModels[read.ReadModel].Name) &&
+        return command.Reads.Any(read => string.Equals(message, SemanticDecisionReadRendering.AbsenceMessage(context, read), StringComparison.Ordinal) &&
             !events.Any(@event => CanRemove(context, read.ReadModel, @event)) &&
             UsesOnlyTheSameReadKey(context, command, specification, read, triggers));
     }
@@ -137,8 +140,9 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
         {
             var invoked = context.Commands[invocation.Command];
             if (invoked.Reads.IsDefaultOrEmpty) return true;
-            return invoked.Reads.Where(candidate => candidate.ReadModel == read.ReadModel).All(candidate =>
+            return invoked.Reads.Where(candidate => string.Equals(SemanticDecisionReadRendering.AbsenceMessage(context, candidate), SemanticDecisionReadRendering.AbsenceMessage(context, read), StringComparison.Ordinal)).All(candidate =>
             {
+                if (candidate.ReadModel != read.ReadModel) return false;
                 var mapping = invocation.Mappings.FirstOrDefault(mapping => mapping.TargetProperty == candidate.Key)?.Source;
                 return mapping is SemanticValueExpression literal ? Equals(literal.Value, key)
                     : !laterEvents.Contains(trigger.Source) && command.Produces.Where(produced => produced.EventContract == trigger.Source)
@@ -211,12 +215,8 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
         return false;
     }
 
-    // A protected read that finds nothing refuses the command before it appends: "<ReadModel> does not exist."
     static IEnumerable<string> ReadAbsences(SemanticApplicationContext context, SemanticCommand command) =>
-        command.Reads.IsDefaultOrEmpty ? [] : command.Reads.Select(read => context.ReadModels[read.ReadModel].Name);
-
-    static bool IsAbsence(string message, string readModel) =>
-        string.Equals(message, $"{readModel} does not exist.", StringComparison.Ordinal);
+        command.Reads.IsDefaultOrEmpty ? [] : command.Reads.Select(read => SemanticDecisionReadRendering.AbsenceMessage(context, read));
 
     static HashSet<string> Messages(SemanticApplicationContext context, SemanticCommand command)
     {

@@ -69,6 +69,14 @@ internal static class SemanticValidationRendering
         }
     }
 
+    internal static string ErrorExpression(string message, string rootNamespace)
+    {
+        var literal = CSharpCodeBuilder.StringLiteral(message);
+        return message.StartsWith("$strings.", StringComparison.Ordinal)
+            ? $"global::Cratis.Arc.Validation.ValidationResult.Error(global::{rootNamespace}.GeneratedStrings.Resolve({literal}), state: {literal})"
+            : $"global::Cratis.Arc.Validation.ValidationResult.Error({literal})";
+    }
+
     // MessageBuilder returns the final text without letting FluentValidation reinterpret quoted ICU braces.
     internal static string LocalizedMessage(string resolver, string message)
     {

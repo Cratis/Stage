@@ -30,7 +30,7 @@ machine instance follows the facts for its subject key. Workflows use that same 
 | Workflow | Each workflow becomes a definition snapshot served by an `IWorkflowDefinitions` source built from the loaded model. Actions invoke commands, decisions evaluate conditions over the current subject read model, and the engine handles timers and expiries. |
 | Event trigger, state trigger | A fact the trigger names, or a machine entering the state it names, admits a run with a deduplication key identifying that subject and triggering occurrence. |
 | `wait ... for <Event>` | The fact resumes the runs waiting at the node for the same subject. |
-| `approval` | The run is suspended until a person decides it. |
+| `approval ... by <Persona>` | The run is suspended until a person decides it. A rendered application exposes a command per approval, authorized for callers who hold the persona's roles and claims, and a query that lists the approvals waiting for them. |
 
 A workflow action that invokes a command leaves through `next` when the command is accepted. It reports a command that was handed on and
 rejected, by validation, authorization or a constraint, through `refused`, and a command that could not run, or did not settle, through
@@ -123,7 +123,7 @@ A model that uses something the renderer cannot emit fails the plan with the dia
 | --- | --- |
 | `STAGE-LIFECYCLE-007` | A trigger is a schedule. |
 | `STAGE-LIFECYCLE-008` | A transition guard compares something other than a text, number or flag member of the followed read model. |
-| `STAGE-LIFECYCLE-010` | A decision, approval, foreach or join; an action or a state entry that invokes an ability (the runtime runs it; the renderer does not yet), an action that computes a value; an action whose command has more than its identifier; or a command a state machine sends that has a property the followed read model does not carry with the same name and type. |
+| `STAGE-LIFECYCLE-010` | A decision whose condition compares something other than a text, number or flag member of the subject read model; an approval decided by a policy, or by a persona the application realization does not declare as one a caller can hold; a foreach or join; an action or a state entry that invokes an ability (the runtime runs it; the renderer does not yet), an action that computes a value; an action whose command has more than its identifier; or a command a state machine sends that has a property the followed read model does not carry with the same name and type. |
 
 An event-sourced machine resolves its state from the followed read model when its grain activates. Screenplay declares no
 binding between a machine's states and a read-model member, so the generated `ResolveState` finds the member by name: a single

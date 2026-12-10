@@ -263,7 +263,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         }
 
         artifacts.AddRange(SemanticEventSourceArtifactRenderer.Selected(context, slices).Select(source => Artifact(SemanticEventSourceArtifactRenderer.Render(source, context))));
-        if (SemanticPolicyNames.Operations(slices, context.Application.Policies).Count != 0 || SemanticQueryNarrowingRendering.Narrowed(context, slices).Any())
+        if (SemanticPolicyNames.Operations(slices, context.Application.Policies).Count != 0 || SemanticQueryNarrowingRendering.Narrowed(context, slices).Any() || ApprovalPoliciesRendered(request, context, lifecycleRefusals))
         {
             artifacts.AddRange(SemanticPolicyArtifactRenderer.Render(context, slices).Select(Artifact));
             artifacts.AddRange(SemanticPolicyArtifactRenderer.RenderOpaque(context, slices).Select(Artifact));
@@ -390,6 +390,9 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     }
 
     // Graphs belong to the application: a scoped plan names the construct it leaves out instead of dropping it silently.
+    static bool ApprovalPoliciesRendered(ArtifactRenderRequest request, SemanticApplicationContext context, ImmutableArray<LifecycleRefusal> lifecycleRefusals) =>
+        lifecycleRefusals.IsEmpty && request.Scope.Kind == ArtifactRenderScopeKind.Application && SemanticWorkflowApprovalRenderer.Declares(context);
+
     static ImmutableArray<ArtifactRenderDiagnostic> GraphDiagnostics(ArtifactRenderRequest request, SemanticApplicationContext context)
     {
         if (!SemanticGraphAdmission.Declares(context.Application)) return [];

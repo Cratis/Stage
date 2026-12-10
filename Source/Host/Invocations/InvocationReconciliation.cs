@@ -26,5 +26,10 @@ public enum InvocationReconciliation
     /// <summary>
     /// The outcome is not one the ability declares.
     /// </summary>
-    UnknownOutcome = 3
+    UnknownOutcome = 3,
+
+    /// <summary>
+    /// A different decision was already recorded; the invocation settled with that one.
+    /// </summary>
+    Conflict = 4
 }

@@ -31,5 +31,10 @@ public enum InvocationAnswer
     /// <summary>
     /// The outlet is not one the ability declares.
     /// </summary>
-    UnknownOutlet = 4
+    UnknownOutlet = 4,
+
+    /// <summary>
+    /// A different decision was already recorded; the invocation settled with that one.
+    /// </summary>
+    Conflict = 5
 }

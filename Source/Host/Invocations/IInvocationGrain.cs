@@ -68,16 +68,6 @@ public interface IInvocationGrain : IGrainWithStringKey
     Task Stopped(string reason);
 
     /// <summary>
-    /// Records who chose the outcome, before the run is taken forward with it, so the choice survives whichever node ends the invocation.
-    /// </summary>
-    /// <param name="outcome">The outcome chosen.</param>
-    /// <param name="output">What the answer carried, as JSON.</param>
-    /// <param name="decidedBy">Who answered or reconciled it.</param>
-    /// <returns>Awaitable task.</returns>
-    [Alias("Decided")]
-    Task Decided(string outcome, string output, string decidedBy);
-
-    /// <summary>
     /// Ends the invocation in an outcome.
     /// </summary>
     /// <param name="outcome">The outcome: <c lang="text">returned</c>, a named outcome, or <c lang="text">failed</c>.</param>

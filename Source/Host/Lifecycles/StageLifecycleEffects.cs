@@ -27,7 +27,8 @@ namespace Cratis.Stage.Host.Lifecycles;
 /// <param name="runtime">The semantic runtime commands are sent through.</param>
 /// <param name="workflows">The workflow engine runs are admitted to.</param>
 /// <param name="abilities">Invokes the abilities a state entry invokes.</param>
-internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanticRuntime runtime, IWorkflows workflows, StateEntryAbilities abilities) : ILifecycleEffects
+/// <param name="grains">The grain factory, for the receipts of the runs.</param>
+internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanticRuntime runtime, IWorkflows workflows, StateEntryAbilities abilities, IGrainFactory grains) : ILifecycleEffects
 {
     /// <summary>The workflow scope every Stage run belongs to; it is the Chronicle namespace the sandbox uses.</summary>
     internal static readonly WorkflowScope Scope = new("Default");
@@ -139,12 +140,12 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
         if (!_runs.TryGetValue((wait.Workflow, wait.Subject), out var ids)) return false;
         foreach (var id in ids.Distinct())
         {
-            var run = workflows.GetRun(Scope, id);
-            var snapshot = await run.GetSnapshot();
+            var snapshot = await workflows.GetRun(Scope, id).GetSnapshot();
+            var receipts = grains.GetGrain<IWorkflowRunReceipts>(new WorkflowRunKey(Scope, id).ToString());
             foreach (var execution in snapshot.Executions.Where(execution => execution.Status == NodeExecutionStatus.Waiting && execution.Execution.Node.Value == wait.Node))
             {
-                await run.ResolveWait(WaitHandling.WaitIdFor(id, execution.Execution), resolution.Outlet, new WorkflowData("{}"), resolution.Actor);
-                resolved = true;
+                var receipt = await receipts.ResolveWait(WaitHandling.WaitIdFor(id, execution.Execution), resolution.Outlet, new WorkflowData("{}"), resolution.Actor, new DecisionRequestId(Guid.NewGuid().ToString("N")));
+                if (receipt.Outcome is DecisionReceiptOutcome.Accepted or DecisionReceiptOutcome.AlreadyDecided) resolved = true;
             }
         }
 

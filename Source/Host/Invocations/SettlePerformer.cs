@@ -13,7 +13,8 @@ namespace Cratis.Stage.Host.Invocations;
 /// </summary>
 /// <param name="ledger">The <see cref="IInvocationLedger"/>.</param>
 /// <param name="settlements">The <see cref="InvocationSettlements"/>.</param>
-internal sealed class SettlePerformer(IInvocationLedger ledger, InvocationSettlements settlements) : IWorkflowNodePerformer
+/// <param name="decisions">The <see cref="InvocationDecisions"/>.</param>
+internal sealed class SettlePerformer(IInvocationLedger ledger, InvocationSettlements settlements, InvocationDecisions decisions) : IWorkflowNodePerformer
 {
     /// <summary>
     /// Gets the id of the capability the node performs.
@@ -30,11 +31,21 @@ internal sealed class SettlePerformer(IInvocationLedger ledger, InvocationSettle
         var identity = node["trigger"]?["subject"]?["id"]?.GetValue<string>() ?? string.Empty;
         var outcome = (JsonNode.Parse(invocation.Configuration.Value) as JsonObject)?["outcome"]?.GetValue<string>() ?? AbilityDescriptor.FailedOutlet;
         var grain = ledger.Of(identity);
-        if (await grain.Get() is null) return WorkflowNodeOutcome.Failed($"The invocation {identity} was never recorded.");
+        if (await grain.Get() is not { } current) return WorkflowNodeOutcome.Failed($"The invocation {identity} was never recorded.");
 
-        // An answer that did not come in time ends the invocation as a failure of its own kind.
-        if (outcome == AbilityDescriptor.ExpiredOutlet) await grain.AttemptEnded("No answer arrived before the invocation expired.", true);
-        var record = await grain.Settle(outcome == AbilityDescriptor.ExpiredOutlet ? AbilityDescriptor.FailedOutlet : outcome, string.Empty, string.Empty);
+        // When the run recorded a decision, that decision is the outcome, whoever asked; the ledger settles first-write-wins, so a caller that already settled it wins nothing here.
+        InvocationRecord record;
+        if (current.Status is not (InvocationStatus.Settled or InvocationStatus.Failed) && await decisions.WinnerOf(current) is { } winner)
+        {
+            record = await decisions.Settle(grain, winner);
+        }
+        else
+        {
+            // An answer that did not come in time ends the invocation as a failure of its own kind.
+            if (outcome == AbilityDescriptor.ExpiredOutlet) await grain.AttemptEnded("No answer arrived before the invocation expired.", true);
+            record = await grain.Settle(outcome == AbilityDescriptor.ExpiredOutlet ? AbilityDescriptor.FailedOutlet : outcome, string.Empty, string.Empty);
+        }
+
         await settlements.Deliver(record);
         return WorkflowNodeOutcome.Succeeded(WellKnownOutlets.Next);
     }

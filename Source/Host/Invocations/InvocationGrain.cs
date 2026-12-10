@@ -86,10 +86,6 @@ public sealed class InvocationGrain([PersistentState("invocation", WellKnownGrai
         return settled;
     }
 
-    /// <inheritdoc/>
-    public Task Decided(string outcome, string output, string decidedBy) =>
-        Change(record => record with { Outcome = outcome, Output = output, DecidedBy = decidedBy });
-
     static string Keep(string current, string proposed) => current.Length == 0 ? proposed : current;
 
     Task Change(Func<InvocationRecord, InvocationRecord> change) => Write(change(Current));

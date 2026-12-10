@@ -23,9 +23,10 @@ namespace Cratis.Stage.Host.Invocations;
 /// <param name="workflows">The workflow engine.</param>
 /// <param name="authorizer">The <see cref="IInvocationAnswerAuthorizer"/>.</param>
 /// <param name="durability">The <see cref="InvocationDurability"/> of the ledger.</param>
+/// <param name="decisions">The <see cref="InvocationDecisions"/>.</param>
 /// <param name="loggers">The logger factory.</param>
 [IgnoreConvention]
-public sealed class AbilityInvocations(IAbilityCatalog catalog, IInvocationLedger ledger, IWorkflows workflows, IInvocationAnswerAuthorizer authorizer, InvocationDurability durability, ILoggerFactory loggers) : IAbilityInvocations
+public sealed class AbilityInvocations(IAbilityCatalog catalog, IInvocationLedger ledger, IWorkflows workflows, IInvocationAnswerAuthorizer authorizer, InvocationDurability durability, InvocationDecisions decisions, ILoggerFactory loggers) : IAbilityInvocations
 {
     /// <summary>
     /// Gets the scope the invocation runs live in.
@@ -106,17 +107,16 @@ public sealed class AbilityInvocations(IAbilityCatalog catalog, IInvocationLedge
         if (Describe(record) is not { } descriptor || !Answers(descriptor).Contains(outlet)) return InvocationAnswer.UnknownOutlet;
 
         var actor = Actor(answeredBy);
-        var key = WorkflowRunKey.Parse(record.Run);
-        var execution = NodeExecutionKey.Parse(record.Execution);
-        var run = workflows.GetRun(key.Scope, key.Run);
+        var run = RunOf(record);
+        await RegisterPendingWait(run, NodeExecutionKey.Parse(record.Execution), record, descriptor);
 
-        // Who answered is recorded before the run takes the answer, so it survives whichever node ends the invocation. Taking an answer twice is harmless.
-        await ledger.Of(identity).Decided(outlet, payload, actor);
-        await RegisterPendingWait(run, execution, record, descriptor);
-        await run.ResolveWait(WaitHandling.WaitIdFor(key.Run, execution), outlet, new WorkflowData(payload), new WorkflowActor(actor));
-        await ledger.Of(identity).Settle(outlet, payload, actor);
-        InvocationLog.Answered(_logger, identity, actor, outlet);
-        return InvocationAnswer.Answered;
+        // The run records one decision; whoever loses the race acts on the winner, never on their own answer.
+        var receipt = await decisions.Answer(record, outlet, payload, actor);
+        if (receipt.Outcome == DecisionReceiptOutcome.Refused || receipt.Winner is not { } winner) return InvocationAnswer.NotWaiting;
+
+        await decisions.Settle(ledger.Of(identity), winner);
+        InvocationLog.Answered(_logger, identity, winner.Actor.Value, winner.Outlet.Value);
+        return receipt.Outcome == DecisionReceiptOutcome.Conflict ? InvocationAnswer.Conflict : InvocationAnswer.Answered;
     }
 
     /// <inheritdoc/>
@@ -126,10 +126,8 @@ public sealed class AbilityInvocations(IAbilityCatalog catalog, IInvocationLedge
         if (!IsStopped(record)) return InvocationReconciliation.NotStopped;
         if (Describe(record) is not { } descriptor || !descriptor.Outlets.Contains(outcome)) return InvocationReconciliation.UnknownOutcome;
 
-        var key = WorkflowRunKey.Parse(record.Run);
         var execution = NodeExecutionKey.Parse(record.Execution);
-        var run = workflows.GetRun(key.Scope, key.Run);
-        if (!await ReadyToReconcile(run, execution, record))
+        if (!await ReadyToReconcile(RunOf(record), execution, record))
         {
             return InvocationReconciliation.NotStopped;
         }
@@ -138,12 +136,13 @@ public sealed class AbilityInvocations(IAbilityCatalog catalog, IInvocationLedge
             ? WorkflowNodeOutcome.Failed($"An operator recorded that {record.Capability} failed.")
             : WorkflowNodeOutcome.Succeeded(outcome, new WorkflowData(output.Length == 0 ? "{}" : output));
 
-        // The choice is recorded before the run continues from it, so the settlement the run reaches carries who chose.
-        await ledger.Of(identity).Decided(outcome, output, actor);
-        await run.Reconcile(execution, chosen, new WorkflowActor(actor));
-        await ledger.Of(identity).Settle(outcome, output, actor);
-        InvocationLog.Reconciled(_logger, identity, actor, outcome);
-        return InvocationReconciliation.Reconciled;
+        // The run records one decision; whoever loses the race acts on the winner, never on their own outcome.
+        var receipt = await decisions.Reconcile(record, chosen, actor);
+        if (receipt.Outcome == DecisionReceiptOutcome.Refused || receipt.Winner is not { } winner) return InvocationReconciliation.NotStopped;
+
+        await decisions.Settle(ledger.Of(identity), winner);
+        InvocationLog.Reconciled(_logger, identity, winner.Actor.Value, winner.Outlet.Value);
+        return receipt.Outcome == DecisionReceiptOutcome.Conflict ? InvocationReconciliation.Conflict : InvocationReconciliation.Reconciled;
     }
 
     /// <inheritdoc/>
@@ -201,4 +200,10 @@ public sealed class AbilityInvocations(IAbilityCatalog catalog, IInvocationLedge
 
     AbilityDescriptor? Describe(InvocationRecord record) =>
         catalog.All.FirstOrDefault(descriptor => descriptor.Reference.Capability == record.Capability);
+
+    IWorkflowRun RunOf(InvocationRecord record)
+    {
+        var key = WorkflowRunKey.Parse(record.Run);
+        return workflows.GetRun(key.Scope, key.Run);
+    }
 }

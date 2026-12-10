@@ -30,6 +30,7 @@ public class with_an_admitted_model : when_hosting_published.given.a_semantic_ho
         "/api/projects/portfolio/registration/all-project-summaries",
         "/api/projects/portfolio/registration/project-lookup/project-by-id", "/api/projects/portfolio/registration/project-by-id",
         "/.cratis/queries/health", "/.cratis/availability", "/.cratis/identity-details/schema", "/.cratis/users", "/.cratis/tenants", "/.cratis/me",
+        "/.cratis/context", // Arc 25.26 development context for Lens; Development only; no configured header values
         "/.cratis/commands", "/.cratis/queries", "/.cratis/structure", "/.cratis/queries/ws", "/.cratis/queries/sse",
         "/.cratis/queries/sse/subscribe", "/.cratis/queries/sse/unsubscribe",
         "/scalar/scalar.js", "/scalar/scalar.aspnetcore.js", "/scalar/favicon.svg", "/scalar/{documentName?}"

@@ -100,8 +100,9 @@ public class when_strict_planning_retains_performer_metadata : given.a_source_pl
         // Recomputed for Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
         // Recomputed for Arc 25.18.1 scaffold pins and Arc localization catalogs (Cratis/Stage#1242).
         // Recomputed for Arc 25.20.1 and Components 4.83.0 scaffold pins, which publish language packs (Cratis/Stage#1247).
+        // Recomputed for the Arc 25.29.3 and Chronicle 19.225.0 scaffold pins (Cratis/Stage#1292).
         // Keep exact equality with untruncated failure output for future intentional snapshot changes.
-        _defaultLegacy.Digest.ShouldEqual("18184db3611055af4412b8c6304cae4ca5c9e2231b401da8a4bd95c28f993d3d");
+        _defaultLegacy.Digest.ShouldEqual("a80cd48e273abf2f4fed4daf7f7989ad27bd16439e77269f20a20ac96d61c7d9");
         Assert.DoesNotContain(_normal.Plan.Diagnostics, diagnostic => diagnostic.Code.StartsWith("STAGE-DEGRADE-", StringComparison.Ordinal));
         Assert.Equal(ArtifactRenderOutcome.Partial, _normal.Plan.Outcome);
         Assert.Null(_normal.Plan.Inventory);

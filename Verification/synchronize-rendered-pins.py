@@ -25,6 +25,8 @@ LOCKFILE = MANIFEST.with_name("package-lock.json")
 RUNTIME = Path("Source/Frontend/Runtime/package.json")
 CATALOG = Path("Source/Rendering.Cratis/Naming/Imports/FrameworkNames.catalog")
 PROJECT = "Source/Rendering.Cratis/Rendering.Cratis.csproj"
+# A cold Debug build of the multi-targeted renderer can take more than five minutes in CI.
+CATALOG_BUILD_TIMEOUT_SECONDS = 900
 STABLE = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\Z")
 SCENE = ("blueprint.default", "components", "engine", "model", "primereact", "react")
 REQUIRED = {"@cratis/arc", "@cratis/arc.react", "@cratis/components", "@cratis/fundamentals",
@@ -91,9 +93,9 @@ class CommandFailed(RuntimeError):
             self.code = error.returncode if error.returncode in (1, 2) else 2
 
 
-def run(command, **kwargs):
+def run(command, *, timeout=300, **kwargs):
     try:
-        return subprocess.run(command, check=True, text=True, timeout=300, **kwargs)
+        return subprocess.run(command, check=True, text=True, timeout=timeout, **kwargs)
     except subprocess.CalledProcessError as error:
         raise CommandFailed(error) from error
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -394,8 +396,9 @@ def regenerate_catalog(root):
     # Generate only, then embed the result in a new build before validating all specs.
     environment = {key: value for key, value in os.environ.items() if key != "STAGE_WRITE_FRAMEWORK_NAME_CATALOG"}
     run([*command, "--filter", "FullyQualifiedName~for_FrameworkNameCatalog.when_generating_from_the_restored_scaffold"],
-        cwd=root, env={**environment, "STAGE_WRITE_FRAMEWORK_NAME_CATALOG": "1"})
-    run(["dotnet", "build", PROJECT, "--configuration", "Debug", "-m:3"], cwd=root, env=environment)
+        cwd=root, env={**environment, "STAGE_WRITE_FRAMEWORK_NAME_CATALOG": "1"}, timeout=CATALOG_BUILD_TIMEOUT_SECONDS)
+    run(["dotnet", "build", PROJECT, "--configuration", "Debug", "-m:3"],
+        cwd=root, env=environment, timeout=CATALOG_BUILD_TIMEOUT_SECONDS)
     run([*command, "--no-build", "--filter", "FullyQualifiedName~for_FrameworkNameCatalog"], cwd=root, env=environment)
 
 
@@ -681,6 +684,13 @@ class RenderedPinSynchronization(unittest.TestCase):
         self.assertIn("FullyQualifiedName~for_FrameworkNameCatalog", calls[2].args[0])
         for call in calls[1:]:
             self.assertNotIn("STAGE_WRITE_FRAMEWORK_NAME_CATALOG", call.kwargs["env"])
+
+    def test_catalog_build_timeout_is_unavailable(self):
+        error = subprocess.TimeoutExpired(["dotnet", "test", PROJECT], CATALOG_BUILD_TIMEOUT_SECONDS)
+        with patch.dict(main.__globals__, synchronize=regenerate_catalog), \
+                patch.object(subprocess, "run", side_effect=error), \
+                patch.object(sys, "argv", [__file__]), patch.object(sys, "stderr", Mock()):
+            self.assertEqual(main(), 2)
 
     def test_npm_registry_failure_is_unavailable_not_a_defect(self):
         for command in (["npm", "view", "@cratis/arc"], ["npm", "install"]):

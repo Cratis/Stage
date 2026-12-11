@@ -3,6 +3,7 @@
 
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Contracts.Specifications.Semantic;
 
 namespace Cratis.Stage.Specifications;
@@ -22,11 +23,17 @@ static class SemanticLifecycleSpecifications
 
     internal static IEnumerable<SemanticSpecificationRunRecord> Run(SemanticExecutionPlan plan, SemanticSpecificationSelection selection)
     {
-        var scopes = selection.Scopes.IsDefault ? [] : selection.Scopes;
         var application = plan.Model.Application;
-        if (!scopes.IsEmpty && !scopes.Contains(application.Id)) return [];
+        if (!selection.Scopes.IsDefaultOrEmpty && !selection.Scopes.Contains(application.Id)) return [];
         if (application.StateMachines.IsDefaultOrEmpty && application.Workflows.IsDefaultOrEmpty) return [];
 
+        // The reference evaluator replays the application's state machines, but does not execute entry bodies.
+        return StateEntryBodyAdmission.ExecutionRefusal(application) is { } body ? Refused(application, body) : RunAdmitted(plan);
+    }
+
+    static IEnumerable<SemanticSpecificationRunRecord> RunAdmitted(SemanticExecutionPlan plan)
+    {
+        var application = plan.Model.Application;
         var workflows = application.Workflows.Select(workflow => workflow.Name).ToHashSet(StringComparer.Ordinal);
         return SemanticLifecycleRunner.RunAll(plan.Model).Select(result => new SemanticSpecificationRunRecord(
             $"{application.Id}/{(workflows.Contains(result.Owner) ? WorkflowKind : StateMachineKind)}/{result.Owner}/{result.Name}",
@@ -39,4 +46,18 @@ static class SemanticLifecycleSpecifications
             result.Failures,
             null));
     }
+
+    static IEnumerable<SemanticSpecificationRunRecord> Refused(SemanticApplication application, SemanticUnsupportedCapability reason) =>
+        application.StateMachines.SelectMany(machine => machine.Specifications.Select(specification => (Owner: machine.Name, Kind: StateMachineKind, specification.Name)))
+            .Concat(application.Workflows.SelectMany(workflow => workflow.Specifications.Select(specification => (Owner: workflow.Name, Kind: WorkflowKind, specification.Name))))
+            .Select(specification => new SemanticSpecificationRunRecord(
+                $"{application.Id}/{specification.Kind}/{specification.Owner}/{specification.Name}",
+                specification.Name,
+                $"{application.Id}/{specification.Owner}",
+                specification.Kind,
+                SemanticSpecificationOutcome.Unsupported,
+                null,
+                reason,
+                [],
+                null));
 }

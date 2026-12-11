@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Lifecycles;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
@@ -703,7 +704,8 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticState", rendered, "Name IsInitial IsFinal Entering");
         Add(entries, "SemanticStateEntry", rendered, "Kind Command Workflow");
         Add(entries, "SemanticStateEntryKind", rendered, "SendCommand StartWorkflow");
-        AddLifecycleAbilities(entries, lifecycleNotRendered, abilityInvocation);
+        AddStateEntryBodies(entries);
+        AddLifecycleAbilities(entries, lifecycleNotRendered);
         Add(entries, "SemanticStateTransition", rendered, "From Event Guard To");
         Add(entries, "SemanticWorkflow", rendered, "Name Subject Nodes Edges");
         Add(entries, "SemanticWorkflow", verifiedByTheReferenceEvaluator, "Specifications");
@@ -744,17 +746,22 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticConditionOperand", rendered, "Member");
     }
 
+    static void AddStateEntryBodies(Dictionary<string, SemanticSurfaceDisposition> entries)
+    {
+        var refused = new SemanticSurfaceDisposition(SemanticSurfaceDispositionKind.Rejected, LifecycleCodes.StateEntryBody);
+        Add(entries, "SemanticStateEntry", refused, "RequirementId");
+        Add(entries, "SemanticStateEntryKind", refused, "RunBody");
+    }
+
     // A state entry or a workflow action that invokes an ability runs in the runtime, which composes its input from literals, the subject and
-    // earlier nodes' fields; the renderer does not emit it yet. A state entry that runs a body, and every reaction invocation member, stay ESM-016.
-    static void AddLifecycleAbilities(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition notRendered, SemanticSurfaceDisposition gated)
+    // earlier nodes' fields; the renderer does not emit it yet.
+    static void AddLifecycleAbilities(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition notRendered)
     {
         Add(entries, "SemanticStateEntry", notRendered, "System Ability Inputs");
         Add(entries, "SemanticStateEntryKind", notRendered, "InvokeAbility");
         Add(entries, "SemanticAbilityInputMapping", notRendered, "Input Source");
         Add(entries, "SemanticInvocationValueExpression", notRendered, "Source Member Type");
         Add(entries, "SemanticExpressionKind", notRendered, "InvocationValue");
-        Add(entries, "SemanticStateEntry", gated, "RequirementId");
-        Add(entries, "SemanticStateEntryKind", gated, "RunBody");
     }
 
     static void Add(

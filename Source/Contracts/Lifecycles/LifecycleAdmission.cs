@@ -12,7 +12,7 @@ namespace Cratis.Stage.Contracts.Lifecycles;
 /// </summary>
 /// <remarks>
 /// Whatever is refused is named with a <c>STAGE-LIFECYCLE-*</c> diagnostic and left out; it is never skipped silently. Its
-/// specifications are still verified by the reference evaluator, which does not depend on what the runtime can drive.
+/// specifications can be verified by the reference evaluator where it covers their behavior.
 /// </remarks>
 public static class LifecycleAdmission
 {
@@ -24,6 +24,7 @@ public static class LifecycleAdmission
     public static ImmutableArray<LifecycleRefusal> ForRuntime(SemanticExecutionPlan plan)
     {
         var refusals = ImmutableArray.CreateBuilder<LifecycleRefusal>();
+        refusals.AddRange(StateEntryBodyAdmission.Refusals(plan.Model.Application));
         var refusedWorkflows = new HashSet<string>(StringComparer.Ordinal);
         foreach (var graph in WorkflowGraphSpecs.For(plan))
         {

@@ -4,6 +4,7 @@
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Execution;
+using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Specifications.Semantic;
 using Cratis.Stage.Rendering.Cratis.Semantics;
@@ -108,18 +109,7 @@ internal sealed class SemanticRuntimeAdmission
                 : new(specification.Id.ToString(), "specification", refusal is null ? "supported" : "unsupported", refusal?.Capability.ToString(), refusal?.Details));
         }
 
-        // A state machine or workflow the runtime cannot drive is named with its STAGE-LIFECYCLE diagnostic; it never blocks the rest of the model.
-        var lifecycleRefusals = Cratis.Stage.Contracts.Lifecycles.LifecycleAdmission.ForRuntime(plan);
-        foreach (var machine in plan.Model.Application.StateMachines)
-        {
-            entries.Add(LifecycleEntry(machine.Name, "stateMachine", lifecycleRefusals));
-        }
-
-        foreach (var workflow in plan.Model.Application.Workflows)
-        {
-            entries.Add(LifecycleEntry(workflow.Name, "workflow", lifecycleRefusals));
-        }
-
+        AddLifecycleEntries(plan, entries, blocking);
         Entries = entries;
         Blocking = [.. entries.Where(entry => entry.Kind == "event" && entry.Status == "unsupported"), .. blocking];
     }
@@ -128,11 +118,31 @@ internal sealed class SemanticRuntimeAdmission
 
     internal IReadOnlyList<SemanticAdmissionEntry> Blocking { get; }
 
+    static void AddLifecycleEntries(SemanticExecutionPlan plan, List<SemanticAdmissionEntry> entries, List<SemanticAdmissionEntry> blocking)
+    {
+        // Preserve the fail-closed admission for state entry effects; other lifecycle refusals remain local to their owner.
+        var lifecycleRefusals = LifecycleAdmission.ForRuntime(plan);
+        foreach (var machine in plan.Model.Application.StateMachines)
+        {
+            var entry = LifecycleEntry(machine.Name, "stateMachine", lifecycleRefusals);
+            entries.Add(entry);
+            if (lifecycleRefusals.Any(refusal => refusal.Owner == machine.Name && refusal.Code == LifecycleCodes.StateEntryBody))
+            {
+                blocking.Add(entry);
+            }
+        }
+
+        foreach (var workflow in plan.Model.Application.Workflows)
+        {
+            entries.Add(LifecycleEntry(workflow.Name, "workflow", lifecycleRefusals));
+        }
+    }
+
     static bool IsUnraisableTrigger(SemanticAdmissionFeature feature) =>
         feature.Details.StartsWith($"{SemanticVersionFeatures.Automation}:", StringComparison.Ordinal) &&
         (feature.Kind == "trigger" || (feature.Kind == "reaction" && feature.Details.Contains("trigger kind 'ApplicationTrigger'", StringComparison.Ordinal)));
 
-    static SemanticAdmissionEntry LifecycleEntry(string name, string kind, IEnumerable<Cratis.Stage.Contracts.Lifecycles.LifecycleRefusal> refusals)
+    static SemanticAdmissionEntry LifecycleEntry(string name, string kind, IEnumerable<LifecycleRefusal> refusals)
     {
         var own = refusals.Where(refusal => refusal.Owner == name).ToArray();
         return own.Length == 0

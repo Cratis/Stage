@@ -8,13 +8,14 @@
   },
   "workspaces": ["Runtime"],
   "scripts": {
-    "build": "npm run build --workspace @cratis/stage.runtime && tsc -b && vite build",
+    "build": "node scripts/build.mjs",
+    "build:clean": "node scripts/build.mjs --clean",
     "test": "npm run build --workspace @cratis/stage.runtime && npm test --workspace @cratis/stage.runtime && vitest run"
   },
   "dependencies": {
     "@cratis/stage.runtime": "*",
-    "@cratis/arc": "25.29.3",
-    "@cratis/arc.react": "25.29.3",
+    "@cratis/arc": "25.31.2",
+    "@cratis/arc.react": "25.31.2",
     "@cratis/components": "4.83.0",
     "@cratis/fundamentals": "7.34.4",
     "@cratis/scene.blueprint.default": "6.3.4",

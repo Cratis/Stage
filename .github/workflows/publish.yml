@@ -145,7 +145,7 @@ jobs:
         run: npm ci
 
       - name: Build runtime package
-        run: npm run build --workspace @cratis/stage.runtime
+        run: npm run build:clean --workspace @cratis/stage.runtime
 
       - name: Set the Stage release version
         run: npm version "$RELEASE_VERSION" --no-git-tag-version --workspace @cratis/stage.runtime

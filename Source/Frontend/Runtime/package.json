@@ -22,12 +22,13 @@
     "./styles.css": "./dist/src/app.css"
   },
   "scripts": {
-    "build": "vite build --config vite.library.config.ts && tsc -b --force tsconfig.json tsconfig.specs.json",
+    "build": "node ../scripts/build.mjs --runtime",
+    "build:clean": "node ../scripts/build.mjs --runtime --clean",
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@cratis/arc": "25.29.3",
-    "@cratis/arc.react": "25.29.3",
+    "@cratis/arc": "25.31.2",
+    "@cratis/arc.react": "25.31.2",
     "@cratis/components": "4.83.0",
     "@cratis/fundamentals": "7.34.4",
     "@cratis/scene.blueprint.default": "6.3.4",

@@ -40,6 +40,19 @@ internal static class SemanticRunQueryTones
         })];
     }
 
+    internal static SemanticRunProjections.Projected[] Retain(
+        SemanticExecutionPlan plan,
+        SemanticKeyedQuery query,
+        SemanticSpecification? specification,
+        SemanticRunProjections.Projected[] rows)
+    {
+        if (query.Where is not { } where) return rows;
+
+        var clock = UsesClock(where) ? ClockOf(plan.Model.Application, specification) : null;
+        var dates = DateMembers(plan, query.ReadModel);
+        return [.. rows.Where(row => Matches(where, row.Values.ToDictionary(value => value.TargetProperty, value => value.Value), dates, clock))];
+    }
+
     static SemanticCommandClock ClockOf(SemanticApplication application, SemanticSpecification? specification)
     {
         if (specification is null || !SemanticSpecificationClock.TryGetQueryClock(specification, out var instant))

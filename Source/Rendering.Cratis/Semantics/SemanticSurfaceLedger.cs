@@ -325,7 +325,7 @@ internal static class SemanticSurfaceLedger
         // or condition it cannot render (Cratis/Stage#1283).
         // The Stage table does not bind the tone yet, so the screen shows the words without the tint.
         Add(entries, "SemanticKeyedQuery", rendered, "Tones");
-        Add(entries, "SemanticKeyedQuery", rejected("STAGE-ESM-016"), "Where");
+        Add(entries, "SemanticKeyedQuery", rendered, "Where");
         Add(entries, "SemanticQueryTone", rendered, "Cases Field Otherwise ToneField");
         Add(entries, "SemanticQueryToneCase", rendered, "Condition Outcome");
         Add(entries, "SemanticQueryToneOutcome", rendered, "Label Tone");

@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Execution;
+using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Contracts.Specifications.Semantic;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
@@ -333,7 +334,7 @@ public static partial class SemanticRunAdmission
     }
 
     static SemanticUnsupportedCapability? ModelRefusal(SemanticExecutionPlan plan, SemanticSpecification specification) =>
-        RangeRefusal(plan, specification) ?? AnonymousAuthorizationRefusal(plan, specification);
+        StateEntryBodyAdmission.ExecutionRefusal(plan.Model.Application) ?? RangeRefusal(plan, specification) ?? AnonymousAuthorizationRefusal(plan, specification);
 
     static SemanticUnsupportedCapability? AnonymousAuthorizationRefusal(SemanticExecutionPlan plan, SemanticSpecification specification)
     {

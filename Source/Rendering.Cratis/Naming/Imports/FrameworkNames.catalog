@@ -10,8 +10,8 @@ pin	Cratis.Choreography.Chronicle	2.13.1
 pin	Cratis.Chronicle	19.234.2
 pin	Cratis.Chronicle.AspNetCore	19.234.2
 pin	Cratis.Chronicle.Testing	19.234.2
-pin	Cratis.Screenplay	7.15.0
-pin	Cratis.Screenplay.Matching	7.15.0
+pin	Cratis.Screenplay	7.16.0
+pin	Cratis.Screenplay.Matching	7.16.0
 pin	Cratis.Specifications	5.3.0
 pin	Cratis.Specifications.XUnit	5.3.0
 pin	Microsoft.NET.Test.Sdk	18.13.0
@@ -51,9 +51,9 @@ package	AS	Cratis.Chronicle.Testing	19.234.2
 package	AS	Cratis.Fundamentals	7.36.1
 package	AS	Cratis.Metrics.Roslyn	7.36.1
 package	AS	Cratis.Observability.SourceGenerators	7.36.1
-package	AS	Cratis.Screenplay	7.15.0
-package	AS	Cratis.Screenplay.Contexts	7.15.0
-package	AS	Cratis.Screenplay.Matching	7.15.0
+package	AS	Cratis.Screenplay	7.16.0
+package	AS	Cratis.Screenplay.Contexts	7.16.0
+package	AS	Cratis.Screenplay.Matching	7.16.0
 package	AS	Cratis.Specifications	5.3.0
 package	AS	Cratis.Specifications.XUnit	5.3.0
 package	AS	DnsClient	1.8.0
@@ -6249,6 +6249,7 @@ type	AS	Cratis.Screenplay.Semantics	EsmSchemaV69Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV6Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV70Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV71Support	static
+type	AS	Cratis.Screenplay.Semantics	EsmSchemaV72Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV7Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV8Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV9Support	static
@@ -17376,7 +17377,7 @@ base	AS	Cratis.Screenplay.Syntax.PurposeTransferSyntax	Cratis.Screenplay.Syntax.
 base	AS	Cratis.Screenplay.Syntax.QueryIdentitySourceSyntax	Cratis.Screenplay.Syntax.IdentitySourceSyntax	By Deconstruct EqualityContract Equals GetHashCode PrintMembers Query ToString	-
 base	AS	Cratis.Screenplay.Syntax.QueryParameterSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Matching Name PrintMembers Source ToString Type	-
 base	AS	Cratis.Screenplay.Syntax.QueryProvideSourceSyntax	Cratis.Screenplay.Syntax.ProvideSourceSyntax	By Deconstruct EqualityContract Equals GetHashCode PrintMembers Query ToString	-
-base	AS	Cratis.Screenplay.Syntax.QuerySyntax	Cratis.Screenplay.Syntax.SyntaxNode	Authorize Available By ByParts Deconstruct Description EqualityContract Equals Filters GetHashCode GlobalScope IsObservable Name Narrow ObservableModifier Performer PrintMembers ReturnType RowFilters Scope ToString Tones	-
+base	AS	Cratis.Screenplay.Syntax.QuerySyntax	Cratis.Screenplay.Syntax.SyntaxNode	Authorize Available By ByParts Calendar Deconstruct Description EqualityContract Equals Filters GetHashCode GlobalScope IsObservable Name Narrow ObservableModifier Performer PrintMembers ReturnType RowFilters Scope ToString Tones	-
 base	AS	Cratis.Screenplay.Syntax.QueryToneCaseSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Condition Deconstruct EqualityContract Equals GetHashCode Label PrintMembers ToString Tone	-
 base	AS	Cratis.Screenplay.Syntax.QueryToneSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Cases Deconstruct EqualityContract Equals Field GetHashCode Otherwise PrintMembers ToString ToneField	-
 base	AS	Cratis.Screenplay.Syntax.RaiseTriggerActionSyntax	Cratis.Screenplay.Syntax.InteractionActionSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString Trigger	-

@@ -53,7 +53,7 @@ class SpecShardsTests(unittest.TestCase):
             with self.subTest(project=sharding.name):
                 groups = SHARDS["source_groups"](sharding)
                 weights = SHARDS["weights"](sharding, groups)
-                partitions = SHARDS["partitions"](sharding)
+                partitions = SHARDS["base_partitions"](sharding)
                 self.assertEqual(sharding.shards, len(partitions))
                 self.assertTrue(all(partitions))
                 self.assertEqual(Counter({prefix: 1 for prefix in groups}),
@@ -61,6 +61,22 @@ class SpecShardsTests(unittest.TestCase):
                 loads = [sum(weights[prefix] for prefix in partition) for partition in partitions]
                 self.assertLess(max(loads) - min(loads), 1.0)
                 self.assertLess(max(loads), sum(weights.values()) / (sharding.shards - 1))
+
+    def test_measured_moves_change_only_their_source_and_target_shards_and_keep_every_prefix_once(self):
+        for sharding in SHARDS["SHARDED"]:
+            with self.subTest(project=sharding.name):
+                base = SHARDS["base_partitions"](sharding)
+                moved = SHARDS["partitions"](sharding)
+                groups = SHARDS["source_groups"](sharding)
+                self.assertEqual(Counter({prefix: 1 for prefix in groups}),
+                                 Counter(prefix for partition in moved for prefix in partition))
+                touched = {index for pair in SHARDS["PREFIX_MOVES"].get(sharding.name, {}).values() for index in pair}
+                for index, (before, after) in enumerate(zip(base, moved), 1):
+                    if index not in touched:
+                        self.assertEqual(before, after, f"shard {index}")
+                for prefix, (source, target) in SHARDS["PREFIX_MOVES"].get(sharding.name, {}).items():
+                    self.assertIn(prefix, base[source - 1])
+                    self.assertIn(prefix, moved[target - 1])
 
     def test_conformance_splits_every_heavy_class_and_keeps_namespaces_together(self):
         groups = SHARDS["source_groups"](SHARDS["CONFORMANCE_SHARDING"])

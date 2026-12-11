@@ -149,7 +149,19 @@ def weights(sharding, groups):
     return {prefix: measured.get(prefix, count) for prefix, count in groups.items()}
 
 
-def partitions(sharding):
+# Measured moves out of the heaviest shard (Stage #1098): three recent green runs put rendering-4 at 385-528s
+# of class wall share against 160-245s for rendering-2 and -7, because these classes cost more than the
+# timings weight them. A move names the shard the greedy packing placed the prefix in and the shard it goes to,
+# and leaves every other prefix where the packing put it. Retire a move when a timings refresh reflects it.
+PREFIX_MOVES = {
+    RENDERING_SHARDING.name: {
+        PLANNER + ".when_executing_primitive_invoice_specifications.with_a_produced_scoped_join.": (4, 2),
+        PLANNER + ".when_executing_unobservable_event_source_specifications.": (4, 7),
+    },
+}
+
+
+def base_partitions(sharding):
     prefix_weights = weights(sharding, source_groups(sharding))
     parts = [[] for _ in range(sharding.shards)]
     loads = [0.0] * sharding.shards
@@ -159,6 +171,17 @@ def partitions(sharding):
         loads[index] += prefix_weights[prefix]
     if any(not part for part in parts):
         raise SystemExit(f"{sharding.name} spec discovery must populate all {sharding.shards} partitions.")
+    return parts
+
+
+def partitions(sharding):
+    parts = base_partitions(sharding)
+    for prefix, (source, target) in PREFIX_MOVES.get(sharding.name, {}).items():
+        # A stale move (renamed class, repacked shard) is dropped rather than failing: balance is advisory,
+        # coverage is not, and discovery still places every prefix exactly once.
+        if prefix in parts[source - 1]:
+            parts[source - 1].remove(prefix)
+            parts[target - 1].append(prefix)
     return parts
 
 

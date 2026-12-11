@@ -222,6 +222,12 @@ static class CratisArtifactRenderProfileAdmission
             return false;
         }
 
+        if (!Realization.RehearsalsInput.TryRead(profile, model, out _))
+        {
+            mismatch = "The Cratis profile carries malformed, duplicate or non-canonical rehearsals, or rehearsals that grant or suspend what the model does not declare.";
+            return false;
+        }
+
         return true;
     }
 

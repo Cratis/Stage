@@ -86,10 +86,14 @@ public class when_auditing_the_executable_model : given.the_executable_surface
     [InlineData("SemanticAbilityAnswerKind.Pending")]
     [InlineData("SemanticAbilityFieldValue.Value")]
     [InlineData("SemanticSpecification.GivenAbilityAnswers")]
-    [InlineData("SemanticStateEntry.RequirementId")]
-    [InlineData("SemanticStateEntryKind.RunBody")]
     public void should_keep_reaction_ability_invocations_gated(string member) =>
         _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-ESM-016"));
+
+    [Theory]
+    [InlineData("SemanticStateEntry.RequirementId")]
+    [InlineData("SemanticStateEntryKind.RunBody")]
+    public void should_refuse_state_entry_bodies_by_name(string member) =>
+        _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-LIFECYCLE-011"));
 
     [Theory]
     [InlineData("SemanticStateEntry.Ability")]

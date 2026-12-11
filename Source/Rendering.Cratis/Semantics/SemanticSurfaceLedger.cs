@@ -155,6 +155,8 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticClockExpression", clock, "Operand Type");
         Add(entries, "SemanticExpressionKind", clock, "Clock");
         Add(entries, "SemanticConditionOperand", clock, "Clock DateOf");
+        Add(entries, "SemanticConditionOperand", rendered, "Arithmetic");
+        Add(entries, "SemanticArithmeticTerm", rendered, "Sign Operand");
         Add(entries, "SemanticValidationRule", clock, "ClockOperand");
         Add(entries, "SemanticSpecification", clock, "GivenTimeZone");
 
@@ -323,6 +325,7 @@ internal static class SemanticSurfaceLedger
         // or condition it cannot render (Cratis/Stage#1283).
         // The Stage table does not bind the tone yet, so the screen shows the words without the tint.
         Add(entries, "SemanticKeyedQuery", rendered, "Tones");
+        Add(entries, "SemanticKeyedQuery", rejected("STAGE-ESM-016"), "Where");
         Add(entries, "SemanticQueryTone", rendered, "Cases Field Otherwise ToneField");
         Add(entries, "SemanticQueryToneCase", rendered, "Condition Outcome");
         Add(entries, "SemanticQueryToneOutcome", rendered, "Label Tone");

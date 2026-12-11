@@ -21,7 +21,11 @@ public sealed class UnsupportedQueryIntent(
     string? slicePath = null) : Exception(
         $"{DiagnosticCode}: Query '{queryName}' returning '{readModel}' at {location}" +
         (slicePath is null ? string.Empty : $" in slice '{slicePath}'") +
-        $" cannot be rendered faithfully ({reason}). No query method was emitted.")
+        $" cannot be rendered faithfully ({reason}). " +
+        (reason == UnsupportedQueryIntentReason.FixedRowFilter
+            ? "The fixed query row filter is not rendered; declare the query with a performer to apply the condition. "
+            : string.Empty) +
+        "No query method was emitted.")
 {
     /// <summary>
     /// The stable diagnostic code for unsupported legacy query intent.

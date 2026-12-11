@@ -31,6 +31,17 @@ public class when_admitting_authored_query_intent
     }
 
     [Fact]
+    void should_reject_a_fixed_query_row_filter_by_name_and_point_to_the_performer_route()
+    {
+        var query = Compile("filter dueOn < today");
+        query.Filters.ShouldBeEmpty();
+        RejectEveryShape(query, UnsupportedQueryIntentReason.FixedRowFilter, query.RowFilters.Single().Location);
+        var message = Assert.IsType<UnsupportedQueryIntent>(Catch.Exception(() => QueryAdmission.EnsureSupported([query]))).Message;
+        message.ShouldContain("fixed query row filter");
+        message.ShouldContain("performer");
+    }
+
+    [Fact]
     void should_reject_a_symbolic_file_performer_for_every_query_shape()
     {
         var query = Compile("performer\n  file ../QueryPerformers/Invoices.cs");
@@ -95,7 +106,7 @@ public class when_admitting_authored_query_intent
                     ReturnType = query.ReturnType with { IsCollection = !by },
                     By = by ? new QueryParameterSyntax("id", new TypeRefSyntax("Uuid", false, false, SourceLocation.Start), SourceLocation.Start) : null
                 };
-                var earlier = shaped with { Name = "EarlierSupported", Filters = [], Performer = null };
+                var earlier = shaped with { Name = "EarlierSupported", Filters = [], RowFilters = [], Performer = null };
                 var builder = new CSharpCodeBuilder().Using("Existing.Import").Namespace("Existing.Namespace").OpenBlock("public record Existing").Line("// retain these exact bytes");
                 var before = Encoding.UTF8.GetBytes(builder.ToString());
                 var diagnostics = new List<string> { "prior diagnostic" };
@@ -123,6 +134,7 @@ public class when_admitting_authored_query_intent
                 slice StateView Summary
                   readmodel InvoiceSummary
                     status String
+                    dueOn Date optional
                   query Invoices => InvoiceSummary[]
             """;
         var source = prefix + "\n" + string.Join('\n', intent.Split('\n').Select(line => "        " + line));

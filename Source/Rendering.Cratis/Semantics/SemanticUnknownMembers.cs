@@ -55,6 +55,9 @@ internal static class SemanticUnknownMembers
     static bool IsPopulated(object? value)
     {
         if (value is null) return false;
+
+        // An unset ImmutableArray<T> is a default struct whose enumerator throws; it carries no value.
+        if (value.GetType() is { IsValueType: true } valueType && valueType.GetProperty("IsDefault")?.GetValue(value) is true) return false;
         if (value is not IEnumerable collection || value is string) return true;
         var enumerator = collection.GetEnumerator();
         try

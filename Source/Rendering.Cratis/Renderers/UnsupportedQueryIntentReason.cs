@@ -14,6 +14,11 @@ public enum UnsupportedQueryIntentReason
     FilterContract,
 
     /// <summary>
+    /// The query declares a fixed query row filter (ESM v71) that the legacy renderer cannot apply.
+    /// </summary>
+    FixedRowFilter,
+
+    /// <summary>
     /// The query delegates its behavior to a file.
     /// </summary>
     FilePerformer,

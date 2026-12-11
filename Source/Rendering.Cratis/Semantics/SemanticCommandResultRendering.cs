@@ -160,7 +160,7 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         {
             var error = locals.Name("stageClockAmountError");
             builder.EndBlock()
-                .OpenBlock($"catch ({SemanticCommandClockRendering.AmountHelper(context)}.InvalidAmount {error})")
+                .OpenBlock($"catch (global::{context.RootNamespace}.GeneratedCommands.InvalidClockAmount {error})")
                 .Line($"return {routeResult}.FromT1({error}.ToError());")
                 .EndBlock();
         }

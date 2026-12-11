@@ -116,9 +116,9 @@ internal static class SemanticCommandClockSupport
             .Any(clock => clock.AmountFrom is null && clock.Amount != 0 && !OffsetFits(clock, instant, zone));
     }
 
-    internal static HashSet<SemanticId> CommandAmountProperties(SemanticCommand command) => command.Validations.Select(rule => rule.ClockOperand).OfType<SemanticClockOperand>()
+    internal static HashSet<SemanticId> CommandAmountProperties(SemanticCommand command) => [.. command.Validations.Select(rule => rule.ClockOperand).OfType<SemanticClockOperand>()
         .Concat(Conditions(command).SelectMany(ClockOperands)).Select(clock => clock.AmountFrom)
-        .OfType<SemanticClockAmountReference>().Where(amount => amount.Read is null).Select(amount => amount.Property).ToHashSet();
+        .OfType<SemanticClockAmountReference>().Where(amount => amount.Read is null).Select(amount => amount.Property)];
 
     internal static long TicksPerUnit(SemanticClockUnit unit) => unit switch
     {

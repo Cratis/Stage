@@ -237,6 +237,7 @@ internal static class GeneratedTypeNames
         if (selectedSlices.SelectMany(located => located.Slice.Commands).Any(SemanticCommandClockSupport.UsesValueOffset))
         {
             foreach (var name in Names("GeneratedCommands", "CommandClockAmount", application.Id, "Generated", generated: true)) yield return name;
+            foreach (var name in Names("GeneratedCommands", "InvalidClockAmount", application.Id, "Generated", generated: true)) yield return name;
         }
         if (UsesProtectedReads(selectedSlices.SelectMany(located => located.Slice.Commands)))
         {

@@ -39,9 +39,15 @@ internal static class SemanticRuleEvaluation
         }
     }
 
+    static SemanticCommandClock? CommandClockFor(SemanticCommand command, SemanticSpecification specification, SemanticApplication? application, SemanticRunContext? run)
+    {
+        if (run is not null) return run.CommandClock;
+        return application is null ? DefaultClock(specification) : SemanticCommandClock.For(application, command, specification);
+    }
+
     internal static IEnumerable<SemanticValidationFailure> RequirementFailures(SemanticCommand command, SemanticSpecification specification, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads = null, SemanticApplication? application = null, SemanticRunContext? run = null)
     {
-        var clock = run is not null ? run.CommandClock : application is null ? DefaultClock(specification) : SemanticCommandClock.For(application, command, specification);
+        var clock = CommandClockFor(command, specification, application, run);
         var dateTypes = application is null ? null : SemanticDateComparisons.Participants(application, command);
         var values = specification.When!.Values.ToDictionary(value => value.TargetProperty, value => value.Value);
         foreach (var requirement in command.Requirements)

@@ -14,12 +14,12 @@ internal static class SemanticClockValueOffsetRendering
         builder.OpenBlock("internal static class CommandClockAmount")
             .OpenBlock("internal static global::System.DateOnly Today(global::System.DateOnly date, decimal? value, int sign, string path)")
             .Line("var amount = Amount(value, path);")
-            .Line("if (decimal.Truncate(amount) != amount) throw new InvalidAmount(path, \"must be whole for 'today'\");")
+            .Line("if (decimal.Truncate(amount) != amount) throw new InvalidClockAmount(path, \"must be whole for 'today'\");")
             .OpenBlock("try")
             .Line("return date.AddDays(checked((int)amount * sign));")
             .EndBlock()
             .OpenBlock("catch (global::System.Exception error) when (error is global::System.ArgumentOutOfRangeException or global::System.OverflowException)")
-            .Line("throw new InvalidAmount(path, \"is out of range\");")
+            .Line("throw new InvalidClockAmount(path, \"is out of range\");")
             .EndBlock()
             .EndBlock()
             .BlankLine()
@@ -29,27 +29,27 @@ internal static class SemanticClockValueOffsetRendering
             .Line("return instant.ToUniversalTime().AddTicks(checked((long)(amount * ticksPerUnit * sign)));")
             .EndBlock()
             .OpenBlock("catch (global::System.Exception error) when (error is global::System.ArgumentOutOfRangeException or global::System.OverflowException)")
-            .Line("throw new InvalidAmount(path, \"is out of range\");")
+            .Line("throw new InvalidClockAmount(path, \"is out of range\");")
             .EndBlock()
             .EndBlock()
             .BlankLine()
             .OpenBlock("static decimal Amount(decimal? value, string path)")
-            .Line("if (value is null) throw new InvalidAmount(path, \"is null\");")
-            .Line("if (value < 0) throw new InvalidAmount(path, \"is negative\");")
+            .Line("if (value is null) throw new InvalidClockAmount(path, \"is null\");")
+            .Line("if (value < 0) throw new InvalidClockAmount(path, \"is negative\");")
             .Line("return value.Value;")
             .EndBlock()
+            .EndBlock()
             .BlankLine()
-            .OpenBlock("internal sealed class InvalidAmount(string path, string problem) : global::System.Exception($\"Clock offset '{path}' {problem}.\")")
+            .OpenBlock("internal sealed class InvalidClockAmount(string path, string problem) : global::System.Exception($\"Clock offset '{path}' {problem}.\")")
             .ExpressionMember("internal global::Cratis.Arc.Validation.ValidationResult ToError()", "global::Cratis.Arc.Validation.ValidationResult.Error(Message, reason: global::Cratis.Arc.Validation.ValidationResultReason.MalformedRequest, reasonDetail: \"Stage.ClockOffset\")")
             .ExpressionMember("internal global::FluentValidation.Results.ValidationResult ToValidation()", "new([new global::FluentValidation.Results.ValidationFailure(string.Empty, Message) { ErrorCode = \"Stage.ClockOffset\", CustomState = \"Contract\" }])")
-            .EndBlock()
             .EndBlock();
         return new(Path.Combine("GeneratedCommands", "CommandClockAmount.cs"), builder.ToString());
     }
 
     internal static void RenderValidationOverride(CSharpCodeBuilder builder, SemanticApplicationContext context, string command)
     {
-        var invalidAmount = $"{SemanticCommandClockRendering.AmountHelper(context)}.InvalidAmount";
+        var invalidAmount = $"global::{context.RootNamespace}.GeneratedCommands.InvalidClockAmount";
         var validation = $"global::FluentValidation.ValidationContext<{command}> validation";
         const string result = "global::FluentValidation.Results.ValidationResult";
         builder.BlankLine()

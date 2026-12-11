@@ -90,7 +90,7 @@ public class when_executing_command_clock_value_offsets
         var execution = SemanticExecutionPlan.Compile(model).Plan;
         var files = CratisRendering.Plan(model, execution, new(Cratis.Stage.Contracts.Rendering.ArtifactRenderScopeKind.Application, model.Application.Id), new("ClockValueOffsets", "ClockValueOffsets"));
         Assert.True(files.Success, string.Join(Environment.NewLine, files.Diagnostics));
-        return (execution, RenderedOutput.Load(files.Artifacts.Select(artifact => new RenderedFile(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))), clientOnly: true));
+        return (execution, RenderedOutput.Load(files.Artifacts.Where(artifact => artifact.RelativePath.EndsWith(".cs", StringComparison.Ordinal) && artifact.RelativePath != "Program.cs" && !artifact.RelativePath.StartsWith("Frontend/", StringComparison.Ordinal)).Select(artifact => new RenderedFile(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))), clientOnly: true));
     }
 }
 #endif

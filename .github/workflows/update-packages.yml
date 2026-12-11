@@ -22,7 +22,7 @@ jobs:
       # NuGet 8.0.1 RC (NU1603). Revisit when a fixed 11.0.x ships.
       # Keep Cratis.Fundamentals aligned with Arc's version. Otherwise the renderer's private Debug
       # reference and Scaffolding's transitive graph select different DependencyModel versions (MSB3277).
-      nuget-package-exclusions: StyleCop.Analyzers,Microsoft.NETCore.App.Ref,Microsoft.Extensions.Telemetry.Abstractions,Microsoft.AspNetCore.TestHost,Microsoft.TemplateEngine.Abstractions,Microsoft.TemplateEngine.Edge,Microsoft.TemplateEngine.Orchestrator.RunnableProjects,Cratis.Fundamentals
+      nuget-package-exclusions: StyleCop.Analyzers,Microsoft.NETCore.App.Ref,Microsoft.Extensions.Telemetry.Abstractions,Microsoft.AspNetCore.TestHost,Microsoft.TemplateEngine.Abstractions,Microsoft.TemplateEngine.Edge,Microsoft.TemplateEngine.Orchestrator.RunnableProjects,Cratis.Fundamentals,Scriban
       post-update-command: python3 Verification/verify-runtime-compatibility.py --self-test --synchronize && python3 Verification/synchronize-rendered-pins.py --self-test && python3 Verification/synchronize-rendered-pins.py
       publication-mode: pull-request
       pull-request-label: patch

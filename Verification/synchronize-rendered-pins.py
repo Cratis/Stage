@@ -57,6 +57,22 @@ def arc_version(xml):
     return version
 
 
+SCREENPLAY_PROPERTY = re.compile(r"(<CratisScreenplayVersion [^>]*>)([^<]*)(</CratisScreenplayVersion>)")
+
+
+def screenplay_sync(xml):
+    """Move the CratisScreenplayVersion property to the literal Cratis.Screenplay pin. Scriban is never touched."""
+    pins = ET.fromstring(xml).findall(".//PackageVersion[@Include='Cratis.Screenplay']")
+    if len(pins) != 1:
+        raise ValueError("Cratis.Screenplay: require one literal central PackageVersion")
+    version = stable(pins[0].get("Version"))
+    text = xml.decode() if isinstance(xml, bytes) else xml
+    updated, count = SCREENPLAY_PROPERTY.subn(lambda m: m.group(1) + version + m.group(3), text)
+    if count != 1:
+        raise ValueError("CratisScreenplayVersion: expected exactly one property declaration")
+    return updated
+
+
 def cratis_pins(manifest):
     pins = {}
     for section in ("dependencies", "devDependencies"):
@@ -365,7 +381,7 @@ def pin_transaction(root):
     # npm and the catalog generator write in place. Roll back the complete bounded
     # output set on failure, including partial writes and newly created files.
     originals = {root / path: (root / path).read_bytes() if (root / path).exists() else None
-                 for path in (MANIFEST, RUNTIME, LOCKFILE, PROFILE, CATALOG)}
+                 for path in (MANIFEST, RUNTIME, LOCKFILE, PROFILE, CATALOG, Path("Directory.Packages.props"))}
     try:
         yield
     except BaseException:
@@ -428,6 +444,7 @@ def synchronize(root):
         manifest_path.write_text(content)
         runtime_path.write_text(runtime)
         profile_path.write_text(profile)
+        packages.write_text(screenplay_sync(originals[packages]))
         run(["npm", "install", "--package-lock-only", "--prefix", "Source/Frontend"], cwd=root, capture_output=True)
         regenerate_catalog(root)
         validate(json.loads(manifest_path.read_text()), arc_version(packages.read_bytes()))
@@ -661,6 +678,14 @@ class RenderedPinSynchronization(unittest.TestCase):
                 with self.assertRaises(CommandFailed):
                     synchronize(root)
             self.assertEqual({path: (root / path).read_bytes() for path in paths}, before)
+
+    def test_screenplay_property_follows_the_package_pin(self):
+        xml = (ROOT / "Directory.Packages.props").read_bytes().decode()
+        stale = re.sub(r'(Include="Cratis.Screenplay" Version=")[^"]*', r'\g<1>9.9.9', xml)
+        moved = screenplay_sync(stale)
+        self.assertIn(">9.9.9</CratisScreenplayVersion>", moved)
+        self.assertEqual(moved.count("9.9.9"), stale.count("9.9.9") + 1)
+        self.assertNotIn("Scriban", [m for m in re.findall(r"Include=\"(Scriban)\" Version=\"9\.9\.9", moved)])
 
     def test_rollback_removes_new_outputs(self):
         with tempfile.TemporaryDirectory(prefix="pin-self-test-", dir=ROOT / ".ai-work") as directory:

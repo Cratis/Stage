@@ -16,7 +16,9 @@ jobs:
       # Bump both deliberately, not automatically.
       # Microsoft.Extensions.Telemetry.Abstractions matches Arc's version per target framework; exclude it
       # until the explicit per-framework pin is no longer needed.
-      nuget-package-exclusions: StyleCop.Analyzers,Microsoft.NETCore.App.Ref,Microsoft.Extensions.Telemetry.Abstractions
+      # Microsoft.AspNetCore.TestHost 11.x requires net11.0; keep the central 10.x pin until
+      # Rendering.Cratis drops net10.0.
+      nuget-package-exclusions: StyleCop.Analyzers,Microsoft.NETCore.App.Ref,Microsoft.Extensions.Telemetry.Abstractions,Microsoft.AspNetCore.TestHost
       post-update-command: python3 Verification/verify-runtime-compatibility.py --self-test --synchronize && python3 Verification/synchronize-rendered-pins.py --self-test && python3 Verification/synchronize-rendered-pins.py
       publication-mode: pull-request
       pull-request-label: patch

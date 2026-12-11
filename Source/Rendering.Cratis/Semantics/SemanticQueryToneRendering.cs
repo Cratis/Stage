@@ -78,14 +78,14 @@ internal static class SemanticQueryToneRendering
 
     static string Literal(string value) => CSharpCodeBuilder.StringLiteral(value);
 
-    static bool UsesClock(SemanticCondition condition) => condition switch
+    internal static bool UsesClock(SemanticCondition condition) => condition switch
     {
         SemanticLogicalCondition logical => UsesClock(logical.Left) || UsesClock(logical.Right),
         SemanticComparison comparison => comparison.Right.Clock is not null,
         _ => false
     };
 
-    static bool CanRender(SemanticCondition condition, SemanticReadModel readModel, SemanticApplicationContext context) => condition switch
+    internal static bool CanRender(SemanticCondition condition, SemanticReadModel readModel, SemanticApplicationContext context) => condition switch
     {
         SemanticLogicalCondition logical => Enum.IsDefined(logical.Operator) && CanRender(logical.Left, readModel, context) && CanRender(logical.Right, readModel, context),
         SemanticComparison comparison => Enum.IsDefined(comparison.Operator) && CanRenderComparison(comparison, readModel),
@@ -95,6 +95,7 @@ internal static class SemanticQueryToneRendering
     static bool CanRenderComparison(SemanticComparison comparison, SemanticReadModel readModel)
     {
         var left = comparison.Left;
+        if (!comparison.Left.Arithmetic.IsDefaultOrEmpty || !comparison.Right.Arithmetic.IsDefaultOrEmpty) return false;
         if (!left.Property.IsSet || left.Read is not null || left.CallerId || left.DateOf || left.Clock is not null || comparison.Right.Read is not null || comparison.Right.CallerId || comparison.Right.DateOf) return false;
         if (Primitive(left, readModel) is not { } primitive) return false;
         if (comparison.Right.Clock is { } clock)
@@ -115,7 +116,7 @@ internal static class SemanticQueryToneRendering
     static SemanticPrimitiveType? Primitive(SemanticConditionOperand operand, SemanticReadModel readModel) =>
         readModel.Properties.FirstOrDefault(property => property.Id == operand.Property)?.Type is { IsCollection: false, Kind: SemanticTypeReferenceKind.Primitive } type ? type.Primitive : null;
 
-    static string Condition(SemanticCondition condition, SemanticReadModel readModel, SemanticApplicationContext context) => condition switch
+    internal static string Condition(SemanticCondition condition, SemanticReadModel readModel, SemanticApplicationContext context) => condition switch
     {
         SemanticLogicalCondition logical => $"({Condition(logical.Left, readModel, context)} {(logical.Operator == SemanticLogicalOperator.And ? "&&" : "||")} {Condition(logical.Right, readModel, context)})",
         SemanticComparison comparison => Comparison(comparison, readModel, context),

@@ -239,6 +239,11 @@ internal static class GeneratedTypeNames
             foreach (var name in Names("GeneratedCommands", "CommandClockAmount", application.Id, "Generated", generated: true)) yield return name;
             foreach (var name in Names("GeneratedCommands", "InvalidClockAmount", application.Id, "Generated", generated: true)) yield return name;
         }
+        if (selectedSlices.SelectMany(located => located.Slice.Commands).Any(SemanticConditionArithmetic.Uses))
+        {
+            foreach (var name in Names("GeneratedCommands", SemanticConditionArithmetic.HelperType, application.Id, "Generated", generated: true)) yield return name;
+            foreach (var name in Names("GeneratedCommands", SemanticConditionArithmetic.ErrorType, application.Id, "Generated", generated: true)) yield return name;
+        }
         if (UsesProtectedReads(selectedSlices.SelectMany(located => located.Slice.Commands)))
         {
             foreach (var name in Names("GeneratedCommands.when_admitting_protected_reads", "when_admitting_protected_reads", application.Id, "Generated", generated: true)) yield return name;

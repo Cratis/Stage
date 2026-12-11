@@ -43,6 +43,7 @@ internal static class SemanticProductionComparison
 
     internal static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (Func<Exception> Nonnumeric, Func<Exception> Unknown) errors, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? Dates, DateTimeOffset? Clock, string Zone) inputs)
     {
+        if (!comparison.Left.Arithmetic.IsDefault) return SemanticConditionArithmetic.Compare(comparison, values);
         if (SemanticCommandClockSupport.Uses(comparison))
         {
             var calendar = new Calendar(inputs.Clock, inputs.Zone, errors.Unknown);
@@ -81,7 +82,7 @@ internal static class SemanticProductionComparison
         {
             return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, values, (inputs.Dates, inputs.Clock, inputs.Zone)))];
         }
-        catch (InvalidClockValueOffset)
+        catch (InvalidSemanticContract exception) when (exception is InvalidClockValueOffset or InvalidConditionArithmetic)
         {
             // Evaluation reports a contract rejection before any production is appended.
             return [];
@@ -117,7 +118,7 @@ internal static class SemanticProductionComparison
     static bool HasMissingOperand(SemanticCondition? condition, IReadOnlyDictionary<SemanticId, SemanticValue> values) => condition switch
     {
         SemanticLogicalCondition logical => HasMissingOperand(logical.Left, values) || HasMissingOperand(logical.Right, values),
-        SemanticComparison comparison => Missing(comparison.Left, values) || Missing(comparison.Right, values),
+        SemanticComparison comparison => SemanticConditionArithmetic.Operands(comparison).Any(operand => Missing(operand, values)),
         _ => false
     };
 

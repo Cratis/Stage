@@ -6,9 +6,11 @@
   "budget": {
     "maximumEntries": 217,
     "maximumByDesign": 0,
-    "maximumExclusions": 8
+    "maximumExclusions": 10
   },
   "excludedFixtures": {
+    "ConditionArithmeticCorpus.V70": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v70 condition arithmetic, Cratis/Stage#1371",
+    "EsmGoldenVectors.V70": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v70 condition arithmetic, Cratis/Stage#1371",
     "ClockValueOffsetsCorpus.V69": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v69 clock value offsets, Cratis/Stage#1351",
     "EsmGoldenVectors.V69": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v69 clock value offsets, Cratis/Stage#1351",
     "ClockMappingCorpus.V62": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v62 command clock mappings, Cratis/Stage#1284",

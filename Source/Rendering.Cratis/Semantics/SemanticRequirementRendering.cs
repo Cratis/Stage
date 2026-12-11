@@ -13,7 +13,7 @@ internal static class SemanticRequirementRendering
 {
     internal static bool CanRender(SemanticRequirement requirement, SemanticCommand command, SemanticApplicationContext context) =>
         SemanticValidationRendering.CanResolve(requirement.Message, context) && Enum.IsDefined(requirement.Severity) &&
-        SemanticConditionRendering.CanRender(requirement.Condition, command.Properties, context, reads: new SemanticReadScope(command, context));
+        SemanticConditionRendering.CanRender(requirement.Condition, command.Properties, context, reads: new SemanticReadScope(command, context), arithmetic: true);
 
     /// <summary>
     /// Renders a requirement of a read-protected command as a guard inside Handle, so it is evaluated with the decision reads.

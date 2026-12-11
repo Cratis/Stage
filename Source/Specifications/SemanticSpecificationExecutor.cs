@@ -248,7 +248,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         {
             if (allowed && PrepareCommand(run, collectRefusalDetails) is { } preparation) return preparation;
         }
-        catch (InvalidClockValueOffset exception)
+        catch (InvalidSemanticContract exception) when (exception is InvalidClockValueOffset or InvalidConditionArithmetic)
         {
             var rejection = new SemanticRejection(exception.Message) { Category = SemanticRejectionCategory.Contract };
             return new(Rejected(run.Slice, run.Expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);

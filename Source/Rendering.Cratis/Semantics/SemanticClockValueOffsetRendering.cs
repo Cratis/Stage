@@ -47,9 +47,8 @@ internal static class SemanticClockValueOffsetRendering
         return new(Path.Combine("GeneratedCommands", "CommandClockAmount.cs"), builder.ToString());
     }
 
-    internal static void RenderValidationOverride(CSharpCodeBuilder builder, SemanticApplicationContext context, string command)
+    internal static void RenderValidationOverride(CSharpCodeBuilder builder, SemanticApplicationContext context, string command, IReadOnlyList<string> errors)
     {
-        var invalidAmount = $"global::{context.RootNamespace}.GeneratedCommands.InvalidClockAmount";
         var validation = $"global::FluentValidation.ValidationContext<{command}> validation";
         const string result = "global::FluentValidation.Results.ValidationResult";
         builder.BlankLine()
@@ -57,20 +56,26 @@ internal static class SemanticClockValueOffsetRendering
             .OpenBlock($"public override {result} Validate({validation})")
             .OpenBlock("try")
             .Line("return base.Validate(validation);")
-            .EndBlock()
-            .OpenBlock($"catch ({invalidAmount} error)")
-            .Line("return error.ToValidation();")
-            .EndBlock()
-            .EndBlock()
+            .EndBlock();
+        RenderCatches();
+        builder.EndBlock()
             .BlankLine()
             .Line("/// <inheritdoc/>")
             .OpenBlock($"public override async global::System.Threading.Tasks.Task<{result}> ValidateAsync({validation}, global::System.Threading.CancellationToken cancellation = default)")
             .OpenBlock("try")
             .Line("return await base.ValidateAsync(validation, cancellation);")
-            .EndBlock()
-            .OpenBlock($"catch ({invalidAmount} error)")
-            .Line("return error.ToValidation();")
-            .EndBlock()
             .EndBlock();
+        RenderCatches();
+        builder.EndBlock();
+
+        void RenderCatches()
+        {
+            foreach (var type in errors)
+            {
+                builder.OpenBlock($"catch (global::{context.RootNamespace}.GeneratedCommands.{type} error)")
+                    .Line("return error.ToValidation();")
+                    .EndBlock();
+            }
+        }
     }
 }

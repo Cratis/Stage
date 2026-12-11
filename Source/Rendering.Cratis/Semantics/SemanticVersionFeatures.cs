@@ -747,7 +747,7 @@ internal static class SemanticVersionFeatures
     static bool ReadsGenerated(SemanticCondition condition, SemanticProperty generated) => condition switch
     {
         SemanticLogicalCondition logical => ReadsGenerated(logical.Left, generated) || ReadsGenerated(logical.Right, generated),
-        SemanticComparison comparison => generated.Id == comparison.Left.Property || generated.Id == comparison.Right.Property,
+        SemanticComparison comparison => SemanticConditionArithmetic.Operands(comparison).Any(operand => generated.Id == operand.Property),
         _ => false
     };
 

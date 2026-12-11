@@ -405,10 +405,16 @@ internal static class SemanticStateChangeArtifactRenderer
 
         builder.EndBlock();
         if (hasContextCalendar) SemanticCommandClockRendering.RenderCalendarValidation(builder, context, command, commandName);
+        var contractErrors = new List<string>();
         if (command.Validations.Any(rule => rule.ClockOperand?.AmountFrom is not null) || requirements.Any(requirement => SemanticCommandClockSupport.UsesValueOffset(requirement.Condition)))
         {
-            SemanticClockValueOffsetRendering.RenderValidationOverride(builder, context, commandName);
+            contractErrors.Add("InvalidClockAmount");
         }
+        if (requirements.Any(requirement => SemanticConditionArithmetic.Uses(requirement.Condition)))
+        {
+            contractErrors.Add(SemanticConditionArithmetic.ErrorType);
+        }
+        if (contractErrors.Count > 0) SemanticClockValueOffsetRendering.RenderValidationOverride(builder, context, commandName, contractErrors);
         builder.EndBlock();
         if (hasBodies) SemanticValidationContextRuntime.RenderOwnerBodies(builder, context, command.Id);
     }

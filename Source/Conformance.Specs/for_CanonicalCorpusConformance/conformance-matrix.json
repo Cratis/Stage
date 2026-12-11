@@ -119,15 +119,9 @@
     },
     "ConditionArithmeticCorpus.V70": {
       "loader": { "outcome": "supported" },
-      "executor": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-ESM-016", "artifact": "sem1:0b6ebf38966b9c7d2b269babf3ad9e2158e445830c72d2b7185e2e76a21531ae", "issue": 1361 } ] },
-      "host": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-ESM-016", "kind": "application", "artifact": "sem1:0b6ebf38966b9c7d2b269babf3ad9e2158e445830c72d2b7185e2e76a21531ae", "issue": 1361 },
-        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:73d3a1b33838881ddda139dc0712aca8bdf3fd22fd9fc6e02f94b00cfd01e986", "issue": 1361 },
-        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:a3cdf91530412610d319ebe18cfef6203759ef45e75645ef5caa2599d41d38e3", "issue": 1361 },
-        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:aeca7f9e89602446a455e3ebe970f37da479e6539c2827c5ca75359a386805a1", "issue": 1361 } ] },
-      "renderer": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-ESM-016", "artifact": "sem1:0b6ebf38966b9c7d2b269babf3ad9e2158e445830c72d2b7185e2e76a21531ae", "issue": 1361 } ] }
+      "executor": { "outcome": "supported" },
+      "host": { "outcome": "supported" },
+      "renderer": { "outcome": "supported" }
     },
     "DateComparisonsCorpus.V26": {
       "loader": { "outcome": "supported" },
@@ -2953,10 +2947,8 @@
     "EsmGoldenVectors.V70": {
       "loader": { "outcome": "supported" },
       "executor": { "outcome": "n/a:no-specifications" },
-      "host": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-ESM-016", "kind": "application", "artifact": "sem1:a3473406e21416916bdc718fdb9cb33989f9688bba46fc235c4e8b613323ee02", "issue": 1361 } ] },
-      "renderer": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-ESM-016", "artifact": "sem1:a3473406e21416916bdc718fdb9cb33989f9688bba46fc235c4e8b613323ee02", "issue": 1361 } ] }
+      "host": { "outcome": "supported" },
+      "renderer": { "outcome": "supported" }
     },
     "EsmGoldenVectors.V71": {
       "loader": { "outcome": "supported" },

@@ -1,0 +1,52 @@
+// ============================================================
+// Rehearsals - a stage inside the production deployment
+//
+// A rehearsal is selected per request by an authorized caller and
+// defaults to none, which is production. Stage renders each one as an
+// Arc rehearsal with its preset, and binds the settings that have
+// their own value in it under rehearsals:<Name>.
+//
+// Needs Screenplay with ESM v74 (Cratis/Screenplay#1459).
+// ============================================================
+
+domain Partners
+
+audience Preview
+  description "Customers trying what comes next"
+
+secret PartnerKey
+  description "The API key of the partner's production system"
+
+secret PartnerSandboxKey
+  description "The API key of the partner's test system, which settles nothing"
+
+// The partner's test system has another address and another key. A rehearsal that gives
+// a setting no value of its own uses the production value.
+system PartnerApi
+  description "The partner that settles payments"
+  setting baseUrl = "https://api.partner.example"
+  setting baseUrl in Staging = "https://sandbox.partner.example"
+  setting apiKey from secret PartnerKey
+  setting apiKey in Staging from secret PartnerSandboxKey
+
+// Its preset applies on top of production: it grants Preview and suspends settlement.
+rehearsal Staging
+  description "Against the partner's test system"
+  grants Preview
+  suspends Payments/Settlement
+
+module Payments
+  feature Settlement
+    slice StateChange SettlePayment
+      command SettlePayment
+        paymentId Uuid identifier
+        reference String
+        produces PaymentSettled
+          for paymentId
+          reference = reference
+      event PaymentSettled
+        reference String
+
+      screen SettlePaymentScreen
+        action SettlePayment
+          label "Settle payment"

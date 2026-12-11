@@ -39,12 +39,6 @@ internal static class SemanticRuleEvaluation
         }
     }
 
-    static SemanticCommandClock? CommandClockFor(SemanticCommand command, SemanticSpecification specification, SemanticApplication? application, SemanticRunContext? run)
-    {
-        if (run is not null) return run.CommandClock;
-        return application is null ? DefaultClock(specification) : SemanticCommandClock.For(application, command, specification);
-    }
-
     internal static IEnumerable<SemanticValidationFailure> RequirementFailures(SemanticCommand command, SemanticSpecification specification, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads = null, SemanticApplication? application = null, SemanticRunContext? run = null)
     {
         var clock = CommandClockFor(command, specification, application, run);
@@ -83,6 +77,12 @@ internal static class SemanticRuleEvaluation
             : [ConceptCheck(rule, value, run)];
 
     internal static bool Satisfies(SemanticRuleCheck check) => Satisfied(check);
+
+    static SemanticCommandClock? CommandClockFor(SemanticCommand command, SemanticSpecification specification, SemanticApplication? application, SemanticRunContext? run)
+    {
+        if (run is not null) return run.CommandClock;
+        return application is null ? DefaultClock(specification) : SemanticCommandClock.For(application, command, specification);
+    }
 
     static SemanticCommandClock? DefaultClock(SemanticSpecification specification) =>
         SemanticRunContext.OccurrenceOf(specification) is { } instant ? new(instant, "UTC") : null;

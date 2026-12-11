@@ -146,9 +146,9 @@ internal static partial class SemanticCratisAdmission
             }
 
             var readModel = slice.ReadModels.SingleOrDefault(_ => _.Id == query.ReadModel);
-            if (query.Where is not null)
+            if (SemanticQueryWhereRendering.Rejection(context, query, readModel) is { } whereRejection)
             {
-                diagnostics.Add(Error("STAGE-ESM-016", $"Query '{query.Name}' declares a fixed row filter. The sandbox runner applies it; the renderer does not render it yet.", query.Id));
+                diagnostics.Add(Error("STAGE-ESM-016", whereRejection, query.Id));
                 continue;
             }
 

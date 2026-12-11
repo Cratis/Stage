@@ -52,12 +52,14 @@ internal static class SemanticUnknownMembers
         }
     }
 
+    // Screenplay leaves an operand's arithmetic terms as an unset ImmutableArray<T> (a default struct whose enumerator throws) when unused.
+    // Only that known member is treated as empty; any other unreadable collection still fails closed.
+    static bool IsUnsetArithmetic(string key, object? value) =>
+        key == "SemanticConditionOperand.Arithmetic" && value is ImmutableArray<SemanticArithmeticTerm> { IsDefault: true };
+
     static bool IsPopulated(object? value)
     {
         if (value is null) return false;
-
-        // An unset ImmutableArray<T> is a default struct whose enumerator throws; it carries no value.
-        if (value.GetType() is { IsValueType: true } valueType && valueType.GetProperty("IsDefault")?.GetValue(value) is true) return false;
         if (value is not IEnumerable collection || value is string) return true;
         var enumerator = collection.GetEnumerator();
         try
@@ -148,7 +150,7 @@ internal static class SemanticUnknownMembers
             try
             {
                 var value = property.GetValue(instance);
-                if (!IsPopulated(value) || IsGatedDefault(key, value)) return;
+                if (IsUnsetArithmetic(key, value) || !IsPopulated(value) || IsGatedDefault(key, value)) return;
                 Check(key, location);
                 Visit(value, location);
             }

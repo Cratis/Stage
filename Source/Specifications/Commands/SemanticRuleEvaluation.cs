@@ -3,6 +3,7 @@
 
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Rendering.Cratis.Semantics;
 using Cratis.Stage.Specifications.Comparison;
 
 namespace Cratis.Stage.Specifications.Commands;
@@ -141,6 +142,7 @@ internal static class SemanticRuleEvaluation
 
     static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes, SemanticCommandClock? clock)
     {
+        if (!comparison.Left.Arithmetic.IsDefault) return SemanticConditionArithmetic.Compare(comparison, values, reads);
         if (SemanticUtcNow.Uses(comparison)) return clock?.Compare(comparison, values, reads) ?? SemanticUtcNow.Compare(comparison, values, null);
         if (dateTypes?.ContainsKey(comparison.Left.Property) == true)
         {

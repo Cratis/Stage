@@ -133,14 +133,16 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         var routeResult = $"global::OneOf.OneOf<{result.Type}, global::Cratis.Arc.Validation.ValidationResult>";
         var valueOffset = (Reads.HasReads && command.Requirements.Any(requirement => SemanticCommandClockSupport.UsesValueOffset(requirement.Condition))) ||
             command.Produces.Any(produced => produced.When is { } condition && SemanticCommandClockSupport.UsesValueOffset(condition));
-        var checkedResult = routing.HasChecks || HasHandlerChecks || valueOffset;
+        var arithmetic = (Reads.HasReads && command.Requirements.Any(requirement => SemanticConditionArithmetic.Uses(requirement.Condition))) ||
+            command.Produces.Any(produced => SemanticConditionArithmetic.Uses(produced.When));
+        var checkedResult = routing.HasChecks || HasHandlerChecks || valueOffset || arithmetic;
         builder.OpenBlock($"public {(checkedResult ? routeResult : result.Type)} Handle({Parameters()})");
 
         // The decision is read first, so a missing view wins over every requirement; requirements then run in model order.
         if (Reads.HasReads) Reads.RenderAbsenceGuards(builder, routeResult);
         if (HasContextCalendar) RenderContextCalendar(builder, routeResult);
         if (Clock() is { } clock) builder.Line($"var {clock} = {SemanticCommandClockRendering.Instant(context, locals.Name("operation"))};");
-        if (valueOffset) builder.OpenBlock("try");
+        if (valueOffset || arithmetic) builder.OpenBlock("try");
         if (Reads.HasReads)
         {
             foreach (var requirement in command.Requirements)
@@ -156,16 +158,16 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         SemanticCommandHandlerRendering.Prepare(builder, command, context, locals);
         renderEvents?.Invoke();
         builder.Line($"return {(checkedResult ? $"{routeResult}.FromT0({result.Value})" : result.Value)};");
-        if (valueOffset)
-        {
-            var error = locals.Name("stageClockAmountError");
-            builder.EndBlock()
-                .OpenBlock($"catch (global::{context.RootNamespace}.GeneratedCommands.InvalidClockAmount {error})")
-                .Line($"return {routeResult}.FromT1({error}.ToError());")
-                .EndBlock();
-        }
+        if (valueOffset || arithmetic) builder.EndBlock();
+        if (valueOffset) RenderContractCatch(builder, routeResult, "InvalidClockAmount", locals.Name("stageClockAmountError"));
+        if (arithmetic) RenderContractCatch(builder, routeResult, SemanticConditionArithmetic.ErrorType, locals.Name("stageConditionArithmeticError"));
         builder.EndBlock();
     }
+
+    void RenderContractCatch(CSharpCodeBuilder builder, string result, string type, string error) =>
+        builder.OpenBlock($"catch (global::{context.RootNamespace}.GeneratedCommands.{type} {error})")
+            .Line($"return {result}.FromT1({error}.ToError());")
+            .EndBlock();
 
     // Stage renders generated-value freshness itself (explicit concurrency scopes from ESM v15, unguarded below), so
     // Arc's own guard, Guarded by default, must not apply as well until the scopes move to it (Arc#3129).

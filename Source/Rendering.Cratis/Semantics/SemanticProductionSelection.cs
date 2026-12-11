@@ -30,21 +30,29 @@ internal static class SemanticProductionSelection
         var dateTypes = SemanticDateComparisons.Participants(application, command);
         var zone = command.Calendar?.TimeZone ?? application.TimeZone?.Id ?? "UTC";
 
-        return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, inputs, (dateTypes, clock, zone)))];
+        try
+        {
+            return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, inputs, (dateTypes, clock, zone)))];
+        }
+        catch (InvalidConditionArithmetic)
+        {
+            // Evaluation rejects before appending any of the selected productions.
+            return [];
+        }
     }
 
     // A condition over a protected read is refused by admission, which reports it; selection must not fail before that.
     internal static bool ReadsView(SemanticCondition condition) => condition switch
     {
         SemanticLogicalCondition logical => ReadsView(logical.Left) || ReadsView(logical.Right),
-        SemanticComparison comparison => comparison.Left.Read is not null || comparison.Right.Read is not null,
+        SemanticComparison comparison => SemanticConditionArithmetic.Operands(comparison).Any(operand => operand.Read is not null),
         _ => false
     };
 
     internal static IEnumerable<SemanticId> Properties(SemanticCondition condition) => condition switch
     {
         SemanticLogicalCondition logical => Properties(logical.Left).Concat(Properties(logical.Right)),
-        SemanticComparison comparison => new[] { comparison.Left, comparison.Right }.Where(operand => operand.Clock is null && operand.Property.IsSet).Select(operand => operand.Property),
+        SemanticComparison comparison => SemanticConditionArithmetic.Operands(comparison).Where(operand => operand.Clock is null && operand.Property.IsSet).Select(operand => operand.Property),
         _ => throw UnsupportedSemanticRendering.For(nameof(SemanticCondition), condition.GetType().Name)
     };
 

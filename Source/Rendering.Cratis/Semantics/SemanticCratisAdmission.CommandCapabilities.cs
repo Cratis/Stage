@@ -206,6 +206,9 @@ internal static partial class SemanticCratisAdmission
 
     static string ConditionRenderingReason(SemanticCondition condition, SemanticCommand command, SemanticApplicationContext context)
     {
+        if (SemanticConditionArithmetic.Uses(condition))
+            return $"the {nameof(SemanticConditionOperand.Arithmetic)} operand shape is unsupported. Use numeric scalar operands with arithmetic on the left of the comparison.";
+
         var referenced = RequirementProperties(condition, command, context);
         var hasNamedValues = command.Properties.Any(property => IsNamedValueRequirementProperty(property, referenced, context));
         return hasNamedValues
@@ -223,7 +226,7 @@ internal static partial class SemanticCratisAdmission
     static IEnumerable<string> RequirementProperties(SemanticCondition condition, SemanticCommand command, SemanticApplicationContext context) => condition switch
     {
         SemanticLogicalCondition logical => RequirementProperties(logical.Left, command, context).Concat(RequirementProperties(logical.Right, command, context)).Distinct(StringComparer.Ordinal),
-        SemanticComparison comparison => command.Properties.Where(property => (comparison.Left.Read is null && property.Id == comparison.Left.Property) || (comparison.Right.Read is null && property.Id == comparison.Right.Property))
+        SemanticComparison comparison => command.Properties.Where(property => SemanticConditionArithmetic.Operands(comparison).Any(operand => operand.Read is null && operand.Property == property.Id))
             .Select(property => property.Name)
             .Concat(ReadOperandLabels(comparison, command, context)),
         _ => ["unsupported condition"]
@@ -233,7 +236,7 @@ internal static partial class SemanticCratisAdmission
     {
         var scope = new SemanticReadScope(command, context);
 
-        return new[] { comparison.Left, comparison.Right }.Where(operand => operand.Read is not null)
+        return SemanticConditionArithmetic.Operands(comparison).Where(operand => operand.Read is not null)
             .Select(operand => scope.Property(operand.Read!, operand.Property) is { } property ? $"{operand.Read}.{property.Name}" : $"{operand.Read}.?");
     }
 

@@ -13,10 +13,12 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </summary>
 internal static class SemanticConditionRendering
 {
-    internal static bool CanRender(SemanticCondition condition, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, bool numericOrderingOnly = false, bool dates = false, SemanticReadScope? reads = null) => condition switch
+    internal static bool CanRender(SemanticCondition condition, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, bool numericOrderingOnly = false, bool dates = false, SemanticReadScope? reads = null, bool arithmetic = false) => condition switch
     {
         SemanticLogicalCondition logical => Enum.IsDefined(logical.Operator) &&
-            CanRender(logical.Left, properties, context, numericOrderingOnly, dates, reads) && CanRender(logical.Right, properties, context, numericOrderingOnly, dates, reads),
+            CanRender(logical.Left, properties, context, numericOrderingOnly, dates, reads, arithmetic) &&
+            CanRender(logical.Right, properties, context, numericOrderingOnly, dates, reads, arithmetic),
+        SemanticComparison comparison when SemanticConditionArithmetic.Uses(comparison) => arithmetic && CanRenderArithmetic(comparison, properties, context, reads),
         SemanticComparison comparison when SemanticCommandClockSupport.Uses(comparison) =>
             (!numericOrderingOnly || dates) && SemanticCommandClockSupport.Comparison(comparison, properties, context.Application, reads is null ? null : reads.Property),
         SemanticComparison comparison => Enum.IsDefined(comparison.Operator) &&
@@ -36,6 +38,22 @@ internal static class SemanticConditionRendering
         SemanticComparison comparison => Comparison(comparison, context),
         _ => throw UnsupportedSemanticRendering.For(nameof(SemanticCondition), condition.GetType().Name)
     };
+
+    static bool CanRenderArithmetic(SemanticComparison comparison, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, SemanticReadScope? reads)
+    {
+        var left = comparison.Left;
+        return left is { Property.IsSet: false, Value: null, Read: null, Clock: null, CallerId: false, DateOf: false, Member: null, Arithmetic.IsDefault: false } &&
+            left.Arithmetic.Length is >= 2 and <= 128 && left.Arithmetic[0]?.Sign == 1 &&
+            left.Arithmetic.All(term => term?.Sign is 1 or -1 && IsArithmeticNumber(term.Operand, properties, context, reads)) &&
+            IsArithmeticNumber(comparison.Right, properties, context, reads) &&
+            Enum.IsDefined(comparison.Operator) && comparison.Operator is not (SemanticComparisonOperator.Contains or SemanticComparisonOperator.StartsWith);
+    }
+
+    static bool IsArithmeticNumber(SemanticConditionOperand operand, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, SemanticReadScope? reads) =>
+        operand is { Arithmetic.IsDefault: true, Clock: null, CallerId: false, DateOf: false, Member: null } &&
+        (operand.Property.IsSet
+            ? operand.Value is null && CanRender(operand, properties, context, reads) && IsNumeric(operand, properties, context, reads) && NamedConcept(operand, properties, context, reads) is null
+            : operand is { Read: null, Value: SemanticNumberValue });
 
     static SemanticProperty? Resolve(SemanticConditionOperand operand, IReadOnlyList<SemanticProperty> properties, SemanticReadScope? reads) =>
         operand.Read is { } read ? reads?.Property(read, operand.Property) : properties.FirstOrDefault(_ => _.Id == operand.Property);
@@ -100,6 +118,7 @@ internal static class SemanticConditionRendering
 
     static string Comparison(SemanticComparison comparison, SemanticConditionRenderingContext context)
     {
+        if (SemanticConditionArithmetic.Uses(comparison)) return ArithmeticComparison(comparison, context);
         if (SemanticCommandClockSupport.Uses(comparison))
         {
             return $"({ClockOperand(comparison.Left, context)}.CompareTo({ClockOperand(comparison.Right, context)}) {ComparisonSymbol(comparison.Operator)} 0)";
@@ -134,6 +153,23 @@ internal static class SemanticConditionRendering
 
         return IsNumeric(comparison.Left, context.Properties, context.Application, context.Reads) ? $"({left} {symbol} {right})" :
             $"({(comparison.Operator == SemanticComparisonOperator.NotEqual ? "!" : string.Empty)}global::System.Object.Equals({left}, {right}))";
+    }
+
+    static string ArithmeticComparison(SemanticComparison comparison, SemanticConditionRenderingContext context)
+    {
+        if (!CanRenderArithmetic(comparison, context.Properties, context.Application, context.Reads))
+            throw UnsupportedSemanticRendering.For(nameof(SemanticConditionOperand.Arithmetic), "non-numeric or non-left-hand operand shape");
+
+        var helper = $"global::{context.Application.RootNamespace}.GeneratedCommands.{SemanticConditionArithmetic.HelperType}";
+        var terms = string.Join(", ", comparison.Left.Arithmetic.Select(term => $"({term.Sign}, {ArithmeticNumber(term.Operand, context)})"));
+        return $"({helper}.Sum({terms}) {ComparisonSymbol(comparison.Operator)} {helper}.Number({ArithmeticNumber(comparison.Right, context)}))";
+    }
+
+    static string ArithmeticNumber(SemanticConditionOperand operand, SemanticConditionRenderingContext context)
+    {
+        var property = Resolve(operand, context.Properties, context.Reads);
+        var value = Operand(operand, context, unwrapConcept: false);
+        return property is null ? value : SemanticCommandClockRendering.NumericAmount(property, value);
     }
 
     /// <summary>
@@ -249,31 +285,34 @@ internal static class SemanticConditionRendering
             : collection;
     }
 
-    static string Operand(SemanticConditionOperand operand, SemanticConditionRenderingContext context)
+    static string Operand(SemanticConditionOperand operand, SemanticConditionRenderingContext context, bool unwrapConcept = true)
     {
         if (operand.CallerId) return Policies.SemanticStatePolicyRendering.CallerId(context.Application);
         if (!operand.Property.IsSet) return LiteralOperand(operand.Value);
 
         return operand.Read is { } read
-            ? ReadOperand(read, operand.Property, context)
-            : PropertyOperand(context.Properties.Single(_ => _.Id == operand.Property), context);
+            ? ReadOperand(read, operand.Property, context, unwrapConcept)
+            : PropertyOperand(context.Properties.Single(_ => _.Id == operand.Property), context, unwrapConcept);
     }
 
-    static string ReadOperand(string read, SemanticId id, SemanticConditionRenderingContext context)
+    static string ReadOperand(string read, SemanticId id, SemanticConditionRenderingContext context, bool unwrapConcept)
     {
         var scope = context.Reads ?? throw UnsupportedSemanticRendering.For(nameof(SemanticConditionOperand.Read), read);
         var property = scope.Property(read, id) ?? throw UnsupportedSemanticRendering.For(nameof(SemanticConditionOperand.Read), read);
         var value = $"{scope.Local(read)}.{Identifiers.ToPascalCase(property.Name)}";
 
-        return property.Type.Kind == SemanticTypeReferenceKind.Concept && context.Application.Concepts[property.Type.Target].Values.IsEmpty ? $"{value}.Value" : value;
+        return UnwrapConcept(property, context, value, unwrapConcept);
     }
 
-    static string PropertyOperand(SemanticProperty property, SemanticConditionRenderingContext context)
+    static string PropertyOperand(SemanticProperty property, SemanticConditionRenderingContext context, bool unwrapConcept)
     {
         var value = context.Accessor is null ? $"{context.Receiver}.{context.Application.MemberNames.Property(property)}" : context.Accessor(property);
 
-        return property.Type.Kind == SemanticTypeReferenceKind.Concept && context.Application.Concepts[property.Type.Target].Values.IsEmpty ? $"{value}.Value" : value;
+        return UnwrapConcept(property, context, value, unwrapConcept);
     }
+
+    static string UnwrapConcept(SemanticProperty property, SemanticConditionRenderingContext context, string value, bool unwrap) =>
+        unwrap && property.Type.Kind == SemanticTypeReferenceKind.Concept && context.Application.Concepts[property.Type.Target].Values.IsEmpty ? $"{value}.Value" : value;
 
     static string LiteralOperand(SemanticValue? value) => value switch
     {

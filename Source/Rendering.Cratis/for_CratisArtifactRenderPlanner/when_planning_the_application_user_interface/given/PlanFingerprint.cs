@@ -24,11 +24,13 @@ public static class PlanFingerprint
     /// <param name="plan">The plan.</param>
     /// <param name="restoreSceneIndentation">Whether to restore the compact scene JSON used by previous pins.</param>
     /// <param name="restoreLocalSettingsAndCustomizations">Whether to restore the pre-customizations README and main.tsx.</param>
+    /// <param name="restoreOnBehalfReservation">Whether to restore Program.cs without its terminal 404 for /.cratis/on-behalf.</param>
     /// <returns>The lowercase hexadecimal SHA-256 of the canonical listing.</returns>
-    public static string Of(ArtifactRenderPlan plan, bool restoreSceneIndentation = false, bool restoreLocalSettingsAndCustomizations = false)
+    public static string Of(ArtifactRenderPlan plan, bool restoreSceneIndentation = false, bool restoreLocalSettingsAndCustomizations = false, bool restoreOnBehalfReservation = false)
     {
         var listing = new StringBuilder();
-        var artifacts = restoreSceneIndentation ? plan.Artifacts.Select(SceneJsonIndentation.Restore) : plan.Artifacts;
+        var artifacts = restoreOnBehalfReservation ? plan.Artifacts.Select(OnBehalfReservation.Restore) : plan.Artifacts;
+        if (restoreSceneIndentation) artifacts = artifacts.Select(SceneJsonIndentation.Restore);
         if (restoreLocalSettingsAndCustomizations) artifacts = artifacts.Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore);
         foreach (var artifact in artifacts.OrderBy(artifact => artifact.RelativePath, StringComparer.Ordinal))
         {

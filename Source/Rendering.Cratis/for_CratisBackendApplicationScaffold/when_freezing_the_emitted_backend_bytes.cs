@@ -27,7 +27,9 @@ public class when_freezing_the_emitted_backend_bytes : a_version_3_scaffold
     // Re-frozen for Cratis/Stage#1242: only the application project gains the localization catalog exclusion.
     // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
     // Re-frozen for Cratis/Stage#1266: only README.md documents the local settings file and Development run command.
-    const string FrozenDigest = "3acfdc8b8cf351b8ff2889ae06b9f0d3c863e47d4175a888470466b751284d36";
+    // Re-frozen for Cratis/Stage#995: only Program.cs gains a terminal 404 for /.cratis/on-behalf before the SPA fallback.
+    const string FrozenDigest = "c7bdfc326518b4d88d3757b4edaff8454cf55aea87387a3ac3c2dd96f0764a89";
+    const string BeforeOnBehalfDigest = "3acfdc8b8cf351b8ff2889ae06b9f0d3c863e47d4175a888470466b751284d36";
     const string BeforeAvailabilityOrderDigest = "52547908f1c9728c56d57ec7d5889e1dd02ffe19b8f09faae8f1911aad99edaf";
 
     // Frozen when the license header became the caller's choice: generated C# carries none by default.
@@ -44,28 +46,35 @@ public class when_freezing_the_emitted_backend_bytes : a_version_3_scaffold
     // Re-frozen for Cratis/Stage#1242: only the application project gains the localization catalog exclusion.
     // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
     // Re-frozen for Cratis/Stage#1266: only README.md documents the local settings file and Development run command.
-    const string FrozenRepositoryRootDigest = "b050b2d518512ee77516bababd7c01f15af770f6674581a6bca564246424f7fc";
+    // Re-frozen for Cratis/Stage#995: only Program.cs gains a terminal 404 for /.cratis/on-behalf before the SPA fallback.
+    const string FrozenRepositoryRootDigest = "84d84485e128ea62084246abc83d449fb7e481d2899255594ead86157395e21f";
+    const string BeforeOnBehalfRepositoryRootDigest = "b050b2d518512ee77516bababd7c01f15af770f6674581a6bca564246424f7fc";
     const string BeforeAvailabilityOrderRepositoryRootDigest = "572c76a734d6c01b6e3490e86151c4f771f1db3ed879bafd7e9e970b6bb885e7";
 
     string _digest = null!;
     ImmutableArray<ArtifactRenderInput> _beforeAvailabilityOrder;
+    ImmutableArray<ArtifactRenderInput> _beforeOnBehalf;
     ImmutableArray<ArtifactRenderInput> _beforeLocalSettings;
 
     void Because()
     {
         _digest = Digest(_first);
-        _beforeLocalSettings = LocalSettingsReadme.Restore(_first);
+        _beforeOnBehalf = OnBehalfReservation.Restore(_first);
+        _beforeLocalSettings = LocalSettingsReadme.Restore(_beforeOnBehalf);
 
         // Cratis/Stage#1242 only adds the localization catalog exclusion to the application project: restore it for every earlier digest.
         _beforeAvailabilityOrder = AvailabilityRegistrationOrder.Restore(LocalizationCatalogContent.Restore(_beforeLocalSettings, "MyApp"), "MyApp");
     }
 
+    [Fact] void should_change_only_the_on_behalf_reservation_from_the_previous_frozen_backend() => Digest(_beforeOnBehalf).ShouldEqual(BeforeOnBehalfDigest);
+    [Fact] void should_change_only_the_on_behalf_reservation_from_the_previous_frozen_repository_root() => Digest(OnBehalfReservation.Restore(new Scaffolding.CratisBackendApplicationScaffold().Create(_request.WithRepositoryRoot()))).ShouldEqual(BeforeOnBehalfRepositoryRootDigest);
+
     [Fact] void should_change_only_the_program_availability_registration_order_from_the_previous_frozen_backend() => Digest(_beforeAvailabilityOrder).ShouldEqual(BeforeAvailabilityOrderDigest);
-    [Fact] void should_change_only_the_program_availability_registration_order_from_the_previous_frozen_repository_root() => Digest(AvailabilityRegistrationOrder.Restore(LocalizationCatalogContent.Restore(LocalSettingsReadme.Restore(new Scaffolding.CratisBackendApplicationScaffold().Create(_request.WithRepositoryRoot())), "MyApp"), "MyApp")).ShouldEqual(BeforeAvailabilityOrderRepositoryRootDigest);
+    [Fact] void should_change_only_the_program_availability_registration_order_from_the_previous_frozen_repository_root() => Digest(AvailabilityRegistrationOrder.Restore(LocalizationCatalogContent.Restore(LocalSettingsReadme.Restore(OnBehalfReservation.Restore(new Scaffolding.CratisBackendApplicationScaffold().Create(_request.WithRepositoryRoot()))), "MyApp"), "MyApp")).ShouldEqual(BeforeAvailabilityOrderRepositoryRootDigest);
 
     [Fact] void should_change_only_using_placement_from_the_previous_backend() => Digest(SeparateSpecificationsLayout.Restore(_beforeAvailabilityOrder, "MyApp"), beforePlacement: true).ShouldEqual("10c810272f0aecb2112ee8fa1e4506fa0490ea474ef18b6111f89bb34fb5190b");
     [Fact] void should_change_only_the_local_settings_instructions_from_the_previous_frozen_backend() => Digest(_beforeLocalSettings).ShouldEqual("129ad781d41fc9da3a590ffb5e9b0286a8f87b19471bab7fbd5bec1a2f802798");
-    [Fact] void should_change_only_the_local_settings_instructions_from_the_previous_frozen_repository_root() => Digest(LocalSettingsReadme.Restore(new Scaffolding.CratisBackendApplicationScaffold().Create(_request.WithRepositoryRoot()))).ShouldEqual("8129153433c661001f9fafe42c414af98a5d922bb91e8ee4ffc8a302b4b77cda");
+    [Fact] void should_change_only_the_local_settings_instructions_from_the_previous_frozen_repository_root() => Digest(LocalSettingsReadme.Restore(OnBehalfReservation.Restore(new Scaffolding.CratisBackendApplicationScaffold().Create(_request.WithRepositoryRoot())))).ShouldEqual("8129153433c661001f9fafe42c414af98a5d922bb91e8ee4ffc8a302b4b77cda");
     [Fact] void should_emit_the_frozen_backend_bytes() => _digest.ShouldEqual(FrozenDigest);
     [Fact] void should_change_only_the_specifications_layout_from_the_previous_frozen_backend() => Digest(SeparateSpecificationsLayout.Restore(_beforeAvailabilityOrder, "MyApp"), legacyPlacement: true).ShouldEqual(SeparateSpecificationsDigest);
     [Fact] void should_change_only_the_license_header_from_the_previous_frozen_backend() => Digest(SeparateSpecificationsLayout.Restore(_beforeAvailabilityOrder, "MyApp"), legacyHeader: true, legacyPlacement: true).ShouldEqual(PreviousFrozenDigest);

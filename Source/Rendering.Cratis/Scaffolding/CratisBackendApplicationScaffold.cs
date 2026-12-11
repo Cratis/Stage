@@ -134,6 +134,7 @@ public sealed partial class CratisBackendApplicationScaffold
         app.UseStaticFiles();
         app.UseCratis();
         app.MapHealthChecks("{{HealthRoute}}");
+        app.Map("/.cratis/on-behalf/{**rest}", (string? rest) => Results.NotFound());
         app.MapFallbackToFile("/index.html");
         ConfigureApplication(app);
 

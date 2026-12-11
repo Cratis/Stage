@@ -76,8 +76,6 @@ internal static class SemanticQueryToneRendering
         ? $"global::System.TimeZoneInfo.FindSystemTimeZoneById({CSharpCodeBuilder.StringLiteral(zone.Id)})"
         : "null";
 
-    static string Literal(string value) => CSharpCodeBuilder.StringLiteral(value);
-
     internal static bool UsesClock(SemanticCondition condition) => condition switch
     {
         SemanticLogicalCondition logical => UsesClock(logical.Left) || UsesClock(logical.Right),
@@ -91,6 +89,15 @@ internal static class SemanticQueryToneRendering
         SemanticComparison comparison => Enum.IsDefined(comparison.Operator) && CanRenderComparison(comparison, readModel),
         _ => false
     };
+
+    internal static string Condition(SemanticCondition condition, SemanticReadModel readModel, SemanticApplicationContext context) => condition switch
+    {
+        SemanticLogicalCondition logical => $"({Condition(logical.Left, readModel, context)} {(logical.Operator == SemanticLogicalOperator.And ? "&&" : "||")} {Condition(logical.Right, readModel, context)})",
+        SemanticComparison comparison => Comparison(comparison, readModel, context),
+        _ => throw UnsupportedSemanticRendering.For(nameof(SemanticCondition), condition.GetType().Name)
+    };
+
+    static string Literal(string value) => CSharpCodeBuilder.StringLiteral(value);
 
     static bool CanRenderComparison(SemanticComparison comparison, SemanticReadModel readModel)
     {
@@ -115,13 +122,6 @@ internal static class SemanticQueryToneRendering
 
     static SemanticPrimitiveType? Primitive(SemanticConditionOperand operand, SemanticReadModel readModel) =>
         readModel.Properties.FirstOrDefault(property => property.Id == operand.Property)?.Type is { IsCollection: false, Kind: SemanticTypeReferenceKind.Primitive } type ? type.Primitive : null;
-
-    internal static string Condition(SemanticCondition condition, SemanticReadModel readModel, SemanticApplicationContext context) => condition switch
-    {
-        SemanticLogicalCondition logical => $"({Condition(logical.Left, readModel, context)} {(logical.Operator == SemanticLogicalOperator.And ? "&&" : "||")} {Condition(logical.Right, readModel, context)})",
-        SemanticComparison comparison => Comparison(comparison, readModel, context),
-        _ => throw UnsupportedSemanticRendering.For(nameof(SemanticCondition), condition.GetType().Name)
-    };
 
     static string Comparison(SemanticComparison comparison, SemanticReadModel readModel, SemanticApplicationContext context)
     {

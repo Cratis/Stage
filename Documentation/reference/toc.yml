@@ -46,6 +46,8 @@
   href: provided-values-rendering.md
 - name: Availability rendering
   href: availability-rendering.md
+- name: Rehearsals rendering
+  href: rehearsals-rendering.md
 - name: Onboarding rendering
   href: onboarding-rendering.md
 - name: Plan artifacts from Screenplay sources

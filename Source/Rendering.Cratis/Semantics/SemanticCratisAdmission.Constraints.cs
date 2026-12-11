@@ -37,6 +37,12 @@ internal static partial class SemanticCratisAdmission
                 diagnostics.Add(Error("STAGE-ESM-012", $"Constraint '{constraint.Name}' has a name that collides with its generated C# members.", slice.Id));
             }
 
+            if (constraint.Kind == SemanticConstraintKind.NonOverlappingInterval)
+            {
+                diagnostics.Add(Error("STAGE-ESM-014", $"Constraint '{constraint.Name}' rejects overlapping intervals; Chronicle has no append-time interval constraint and Stage does not realize it yet (Cratis/Stage#1365).", slice.Id));
+                continue;
+            }
+
             if (constraint.Kind is not (SemanticConstraintKind.UniquePropertyValue or SemanticConstraintKind.UniqueEventOccurrence) ||
                 constraint.Scope != SemanticConstraintScope.EventSequence ||
                 !SemanticValidationRendering.SafeMessage(constraint.Message))

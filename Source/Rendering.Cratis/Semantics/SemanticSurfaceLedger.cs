@@ -550,9 +550,12 @@ internal static class SemanticSurfaceLedger
         // value target requires a non-null command input and rejects intra-command multi-event changes
         // to one constraint (STAGE-ESM-014). Chronicle#4123 maintains indexes after commit: storage
         // failures cannot provide an atomic index-update guarantee, even for admitted constraints.
-        Add(entries, "SemanticConstraint", rendered, "IgnoreCasing Kind Message Name ReleasedBy Scope Targets");
-        Add(entries, "SemanticConstraintTarget", rendered, "EventContract Properties");
-        Add(entries, "SemanticConstraintKind", rendered, "UniquePropertyValue UniqueEventOccurrence");
+        Add(entries, "SemanticConstraint", rendered, "Buffer IgnoreCasing Kind Message Name ReleasedBy Scope Targets");
+        Add(entries, "SemanticConstraintTarget", rendered, "EventContract Interval Properties");
+        Add(entries, "SemanticConstraintBuffer", rendered, "After Before");
+        Add(entries, "SemanticConstraintInterval", rendered, "End Length Start");
+        Add(entries, "SemanticIntervalLength", rendered, "Amount Property Unit");
+        Add(entries, "SemanticConstraintKind", rendered, "NonOverlappingInterval UniquePropertyValue UniqueEventOccurrence"); // An interval constraint is refused by name where its slice is admitted (Cratis/Stage#1365).
         Add(entries, "SemanticConstraintKind", rejected("STAGE-ESM-014"), "Unknown");
         Add(entries, "SemanticConstraintScope", rendered, "EventSequence");
         Add(entries, "SemanticConstraintScope", rejected("STAGE-ESM-014"), "Unknown");

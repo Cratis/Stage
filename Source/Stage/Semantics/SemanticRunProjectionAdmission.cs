@@ -137,7 +137,7 @@ internal static partial class SemanticRunProjectionAdmission
     static bool QueryAdmitted(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticId queryId) =>
         plan.Queries.TryGetValue(queryId, out var query) &&
         plan.ReadModels.TryGetValue(query.ReadModel, out var model) &&
-        (!query.Filters.IsEmpty || query.Tones is not null || (query.Cardinality == SemanticQueryCardinality.ZeroOrOne && QueryKeyMatches(model, query))) &&
+        (!query.Filters.IsEmpty || query.Tones is not null || query.Where is not null || (query.Cardinality == SemanticQueryCardinality.ZeroOrOne && QueryKeyMatches(model, query))) &&
         (plan.Projections.Values.Any(projection => projection.ReadModel == query.ReadModel) || specification.GivenReadModels.Any(seed => seed.ReadModel == query.ReadModel));
 
     static bool AuthorsExplicitNestedNull(SemanticSpecification specification) =>

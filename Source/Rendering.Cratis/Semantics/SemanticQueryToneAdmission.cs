@@ -25,11 +25,19 @@ internal static partial class SemanticQueryToneAdmission
         "SemanticQueryToneOutcome.Label",
         "SemanticQueryToneOutcome.Tone",
         "SemanticConditionOperand.Clock",
-        "SemanticClockOperand.Amount"
+        "SemanticClockOperand.Amount",
+        "SemanticClockOperand.Kind",
+        "SemanticClockOperand.Unit",
+        "SemanticClockKind.Now",
+        "SemanticClockUnit.Hour",
+        "SemanticClockUnit.Minute"
     ];
 
     [GeneratedRegex(@"^Application\.Modules\[(?<module>0|[1-9]\d*)\]\.Features\[(?<feature>0|[1-9]\d*)\](?:\.Features\[(?<feature>0|[1-9]\d*)\])*\.Slices\[(?<slice>0|[1-9]\d*)\]\.Queries\[(?<query>0|[1-9]\d*)\]\.Tones(?<tail>.*)$", RegexOptions.ExplicitCapture, 1000)]
     private static partial Regex TonePath { get; }
+
+    [GeneratedRegex(@"^Application\.Modules\[(?<module>0|[1-9]\d*)\]\.Features\[(?<feature>0|[1-9]\d*)\](?:\.Features\[(?<feature>0|[1-9]\d*)\])*\.Slices\[(?<slice>0|[1-9]\d*)\]\.Queries\[(?<query>0|[1-9]\d*)\]\.Where(?<tail>(?:\.(?:Left|Right))*\.Right\.Clock(?<amount>\.Amount)?(?<leaf>\.(?:Kind|Unit))?)$", RegexOptions.ExplicitCapture, 1000)]
+    private static partial Regex WherePath { get; }
 
     [GeneratedRegex(@"^(?:\.Cases\[(?<case>0|[1-9]\d*)\]\.Outcome|\.Otherwise)\.(?<leaf>Label|Tone)$", RegexOptions.ExplicitCapture, 1000)]
     private static partial Regex OutcomeTail { get; }
@@ -49,6 +57,18 @@ internal static partial class SemanticQueryToneAdmission
     static bool Admits(SemanticApplication application, SemanticUnknownMember member)
     {
         if (!_toneMembers.Contains(member.Member, StringComparer.Ordinal) || string.IsNullOrEmpty(member.Path)) return false;
+        if (WherePath.Match(member.Path) is { Success: true } where)
+        {
+            // A fixed row filter's clock operand sits at the same shape as a tone case's, under the query's own Where.
+            return QueryOf(application, where) is { Where: not null } && member.Member switch
+            {
+                "SemanticConditionOperand.Clock" => !where.Groups["amount"].Success && !where.Groups["leaf"].Success,
+                "SemanticClockOperand.Amount" => where.Groups["amount"].Success,
+                "SemanticClockOperand.Kind" or "SemanticClockKind.Now" => where.Groups["leaf"].Value == ".Kind",
+                _ => where.Groups["leaf"].Value == ".Unit"
+            };
+        }
+
         var match = TonePath.Match(member.Path);
         if (!match.Success || QueryOf(application, match) is not { Tones: { } tone }) return false;
 

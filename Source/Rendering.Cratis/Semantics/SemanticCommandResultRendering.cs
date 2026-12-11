@@ -58,7 +58,8 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         var destination = DestinationProperty;
         var providesSource = destination is { IsGenerated: false };
         var marked = SemanticDateComparisonAdmission.Marked(context.Application, command);
-        var parameters = string.Join(", ", Inputs.Select(property => $"{(marked.Contains(property.Id) ? ExplicitOffset : string.Empty)}{_compliance.InputAttribute(property.Type)}{_types.Type(property.Type)} {context.MemberNames.Property(property)}"));
+        var amounts = SemanticCommandClockSupport.CommandAmountProperties(command);
+        var parameters = string.Join(", ", Inputs.Select(property => $"{(marked.Contains(property.Id) ? ExplicitOffset : string.Empty)}{(amounts.Contains(property.Id) ? "[property: global::System.Text.Json.Serialization.JsonRequired] " : string.Empty)}{_compliance.InputAttribute(property.Type)}{_types.Type(property.Type)} {context.MemberNames.Property(property)}"));
         var name = Identifiers.ToPascalCase(command.Name);
         builder.Attribute(SemanticAuthorizationAttributes.For(command, context))
             .OpenBlock($"public record {name}({parameters}){(providesSource ? " : global::Cratis.Chronicle.Events.ICanProvideEventSourceId" : string.Empty)}");
@@ -130,13 +131,16 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         var routing = new SemanticCommandRouteRendering(command, context, locals);
         routing.Collect();
         var routeResult = $"global::OneOf.OneOf<{result.Type}, global::Cratis.Arc.Validation.ValidationResult>";
-        var checkedResult = routing.HasChecks || HasHandlerChecks;
+        var valueOffset = (Reads.HasReads && command.Requirements.Any(requirement => SemanticCommandClockSupport.UsesValueOffset(requirement.Condition))) ||
+            command.Produces.Any(produced => produced.When is { } condition && SemanticCommandClockSupport.UsesValueOffset(condition));
+        var checkedResult = routing.HasChecks || HasHandlerChecks || valueOffset;
         builder.OpenBlock($"public {(checkedResult ? routeResult : result.Type)} Handle({Parameters()})");
 
         // The decision is read first, so a missing view wins over every requirement; requirements then run in model order.
         if (Reads.HasReads) Reads.RenderAbsenceGuards(builder, routeResult);
         if (HasContextCalendar) RenderContextCalendar(builder, routeResult);
         if (Clock() is { } clock) builder.Line($"var {clock} = {SemanticCommandClockRendering.Instant(context, locals.Name("operation"))};");
+        if (valueOffset) builder.OpenBlock("try");
         if (Reads.HasReads)
         {
             foreach (var requirement in command.Requirements)
@@ -151,7 +155,16 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         }
         SemanticCommandHandlerRendering.Prepare(builder, command, context, locals);
         renderEvents?.Invoke();
-        builder.Line($"return {(checkedResult ? $"{routeResult}.FromT0({result.Value})" : result.Value)};").EndBlock();
+        builder.Line($"return {(checkedResult ? $"{routeResult}.FromT0({result.Value})" : result.Value)};");
+        if (valueOffset)
+        {
+            var error = locals.Name("stageClockAmountError");
+            builder.EndBlock()
+                .OpenBlock($"catch ({SemanticCommandClockRendering.AmountHelper(context)}.InvalidAmount {error})")
+                .Line($"return {routeResult}.FromT1({error}.ToError());")
+                .EndBlock();
+        }
+        builder.EndBlock();
     }
 
     // Stage renders generated-value freshness itself (explicit concurrency scopes from ESM v15, unguarded below), so

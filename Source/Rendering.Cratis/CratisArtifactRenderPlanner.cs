@@ -208,6 +208,11 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             artifacts.Add(Artifact(CommandCalendarRendering.Render(context.RootNamespace)));
         }
 
+        if (slices.SelectMany(located => located.Slice.Commands).Any(SemanticCommandClockSupport.UsesValueOffset))
+        {
+            artifacts.Add(Artifact(SemanticClockValueOffsetRendering.Render(context)));
+        }
+
         if (GeneratedTypeNames.UsesProtectedReads(slices.SelectMany(located => located.Slice.Commands)))
         {
             artifacts.Add(Artifact(SemanticProtectedReadAdmissionRenderer.Render(context, slices.SelectMany(located => located.Slice.Commands))));

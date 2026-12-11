@@ -65,11 +65,35 @@ internal static class SemanticCommandClockRendering
 
     internal static string Operand(SemanticClockOperand clock, string instant, string zone = UtcZone)
     {
+        if (clock.AmountFrom is not null) throw UnsupportedSemanticRendering.For(nameof(SemanticClockOperand.AmountFrom), clock.Kind);
         if (clock.Kind == SemanticClockKind.Today) return Today(clock, instant, zone);
         if (clock.Kind != SemanticClockKind.Now) throw UnsupportedSemanticRendering.For(nameof(SemanticClockOperand), clock.Kind);
         var offset = Offset(clock, instant);
         return clock.DateOf ? DateOf(offset, zone) : offset;
     }
+
+    internal static string AmountHelper(SemanticApplicationContext application) => $"global::{application.RootNamespace}.GeneratedCommands.CommandClockAmount";
+
+    internal static string ValueOperand(SemanticClockOperand clock, string instant, string zone, string value, SemanticApplicationContext application)
+    {
+        var reference = clock.AmountFrom!;
+        var path = CSharpCodeBuilder.StringLiteral(reference.Read is { } read ? $"{read}.{reference.Property}" : reference.Property.ToString());
+        var sign = clock.Amount.ToString(CultureInfo.InvariantCulture);
+        var helper = AmountHelper(application);
+        if (clock.Kind == SemanticClockKind.Today) return $"{helper}.Today({DateOf(instant, zone)}, {value}, {sign}, {path})";
+        var unit = clock.Unit switch
+        {
+            SemanticClockUnit.Day => "TicksPerDay",
+            SemanticClockUnit.Hour => "TicksPerHour",
+            SemanticClockUnit.Minute => "TicksPerMinute",
+            _ => throw UnsupportedSemanticRendering.For(nameof(SemanticClockUnit), clock.Unit)
+        };
+        var offset = $"{helper}.Now({instant}, {value}, {sign}, global::System.TimeSpan.{unit}, {path})";
+        return clock.DateOf ? DateOf(offset, zone) : offset;
+    }
+
+    internal static string NumericAmount(SemanticProperty property, string access) =>
+        property.Type.Kind == SemanticTypeReferenceKind.Concept ? $"{access}?.Value" : access;
 
     static string Today(SemanticClockOperand clock, string instant, string zone)
     {

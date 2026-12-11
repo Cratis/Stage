@@ -20,13 +20,13 @@ internal static class SemanticRuleEvaluation
 
     internal static IEnumerable<SemanticValidationFailure> RuleFailures(SemanticCommand command, SemanticSpecification specification, SemanticApplication application, SemanticRunContext? run)
     {
-        var clock = SemanticCommandClock.For(application, command, specification);
+        var clock = run is null ? SemanticCommandClock.For(application, command, specification) : run.CommandClock;
         var values = specification.When!.Values.ToDictionary(value => value.TargetProperty, value => value.Value);
         var dateTypes = SemanticDateComparisons.Participants(application, command);
         foreach (var rule in command.Validations)
         {
             // Opaque predicates always use their worker, including properties in chronological comparisons.
-            var check = CheckRule(rule, values[rule.Property], dateTypes, run, clock);
+            var check = CheckRule(rule, values[rule.Property], values, dateTypes, run, clock);
             if (!Satisfied(check))
             {
                 yield return new(rule.Message ?? (rule.Kind == SemanticValidationRuleKind.NotEmpty ? "A required value is empty." : check.Message), rule.Severity);
@@ -39,9 +39,9 @@ internal static class SemanticRuleEvaluation
         }
     }
 
-    internal static IEnumerable<SemanticValidationFailure> RequirementFailures(SemanticCommand command, SemanticSpecification specification, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads = null, SemanticApplication? application = null)
+    internal static IEnumerable<SemanticValidationFailure> RequirementFailures(SemanticCommand command, SemanticSpecification specification, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads = null, SemanticApplication? application = null, SemanticRunContext? run = null)
     {
-        var clock = application is null ? DefaultClock(specification) : SemanticCommandClock.For(application, command, specification);
+        var clock = run is not null ? run.CommandClock : application is null ? DefaultClock(specification) : SemanticCommandClock.For(application, command, specification);
         var dateTypes = application is null ? null : SemanticDateComparisons.Participants(application, command);
         var values = specification.When!.Values.ToDictionary(value => value.TargetProperty, value => value.Value);
         foreach (var requirement in command.Requirements)
@@ -107,9 +107,9 @@ internal static class SemanticRuleEvaluation
     static UnsupportedSemanticMapping Unsupported(SemanticRuleCheck check) =>
         check.Message.StartsWith("STAGE-", StringComparison.Ordinal) ? new(check.Message) : new();
 
-    static SemanticRuleCheck CheckRule(SemanticValidationRule rule, SemanticValue value, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> dateTypes, SemanticRunContext? run, SemanticCommandClock? clock)
+    static SemanticRuleCheck CheckRule(SemanticValidationRule rule, SemanticValue value, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType> dateTypes, SemanticRunContext? run, SemanticCommandClock? clock)
     {
-        if (rule.ClockOperand is not null) return clock!.Check(rule, value);
+        if (rule.ClockOperand is not null) return clock!.Check(rule, value, values);
         return rule.Kind != SemanticValidationRuleKind.RulePredicate && dateTypes.TryGetValue(rule.Property, out var primitive)
             ? SemanticDateComparisons.Check(rule, value, primitive)
             : CommandCheck(rule, value, run);
@@ -135,7 +135,7 @@ internal static class SemanticRuleEvaluation
 
     static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes, SemanticCommandClock? clock)
     {
-        if (SemanticUtcNow.Uses(comparison)) return clock?.Compare(comparison, values) ?? SemanticUtcNow.Compare(comparison, values, null);
+        if (SemanticUtcNow.Uses(comparison)) return clock?.Compare(comparison, values, reads) ?? SemanticUtcNow.Compare(comparison, values, null);
         if (dateTypes?.ContainsKey(comparison.Left.Property) == true)
         {
             return SemanticConditionEvaluator.Evaluate(comparison, values, dateTypes, reads);

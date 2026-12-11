@@ -27,7 +27,11 @@ internal static class SemanticCommandClockValidationRendering
         var type = new SemanticTypeSystem(context).Type(property.Type);
         var scalar = property.Type.Kind == SemanticTypeReferenceKind.Concept || property.Type.IsOptional ? "value.Value" : "value";
         var absent = property.Type.IsOptional ? "value is null || " : string.Empty;
-        var clock = SemanticCommandClockRendering.Operand(rule.ClockOperand!, SemanticCommandClockRendering.ValidationInstant(context), SemanticCommandClockRendering.ValidationZone(context, command));
+        var instant = SemanticCommandClockRendering.ValidationInstant(context);
+        var zone = SemanticCommandClockRendering.ValidationZone(context, command);
+        var clock = rule.ClockOperand!.AmountFrom is { } reference
+            ? ValueOperand(rule.ClockOperand, reference.Property, instant, zone, command, context)
+            : SemanticCommandClockRendering.Operand(rule.ClockOperand, instant, zone);
         builder.OpenBlock($"RuleFor<{type}>(_ => _.{context.MemberNames.Property(property)}).Must((command, value, validation) =>")
             .Line($"var operand = {clock};")
             .Line($"validation.MessageFormatter.AppendArgument(\"ClockOperand\", {Format(rule.ClockOperand!)});")
@@ -38,6 +42,13 @@ internal static class SemanticCommandClockValidationRendering
             ? SemanticValidationRendering.LocalizedMessage($"global::{context.RootNamespace}.GeneratedStrings", message)
             : $".WithMessage({CSharpCodeBuilder.StringLiteral(message)})";
         builder.Line($"){renderedMessage}{Severity(rule.Severity)};");
+    }
+
+    static string ValueOperand(SemanticClockOperand clock, SemanticId source, string instant, string zone, SemanticCommand command, SemanticApplicationContext context)
+    {
+        var amount = command.Properties.Single(property => property.Id == source);
+        var value = SemanticCommandClockRendering.NumericAmount(amount, $"command.{context.MemberNames.Property(amount)}");
+        return SemanticCommandClockRendering.ValueOperand(clock, instant, zone, value, context);
     }
 
     static string Format(SemanticClockOperand clock) => clock is { Kind: SemanticClockKind.Today } or { DateOf: true }

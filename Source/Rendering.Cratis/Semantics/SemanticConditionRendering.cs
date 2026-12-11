@@ -18,7 +18,7 @@ internal static class SemanticConditionRendering
         SemanticLogicalCondition logical => Enum.IsDefined(logical.Operator) &&
             CanRender(logical.Left, properties, context, numericOrderingOnly, dates, reads) && CanRender(logical.Right, properties, context, numericOrderingOnly, dates, reads),
         SemanticComparison comparison when SemanticCommandClockSupport.Uses(comparison) =>
-            (!numericOrderingOnly || dates) && SemanticCommandClockSupport.Comparison(comparison, properties, context.Application),
+            (!numericOrderingOnly || dates) && SemanticCommandClockSupport.Comparison(comparison, properties, context.Application, reads is null ? null : reads.Property),
         SemanticComparison comparison => Enum.IsDefined(comparison.Operator) &&
             CanRender(comparison.Left, properties, context, reads) && CanRender(comparison.Right, properties, context, reads) &&
             !ComparesReadDate(comparison, properties, context, reads) &&
@@ -177,10 +177,20 @@ internal static class SemanticConditionRendering
 
     static string ClockOperand(SemanticConditionOperand operand, SemanticConditionRenderingContext context)
     {
-        var value = operand.Clock is { } clock
-            ? SemanticCommandClockRendering.Operand(clock, context.Clock ?? throw UnsupportedSemanticRendering.For(nameof(SemanticClockOperand), clock.Kind), context.Calendar)
-            : Operand(operand, context);
+        var value = operand.Clock is { } clock ? RenderClock(clock, context) : Operand(operand, context);
         return operand.DateOf ? SemanticCommandClockRendering.DateOf(value, context.Calendar) : value;
+    }
+
+    static string RenderClock(SemanticClockOperand clock, SemanticConditionRenderingContext context)
+    {
+        var instant = context.Clock ?? throw UnsupportedSemanticRendering.For(nameof(SemanticClockOperand), clock.Kind);
+        if (clock.AmountFrom is not { } amount) return SemanticCommandClockRendering.Operand(clock, instant, context.Calendar);
+        var property = Resolve(new(amount.Property, null) { Read = amount.Read }, context.Properties, context.Reads) ??
+            throw UnsupportedSemanticRendering.For(nameof(SemanticClockOperand.AmountFrom), amount.Property);
+        var access = amount.Read is { } read
+            ? $"{context.Reads!.Local(read)}.{Identifiers.ToPascalCase(property.Name)}"
+            : context.Accessor?.Invoke(property) ?? $"{context.Receiver}.{context.Application.MemberNames.Property(property)}";
+        return SemanticCommandClockRendering.ValueOperand(clock, instant, context.Calendar, SemanticCommandClockRendering.NumericAmount(property, access), context.Application);
     }
 
     static string DateOperand(SemanticConditionOperand operand, SemanticPrimitiveType primitive, SemanticConditionRenderingContext context)

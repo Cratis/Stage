@@ -405,6 +405,10 @@ internal static class SemanticStateChangeArtifactRenderer
 
         builder.EndBlock();
         if (hasContextCalendar) SemanticCommandClockRendering.RenderCalendarValidation(builder, context, command, commandName);
+        if (command.Validations.Any(rule => rule.ClockOperand?.AmountFrom is not null) || requirements.Any(requirement => SemanticCommandClockSupport.UsesValueOffset(requirement.Condition)))
+        {
+            SemanticClockValueOffsetRendering.RenderValidationOverride(builder, context, commandName);
+        }
         builder.EndBlock();
         if (hasBodies) SemanticValidationContextRuntime.RenderOwnerBodies(builder, context, command.Id);
     }

@@ -244,7 +244,15 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         var caller = specification.GivenCaller;
         var principal = run.ReactionPrincipal ?? (caller is null ? new ClaimsPrincipal() : SemanticPolicyEvaluator.Principal(caller));
         var allowed = SemanticPolicyEvaluator.Allows(command.Authorization, run.Plan, caller, principal, command, specification, context.ReadModelInstances);
-        if (allowed && PrepareCommand(run, collectRefusalDetails) is { } preparation) return preparation;
+        try
+        {
+            if (allowed && PrepareCommand(run, collectRefusalDetails) is { } preparation) return preparation;
+        }
+        catch (InvalidClockValueOffset exception)
+        {
+            var rejection = new SemanticRejection(exception.Message) { Category = SemanticRejectionCategory.Contract };
+            return new(Rejected(run.Slice, run.Expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);
+        }
 
         await using var scenario = new CommandScenario<object>();
         var principalOverride = ConfigureScenario(scenario, run, principal);
@@ -311,7 +319,12 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
             var rejection = new SemanticRejection(clockFailure) { Category = SemanticRejectionCategory.Contract };
             return new(Rejected(slice, expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);
         }
-        if (SemanticConceptValues.RequestFailure(run.Plan, context.Command, context.Specification.When!.Values) is { } contractFailure) return new(Rejected(slice, expected, contractFailure));
+        if (SemanticConceptValues.RequestFailure(run.Plan, context.Command, context.Specification.When!.Values) is { } contractFailure)
+        {
+            if (!SemanticCommandClockSupport.UsesValueOffset(context.Command)) return new(Rejected(slice, expected, contractFailure));
+            var rejection = new SemanticRejection(contractFailure) { Category = SemanticRejectionCategory.Contract };
+            return new(Rejected(slice, expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);
+        }
         var failures = context.Reads.Failures(context).ToArray();
         if (failures.Length > 0)
         {

@@ -17,6 +17,11 @@ internal static class SemanticCommandClockSupport
 
     internal static bool UsesMapping(SemanticCommand command) => MappingSources(command).Any();
 
+    internal static bool UsesValueOffset(SemanticCommand command) => command.Validations.Any(rule => rule.ClockOperand?.AmountFrom is not null) ||
+        Conditions(command).Any(UsesValueOffset);
+
+    internal static bool UsesValueOffset(SemanticCondition condition) => ClockOperands(condition).Any(clock => clock.AmountFrom is not null);
+
     internal static bool Uses(SemanticCondition condition) => condition switch
     {
         SemanticLogicalCondition logical => Uses(logical.Left) || Uses(logical.Right),
@@ -61,24 +66,24 @@ internal static class SemanticCommandClockSupport
     {
         if (rule.ClockOperand is null) return true;
         var property = properties.FirstOrDefault(property => property.Id == rule.Property && !property.IsGenerated);
-        var clockType = ClockType(rule.ClockOperand);
+        var clockType = ClockType(rule.ClockOperand, properties, application);
         return clockType is not null && Ordered(rule.Kind) && rule.Operand is null && property is not null && Primitive(property.Type, application) == clockType;
     }
 
-    internal static bool Supports(SemanticCondition condition, IReadOnlyList<SemanticProperty> properties, SemanticApplication application) => condition switch
+    internal static bool Supports(SemanticCondition condition, IReadOnlyList<SemanticProperty> properties, SemanticApplication application, Func<string, SemanticId, SemanticProperty?>? readProperty = null) => condition switch
     {
         SemanticLogicalCondition logical => Enum.IsDefined(logical.Operator) &&
-            Supports(logical.Left, properties, application) && Supports(logical.Right, properties, application),
-        SemanticComparison comparison => !Uses(comparison) || Comparison(comparison, properties, application),
+            Supports(logical.Left, properties, application, readProperty) && Supports(logical.Right, properties, application, readProperty),
+        SemanticComparison comparison => !Uses(comparison) || Comparison(comparison, properties, application, readProperty),
         _ => false
     };
 
-    internal static bool Comparison(SemanticComparison comparison, IReadOnlyList<SemanticProperty> properties, SemanticApplication application)
+    internal static bool Comparison(SemanticComparison comparison, IReadOnlyList<SemanticProperty> properties, SemanticApplication application, Func<string, SemanticId, SemanticProperty?>? readProperty = null)
     {
         if (!Ordered(comparison.Operator)) return false;
         if (comparison.Left.Clock is not null && comparison.Right.Clock is not null) return false;
-        var left = OperandType(comparison.Left, properties, application);
-        return left is not null && left == OperandType(comparison.Right, properties, application);
+        var left = OperandType(comparison.Left, properties, application, readProperty);
+        return left is not null && left == OperandType(comparison.Right, properties, application, readProperty);
     }
 
     internal static bool Mapping(SemanticClockExpression expression, SemanticTypeReference target, SemanticApplication application) =>
@@ -108,12 +113,33 @@ internal static class SemanticCommandClockSupport
         return command.Validations.Select(rule => rule.ClockOperand).OfType<SemanticClockOperand>()
             .Concat(Conditions(command).SelectMany(ClockOperands))
             .Concat(MappingSources(command).Select(clock => clock.Operand))
-            .Any(clock => clock.Amount != 0 && !OffsetFits(clock, instant, zone));
+            .Any(clock => clock.AmountFrom is null && clock.Amount != 0 && !OffsetFits(clock, instant, zone));
     }
+
+    internal static HashSet<SemanticId> CommandAmountProperties(SemanticCommand command) => [.. command.Validations.Select(rule => rule.ClockOperand).OfType<SemanticClockOperand>()
+        .Concat(Conditions(command).SelectMany(ClockOperands)).Select(clock => clock.AmountFrom)
+        .OfType<SemanticClockAmountReference>().Where(amount => amount.Read is null).Select(amount => amount.Property)];
+
+    internal static long TicksPerUnit(SemanticClockUnit unit) => unit switch
+    {
+        SemanticClockUnit.Day => TimeSpan.TicksPerDay,
+        SemanticClockUnit.Hour => TimeSpan.TicksPerHour,
+        SemanticClockUnit.Minute => TimeSpan.TicksPerMinute,
+        _ => 0
+    };
 
     static bool CommandRules(SemanticApplication application, SemanticCommand command) =>
         command.Validations.All(rule => Validation(rule, command.Properties, application)) &&
-        Conditions(command).All(condition => Supports(condition, command.Properties, application)) && Mappings(application, command);
+        command.Requirements.All(requirement => Supports(requirement.Condition, command.Properties, application, (read, property) => ReadProperty(application, command, read, property))) &&
+        command.Produces.All(produced => produced.When is null || Supports(produced.When, command.Properties, application)) &&
+        Mappings(application, command);
+
+    static SemanticProperty? ReadProperty(SemanticApplication application, SemanticCommand command, string alias, SemanticId property)
+    {
+        if (command.Reads.FirstOrDefault(read => read.Name == alias) is not { } read) return null;
+        return GeneratedTypeNames.AllSlices(application).SelectMany(location => location.Slice.ReadModels)
+            .FirstOrDefault(view => view.Id == read.ReadModel)?.Properties.FirstOrDefault(candidate => candidate.Id == property);
+    }
 
     static IEnumerable<SemanticClockExpression> MappingSources(SemanticCommand command) =>
         command.Produces.SelectMany(produced => produced.Mappings).Select(mapping => mapping.Source).OfType<SemanticClockExpression>();
@@ -152,33 +178,41 @@ internal static class SemanticCommandClockSupport
         _ => []
     };
 
-    static SemanticPrimitiveType? ClockType(SemanticClockOperand clock) => clock switch
+    static SemanticPrimitiveType? ClockType(SemanticClockOperand clock, IReadOnlyList<SemanticProperty>? properties = null, SemanticApplication? application = null, Func<string, SemanticId, SemanticProperty?>? readProperty = null)
     {
-        { Kind: SemanticClockKind.Today, Unit: SemanticClockUnit.Day, DateOf: false } when OffsetFits(clock) => SemanticPrimitiveType.Date,
-        { Kind: SemanticClockKind.Now } when OffsetFits(clock) => clock.DateOf ? SemanticPrimitiveType.Date : SemanticPrimitiveType.DateTime,
-        _ => null
-    };
+        var valid = clock.AmountFrom is { } amount
+            ? properties is not null && application is not null && clock.Amount is 1 or -1 && TicksPerUnit(clock.Unit) > 0 &&
+                NumericAmount(amount, properties, application, readProperty)
+            : OffsetFits(clock);
+        if (!valid) return null;
+        return clock switch
+        {
+            { Kind: SemanticClockKind.Today, Unit: SemanticClockUnit.Day, DateOf: false } => SemanticPrimitiveType.Date,
+            { Kind: SemanticClockKind.Now } => clock.DateOf ? SemanticPrimitiveType.Date : SemanticPrimitiveType.DateTime,
+            _ => null
+        };
+    }
+
+    static bool NumericAmount(SemanticClockAmountReference amount, IReadOnlyList<SemanticProperty> properties, SemanticApplication application, Func<string, SemanticId, SemanticProperty?>? readProperty)
+    {
+        var property = amount.Read is { } read ? readProperty?.Invoke(read, amount.Property) : properties.FirstOrDefault(candidate => candidate.Id == amount.Property);
+        if (property is not { IsGenerated: false, Type: { IsCollection: false, IsOptional: false } type }) return false;
+        var primitive = type.Kind == SemanticTypeReferenceKind.Primitive ? type.Primitive : Concept(type, application);
+        return primitive is SemanticPrimitiveType.WholeNumber or SemanticPrimitiveType.DecimalNumber;
+    }
 
     static bool OffsetFits(SemanticClockOperand clock)
     {
         var ticks = TicksPerUnit(clock.Unit);
-        return ticks > 0 && Math.Abs((long)clock.Amount) <= DateTime.MaxValue.Ticks / ticks;
+        return clock.AmountFrom is null && ticks > 0 && Math.Abs((long)clock.Amount) <= DateTime.MaxValue.Ticks / ticks;
     }
 
     static bool InstantFits(long ticks) => ticks >= DateTime.MinValue.Ticks && ticks <= DateTime.MaxValue.Ticks;
 
-    static long TicksPerUnit(SemanticClockUnit unit) => unit switch
-    {
-        SemanticClockUnit.Day => TimeSpan.TicksPerDay,
-        SemanticClockUnit.Hour => TimeSpan.TicksPerHour,
-        SemanticClockUnit.Minute => TimeSpan.TicksPerMinute,
-        _ => 0
-    };
-
-    static SemanticPrimitiveType? OperandType(SemanticConditionOperand operand, IReadOnlyList<SemanticProperty> properties, SemanticApplication application)
+    static SemanticPrimitiveType? OperandType(SemanticConditionOperand operand, IReadOnlyList<SemanticProperty> properties, SemanticApplication application, Func<string, SemanticId, SemanticProperty?>? readProperty)
     {
         if (!CommandOperand(operand)) return null;
-        if (operand.Clock is { } clock) return operand.DateOf ? null : ClockType(clock);
+        if (operand.Clock is { } clock) return operand.DateOf ? null : ClockType(clock, properties, application, readProperty);
         var type = properties.FirstOrDefault(property => property.Id == operand.Property && !property.IsGenerated)?.Type;
         if (type is null or { IsOptional: true }) return null;
         var primitive = Primitive(type, application);

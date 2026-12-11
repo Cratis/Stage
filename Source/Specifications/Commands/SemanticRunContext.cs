@@ -35,6 +35,9 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     readonly Dictionary<SemanticCommandRoute, SemanticFixtureRoute> _routes = [with(comparer: ReferenceEqualityComparer.Instance)];
     readonly SemanticBodyRuleSession? _bodyRules = parent is null && options.BodyExecution is { } execution ? new(plan.Model.Application, execution) : null;
     readonly Lazy<DateTimeOffset> _fallbackOccurrence = new(options.Clock.GetUtcNow);
+    readonly Lazy<SemanticCommandClock?> _commandClock = new(() => SemanticCommandClock.For(plan.Model.Application, command, specification));
+
+    internal SemanticCommandClock? CommandClock => _commandClock.Value;
 
     internal SemanticRunReads Reads { get; } = new(runtimeTypes);
     internal SemanticBodyExecution? BodyExecution => options.BodyExecution;
@@ -197,7 +200,7 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
         return true;
     }
 
-    internal bool Holds(SemanticProducedEvent produced) => produced.When is null || SemanticRuleEvaluation.Condition(produced.When, Inputs(), Reads.Values, SemanticDateComparisons.Participants(Plan.Model.Application, Command), SemanticCommandClock.For(Plan.Model.Application, Command, Specification));
+    internal bool Holds(SemanticProducedEvent produced) => produced.When is null || SemanticRuleEvaluation.Condition(produced.When, Inputs(), Reads.Values, SemanticDateComparisons.Participants(Plan.Model.Application, Command), CommandClock);
 
     internal (SemanticSpecificationEvent Fact, SemanticValue Destination) Produce(SemanticProducedEvent produced)
     {
@@ -243,7 +246,7 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
 
     SemanticValue MappingValue(SemanticExpression source, Dictionary<SemanticId, SemanticValue> inputs) => source switch
     {
-        SemanticClockExpression clock => SemanticCommandClock.For(Plan.Model.Application, Command, specification)!.Value(clock.Operand),
+        SemanticClockExpression clock => CommandClock!.Value(clock.Operand),
         SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred } => SemanticValue.Text(Occurred.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)),
         _ => Evaluate(source, inputs, Reads.Values)
     };

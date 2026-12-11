@@ -81,6 +81,11 @@ internal static class SemanticProductionComparison
         {
             return [.. command.Produces.Where(produced => produced.When is null || Holds(produced.When, values, (inputs.Dates, inputs.Clock, inputs.Zone)))];
         }
+        catch (InvalidClockValueOffset)
+        {
+            // Evaluation reports a contract rejection before any production is appended.
+            return [];
+        }
         catch (InvalidSemanticContract) when (SemanticCommandClockSupport.OffsetOverflows(command, inputs.Clock, inputs.Zone))
         {
             // Reachability is only an admission check; evaluation reports an out-of-range occurrence.
@@ -154,7 +159,12 @@ internal static class SemanticProductionComparison
         internal SemanticValue Value(SemanticConditionOperand operand, IReadOnlyDictionary<SemanticId, SemanticValue> values, bool date)
         {
             if (operand.Read is not null) throw _error();
-            if (operand.Clock is { } clock) return Clock(clock);
+            if (operand.Clock is { } clock)
+            {
+                if (clock.AmountFrom is null) return Clock(clock);
+                var offset = SemanticClockValueOffset.Evaluate(clock, _instant ?? throw _error(), _zone, values);
+                return SemanticValue.Number(date ? ParseDate(offset).DayNumber : Instant(offset).UtcTicks);
+            }
             var value = Operand(operand, values);
             if (operand.DateOf) return SemanticValue.Number(Date(Instant(value)).DayNumber);
             return SemanticValue.Number(date ? ParseDate(value).DayNumber : Instant(value).UtcTicks);

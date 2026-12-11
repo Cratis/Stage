@@ -70,7 +70,8 @@ internal static class SemanticDependencyReferences
         SemanticClockAmountReference:Property
         SemanticReadPathExpression:PropertyId
         SemanticOneOfExpression:CollectionProperty
-        SemanticConditionOperand:Property Value Member Clock
+        SemanticConditionOperand:Property Value Member Clock Arithmetic
+        SemanticArithmeticTerm:Operand
         SemanticRequirement:Condition
         SemanticInvocationRefusal:Produces
         SemanticComparison:Left Right
@@ -197,7 +198,7 @@ internal static class SemanticDependencyReferences
         SemanticStatePolicyCondition:Condition
         SemanticPolicyRead:ReadModel
         SemanticPolicyInput:Type
-        SemanticKeyedQuery:Narrowing
+        SemanticKeyedQuery:Narrowing Where
         SemanticLogicalPolicyCondition:Left Right
         SemanticNotPolicyCondition:Operand
         """,

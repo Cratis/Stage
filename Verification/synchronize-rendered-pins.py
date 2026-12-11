@@ -36,7 +36,8 @@ CONSTRUCTOR = re.compile(r"\n\s*CratisFrontendPackageSet\(((?:\s*string \w+,?)+)
 # The Current arguments are positional; each Cratis pin is located by the constructor parameter it binds to.
 PARAMETERS = {"arcPackageVersion": "@cratis/arc", "arcReactPackageVersion": "@cratis/arc.react",
               "arcVitePackageVersion": "@cratis/arc.vite", "fundamentalsPackageVersion": "@cratis/fundamentals",
-              "componentsPackageVersion": "@cratis/components", "scenePackageVersion": "@cratis/scene.model"}
+              "componentsPackageVersion": "@cratis/components", "scenePackageVersion": "@cratis/scene.model",
+              "showrunnerNotesPackageVersion": "@cratis/showrunner.notes"}
 
 
 def stable(version):

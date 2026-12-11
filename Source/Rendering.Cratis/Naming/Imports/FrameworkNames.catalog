@@ -2,60 +2,60 @@
 # Regenerate: STAGE_WRITE_FRAMEWORK_NAME_CATALOG=1 dotnet test Source/Rendering.Cratis/Rendering.Cratis.csproj --filter "FullyQualifiedName~for_FrameworkNameCatalog"
 format	1
 scaffold	3
-pin	Cratis	25.31.2
-pin	Cratis.Arc.Chronicle.Testing	25.31.2
-pin	Cratis.Arc.MongoDB	25.31.2
-pin	Cratis.Choreography	2.13.0
-pin	Cratis.Choreography.Chronicle	2.13.0
-pin	Cratis.Chronicle	19.225.0
-pin	Cratis.Chronicle.AspNetCore	19.225.0
-pin	Cratis.Chronicle.Testing	19.225.0
-pin	Cratis.Screenplay	7.12.0
-pin	Cratis.Screenplay.Matching	7.12.0
-pin	Cratis.Specifications	5.2.3
-pin	Cratis.Specifications.XUnit	5.2.3
-pin	Microsoft.NET.Test.Sdk	18.11.0
+pin	Cratis	25.36.0
+pin	Cratis.Arc.Chronicle.Testing	25.36.0
+pin	Cratis.Arc.MongoDB	25.36.0
+pin	Cratis.Choreography	2.13.1
+pin	Cratis.Choreography.Chronicle	2.13.1
+pin	Cratis.Chronicle	19.234.2
+pin	Cratis.Chronicle.AspNetCore	19.234.2
+pin	Cratis.Chronicle.Testing	19.234.2
+pin	Cratis.Screenplay	7.13.0
+pin	Cratis.Screenplay.Matching	7.13.0
+pin	Cratis.Specifications	5.3.0
+pin	Cratis.Specifications.XUnit	5.3.0
+pin	Microsoft.NET.Test.Sdk	18.13.0
 pin	NSubstitute	6.2.0
 pin	TargetFramework	net10.0
 pin	TargetingPackVersion	10.0.12
 pin	xunit	2.9.3
-pin	xunit.runner.visualstudio	4.0.1
+pin	xunit.runner.visualstudio	4.0.2
 package	AS	Azure.Core	1.50.0
 package	AS	Azure.Identity	1.17.2
 package	AS	Azure.Security.KeyVault.Certificates	4.6.0
 package	AS	Azure.Security.KeyVault.Secrets	4.6.0
 package	AS	BouncyCastle.Cryptography	2.7.0
 package	AS	Castle.Core	5.2.1
-package	AS	Cratis	25.31.2
-package	AS	Cratis.Arc	25.31.2
+package	AS	Cratis	25.36.0
+package	AS	Cratis.Arc	25.36.0
 package	AS	Cratis.Arc.Availability	25.24.0
-package	AS	Cratis.Arc.Chronicle	25.31.2
-package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.31.2
-package	AS	Cratis.Arc.Chronicle.Testing	25.31.2
-package	AS	Cratis.Arc.Core	25.31.2
-package	AS	Cratis.Arc.Core.CodeAnalysis	25.31.2
-package	AS	Cratis.Arc.MongoDB	25.31.2
+package	AS	Cratis.Arc.Chronicle	25.36.0
+package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.36.0
+package	AS	Cratis.Arc.Chronicle.Testing	25.36.0
+package	AS	Cratis.Arc.Core	25.36.0
+package	AS	Cratis.Arc.Core.CodeAnalysis	25.36.0
+package	AS	Cratis.Arc.MongoDB	25.36.0
 package	AS	Cratis.Arc.ProxyGenerator.Build	25.31.2
-package	AS	Cratis.Arc.Screenplay.Embedded	25.31.2
-package	AS	Cratis.Arc.Swagger	25.31.2
-package	AS	Cratis.Arc.Testing	25.31.2
-package	AS	Cratis.Choreography	2.13.0
-package	AS	Cratis.Choreography.Chronicle	2.13.0
-package	AS	Cratis.Choreography.Storage	2.13.0
+package	AS	Cratis.Arc.Screenplay.Embedded	25.36.0
+package	AS	Cratis.Arc.Swagger	25.36.0
+package	AS	Cratis.Arc.Testing	25.36.0
+package	AS	Cratis.Choreography	2.13.1
+package	AS	Cratis.Choreography.Chronicle	2.13.1
+package	AS	Cratis.Choreography.Storage	2.13.1
 package	AS	Cratis.Choreography.Storage.MongoDB	2.12.0
-package	AS	Cratis.Chronicle	19.225.0
-package	AS	Cratis.Chronicle.AspNetCore	19.225.0
-package	AS	Cratis.Chronicle.CodeAnalysis	19.225.0
-package	AS	Cratis.Chronicle.Connections	19.225.0
-package	AS	Cratis.Chronicle.Testing	19.225.0
+package	AS	Cratis.Chronicle	19.234.2
+package	AS	Cratis.Chronicle.AspNetCore	19.234.2
+package	AS	Cratis.Chronicle.CodeAnalysis	19.234.2
+package	AS	Cratis.Chronicle.Connections	19.234.2
+package	AS	Cratis.Chronicle.Testing	19.234.2
 package	AS	Cratis.Fundamentals	7.36.1
 package	AS	Cratis.Metrics.Roslyn	7.36.1
 package	AS	Cratis.Observability.SourceGenerators	7.36.1
-package	AS	Cratis.Screenplay	7.12.0
-package	AS	Cratis.Screenplay.Contexts	7.12.0
-package	AS	Cratis.Screenplay.Matching	7.12.0
-package	AS	Cratis.Specifications	5.2.3
-package	AS	Cratis.Specifications.XUnit	5.2.3
+package	AS	Cratis.Screenplay	7.13.0
+package	AS	Cratis.Screenplay.Contexts	7.13.0
+package	AS	Cratis.Screenplay.Matching	7.13.0
+package	AS	Cratis.Specifications	5.3.0
+package	AS	Cratis.Specifications.XUnit	5.3.0
 package	AS	DnsClient	1.8.0
 package	AS	FluentValidation	12.2.0
 package	AS	Grpc.AspNetCore.Server	2.85.0
@@ -120,13 +120,13 @@ package	AS	JsonCons.JmesPath	1.0.0
 package	AS	Microsoft.AspNetCore.Authentication.JwtBearer	10.0.13
 package	AS	Microsoft.AspNetCore.Authentication.OpenIdConnect	10.0.13
 package	AS	Microsoft.Bcl.AsyncInterfaces	8.0.0
-package	AS	Microsoft.Bcl.Cryptography	10.0.16
+package	AS	Microsoft.Bcl.Cryptography	11.0.1
 package	AS	Microsoft.Build.Framework	18.9.6
 package	AS	Microsoft.Build.Utilities.Core	18.9.6
 package	AS	Microsoft.CodeAnalysis.Analyzers	5.9.0
 package	AS	Microsoft.CodeAnalysis.Common	5.9.0
 package	AS	Microsoft.CodeAnalysis.Workspaces.Common	5.9.0
-package	AS	Microsoft.CodeCoverage	18.11.0
+package	AS	Microsoft.CodeCoverage	18.13.0
 package	AS	Microsoft.Extensions.AmbientMetadata.Application	10.11.1
 package	AS	Microsoft.Extensions.ApiDescription.Server	10.0.0
 package	AS	Microsoft.Extensions.Compliance.Abstractions	10.11.1
@@ -140,14 +140,14 @@ package	AS	Microsoft.Extensions.Resilience	10.11.1
 package	AS	Microsoft.Extensions.Telemetry	10.11.1
 package	AS	Microsoft.Extensions.Telemetry.Abstractions	10.11.1
 package	AS	Microsoft.Identity.Abstractions	12.7.0
-package	AS	Microsoft.Identity.Client	4.90.1
+package	AS	Microsoft.Identity.Client	4.93.0
 package	AS	Microsoft.Identity.Client.Extensions.Msal	4.83.1
-package	AS	Microsoft.Identity.Web	4.17.0
-package	AS	Microsoft.Identity.Web.Certificate	4.17.0
-package	AS	Microsoft.Identity.Web.Certificateless	4.17.0
-package	AS	Microsoft.Identity.Web.Diagnostics	4.17.0
-package	AS	Microsoft.Identity.Web.TokenAcquisition	4.17.0
-package	AS	Microsoft.Identity.Web.TokenCache	4.17.0
+package	AS	Microsoft.Identity.Web	4.19.0
+package	AS	Microsoft.Identity.Web.Certificate	4.19.0
+package	AS	Microsoft.Identity.Web.Certificateless	4.19.0
+package	AS	Microsoft.Identity.Web.Diagnostics	4.19.0
+package	AS	Microsoft.Identity.Web.TokenAcquisition	4.19.0
+package	AS	Microsoft.Identity.Web.TokenCache	4.19.0
 package	AS	Microsoft.IdentityModel.Abstractions	8.23.0
 package	AS	Microsoft.IdentityModel.JsonWebTokens	8.23.0
 package	AS	Microsoft.IdentityModel.Logging	8.23.0
@@ -157,7 +157,7 @@ package	AS	Microsoft.IdentityModel.Protocols.OpenIdConnect	8.23.0
 package	AS	Microsoft.IdentityModel.Tokens	8.23.0
 package	AS	Microsoft.IdentityModel.Validators	8.23.0
 package	AS	Microsoft.NET.StringTools	18.9.6
-package	AS	Microsoft.NET.Test.Sdk	18.11.0
+package	AS	Microsoft.NET.Test.Sdk	18.13.0
 package	AS	Microsoft.OpenApi	3.11.1
 package	AS	Microsoft.Orleans.Analyzers	10.4.2
 package	AS	Microsoft.Orleans.CodeGenerator	10.4.2
@@ -172,8 +172,8 @@ package	AS	Microsoft.Orleans.Serialization.Abstractions	10.4.2
 package	AS	Microsoft.Orleans.Serialization.SystemTextJson	10.4.2
 package	AS	Microsoft.Orleans.Server	10.4.2
 package	AS	Microsoft.Orleans.Streaming	10.4.2
-package	AS	Microsoft.TestPlatform.ObjectModel	18.11.0
-package	AS	Microsoft.TestPlatform.TestHost	18.11.0
+package	AS	Microsoft.TestPlatform.ObjectModel	18.13.0
+package	AS	Microsoft.TestPlatform.TestHost	18.13.0
 package	AS	MongoDB.Bson	3.14.1
 package	AS	MongoDB.Driver	3.14.1
 package	AS	NSubstitute	6.2.0
@@ -209,13 +209,13 @@ package	AS	System.Composition.Runtime	10.0.1
 package	AS	System.Composition.TypedParts	10.0.1
 package	AS	System.Configuration.ConfigurationManager	10.0.8
 package	AS	System.Diagnostics.DiagnosticSource	11.0.0
-package	AS	System.Formats.Asn1	11.0.0
+package	AS	System.Formats.Asn1	11.0.1
 package	AS	System.IO.Hashing	10.0.3
 package	AS	System.IdentityModel.Tokens.Jwt	8.23.0
 package	AS	System.Memory.Data	10.0.3
 package	AS	System.Reactive	7.0.0
 package	AS	System.Reflection.MetadataLoadContext	10.0.15
-package	AS	System.Security.Cryptography.Pkcs	11.0.0
+package	AS	System.Security.Cryptography.Pkcs	11.0.1
 package	AS	System.Security.Cryptography.ProtectedData	10.0.8
 package	AS	ZstdSharp.Port	0.7.3
 package	AS	protobuf-net	3.4.51
@@ -231,7 +231,7 @@ package	AS	xunit.assert	2.9.3
 package	AS	xunit.core	2.9.3
 package	AS	xunit.extensibility.core	2.9.3
 package	AS	xunit.extensibility.execution	2.9.3
-package	AS	xunit.runner.visualstudio	4.0.1
+package	AS	xunit.runner.visualstudio	4.0.2
 framework	AS	Microsoft.AspNetCore.App	net10.0
 framework	AS	Microsoft.NETCore.App	net10.0
 using	AS	namespace	Cratis.Arc		cratis
@@ -429,6 +429,7 @@ namespace	AS	Cratis.Arc.Swagger.ModelBound
 namespace	AS	Cratis.Arc.Tenancy
 namespace	AS	Cratis.Arc.Testing
 namespace	AS	Cratis.Arc.Testing.Commands
+namespace	AS	Cratis.Arc.Testing.Localization
 namespace	AS	Cratis.Arc.Testing.Queries
 namespace	AS	Cratis.Arc.Testing.Validation
 namespace	AS	Cratis.Arc.Validation
@@ -1636,6 +1637,7 @@ namespace	AS	Microsoft.Shared.Memoization
 namespace	AS	Microsoft.Shared.Pools
 namespace	AS	Microsoft.Shared.Text
 namespace	AS	Microsoft.TestPlatform
+namespace	AS	Microsoft.TestPlatform.Hashing
 namespace	AS	Microsoft.TestPlatform.PlatformAbstractions
 namespace	AS	Microsoft.Testing
 namespace	AS	Microsoft.Testing.Platform
@@ -3862,6 +3864,8 @@ type	AS	Cratis.Arc.Testing.Commands	PinnedGeneratedValueHasWrongType	class
 type	AS	Cratis.Arc.Testing.Commands	ScenarioClockMustBeConfiguredBeforeInitialization	class
 type	AS	Cratis.Arc.Testing.Commands	ScenarioGeneratedValues	class
 type	AS	Cratis.Arc.Testing.Commands	ScenarioPrincipalMustBeConfiguredBeforeInitialization	class
+type	AS	Cratis.Arc.Testing.Localization	CultureScope	static
+type	AS	Cratis.Arc.Testing.Localization	HttpRequestMessageExtensions	static
 type	AS	Cratis.Arc.Testing.Queries	IQueryScenarioExtender	interface
 type	AS	Cratis.Arc.Testing.Queries	QueryObservation	class
 type	AS	Cratis.Arc.Testing.Queries	QueryScenarioRequiresArcQueryPipeline	class
@@ -6241,6 +6245,7 @@ type	AS	Cratis.Screenplay.Semantics	EsmSchemaV65Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV66Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV67Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV68Support	static
+type	AS	Cratis.Screenplay.Semantics	EsmSchemaV69Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV6Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV7Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV8Support	static
@@ -6338,6 +6343,7 @@ type	AS	Cratis.Screenplay.Semantics	SemanticCaptureTranslation	class
 type	AS	Cratis.Screenplay.Semantics	SemanticChildrenPlacement	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticClaimCondition	class
 type	AS	Cratis.Screenplay.Semantics	SemanticClaimTargetKind	enum
+type	AS	Cratis.Screenplay.Semantics	SemanticClockAmountReference	class
 type	AS	Cratis.Screenplay.Semantics	SemanticClockExpression	class
 type	AS	Cratis.Screenplay.Semantics	SemanticClockKind	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticClockOperand	class
@@ -8442,6 +8448,7 @@ type	AS	Microsoft.Identity.Web	AppServicesAuthenticationInformation	static
 type	AS	Microsoft.Identity.Web	AppServicesAuthenticationOptions	class
 type	AS	Microsoft.Identity.Web	AppServicesAuthenticationTokenAcquisition	class
 type	AS	Microsoft.Identity.Web	ApplicationBuilderExtensions	static
+type	AS	Microsoft.Identity.Web	AuthenticationRetryContext	class
 type	AS	Microsoft.Identity.Web	AuthorizeForScopesAttribute	attribute
 type	AS	Microsoft.Identity.Web	AzureFunctionsAuthenticationHttpContextExtension	static
 type	AS	Microsoft.Identity.Web	AzureIdentityForKubernetesClientAssertion	class
@@ -8474,6 +8481,7 @@ type	AS	Microsoft.Identity.Web	DownstreamWebApiOptions	class
 type	AS	Microsoft.Identity.Web	HttpRequestMessageAuthenticationExtensions	static
 type	AS	Microsoft.Identity.Web	IAuthRequiredScopeMetadata	interface
 type	AS	Microsoft.Identity.Web	IAuthRequiredScopeOrAppPermissionMetadata	interface
+type	AS	Microsoft.Identity.Web	IAuthenticationRetryPolicy	interface
 type	AS	Microsoft.Identity.Web	IAuthenticationSchemeInformationProvider	interface
 type	AS	Microsoft.Identity.Web	ICertificateLoader	interface
 type	AS	Microsoft.Identity.Web	IClientAssertionEnrichmentOptions	interface
@@ -15008,6 +15016,7 @@ extensions	AS	Cratis.Arc.Queries.ModelBound	IsReadModel IsValidQueryFor
 extensions	AS	Cratis.Arc.Swagger	AddConcepts
 extensions	AS	Cratis.Arc.Tenancy	UseClaimTenancy UseDevelopmentTenancy UseFixedTenancy UseHeaderTenancy UseQueryTenancy UseSubdomainTenancy
 extensions	AS	Cratis.Arc.Testing.Commands	AllowGeneration Clock GeneratedValues PinGeneratedValue ShouldBeAccepted ShouldBeAuthorized ShouldBeDenied ShouldBeEvent ShouldBeEventAssignableTo ShouldBeRejected ShouldBeSuccessful ShouldBeUnsupported ShouldBeValid ShouldContainEvent ShouldContainEventAssignableTo ShouldHaveCompensatedOperation ShouldHaveCompletedAfterCommit ShouldHaveConstraintViolationFor ShouldHaveExceptions ShouldHaveExecutedOperation ShouldHaveFailedAfterCommit ShouldHaveNoOperationInvocations ShouldHaveValidationErrorBecauseOf ShouldHaveValidationErrorFor ShouldHaveValidationErrors ShouldNotBeAuthorized ShouldNotBeSuccessful ShouldNotHaveExceptions Tenant
+extensions	AS	Cratis.Arc.Testing.Localization	WithAcceptLanguage
 extensions	AS	Cratis.Arc.Testing.Validation	ShouldAccept ShouldAcceptAsync ShouldReject ShouldRejectAsync
 extensions	AS	Cratis.Arc.Validation	GetCausedBy GetTenant IsCommand IsQuery IsSystem OverridePropertyName ProvidedValues SetCommand SetQuery ToValidationResult Values ValuesAs WhenCommand WhenQuery WithArcMessage WithSeverity WithState
 extensions	AS	Cratis.Choreography	AddCompleteSerializer AddCratisChoreographySerializers AddLinqCollectionCopier
@@ -17142,7 +17151,7 @@ base	AS	Cratis.Screenplay.Syntax.Captures.CaptureWhenSyntax	Cratis.Screenplay.Sy
 base	AS	Cratis.Screenplay.Syntax.CaseValueExpressionSyntax	Cratis.Screenplay.Syntax.ExpressionSyntax	Deconstruct EqualityContract Equals GetHashCode Parameter PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.ClaimConditionSyntax	Cratis.Screenplay.Syntax.PolicyConditionSyntax	Claim Deconstruct EqualityContract Equals GetHashCode Matches MatchesSubject PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.ClaimIdentitySourceSyntax	Cratis.Screenplay.Syntax.IdentitySourceSyntax	Claim Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
-base	AS	Cratis.Screenplay.Syntax.ClockOffsetExpressionSyntax	Cratis.Screenplay.Syntax.ExpressionSyntax	Amount Clock Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString Unit	-
+base	AS	Cratis.Screenplay.Syntax.ClockOffsetExpressionSyntax	Cratis.Screenplay.Syntax.ExpressionSyntax	Amount AmountPath Clock Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString Unit	-
 base	AS	Cratis.Screenplay.Syntax.CloseDialogActionSyntax	Cratis.Screenplay.Syntax.InteractionActionSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.CodeBlockSyntax	Cratis.Screenplay.Syntax.SyntaxNode	BodyEnd BodyEndOffset BodyLines BodyStart BodyStartOffset Code Deconstruct EqualityContract Equals GetHashCode Language PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.CodeIdentitySourceSyntax	Cratis.Screenplay.Syntax.IdentitySourceSyntax	Code Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
@@ -17866,6 +17875,7 @@ base	AS	Microsoft.Identity.Web.AadIssuerValidatorOptions	System.Object	HttpClien
 base	AS	Microsoft.Identity.Web.AppServicesAuthenticationHandler	Microsoft.AspNetCore.Authentication.AuthenticationHandler`1	HandleAuthenticateAsync	-
 base	AS	Microsoft.Identity.Web.AppServicesAuthenticationOptions	Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions	-	-
 base	AS	Microsoft.Identity.Web.AppServicesAuthenticationTokenAcquisition	System.Object	GetAccessTokenForAppAsync GetAccessTokenForUserAsync GetAuthenticationResultForAppAsync GetAuthenticationResultForUserAsync GetEffectiveAuthenticationScheme ReplyForbiddenWithWwwAuthenticateHeader ReplyForbiddenWithWwwAuthenticateHeaderAsync	-
+base	AS	Microsoft.Identity.Web.AuthenticationRetryContext	System.Object	Certificate CredentialDescription CredentialSourceLoaderParameters Response ThrownException	-
 base	AS	Microsoft.Identity.Web.AuthorizeForScopesAttribute	Microsoft.AspNetCore.Mvc.Filters.ExceptionFilterAttribute	AuthenticationScheme OnException ScopeKeySection Scopes UserFlow	-
 base	AS	Microsoft.Identity.Web.AzureIdentityForKubernetesClientAssertion	Microsoft.Identity.Web.ClientAssertionProviderBase	GetClientAssertionAsync	-
 base	AS	Microsoft.Identity.Web.BlazorAuthenticationChallengeHandler	System.Object	ChallengeUser ChallengeUserWithConfiguredScopesAsync GetUserAsync HandleExceptionAsync IsAuthenticatedAsync	-

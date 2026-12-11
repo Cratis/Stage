@@ -32,6 +32,9 @@ public class when_matching_nullable_chronicle_concepts : given.a_schema
 
         // The pinned generator preserves metadata, but its nullable text concept does not accept null.
         expected["type"] = new JsonArray("string", "null");
+
+        // Chronicle 19.234 marks a nullable text concept with a "?" format. Stage keeps registered schemas stable, and the kernel refuses a changed format, so it does not emit one.
+        expected.Remove("format");
         var actual = Value(Schema($"concept Protected : String {(secret ? "secret" : "pii")}", "Protected?"));
         Assert.Equal(expected.ToJsonString(), actual.ToJsonString());
     }

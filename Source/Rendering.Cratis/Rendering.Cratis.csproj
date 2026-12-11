@@ -43,6 +43,9 @@
         <PackageReference Include="Cratis.Arc.Availability" PrivateAssets="all" />
         <PackageReference Include="Cratis.Arc.Chronicle" ExcludeAssets="analyzers" />
         <PackageReference Include="Cratis.Arc.Chronicle.Testing" ExcludeAssets="analyzers" />
+        <!-- Activate the central Workspaces.Common pin instead of taking Arc.Chronicle.Testing's transitive
+             version. Workspaces.Common and CSharp must resolve the same exact Common version (NU1608). -->
+        <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.Common" />
         <PackageReference Include="Cratis.Arc.MongoDB" ExcludeAssets="analyzers" />
         <PackageReference Include="Cratis.Arc.Swagger" ExcludeAssets="analyzers" />
         <PackageReference Include="Cratis.Arc.Testing" ExcludeAssets="analyzers" />

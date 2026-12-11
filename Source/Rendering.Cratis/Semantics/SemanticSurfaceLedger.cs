@@ -148,7 +148,8 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticAvailabilityComparison", rendered, "Path Operator Operand");
         Add(entries, "SemanticLogicalAvailability", rendered, "Left Operator Right");
         Add(entries, "SemanticLogicalAvailabilityCondition", rendered, "Left Operator Right");
-        Add(entries, "SemanticClockOperand", clock, "Amount DateOf Kind Unit");
+        Add(entries, "SemanticClockOperand", clock, "Amount DateOf Kind Unit AmountFrom");
+        Add(entries, "SemanticClockAmountReference", clock, "Property Read");
         Add(entries, "SemanticClockKind", clock, "Now Today");
         Add(entries, "SemanticClockUnit", clock, "Day Hour Minute");
         Add(entries, "SemanticClockExpression", clock, "Operand Type");

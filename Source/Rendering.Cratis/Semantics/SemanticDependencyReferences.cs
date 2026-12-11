@@ -58,17 +58,19 @@ internal static class SemanticDependencyReferences
         """,
         [SemanticDependencyKind.Expression] = """
         SemanticConcept:Validations
-        SemanticValidationRule:Property Operand
+        SemanticValidationRule:Property Operand ClockOperand
         SemanticCommand:Validations Produces Destination Requirements Authorization Route Reads Guard Refusals Response Handler
         SemanticPropertyMapping:Source TargetProperty
         SemanticStateChangeDestination:Type Value
         SemanticResolvedExpression:Target
         SemanticRefusalExpression:Type
         SemanticEventContextExpression:Type
-        SemanticClockExpression:Type
+        SemanticClockExpression:Type Operand
+        SemanticClockOperand:AmountFrom
+        SemanticClockAmountReference:Property
         SemanticReadPathExpression:PropertyId
         SemanticOneOfExpression:CollectionProperty
-        SemanticConditionOperand:Property Value Member
+        SemanticConditionOperand:Property Value Member Clock
         SemanticRequirement:Condition
         SemanticInvocationRefusal:Produces
         SemanticComparison:Left Right

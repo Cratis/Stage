@@ -73,7 +73,7 @@
     <PackageVersion Include="Cratis.Screenplay.CanonicalCorpus" Version="7.13.0" />
     <PackageVersion Include="Cratis.Screenplay.Conformance" Version="7.13.0-preview" />
     <PackageVersion Include="Cratis.Templates" Version="1.9.4" />
-    <PackageVersion Include="Scriban" Version="7.6.1" />
+    <PackageVersion Include="Scriban" Version="[7.5.3]" />
     <!-- Microsoft -->
     <!-- Audited reducer-binding references, embedded in the renderer for runtime-only hosts. -->
     <PackageVersion Include="Microsoft.NETCore.App.Ref" Version="$(PureTransitionReferencePackVersion)" />

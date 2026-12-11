@@ -1,6 +1,6 @@
 {
-  "corpusVersion": "7.12.0",
-  "minimumVectorCount": 123,
+  "corpusVersion": "7.13.0",
+  "minimumVectorCount": 125,
   "excludedTypes": {
     "ClockScheduleVectors": "Raw schedule bytes only; the package carries no model for it.",
     "EsmConformanceVectors": "Unknown-preserving reader fixtures under the reserved conformance version; not executable semantic models.",
@@ -89,6 +89,19 @@
         { "code": "STAGE-ESM-016", "artifact": "sem1:3b81c1bdc7162eebc31fc51eb5cf6d85a1346f159a5fb56ee6987058a1e53405", "issue": 1043 },
         { "code": "STAGE-ESM-016", "artifact": "sem1:6bf073ceb37d8996894860869917e590d250931000529c339de7dfafcb8a842f", "issue": 1043 },
         { "code": "STAGE-ESM-016", "artifact": "sem1:751388c6337659fd3c9b30a57200e0e5217d49d03e708d2e4e389b9daf0bd99a", "issue": 957 } ] }
+    },
+    "ClockValueOffsetsCorpus.V69": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "artifact": "sem1:963cc4acf9043d3b9f134891d04de946b254b9f40ab61e283da0559a3558d633", "issue": 1351 } ] },
+      "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "kind": "application", "artifact": "sem1:963cc4acf9043d3b9f134891d04de946b254b9f40ab61e283da0559a3558d633", "issue": 1351 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:0423c356dfa999e4a5f107c10f68bb09a1ad9efe63f8537604c4ba5dc16afc24", "issue": 1351 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:230c5644ced4ce920dd054f4e831b80459517959f65e2d9d1ad44ca79f1158cf", "issue": 1351 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:3031e7783f132c049890afb45ad57e2ecda31708780732e720a0670e8dab925f", "issue": 1351 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:88e52b04e3ece789e8965142e66a27011358ad3b3a2c0d376f7dc3ca85febd55", "issue": 1351 } ] },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "artifact": "sem1:963cc4acf9043d3b9f134891d04de946b254b9f40ab61e283da0559a3558d633", "issue": 1351 } ] }
     },
     "CompositeReadModelKeysCorpus.V27": {
       "loader": { "outcome": "supported" },
@@ -2853,6 +2866,14 @@
       "host": { "outcome": "supported" },
       "renderer": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-004", "artifact": "sem1:764f553313baac364ffe0f9b11cde4f8afe19ac8a161cc5a9d729bd99748d2dd", "byDesign": "The state-change slice declares events but has no command to render." } ] }
+    },
+    "EsmGoldenVectors.V69": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "n/a:no-specifications" },
+      "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "kind": "application", "artifact": "sem1:a3473406e21416916bdc718fdb9cb33989f9688bba46fc235c4e8b613323ee02", "issue": 1351 } ] },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "artifact": "sem1:a3473406e21416916bdc718fdb9cb33989f9688bba46fc235c4e8b613323ee02", "issue": 1351 } ] }
     },
     "EsmGoldenVectors.V7": {
       "loader": { "outcome": "supported" },

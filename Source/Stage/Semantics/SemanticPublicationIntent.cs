@@ -67,17 +67,23 @@ internal sealed record SemanticPublicationIntent(int Version, IReadOnlyList<Sema
         return null;
     }
 
-    internal static bool HasProtectedFields(SemanticExecutionPlan plan, IReadOnlyList<SemanticFact> facts)
+    internal static bool HasProtectedFields(SemanticExecutionPlan plan, IReadOnlyList<SemanticFact> facts) =>
+        ProtectedFacts(plan, facts).Any();
+
+    internal static IEnumerable<SemanticFact> ProtectedFacts(SemanticExecutionPlan plan, IReadOnlyList<SemanticFact> facts)
     {
         var application = plan.Model.Application;
-        var visitedTypes = new HashSet<SemanticId>();
-        return facts.Any(fact => plan.Events[fact.EventContract].Properties.Any(property => IsProtected(property.Type)));
+        return facts.Where(fact =>
+        {
+            var visitedTypes = new HashSet<SemanticId>();
+            return plan.Events[fact.EventContract].Properties.Any(property => IsProtected(property.Type, visitedTypes));
+        });
 
-        bool IsProtected(SemanticTypeReference type) => type.Kind switch
+        bool IsProtected(SemanticTypeReference type, HashSet<SemanticId> visitedTypes) => type.Kind switch
         {
             SemanticTypeReferenceKind.Concept => application.Concepts.Single(concept => concept.Id == type.Target).Compliance is not null,
             SemanticTypeReferenceKind.CompositeType when visitedTypes.Add(type.Target) =>
-                application.Types.Single(composite => composite.Id == type.Target).Properties.Any(property => IsProtected(property.Type)),
+                application.Types.Single(composite => composite.Id == type.Target).Properties.Any(property => IsProtected(property.Type, visitedTypes)),
             _ => false
         };
     }

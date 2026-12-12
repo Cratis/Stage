@@ -358,6 +358,11 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         if (SemanticPublicationIntent.HasProtectedFields(plan, published))
         {
             logger.PublicationContainsProtectedFields();
+            foreach (var eventType in SemanticPublicationIntent.ProtectedFacts(plan, published).Select(fact => SemanticStoredEventNames.Of(plan.Events[fact.EventContract])).Distinct(StringComparer.Ordinal))
+            {
+                SemanticPublicationTelemetry.UnrecoverablePublication(eventType);
+            }
+
             return null;
         }
 

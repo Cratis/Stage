@@ -292,6 +292,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         if (SemanticProvidedValueRendering.Render(context) is { } provided) artifacts.Add(Artifact(provided));
         artifacts.AddRange(SemanticAvailabilityRendering.Render(context).Select(Artifact));
+        artifacts.AddRange(SemanticEventSourceArtifactRenderer.Selected(context, slices).Select(source => SemanticEventSourceIdentityTypesRenderer.Render(source, context)).OfType<RenderedFile>().Select(Artifact));
 
         foreach (var located in slices)
         {

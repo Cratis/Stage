@@ -117,6 +117,27 @@ For example, parts `a|b%` and `%7C` produce `a%7Cb%25|%257C`. Scalar identities 
 
 A handler reading a text or whole-number part returns an explicit `OneOf<event result, ValidationResult>`. On invalid text, or a whole number outside ±9007199254740991, it returns a value-free validation error naming the command property, and no event is returned. Composite parts are checked in declaration order before any event is created. UUID properties retain the plain wrapper return type.
 
+### Identity types
+
+Stage emits a `{ClassName}.IdentityTypes.cs` file beside each rendered source that declares an identifier type or at least one keyed stream. The assembly metadata lets code-to-model tools recover Screenplay `identifier` and `streamId` declarations, even for streams used only with literals or not referenced by a command. It does not affect runtime routing.
+
+```csharp
+[assembly: global::System.Reflection.AssemblyMetadataAttribute("Cratis.Screenplay.EventSourceIdentifierType", "StoredAccount|string")]
+[assembly: global::System.Reflection.AssemblyMetadataAttribute("Cratis.Screenplay.StreamIdType", "StoredAccount|Notes|string")]
+[assembly: global::System.Reflection.AssemblyMetadataAttribute("Cratis.Screenplay.StreamIdType", "StoredAccount|StoredLedger|global::V8.Common.Key")]
+[assembly: global::System.Reflection.AssemblyMetadataAttribute("Cratis.Screenplay.StreamIdType", "StoredAccount|UUIDs|global::System.Guid")]
+```
+
+| Assembly metadata key | Value fields |
+|---|---|
+| `Cratis.Screenplay.EventSourceIdentifierType` | Stored source name, identifier type |
+| `Cratis.Screenplay.StreamIdType` | Stored source name, stored stream name, scalar stream-id type |
+| `Cratis.Screenplay.StreamIdPartTypes` | Stored source name, stored stream name, one type per composite part in declaration order |
+
+Split each value on `|`, then decode `%7C` to `|` followed by `%25` to `%` in each field, without decoding a field twice. Each type field is a rendered C# type spelling; bind it to a symbol to recover the Screenplay type. For composite streams, pair the types with the names from `Cratis.Screenplay.StreamIdParts` by position.
+
+The identifier attribute comes first when present. The stream attributes follow in ordinal stored-name order. Unkeyed streams have no type attribute.
+
 ## Precedence and admission
 
 Authorization runs first, then command validation, then stream-id formatting in the handler. Stage does not emit `ICanProvideEventStreamId` or `[EventStreamId]`: Arc resolves those before authorization, which would change the modeled rejection order.

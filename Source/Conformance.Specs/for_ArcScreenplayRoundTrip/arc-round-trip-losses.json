@@ -1,14 +1,18 @@
 {
   "schema": "cratis.screenplay.loss-ledger/v1",
   "target": "cratis-arc",
-  "corpusVersion": "7.16.0",
+  "corpusVersion": "7.17.0",
   "minimumFixtureCount": 29,
   "budget": {
     "maximumEntries": 217,
     "maximumByDesign": 0,
-    "maximumExclusions": 6
+    "maximumExclusions": 10
   },
   "excludedFixtures": {
+    "ConditionArithmeticCorpus.V70": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v70 condition arithmetic, Cratis/Stage#1371",
+    "EsmGoldenVectors.V70": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v70 condition arithmetic, Cratis/Stage#1371",
+    "ClockValueOffsetsCorpus.V69": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v69 clock value offsets, Cratis/Stage#1351",
+    "EsmGoldenVectors.V69": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v69 clock value offsets, Cratis/Stage#1351",
     "ClockMappingCorpus.V62": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v62 command clock mappings, Cratis/Stage#1284",
     "AcmeAdmissionsCorpus.V29": "Rendered output does not compile (CS1503), Cratis/Stage#822",
     "EventRoutesCorpus.CompositesV8": "Rendered output does not compile (CS0246), Cratis/Stage#823",

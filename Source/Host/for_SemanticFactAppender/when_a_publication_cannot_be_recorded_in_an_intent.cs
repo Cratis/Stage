@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Diagnostics.Metrics;
 using System.Text.Json;
 using Cratis.Specifications;
 using Cratis.Stage.Host.for_SemanticRuntime.given;
@@ -29,6 +30,17 @@ public class when_a_publication_cannot_be_recorded_in_an_intent : given.a_publis
 
         const string Status = "spec-only-protected-value";
         var logger = new PublicationWarnings();
+        var counted = new List<(long Value, string? EventType)>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, meterListener) =>
+        {
+            if (instrument.Meter.Name == SemanticPublicationTelemetry.MeterName) meterListener.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((_, value, tags, _) =>
+        {
+            lock (counted) counted.Add((value, tags.ToArray().SingleOrDefault(tag => tag.Key == SemanticPublicationTelemetry.EventTypeTag).Value?.ToString()));
+        });
+        listener.Start();
         var batch = MixedBatch(Status);
         var services = new ServiceCollection()
             .AddSingleton(_client)
@@ -44,6 +56,12 @@ public class when_a_publication_cannot_be_recorded_in_an_intent : given.a_publis
         _appends.TrueForAll(request => request.EffectReceipt is null).ShouldBeTrue();
         using var document = JsonDocument.Parse(_outbox.Single().Content);
         document.RootElement.GetProperty("status").GetString().ShouldEqual(Status);
+        lock (counted)
+        {
+            counted.Count(entry => entry.EventType == _outbox.Single().Context.EventType.Id && entry.Value == 1).ShouldEqual(1);
+            counted.Exists(entry => entry.EventType?.Contains(Status, StringComparison.Ordinal) == true).ShouldBeFalse();
+        }
+
         logger.Warnings.Single().Contains(Status, StringComparison.Ordinal).ShouldBeFalse();
     }
 }

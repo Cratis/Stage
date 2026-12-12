@@ -18,6 +18,9 @@ internal static class SemanticCommandClockAdmission
         ["SemanticClockExpression.Type"] = string.Empty,
         ["SemanticExpressionKind.Clock"] = string.Empty,
         ["SemanticClockOperand.Amount"] = "Amount",
+        ["SemanticClockOperand.AmountFrom"] = "AmountFrom",
+        ["SemanticClockAmountReference.Property"] = "AmountFrom.Property",
+        ["SemanticClockAmountReference.Read"] = "AmountFrom.Read",
         ["SemanticClockOperand.DateOf"] = "DateOf",
         ["SemanticClockOperand.Kind"] = "Kind",
         ["SemanticClockOperand.Unit"] = "Unit",
@@ -223,9 +226,16 @@ internal static class SemanticCommandClockAdmission
             _ => true
         };
 
-        bool EndClock(int position) => suffix.Length == 0
-            ? segments.Length == position + 1
-            : segments.Length == position + 2 && Has(position + 1, suffix);
+        bool EndClock(int position) => suffix switch
+        {
+            "" => segments.Length == position + 1,
+            "AmountFrom.Property" => AmountReferenceLeaf(position, "Property"),
+            "AmountFrom.Read" => AmountReferenceLeaf(position, "Read"),
+            _ => segments.Length == position + 2 && Has(position + 1, suffix)
+        };
+
+        bool AmountReferenceLeaf(int position, string leaf) =>
+            segments.Length == position + 3 && Has(position + 1, "AmountFrom") && Has(position + 2, leaf);
 
         T? Side<T>(T left, T right, int position)
             where T : class => Segment(position) switch

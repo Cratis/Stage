@@ -68,5 +68,16 @@ public abstract class a_process_tier : a_backend_package
         return string.Empty;
     }
 
+    protected static async Task<string> WaitUntilContains(string file, string text)
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            if (File.Exists(file) && await File.ReadAllTextAsync(file) is var content && content.Contains(text, StringComparison.Ordinal)) return content;
+            await Task.Delay(50);
+        }
+
+        return string.Empty;
+    }
+
     protected BackendLaunch Launch(string system, LoadedExtensionPackage package, ExecutionTier tier, Uri address) => new(system, package, new(tier, package.Contract.Backend!.Runtime), address);
 }

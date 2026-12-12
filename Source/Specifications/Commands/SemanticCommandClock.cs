@@ -60,16 +60,16 @@ internal sealed class SemanticCommandClock
         ? Text(Date(instant))
         : throw new InvalidSemanticContract("'date of' requires a date-time with an explicit offset.");
 
-    internal bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values)
+    internal bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads = null)
     {
         var clock = comparison.Left.Clock ?? comparison.Right.Clock;
         var primitive = comparison.Left.DateOf || comparison.Right.DateOf || IsDate(clock) ? SemanticPrimitiveType.Date : SemanticPrimitiveType.DateTime;
-        var order = SemanticDateComparisons.Compare(Resolve(comparison.Left, values), Resolve(comparison.Right, values), primitive);
+        var order = SemanticDateComparisons.Compare(Resolve(comparison.Left, values, reads), Resolve(comparison.Right, values, reads), primitive);
         return _comparisons.TryGetValue(comparison.Operator, out var predicate) ? predicate(order) : throw new UnsupportedSemanticMapping();
     }
 
-    internal SemanticRuleCheck Check(SemanticValidationRule rule, SemanticValue value) => SemanticDateComparisons.Check(
-        rule with { ClockOperand = null, Operand = Value(rule.ClockOperand!) },
+    internal SemanticRuleCheck Check(SemanticValidationRule rule, SemanticValue value, IReadOnlyDictionary<SemanticId, SemanticValue> values) => SemanticDateComparisons.Check(
+        rule with { ClockOperand = null, Operand = Value(rule.ClockOperand!, values) },
         value,
         IsDate(rule.ClockOperand) ? SemanticPrimitiveType.Date : SemanticPrimitiveType.DateTime);
 
@@ -87,11 +87,14 @@ internal sealed class SemanticCommandClock
 
     static SemanticValue Text(DateOnly date) => SemanticValue.Text(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
-    SemanticValue Resolve(SemanticConditionOperand operand, IReadOnlyDictionary<SemanticId, SemanticValue> values)
+    SemanticValue Resolve(SemanticConditionOperand operand, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads)
     {
-        var value = operand.Clock is { } clock ? Value(clock) : operand.Value ?? values[operand.Property];
+        var value = operand.Clock is { } clock ? Value(clock, values, reads) : operand.Value ?? values[operand.Property];
         return operand.DateOf ? DateOf(value) : value;
     }
+
+    SemanticValue Value(SemanticClockOperand operand, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads = null) =>
+        operand.AmountFrom is null ? Value(operand) : SemanticClockValueOffset.Evaluate(operand, _instant, _zone, values, reads);
 
     DateTimeOffset Offset(SemanticClockOperand clock) => clock.Unit switch
     {

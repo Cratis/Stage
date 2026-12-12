@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Lifecycles;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
@@ -550,9 +551,12 @@ internal static class SemanticSurfaceLedger
         // value target requires a non-null command input and rejects intra-command multi-event changes
         // to one constraint (STAGE-ESM-014). Chronicle#4123 maintains indexes after commit: storage
         // failures cannot provide an atomic index-update guarantee, even for admitted constraints.
-        Add(entries, "SemanticConstraint", rendered, "IgnoreCasing Kind Message Name ReleasedBy Scope Targets");
-        Add(entries, "SemanticConstraintTarget", rendered, "EventContract Properties");
-        Add(entries, "SemanticConstraintKind", rendered, "UniquePropertyValue UniqueEventOccurrence");
+        Add(entries, "SemanticConstraint", rendered, "Buffer IgnoreCasing Kind Message Name ReleasedBy Scope Targets");
+        Add(entries, "SemanticConstraintTarget", rendered, "EventContract Interval Properties");
+        Add(entries, "SemanticConstraintBuffer", rendered, "After Before");
+        Add(entries, "SemanticConstraintInterval", rendered, "End Length Start");
+        Add(entries, "SemanticIntervalLength", rendered, "Amount Property Unit");
+        Add(entries, "SemanticConstraintKind", rendered, "NonOverlappingInterval UniquePropertyValue UniqueEventOccurrence"); // An interval constraint is refused by name where its slice is admitted (Cratis/Stage#1365).
         Add(entries, "SemanticConstraintKind", rejected("STAGE-ESM-014"), "Unknown");
         Add(entries, "SemanticConstraintScope", rendered, "EventSequence");
         Add(entries, "SemanticConstraintScope", rejected("STAGE-ESM-014"), "Unknown");
@@ -700,7 +704,8 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticState", rendered, "Name IsInitial IsFinal Entering");
         Add(entries, "SemanticStateEntry", rendered, "Kind Command Workflow");
         Add(entries, "SemanticStateEntryKind", rendered, "SendCommand StartWorkflow");
-        AddLifecycleAbilities(entries, lifecycleNotRendered, abilityInvocation);
+        AddStateEntryBodies(entries);
+        AddLifecycleAbilities(entries, lifecycleNotRendered);
         Add(entries, "SemanticStateTransition", rendered, "From Event Guard To");
         Add(entries, "SemanticWorkflow", rendered, "Name Subject Nodes Edges");
         Add(entries, "SemanticWorkflow", verifiedByTheReferenceEvaluator, "Specifications");
@@ -741,17 +746,22 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticConditionOperand", rendered, "Member");
     }
 
+    static void AddStateEntryBodies(Dictionary<string, SemanticSurfaceDisposition> entries)
+    {
+        var refused = new SemanticSurfaceDisposition(SemanticSurfaceDispositionKind.Rejected, LifecycleCodes.StateEntryBody);
+        Add(entries, "SemanticStateEntry", refused, "RequirementId");
+        Add(entries, "SemanticStateEntryKind", refused, "RunBody");
+    }
+
     // A state entry or a workflow action that invokes an ability runs in the runtime, which composes its input from literals, the subject and
-    // earlier nodes' fields; the renderer does not emit it yet. A state entry that runs a body, and every reaction invocation member, stay ESM-016.
-    static void AddLifecycleAbilities(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition notRendered, SemanticSurfaceDisposition gated)
+    // earlier nodes' fields; the renderer does not emit it yet.
+    static void AddLifecycleAbilities(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition notRendered)
     {
         Add(entries, "SemanticStateEntry", notRendered, "System Ability Inputs");
         Add(entries, "SemanticStateEntryKind", notRendered, "InvokeAbility");
         Add(entries, "SemanticAbilityInputMapping", notRendered, "Input Source");
         Add(entries, "SemanticInvocationValueExpression", notRendered, "Source Member Type");
         Add(entries, "SemanticExpressionKind", notRendered, "InvocationValue");
-        Add(entries, "SemanticStateEntry", gated, "RequirementId");
-        Add(entries, "SemanticStateEntryKind", gated, "RunBody");
     }
 
     static void Add(

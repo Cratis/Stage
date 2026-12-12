@@ -42,7 +42,7 @@ internal static class SemanticUtcNow
 
     internal static DateTimeOffset Instant(SemanticClockOperand operand, DateTimeOffset? occurrence)
     {
-        if (operand.Kind != SemanticClockKind.Now || operand.DateOf) throw new UnsupportedSemanticMapping();
+        if (operand.Kind != SemanticClockKind.Now || operand.DateOf || operand.AmountFrom is not null) throw new UnsupportedSemanticMapping();
         var instant = occurrence ?? throw new InvalidSemanticContract(MissingOccurrence);
         return Offset(operand, instant);
     }

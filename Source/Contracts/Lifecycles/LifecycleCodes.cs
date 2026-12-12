@@ -40,4 +40,7 @@ public static class LifecycleCodes
     /// the same code as the renderer's "not rendered" lifecycle refusal.
     /// </summary>
     public const string AbilityNode = "STAGE-LIFECYCLE-010";
+
+    /// <summary>A state-entry implementation body has no admitted execution contract.</summary>
+    public const string StateEntryBody = "STAGE-LIFECYCLE-011";
 }

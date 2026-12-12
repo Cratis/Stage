@@ -16,16 +16,37 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 [PerFactSpecificationLifecycle]
 public class a_generated_application : a_register_project_render_request
 {
+    static readonly TimeSpan StaleGeneratedApplicationAge = TimeSpan.FromHours(6);
     protected DirectoryInfo _evidence = null!;
     readonly Dictionary<string, string> _artifactHashes = [with(comparer: StringComparer.Ordinal)];
     DirectoryInfo? _application;
+
+    // A killed or timed-out run skips Cleanup and leaks its generated-* folder; remove the ones too old to belong to a live run.
+    static void PruneStaleGeneratedApplications(string output)
+    {
+        if (!Directory.Exists(output)) return;
+        var cutoff = DateTime.UtcNow - StaleGeneratedApplicationAge;
+        foreach (var stale in new DirectoryInfo(output).EnumerateDirectories("generated-*").Where(directory => directory.LastWriteTimeUtc < cutoff))
+        {
+            try
+            {
+                stale.Delete(recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Another run may still hold it; the next fixture retries.
+            }
+        }
+    }
 
     void Establish()
     {
         var invocation = Guid.NewGuid().ToString("N");
         var workspace = Path.Combine(WorktreeRoot(), ".ai-work", "stage-namespace");
         _evidence = Directory.CreateDirectory(Path.Combine(Environment.GetEnvironmentVariable("AI_WORK_KEEP") ?? workspace, $"verification-{invocation}"));
-        _application = new DirectoryInfo(Path.Combine(Environment.GetEnvironmentVariable("AI_WORK_OUTPUT") ?? workspace, $"generated-{invocation}"));
+        var output = Environment.GetEnvironmentVariable("AI_WORK_OUTPUT") ?? workspace;
+        PruneStaleGeneratedApplications(output);
+        _application = new DirectoryInfo(Path.Combine(output, $"generated-{invocation}"));
         try
         {
             _application.Create();

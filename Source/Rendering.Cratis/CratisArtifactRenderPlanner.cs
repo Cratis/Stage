@@ -118,7 +118,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) PlanAdmitted(ArtifactRenderRequest request, CratisRenderingOptions options, List<ArtifactRenderDiagnostic> diagnostics, OwnerOmissionAttempt? attempt = null)
     {
         var artifacts = new List<PlannedArtifact>();
-        var range = AdmitVersion(request, options);
+        var range = AdmitModel(request, options);
         if (!range.IsAdmitted) return (CreatePlan(request, [], [.. range.Diagnostics]), null);
         diagnostics.AddRange(range.Diagnostics);
 
@@ -206,6 +206,16 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (slices.Any(slice => slice.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
         {
             artifacts.Add(Artifact(CommandCalendarRendering.Render(context.RootNamespace)));
+        }
+
+        if (slices.SelectMany(located => located.Slice.Commands).Any(SemanticCommandClockSupport.UsesValueOffset))
+        {
+            artifacts.Add(Artifact(SemanticClockValueOffsetRendering.Render(context)));
+        }
+
+        if (slices.SelectMany(located => located.Slice.Commands).Any(SemanticConditionArithmetic.Uses))
+        {
+            artifacts.Add(Artifact(SemanticConditionArithmeticRendering.Render(context)));
         }
 
         if (GeneratedTypeNames.UsesProtectedReads(slices.SelectMany(located => located.Slice.Commands)))
@@ -313,6 +323,14 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             plan = plan.WithAcceptance([.. plan.Degradations, .. context.Degradations]);
         }
         return CompletePass(plan, range, attempt);
+    }
+
+    static CratisEsmRangeVerdict AdmitModel(ArtifactRenderRequest request, CratisRenderingOptions options)
+    {
+        var range = AdmitVersion(request, options);
+        var stateEntryBodies = StateEntryBodyAdmission.Refusals(request.Model.Application)
+            .Select(refusal => Error(refusal.Code, refusal.Message, request.Model.Application.Id));
+        return range with { Diagnostics = range.Diagnostics.AddRange(stateEntryBodies) };
     }
 
     // Only a pair inside the declared range is interpreted; every other unaudited pair is refused before any context is built.

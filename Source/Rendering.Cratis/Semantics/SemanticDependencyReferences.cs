@@ -203,8 +203,11 @@ internal static class SemanticDependencyReferences
         SemanticNotPolicyCondition:Operand
         """,
         [SemanticDependencyKind.Constraint] = """
-        SemanticConstraint:Targets ReleasedBy
-        SemanticConstraintTarget:EventContract Properties
+        SemanticConstraint:Buffer Targets ReleasedBy
+        SemanticConstraintTarget:EventContract Interval Properties
+        SemanticConstraintInterval:Start End Length
+        SemanticIntervalLength:Property
+        SemanticConstraintBuffer:Before After
         """,
         [SemanticDependencyKind.TypedContext] = """
         SemanticTypedContextDescriptor:Members OperationId Types Result

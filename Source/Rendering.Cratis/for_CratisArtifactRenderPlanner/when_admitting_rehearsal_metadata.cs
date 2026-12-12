@@ -29,7 +29,7 @@ public class when_admitting_rehearsal_metadata : Specification
     public void should_fail_closed_without_artifacts(string fault)
     {
         var compilation = a_model_with_rehearsals.Compile();
-        var profile = CratisRendering.WithRehearsals(a_model_with_rehearsals.Profile(compilation), a_model_with_rehearsals.Rehearsals);
+        var profile = a_model_with_rehearsals.Profile(compilation);
         var input = profile.Inputs.Single(candidate => candidate.Name == RehearsalsInput.Name);
         var json = Mutate(JsonNode.Parse(input.Bytes.AsSpan())!, fault);
         var bytes = fault == "malformed" ? "{"u8.ToArray() : Encoding.UTF8.GetBytes(json.ToJsonString(new() { WriteIndented = false }));

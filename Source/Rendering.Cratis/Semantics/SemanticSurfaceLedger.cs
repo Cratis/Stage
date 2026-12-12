@@ -130,6 +130,12 @@ internal static class SemanticSurfaceLedger
         // ESM v53 audiences, availability blocks and available gates render as Choreography gates evaluated by Arc before authorize (Cratis/Stage#1117).
         // Screens publish exact-name marker parts for client navigation and route admission.
         Add(entries, "SemanticApplication", rendered, "Audiences Availabilities");
+
+        // ESM v74 rehearsals render as Arc rehearsal registrations with their preset (Cratis/Stage#1368). The rehearsal values of system
+        // settings (SemanticSystemSetting.Rehearsal) are carried by SemanticCompilation.SystemConfigurations through RehearsalsInput, not
+        // portable ESM, and render as rehearsal-scoped configuration bindings that fall back to the production value.
+        Add(entries, "SemanticApplication", rendered, "Rehearsals");
+        Add(entries, "SemanticRehearsal", rendered, "Description Grants Name Suspends");
         Add(entries, "SemanticModule", rendered, "Available");
         Add(entries, "SemanticFeature", rendered, "Available");
         Add(entries, "SemanticSlice", rendered, "Available");

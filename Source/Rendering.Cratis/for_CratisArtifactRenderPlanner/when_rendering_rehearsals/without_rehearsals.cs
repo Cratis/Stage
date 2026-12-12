@@ -21,7 +21,7 @@ public class without_rehearsals : Specification
 
     void Establish()
     {
-        _compilation = a_model_with_rehearsals.Compile();
+        _compilation = a_model_with_rehearsals.Compile(a_model_with_rehearsals.Production);
         _profile = a_model_with_rehearsals.Profile(_compilation);
     }
 

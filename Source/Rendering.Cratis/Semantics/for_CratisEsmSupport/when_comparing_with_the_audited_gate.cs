@@ -79,7 +79,8 @@ public class when_comparing_with_the_audited_gate : Specification
         (new(70, 0), new(70, 0)),
         (new(71, 0), new(71, 0)),
         (new(72, 0), new(72, 0)),
-        (new(73, 0), new(73, 0))
+        (new(73, 0), new(73, 0)),
+        (new(74, 0), new(74, 0))
     ];
 
     readonly List<string> _descriptorMismatches = [];

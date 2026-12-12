@@ -67,18 +67,29 @@ public sealed partial record RealizedRehearsals(ImmutableArray<RealizedRehearsal
     /// Derives the rehearsals of a semantic compilation.
     /// </summary>
     /// <remarks>
-    /// This is the one place Stage reads rehearsals from Screenplay. The Screenplay release Stage compiles with (7.16) predates ESM v74, which
-    /// carries <c language="text">SemanticApplication.Rehearsals</c> and <c language="text">SemanticSystemSetting.Rehearsal</c> (Cratis/Screenplay#1459
-    /// and #1460), and its compiler refuses a <c language="text">rehearsal</c> declaration, so no compilation holds one yet. When the package
-    /// carries them, this maps each <c language="text">SemanticRehearsal</c> to a <see cref="RealizedRehearsal"/> and each rehearsal setting of
-    /// <see cref="SemanticCompilation.SystemConfigurations"/> to a <see cref="RealizedRehearsalSetting"/>; everything after it is already in place.
+    /// This is the one place Stage reads rehearsals from Screenplay. Each <see cref="SemanticRehearsal"/> of ESM v74's
+    /// <see cref="SemanticApplication.Rehearsals"/> becomes a <see cref="RealizedRehearsal"/>, and each setting of
+    /// <see cref="SemanticCompilation.SystemConfigurations"/> that carries a <see cref="SemanticSystemSetting.Rehearsal"/> becomes a
+    /// <see cref="RealizedRehearsalSetting"/>. A setting without a rehearsal is the production value and is not part of the rehearsals.
     /// </remarks>
     /// <param name="compilation">The <see cref="SemanticCompilation"/>.</param>
     /// <returns>The <see cref="RealizedRehearsals"/>; <see cref="None"/> when the model declares none.</returns>
     public static RealizedRehearsals From(SemanticCompilation compilation)
     {
         ArgumentNullException.ThrowIfNull(compilation);
-        return None;
+        var declarations = compilation.Model.Application.Rehearsals.IsDefault ? [] : compilation.Model.Application.Rehearsals;
+        var configurations = compilation.SystemConfigurations.IsDefault ? [] : compilation.SystemConfigurations;
+        return Create(
+            declarations.Select(rehearsal => new RealizedRehearsal(
+                rehearsal.Name,
+                rehearsal.Description,
+                rehearsal.Grants.IsDefault ? [] : rehearsal.Grants,
+                rehearsal.Suspends.IsDefault ? [] : rehearsal.Suspends)),
+            configurations.SelectMany(configuration => (configuration.Settings.IsDefault ? [] : configuration.Settings)
+                .Select(setting => setting.Rehearsal is { } rehearsal
+                    ? new RealizedRehearsalSetting(rehearsal, configuration.System, setting.Name, setting.Value, setting.Secret)
+                    : null)
+                .OfType<RealizedRehearsalSetting>()));
     }
 
     /// <summary>

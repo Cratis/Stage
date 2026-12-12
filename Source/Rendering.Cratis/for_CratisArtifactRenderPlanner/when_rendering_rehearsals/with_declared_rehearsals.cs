@@ -24,7 +24,7 @@ public class with_declared_rehearsals : Specification
     void Establish()
     {
         _compilation = a_model_with_rehearsals.Compile();
-        _profile = CratisRendering.WithRehearsals(a_model_with_rehearsals.Profile(_compilation), a_model_with_rehearsals.Rehearsals);
+        _profile = a_model_with_rehearsals.Profile(_compilation);
     }
 
     void Because()
@@ -46,6 +46,7 @@ public class with_declared_rehearsals : Specification
     [Fact] void should_let_the_application_opt_a_rehearsal_into_merging() => _registration.ShouldContain("static partial void Configure(string name, global::Cratis.Arc.Rehearsals.RehearsalBuilder rehearsal);");
     [Fact] void should_declare_the_rehearsals_on_the_arc_builder() => _program.ShouldContain("configureArcBuilder: arc => Partners.GeneratedRehearsals.Registration.Register(arc.WithMongoDB()),");
     [Fact] void should_bind_the_rehearsal_value_over_the_production_key() => _settings.GetProperty("rehearsals").GetProperty("Staging").GetProperty("systems").GetProperty("PartnerApi").GetProperty("baseUrl").GetString().ShouldEqual("https://sandbox.partner.example");
+    [Fact] void should_leave_the_production_value_to_the_deployment() => _settings.GetRawText().ShouldNotContain("https://api.partner.example");
     [Fact] void should_never_write_a_secret_setting() => _settings.GetProperty("rehearsals").GetProperty("Staging").GetProperty("systems").GetProperty("PartnerApi").TryGetProperty("apiKey", out _).ShouldBeFalse();
     [Fact] void should_name_the_configuration_a_rehearsal_secret_must_become() => _readme.ShouldContain("| PartnerSandboxKey | `rehearsals:Staging:systems:PartnerApi:apiKey` |");
 }

@@ -45,22 +45,8 @@ public class when_recovering_declared_generation
     }
 
     [Fact]
-    void should_report_the_existing_checksum_validation_limitation() =>
-        AssertLedgered(generation_round_trips.Get("GenerationSupportCorpus.V21"), "InvoiceRef", 1, "Cratis/Arc#3554");
-
-    static void AssertLedgered(generation_round_trips.observation observation, string concept, int count, string issue)
-    {
-        var differences = Differences(observation, concept);
-        Assert.Equal(count, differences.Length);
-        var ledger = arc_round_trip_ledger.Load();
-        foreach (var difference in differences)
-        {
-            var entry = Assert.Single(ledger.Losses, entry => entry.Fixture == observation.Fixture.Name && entry.Path == difference.Path);
-            Assert.Equal(difference.Kind.ToString(), entry.Change?.ToString());
-            Assert.Equal<RoundTripDirection?>(RoundTripDirection.Adapter, entry.Direction);
-            Assert.Equal(issue, entry.Issue);
-        }
-    }
+    void should_recover_the_checksum_validation() =>
+        Assert.Empty(Differences(generation_round_trips.Get("GenerationSupportCorpus.V21"), "InvoiceRef"));
 
     static SemanticDifference[] Differences(generation_round_trips.observation observation, string concept)
     {

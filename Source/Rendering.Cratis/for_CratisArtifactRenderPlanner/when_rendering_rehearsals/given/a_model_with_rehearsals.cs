@@ -6,33 +6,16 @@ using System.Text;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Rendering;
-using Cratis.Stage.Contracts.Semantics;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_rendering_rehearsals.given;
 
 /// <summary>
-/// A model with an audience and a part to suspend, and the rehearsals Screenplay realizes for it.
+/// A model with an audience and a part to suspend, compiled from Screenplay source with and without the rehearsals it declares.
 /// </summary>
-/// <remarks>
-/// The Screenplay release Stage compiles with cannot parse a <c language="text">rehearsal</c> declaration yet, so the rehearsals are given in the
-/// shape <see cref="RealizedRehearsals.From"/> realizes them in. They correspond to this source:
-/// <code language="text">
-/// rehearsal Staging
-///   description "Against the partners' test systems"
-///   grants Preview
-///   suspends Payments/Settlement
-///
-/// rehearsal Demo
-///
-/// system PartnerApi
-///   setting baseUrl in Staging = "https://sandbox.partner.example"
-///   setting apiKey in Staging from secret PartnerSandboxKey
-/// </code>
-/// </remarks>
 internal static class a_model_with_rehearsals
 {
-    internal const string Source = """
+    internal const string Production = """
         audience Preview
           description "Customers trying what comes next"
 
@@ -49,20 +32,33 @@ internal static class a_model_with_rehearsals
                 reference String
         """;
 
-    internal static RealizedRehearsals Rehearsals { get; } = RealizedRehearsals.Create(
-        [
-            new("Staging", "Against the partners' test systems", ["Preview"], ["Payments/Settlement"]),
-            new("Demo", null, [], [])
-        ],
-        [
-            new("Staging", "PartnerApi", "baseUrl", "https://sandbox.partner.example", null),
-            new("Staging", "PartnerApi", "apiKey", null, "PartnerSandboxKey")
-        ]);
+    internal const string Source = Production + """
 
-    internal static SemanticCompilation Compile()
+
+        secret PartnerKey
+
+        secret PartnerSandboxKey
+
+        system PartnerApi
+          ability Settle
+            reference String
+          setting baseUrl = "https://api.partner.example"
+          setting baseUrl in Staging = "https://sandbox.partner.example"
+          setting apiKey from secret PartnerKey
+          setting apiKey in Staging from secret PartnerSandboxKey
+
+        rehearsal Staging
+          description "Against the partners' test systems"
+          grants Preview
+          suspends Payments/Settlement
+
+        rehearsal Demo
+        """;
+
+    internal static SemanticCompilation Compile(string source = Source)
     {
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("Partners"));
-        var document = SemanticSourceDocument.Create(catalog.ResolveDocument("partners"), "partners", "Partners.play", Source);
+        var document = SemanticSourceDocument.Create(catalog.ResolveDocument("partners"), "partners", "Partners.play", source);
         var result = new SemanticModelCompiler().Compile("Partners", SemanticDocumentSet.Create([document], catalog));
         Assert.True(result.Success, string.Join("; ", result.Diagnostics));
         return result.Value!;

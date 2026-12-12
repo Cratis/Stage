@@ -79,6 +79,8 @@ One marker carries one gate, so the same command or query placed more than once 
 
 The generated application registers the Showrunner GuestList as the engine's audience source. The product is named after the application in lower case. GuestList records the grants and withdrawals the operator decides at the tenant, user and system level, and the gates read what it recorded.
 
+A request in a rehearsal also gets the rehearsal's preset on top of that: the audiences it grants and the parts it suspends. See [Rehearsals rendering](rehearsals-rendering.md).
+
 `Availability:GrantAllDeclaredAudiences` in configuration grants every declared audience to every request. The engine allows it only in a Development, Local, Test or Testing environment and refuses to start otherwise.
 
 ## What Stage refuses

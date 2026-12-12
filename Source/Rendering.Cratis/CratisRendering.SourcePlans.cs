@@ -133,6 +133,7 @@ public static partial class CratisRendering
         profile = Realization.ModelAssetsInput.With(profile, loaded.ModelAssets);
         profile = PassiveReadModelsInput.With(profile, loaded.PassiveReadModels);
         profile = Realization.SinksInput.With(profile, loaded.Realization.Sinks);
+        profile = Realization.RehearsalsInput.With(profile, loaded.Realization.Rehearsals);
         var request = new ArtifactRenderRequest(loaded.Model, loaded.Plan, profile, resolved.Scopes[0])
         {
             AdditionalScopes = resolved.Scopes.RemoveAt(0),

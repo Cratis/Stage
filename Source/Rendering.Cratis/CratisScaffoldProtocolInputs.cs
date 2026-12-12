@@ -16,6 +16,7 @@ internal static class CratisScaffoldProtocolInputs
         ModelAssetsInput.Name,
         PassiveReadModelsInput.Name,
         SinksInput.Name,
+        RehearsalsInput.Name,
         AuthoringMetadataInput.Name,
         ExcludedReadModelsInput.Name,
         DomainPlacementInput.Name,

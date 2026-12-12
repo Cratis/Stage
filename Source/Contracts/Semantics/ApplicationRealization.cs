@@ -138,6 +138,15 @@ public sealed record ApplicationRealization(
     public RealizedSinks Sinks { get; init; } = RealizedSinks.None;
 
     /// <summary>
+    /// Gets the rehearsals the model declares and the system settings that have their own value in one of them.
+    /// </summary>
+    /// <remarks>
+    /// Like sinks, rehearsals travel apart from the authentication and onboarding realization: they do not make <see cref="IsEmpty"/> false, and a
+    /// renderer carries them in an input of their own, so a model without rehearsals keeps the bytes it always had.
+    /// </remarks>
+    public RealizedRehearsals Rehearsals { get; init; } = RealizedRehearsals.None;
+
+    /// <summary>
     /// Gets whether the model asks for no authentication or onboarding a rendered application has to realize.
     /// </summary>
     public bool IsEmpty => Providers.IsDefaultOrEmpty && Onboarding is null;
@@ -213,7 +222,9 @@ public sealed record ApplicationRealization(
         var realization = syntax is null || compilation.Environment.Keys.IsEmpty
             ? None
             : From(syntax, compilation.Environment, compilation.Documents.AttachmentContents, modelRoot);
-        return sinks.IsEmpty ? realization : realization with { Sinks = sinks };
+        realization = sinks.IsEmpty ? realization : realization with { Sinks = sinks };
+        var rehearsals = RealizedRehearsals.From(compilation);
+        return rehearsals.IsEmpty ? realization : realization with { Rehearsals = rehearsals };
     }
 
     static bool TryFind(IReadOnlyDictionary<string, string> texts, string path, out string text)

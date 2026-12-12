@@ -44,6 +44,7 @@ public static class RuntimeConfigurationFiles
 
     const string ProviderKeyPrefix = "authentication.providers.";
     const string AuthProxyEnvironmentConfiguration = "Cratis:AuthProxy:Application:Environment";
+    const string RehearsalSettingPrefix = "rehearsals";
 
     static readonly string[] _providerKinds = ["EntraId", "GitHub", "Google", "Apple", "OpenId"];
 
@@ -193,7 +194,7 @@ public static class RuntimeConfigurationFiles
     // Only the names of the secrets of signed forwarded identity are declared; the runtime supplies their value.
     static ImmutableArray<RealizedEnvironmentKey> EnvironmentKeys(ApplicationRealization realization, bool signedForwardedIdentity)
     {
-        var declared = realization.Environment.IsDefaultOrEmpty ? [] : realization.Environment.Select(AuthProxyProviderKey).ToImmutableArray();
+        var declared = realization.Environment.IsDefaultOrEmpty ? [] : realization.Environment.Select(AuthProxyProviderKey).Select(RehearsalSettingKey).ToImmutableArray();
         if (!signedForwardedIdentity)
         {
             return declared;
@@ -210,6 +211,12 @@ public static class RuntimeConfigurationFiles
     static RealizedEnvironmentKey AuthProxyProviderKey(RealizedEnvironmentKey key) =>
         key.Key.StartsWith(ProviderKeyPrefix, StringComparison.Ordinal) && key.Configuration is null
             ? key with { Target = RealizedEnvironmentKey.AuthProxyTarget, Configuration = $"{AuthProxyEnvironmentConfiguration}:{key.Key}" }
+            : key;
+
+    // The application reads a rehearsal value of a system setting at rehearsals:<Rehearsal>:<key>, over the production key it falls back to.
+    static RealizedEnvironmentKey RehearsalSettingKey(RealizedEnvironmentKey key) =>
+        key.Configuration is null && key.Key.Split('.') is [RehearsalSettingPrefix, { Length: > 0 }, "systems", { Length: > 0 }, { Length: > 0 }] segments
+            ? key with { Target = RealizedEnvironmentKey.ApplicationTarget, Configuration = string.Join(':', segments) }
             : key;
 
     static string Serialize(JsonNode node) => $"{node.ToJsonString(_indented)}\n";

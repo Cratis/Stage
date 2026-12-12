@@ -75,7 +75,8 @@ internal static class CratisScaffoldArtifacts
         planned = context.ContractsFolder is null ? planned : EventContractsScaffold.Patch(planned, context.ContractsFolder);
         planned = context.UsesGraphs && context.ApplicationName is not null ? GraphScaffold.Patch(planned, context.ApplicationName) : planned;
         planned = LocalizedComponentsScaffold.Patch(planned, context.Strings);
-        return SinksScaffold.Patch(planned, context.Sinks);
+        planned = SinksScaffold.Patch(planned, context.Sinks);
+        return RehearsalsScaffold.Patch(planned, context.Rehearsals, context.RootNamespace);
     }
 
     static IEnumerable<PlannedArtifact> RenderRealization(ScaffoldContext context) => context.Realization is null ? [] :
@@ -99,6 +100,10 @@ internal static class CratisScaffoldArtifacts
         {
             yield return PlannedArtifact.CreateText(StringsCatalogInput.RelativePath, StringsCatalogInput.Render(context.Strings, context.RootNamespace), context.Sources);
         }
+        foreach (var registration in RehearsalsScaffold.Render(context.Rehearsals, context.RootNamespace, context.Sources))
+        {
+            yield return registration;
+        }
     }
 
     sealed record ScaffoldContext(ArtifactRenderProfile Profile, string RootNamespace, ImmutableArray<SemanticId> Sources, string? ApplicationName, bool GeneratedWorkflows, string? ContractsFolder, bool UsesGraphs)
@@ -107,5 +112,6 @@ internal static class CratisScaffoldArtifacts
         internal bool Signed { get; } = SignedForwardedIdentityInput.IsCarriedBy(Profile);
         internal StringsCatalogInput.Catalog? Strings { get; } = StringsCatalogInput.From(Profile);
         internal Contracts.Semantics.RealizedSinks Sinks { get; } = ApplicationName is not null && SinksInput.TryRead(Profile, null, out var declared) ? declared : Contracts.Semantics.RealizedSinks.None;
+        internal Contracts.Semantics.RealizedRehearsals Rehearsals { get; } = ApplicationName is not null && RehearsalsInput.TryRead(Profile, null, out var rehearsals) ? rehearsals : Contracts.Semantics.RealizedRehearsals.None;
     }
 }

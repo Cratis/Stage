@@ -253,11 +253,14 @@ public static partial class CratisRendering
     /// <param name="profile">The resolved profile.</param>
     /// <param name="compilation">The compilation whose documents declare the authentication and onboarding.</param>
     /// <param name="physicalModelRoot">The folder holding the <c language="text">.play</c> files on disk, which the images of the onboarding emails are read from; omitted, there are none.</param>
-    /// <returns>The profile carrying realization, explicit passive identities and named sinks, or unchanged when none are declared.</returns>
-    public static ArtifactRenderProfile WithRealization(ArtifactRenderProfile profile, SemanticCompilation compilation, string? physicalModelRoot = null) =>
-        ExcludedReadModelsInput.With(
-            WithSinks(WithPassiveReadModels(WithRealization(profile, ApplicationRealization.From(compilation, physicalModelRoot)), compilation), compilation),
+    /// <returns>The profile carrying realization, explicit passive identities, named sinks and rehearsals, or unchanged when none are declared.</returns>
+    public static ArtifactRenderProfile WithRealization(ArtifactRenderProfile profile, SemanticCompilation compilation, string? physicalModelRoot = null)
+    {
+        var realization = ApplicationRealization.From(compilation, physicalModelRoot);
+        return ExcludedReadModelsInput.With(
+            WithRehearsals(WithSinks(WithPassiveReadModels(WithRealization(profile, realization), compilation), compilation), realization.Rehearsals),
             compilation);
+    }
 
     /// <summary>
     /// Attaches binary assets independently of identity providers, personas and onboarding.
@@ -276,6 +279,17 @@ public static partial class CratisRendering
     /// <returns>The profile with canonical sink metadata, or unchanged when none was authored.</returns>
     public static ArtifactRenderProfile WithSinks(ArtifactRenderProfile profile, SemanticCompilation compilation) =>
         SinksInput.With(profile, RealizedSinks.From(compilation));
+
+    /// <summary>
+    /// Adds the rehearsals of the application, and the system settings that have their own value in one of them, to the hashed render profile.
+    /// The generated application declares each rehearsal with its preset through Arc and binds the rehearsal values under
+    /// <c language="text">rehearsals:&lt;Name&gt;</c>; profiles without this input declare no rehearsal.
+    /// </summary>
+    /// <param name="profile">The resolved profile.</param>
+    /// <param name="rehearsals">The <see cref="RealizedRehearsals"/>, for example from <see cref="RealizedRehearsals.From"/>.</param>
+    /// <returns>The profile with canonical rehearsal metadata, or unchanged when none was declared.</returns>
+    public static ArtifactRenderProfile WithRehearsals(ArtifactRenderProfile profile, RealizedRehearsals rehearsals) =>
+        RehearsalsInput.With(profile, rehearsals);
 
     /// <summary>
     /// Adds explicitly passive read-model identities from the same compilation to the hashed render profile.

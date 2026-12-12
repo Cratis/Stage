@@ -29,7 +29,9 @@ public class when_running_a_backend_in_a_container : a_process_tier
         _launch = Launch("Mail", package, ExecutionTier.Container, Listen());
 
         var backend = await new ContainerBackendRuntime(Options, Logger<ContainerBackendRuntime>()).Start(_launch, CancellationToken.None);
-        await Wait(log);
+
+        // The runtime reports ready once the port listens, which can precede the attached client's first line in the log.
+        await WaitUntilContains(log, "start --attach");
         _runningWhileActive = !backend.Exited.IsCompleted;
         await backend.DisposeAsync();
         _commands = [.. (await File.ReadAllLinesAsync(log)).Where(line => line.Length > 0)];

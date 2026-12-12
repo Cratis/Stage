@@ -60,6 +60,16 @@ The renderer also emits `GeneratedCommands/when_admitting_protected_reads.cs` (D
 
 Screenplay rejects advisory reads, so the renderer never emits `[Unprotected]`. A hand-authored command customization can opt out of project-level protection with `[Cratis.Arc.Chronicle.ReadModels.Unprotected]`; that opt-out is not a modeled protected decision.
 
+## Application read mode
+
+The renderer emits `GeneratedCommands/CommandReadMode.cs` only when the application declares `command reads protected`, even if the model has no commands. Code-to-model tools can recover the declaration from this assembly metadata:
+
+```csharp
+[assembly: global::System.Reflection.AssemblyMetadataAttribute("Cratis.Screenplay.CommandReadMode", "protected")]
+```
+
+The project's `CratisReadProtection` property is separate: the scaffold always sets it to `On`, even when the model does not declare protected reads.
+
 ## When to use it, and when not to
 
 Use protected reads when a command's decision depends on state another writer can change, and the decision must be invalidated if that state changes before the command commits. A lookup of a value that cannot change after it is written does not need them.

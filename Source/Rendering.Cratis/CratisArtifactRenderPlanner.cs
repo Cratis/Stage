@@ -223,6 +223,11 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             artifacts.Add(Artifact(SemanticProtectedReadAdmissionRenderer.Render(context, slices.SelectMany(located => located.Slice.Commands))));
         }
 
+        if (CommandReadModeRendering.Render(context.Application) is { } readMode)
+        {
+            artifacts.Add(Artifact(readMode));
+        }
+
         if (GeneratedTypeNames.UsesStreamIds(slices.Select(slice => slice.Slice)))
         {
             artifacts.Add(Artifact(StreamIdsRendering.Render(context.RootNamespace, context.GeneratedTypes)));
@@ -272,7 +277,12 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             artifacts.AddRange(shared.Types.Select(_ => Artifact(SemanticCommonArtifactRenderer.Render(_, context))));
         }
 
-        artifacts.AddRange(SemanticEventSourceArtifactRenderer.Selected(context, slices).Select(source => Artifact(SemanticEventSourceArtifactRenderer.Render(source, context))));
+        foreach (var source in SemanticEventSourceArtifactRenderer.Selected(context, slices))
+        {
+            artifacts.Add(Artifact(SemanticEventSourceArtifactRenderer.Render(source, context)));
+            if (SemanticEventSourceArtifactRenderer.RenderStreamIdParts(source, context) is { } parts) artifacts.Add(Artifact(parts));
+        }
+
         if (SemanticPolicyNames.Operations(slices, context.Application.Policies).Count != 0 || SemanticQueryNarrowingRendering.Narrowed(context, slices).Any() || ApprovalPoliciesRendered(request, context, lifecycleRefusals))
         {
             artifacts.AddRange(SemanticPolicyArtifactRenderer.Render(context, slices).Select(Artifact));
@@ -282,6 +292,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         if (SemanticProvidedValueRendering.Render(context) is { } provided) artifacts.Add(Artifact(provided));
         artifacts.AddRange(SemanticAvailabilityRendering.Render(context).Select(Artifact));
+        artifacts.AddRange(SemanticEventSourceArtifactRenderer.Selected(context, slices).Select(source => SemanticEventSourceIdentityTypesRenderer.Render(source, context)).OfType<RenderedFile>().Select(Artifact));
 
         foreach (var located in slices)
         {

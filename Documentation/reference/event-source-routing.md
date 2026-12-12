@@ -50,6 +50,16 @@ Chronicle 19.59.6's bare source attribute removes the trailing `EventSource` fro
 
 An application render emits every source. A narrower render emits only sources referenced by selected commands, specification fixtures or observer filters, together with their identifier, stream-id and part-type dependencies. A domain placement such as `Sales/Retail` moves definitions to `Sales/Retail/EventSources/` and `{Root}.Sales.Retail.EventSources`. The shared codec remains at the application root.
 
+### Composite stream-id part names
+
+Stage emits a `{ClassName}.StreamIdParts.cs` file beside each generated event source definition that declares composite streams. The file carries one assembly attribute per composite stream:
+
+```csharp
+[assembly: global::System.Reflection.AssemblyMetadataAttribute("Cratis.Screenplay.StreamIdParts", "Account|Ledger|project|period")]
+```
+
+The value contains the stored source name, the stored stream name, then the declared part names. Split on `|` first, then decode `%7C` to `|` and `%25` to `%` in each field, without decoding a field twice. The part names follow the same order as the arguments to `StreamIds.Composite(...)`. Arc's Screenplay generator can read the names from the assembly metadata to recover the stream declaration. The attribute does not affect runtime routing.
+
 ## Generated commands
 
 A routed command carries `Cratis.Arc.Chronicle.Commands.EventSourceAttribute<TSource>` with a direct reference to the stream constant, such as `AccountEventSource.Transactions`. An unkeyed stream needs only that attribute; its handler retains the existing return shape.

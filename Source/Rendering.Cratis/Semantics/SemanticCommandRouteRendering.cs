@@ -80,12 +80,19 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
         {
             var method = primitive == SemanticPrimitiveType.Text ? "TryText" : "TryInteger";
             var message = primitive == SemanticPrimitiveType.Text
-                ? $"Stream id property '{member}' must be nonempty, well-formed Unicode NFC text."
-                : $"Stream id property '{member}' must be between -9007199254740991 and 9007199254740991.";
+                ? TextFailureMessage(expression, member)
+                : CSharpCodeBuilder.StringLiteral($"Stream id property '{member}' must be between -9007199254740991 and 9007199254740991.");
             builder.OpenBlock($"if (!{Helper}.{method}({expression}, out var {variable}))")
-                .Line($"return {result}.FromT1(global::Cratis.Arc.Validation.ValidationResult.Error({CSharpCodeBuilder.StringLiteral(message)}, [{CSharpCodeBuilder.StringLiteral(member)}]));")
+                .Line($"return {result}.FromT1(global::Cratis.Arc.Validation.ValidationResult.Error({message}, [{CSharpCodeBuilder.StringLiteral(member)}]));")
                 .EndBlock();
         }
+    }
+
+    static string TextFailureMessage(string expression, string member)
+    {
+        var empty = CSharpCodeBuilder.StringLiteral(SemanticStreamIdFormatter.FailureMessage(StreamIdFormatFailure.Empty));
+        var invalid = CSharpCodeBuilder.StringLiteral($"Stream id property '{member}' must be nonempty, well-formed Unicode NFC text.");
+        return $"{expression}.Length == 0 ? {empty} : {invalid}";
     }
 
     string? StreamId(SemanticCommandRoute route, string scope)

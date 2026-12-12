@@ -15,7 +15,7 @@ internal static class conditional_routed_specifications
                     when Deposit
                       accountId = "acc-1"
                       period = ""
-                    then error "Stream id property 'Period' must be nonempty, well-formed Unicode NFC text."
+                    then error "A stream id text literal cannot be empty."
             """);
         var module = model.Application.Modules.Single();
         var feature = module.Features.Single();

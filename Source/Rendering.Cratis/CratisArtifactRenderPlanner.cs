@@ -223,6 +223,11 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             artifacts.Add(Artifact(SemanticProtectedReadAdmissionRenderer.Render(context, slices.SelectMany(located => located.Slice.Commands))));
         }
 
+        if (CommandReadModeRendering.Render(context.Application) is { } readMode)
+        {
+            artifacts.Add(Artifact(readMode));
+        }
+
         if (GeneratedTypeNames.UsesStreamIds(slices.Select(slice => slice.Slice)))
         {
             artifacts.Add(Artifact(StreamIdsRendering.Render(context.RootNamespace, context.GeneratedTypes)));

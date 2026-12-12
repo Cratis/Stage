@@ -150,6 +150,438 @@
       "issue": "Cratis/Arc#3547"
     },
     {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Guarded]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Guarded]/produces[0]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Guarded]/properties[id]/identifier",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Guarded]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "unexpected",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Input]/produces[0]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Input]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[NegativeAdjacent]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[NegativeAdjacent]/produces[0]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[NegativeAdjacent]/properties[id]/identifier",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[NegativeAdjacent]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Negative]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Negative]/produces[0]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Negative]/properties[id]/identifier",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Negative]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[PositiveAdjacent]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[PositiveAdjacent]/produces[0]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[PositiveAdjacent]/properties[id]/identifier",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[PositiveAdjacent]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Positive]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Positive]/produces[0]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Positive]/properties[id]/identifier",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Positive]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Text]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Text]/produces[0]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Text]/properties[id]/identifier",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Text]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "unexpected",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[UUID]/produces[0]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[UUID]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[EmptyText]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[NegativeAdjacentInput]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[NegativeAdjacentLiteral]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[NegativeInput]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[NegativeLiteral]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[OutsideBound]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[PositiveAdjacentInput]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[PositiveAdjacentLiteral]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[PositiveInput]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[PositiveLiteral]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[TextInput]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[UUIDInput]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[UnauthorizedRouteFailure]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[UnkeyedInput]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[ValidationRouteFailure]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "unexpected",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[WhenEmptyTextWhenEmptyText]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.CompositeCommandsV8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Book]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.CompositeCommandsV8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Book]/produces[0]/destination",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.CompositeCommandsV8",
+      "change": "changed",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Book]/properties[id]/identifier",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3548"
+    },
+    {
+      "fixture": "EventRoutesCorpus.CompositeCommandsV8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Book]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.CompositeCommandsV8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[CommandOnlyOpaqueEscape]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.CompositeCommandsV8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[CommandOnlyParts]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.ProductionRoutesV10",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[NoDefault]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.ProductionRoutesV10",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[Override]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.ProductionRoutesV10",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[SkippedRouteFailure]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.ProductionRoutesV10",
+      "change": "unexpected",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[WhenSkippedRouteFailureWhenSkippedRouteFailure]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
       "fixture": "GenerationSupportCorpus.V21",
       "change": "missing",
       "path": "/application/modules[Shop]/features[References]/slices[Record]/specifications[ValidStoredChecksum]",

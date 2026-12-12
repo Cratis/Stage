@@ -9,27 +9,31 @@ namespace Cratis.Stage.Rendering.Cratis.for_ArcScreenplayRoundTrip;
 
 public class when_checking_the_loss_ledger_guards
 {
-    static readonly Lazy<RoundTripObservation> _observation = new(() => arc_round_trip.Run(round_trip_fixtures.Inline(round_trip_fixtures.FilteredReactor)));
+    const string Fixture = "Inline.LedgerGuard";
+    const string Path = "/application/modules[M]/features[F]/slices[S]/commands[Book]/properties[id]/identifier";
+
+    static readonly SemanticLossEntry _entry = new(Fixture, SemanticLossChange.Changed, Path, RoundTripDirection.Adapter, [], "Cratis/Arc#3548", null);
+    static readonly RoundTripObservation _observation = new(Fixture, new([new(Path, SemanticDifferenceKind.Changed, "true", "false")]), [], []);
 
     [Fact]
     void should_name_the_unledgered_path_when_an_entry_is_removed()
     {
-        var ledger = arc_round_trip_ledger.Load();
-        var entry = ledger.Losses.First(loss => loss.Fixture == _observation.Value.Fixture && loss.Change == SemanticLossChange.Missing);
-        var changed = ledger with { Losses = ledger.Losses.Remove(entry) };
-        var verdict = changed.Reconcile([_observation.Value], requireCompleteRun: false);
+        var ledger = arc_round_trip_ledger.Load() with { Losses = [_entry] };
+        Assert.True(ledger.Reconcile([_observation], requireCompleteRun: false).IsClean);
 
-        Assert.Contains(verdict.Unledgered, finding => finding.Fixture == entry.Fixture && finding.Path == entry.Path);
+        var changed = ledger with { Losses = ledger.Losses.Remove(_entry) };
+        var verdict = changed.Reconcile([_observation], requireCompleteRun: false);
+
+        Assert.Contains(verdict.Unledgered, finding => finding.Fixture == Fixture && finding.Path == Path);
         Assert.False(verdict.IsClean);
     }
 
     [Fact]
     void should_reject_a_stale_entry()
     {
-        var ledger = arc_round_trip_ledger.Load();
-        var entry = ledger.Losses.First(loss => loss.Fixture == _observation.Value.Fixture) with { Path = "/application/not-a-real-path", Change = SemanticLossChange.Missing };
-        var changed = ledger with { Losses = ledger.Losses.Add(entry) };
-        var verdict = changed.Reconcile([_observation.Value], requireCompleteRun: false);
+        var entry = _entry with { Path = "/application/not-a-real-path" };
+        var ledger = arc_round_trip_ledger.Load() with { Losses = [_entry, entry] };
+        var verdict = ledger.Reconcile([_observation], requireCompleteRun: false);
 
         Assert.Contains(verdict.Stale, finding => finding.Path == entry.Path);
         Assert.False(verdict.IsClean);
@@ -42,8 +46,8 @@ public class when_checking_the_loss_ledger_guards
 
         // Recoveries leave headroom; exercise the real boundary rather than assuming the current ledger fills it.
         var additional = ledger.Budget.MaximumEntries - ledger.Losses.Length + 1;
-        var changed = ledger with { Losses = ledger.Losses.AddRange(Enumerable.Repeat(ledger.Losses[0], additional)) };
-        var verdict = changed.Reconcile([_observation.Value], requireCompleteRun: false);
+        var changed = ledger with { Losses = ledger.Losses.AddRange(Enumerable.Repeat(_entry, additional)) };
+        var verdict = changed.Reconcile([_observation], requireCompleteRun: false);
 
         Assert.NotEmpty(verdict.OverBudget);
         Assert.False(verdict.IsClean);
@@ -61,7 +65,7 @@ public class when_checking_the_loss_ledger_guards
     [Fact]
     void should_reject_zero_comparisons_even_with_an_observation()
     {
-        var observation = _observation.Value with { Comparison = null, RecoveryCompileDiagnostics = ["PLAY0001"] };
+        var observation = _observation with { Comparison = null, RecoveryCompileDiagnostics = ["PLAY0001"] };
         var verdict = arc_round_trip_ledger.Load().Reconcile([observation], requireCompleteRun: true, [observation.Fixture]);
 
         Assert.Equal(1, verdict.Executed);

@@ -6,7 +6,7 @@
 // Arc rehearsal with its preset, and binds the settings that have
 // their own value in it under rehearsals:<Name>.
 //
-// Needs Screenplay with ESM v74 (Cratis/Screenplay#1459).
+// Needs Screenplay 7.20 or later (ESM v74).
 // ============================================================
 
 domain Partners
@@ -24,6 +24,9 @@ secret PartnerSandboxKey
 // a setting no value of its own uses the production value.
 system PartnerApi
   description "The partner that settles payments"
+  ability SettlePayment
+    description "Settles one payment with the partner"
+    reference String
   setting baseUrl = "https://api.partner.example"
   setting baseUrl in Staging = "https://sandbox.partner.example"
   setting apiKey from secret PartnerKey

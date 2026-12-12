@@ -4,8 +4,8 @@ A payments application that tries a partner integration against the partner's te
 deployment. `application.play` declares one rehearsal, `Staging`, which grants the `Preview` audience, suspends
 `Payments/Settlement`, and gives the `PartnerApi` system another address and another key.
 
-This sample needs Screenplay with ESM v74 ([Cratis/Screenplay#1459](https://github.com/Cratis/Screenplay/issues/1459)).
-Until Stage compiles with that release, Stage's own compiler refuses the `rehearsal` declaration.
+Rehearsals need Screenplay 7.20 or later (ESM v74) to compile the model, and Arc 25.50 or later in the rendered
+application, which is the Arc release Stage pins.
 
 ```bash
 screenplay --warnaserror Samples/Rehearsals

@@ -22,7 +22,7 @@ rehearsal Staging
 
 [`Samples/Rehearsals`](https://github.com/Cratis/Stage/tree/main/Samples/Rehearsals) is this model as a complete application.
 
-Rendering rehearsals needs the Arc release that adds `WithRehearsal` (Cratis/Arc#4182) in the generated application, and the Screenplay release that adds ESM v74 (Cratis/Screenplay#1459) in Stage. Until Stage compiles with that Screenplay release, Stage's own compiler refuses a `rehearsal` declaration and `RealizedRehearsals.From` realizes no rehearsal; everything below is in place for when it does.
+Stage reads rehearsals from Screenplay 7.20 or later (ESM v74), and the generated application references Arc 25.50 or later, the first Arc release with `WithRehearsal`. Stage pins both.
 
 ## What Stage generates
 

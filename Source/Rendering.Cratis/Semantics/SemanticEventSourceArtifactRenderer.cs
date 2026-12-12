@@ -13,6 +13,9 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </summary>
 internal static class SemanticEventSourceArtifactRenderer
 {
+    internal const string StreamIdPartsKey = "Cratis.Screenplay.StreamIdParts";
+    const string StreamIdPartsSuffix = ".StreamIdParts.cs";
+
     internal static string ClassName(SemanticEventSource source) => GeneratedTypeNames.EventSourceName(source.Name);
 
     internal static IReadOnlyList<SemanticEventSource> Selected(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices) =>
@@ -42,6 +45,29 @@ internal static class SemanticEventSourceArtifactRenderer
         return new(string.Join('/', context.Domain.Append("EventSources").Append($"{ClassName(source)}.cs")), builder.ToString())
         {
             Sources = [source.Id, .. source.Streams.Select(stream => stream.Id)]
+        };
+    }
+
+    internal static RenderedFile? RenderStreamIdParts(SemanticEventSource source, SemanticApplicationContext context)
+    {
+        var streams = source.Streams.Where(stream => !stream.StreamIdParts.IsDefaultOrEmpty)
+            .OrderBy(stream => stream.StreamKind, StringComparer.Ordinal).ToArray();
+        if (streams.Length == 0) return null;
+
+        var attributes = streams.Select(stream =>
+        {
+            var value = SemanticStreamIdFormatter.EncodeComposite([source.SourceKind, stream.StreamKind, .. stream.StreamIdParts.Select(part => part.Name)]);
+            return $"[assembly: global::System.Reflection.AssemblyMetadataAttribute(\"{StreamIdPartsKey}\", {CSharpCodeBuilder.StringLiteral(value)})]";
+        });
+        return new(string.Join('/', context.Domain.Append("EventSources").Append($"{ClassName(source)}{StreamIdPartsSuffix}")), $$"""
+            // Copyright (c) Cratis. All rights reserved.
+            // Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+            // Declared composite stream-id part names, in StreamIds.Composite argument order, for Arc's Screenplay generator.
+            {{string.Join('\n', attributes)}}
+            """)
+        {
+            Sources = [source.Id, .. streams.Select(stream => stream.Id)]
         };
     }
 

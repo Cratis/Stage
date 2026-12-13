@@ -24,7 +24,7 @@
     <PackageVersion Include="Cratis.Arc.Neo4j" Version="25.50.0" />
     <PackageVersion Include="Cratis.Arc.Neo4j.Chronicle" Version="25.50.0" />
     <PackageVersion Include="Cratis.Arc.ProxyGenerator.Build" Version="25.31.2" />
-    <PackageVersion Include="Cratis.Arc.Screenplay" Version="25.57.0" />
+    <PackageVersion Include="Cratis.Arc.Screenplay" Version="25.59.0" />
     <PackageVersion Include="Cratis.Arc.Swagger" Version="25.50.0" />
     <PackageVersion Include="Cratis.Arc.Testing" Version="25.50.0" />
     <PackageVersion Include="Cratis.Showrunner.Notes" Version="3.5.1" />

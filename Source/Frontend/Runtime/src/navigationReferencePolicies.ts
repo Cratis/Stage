@@ -43,7 +43,8 @@ const outletAction = {
     ...item, title: identity, icon: identity, slice: { kind: 'slice', reason: 'Opening a slice resolves its application screen' },
     command: { kind: 'command', reason: 'Opening an outlet command resolves its slice; opens:none remains a direct command' },
     navigateTo: child('DestinationReference'), builtIn: identity, opens: identity, opensIn: layout, subject: data,
-    enabledWhen: data, confirm: identity, authorize: data, choices: data, parameters: data,
+    enabledWhen: data, confirm: identity, authorize: data,
+    choices: list('ActionInputChoice'), parameters: list('ActionInputParameter'),
 } satisfies NavigationFields<Model.OutletAction>;
 const template = {
     name: layout, slots: list('Slot'), arrangement: child('Arrangement'), content: slots, displayName: identity, description: identity,
@@ -90,6 +91,15 @@ export const navigationReferencePolicies = {
     OutletLevel: { kind: identity, name: identity, outlets: list('Outlet'), refinements: list('OutletRefinement'), contributions: list('OutletContribution') } satisfies NavigationFields<OutletLevel>,
     OutletItemBase: item,
     OutletAction: outletAction,
+    ActionInputChoice: {
+        property: keep('Command input name, not a screen identity'),
+        query: keep('Query supplying the choices, not a screen destination'),
+        show: keep('Query result property displayed as the choice label'),
+    } satisfies NavigationFields<Model.ActionInputChoice>,
+    ActionInputParameter: {
+        name: keep('Command input name, not a screen identity'),
+        binding: keep('Action context binding supplying the input value, not a screen destination'),
+    } satisfies NavigationFields<Model.ActionInputParameter>,
     OutletButton: { ...item, ...outletAction, emphasis: style, display: style } satisfies NavigationFields<Model.OutletButton>,
     OutletMenuEntry: { ...item, ...outletAction } satisfies NavigationFields<Model.OutletMenuEntry>,
     OutletNavigationItem: { ...item, title: identity, icon: identity, target: child('DestinationReference'), slot: layout, children: list('OutletItem') } satisfies NavigationFields<Model.OutletNavigationItem>,

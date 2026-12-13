@@ -283,7 +283,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             if (SemanticEventSourceArtifactRenderer.RenderStreamIdParts(source, context) is { } parts) artifacts.Add(Artifact(parts));
         }
 
-        if (SemanticPolicyNames.Operations(slices, context.Application.Policies).Count != 0 || SemanticQueryNarrowingRendering.Narrowed(context, slices).Any() || ApprovalPoliciesRendered(request, context, lifecycleRefusals))
+        if (SemanticPolicyNames.Operations(slices, context.Application.Policies).Count != 0 || SemanticPolicyNames.RehearsalOperations(context).Count != 0 || SemanticQueryNarrowingRendering.Narrowed(context, slices).Any() || ApprovalPoliciesRendered(request, context, lifecycleRefusals))
         {
             artifacts.AddRange(SemanticPolicyArtifactRenderer.Render(context, slices).Select(Artifact));
             artifacts.AddRange(SemanticPolicyArtifactRenderer.RenderOpaque(context, slices).Select(Artifact));
@@ -440,7 +440,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             return;
         }
 
-        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null, SemanticGraphAdmission.Declares(context.Application)));
+        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null, SemanticGraphAdmission.Declares(context.Application), RehearsalAccessRendering.For(context)));
     }
 
     // The application's shared UI: the Scene composition, the module binding it to the generated Arc proxies, and the

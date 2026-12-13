@@ -12,6 +12,9 @@ internal static class SemanticDependencyReferences
         ExecutableSemanticModel:Application
         SemanticApplication:Concepts Modules Types Policies EventSources Triggers Graphs GraphProjections GraphSpecifications GraphQueries
         SemanticApplication:Audiences Availabilities
+        SemanticApplication:Rehearsals
+        SemanticRehearsal:Availability Overrides
+        SemanticRehearsalOverrides:Availability
         SemanticApplication:Screens
         SemanticSlice:Adoptions
         SemanticModule:Available
@@ -103,7 +106,8 @@ internal static class SemanticDependencyReferences
         SemanticStreamIdPart:Type
         """,
         [SemanticDependencyKind.ReadModelRead] = """
-        SemanticDecisionRead:ReadModel Key
+        SemanticDecisionRead:ReadModel Key Stream
+        SemanticReadModel:Stream
         SemanticReducer:ReadModel Transitions From
         SemanticReducerTransition:EventContract
         SemanticObserverFilter:Source Stream
@@ -210,7 +214,9 @@ internal static class SemanticDependencyReferences
         SemanticConstraintBuffer:Before After
         """,
         [SemanticDependencyKind.TypedContext] = """
-        SemanticTypedContextDescriptor:Members OperationId Types Result
+        SemanticTypedContextDescriptor:Members OperationId Types Result Compute
+        SemanticComputeResultDescriptor:Returns
+        SemanticComputeReturn:Type
         SemanticHandlerResultDescriptor:Entries
         SemanticHandlerResultEntry:EventContract Payload DestinationType
         SemanticTypedContextMember:Source Type

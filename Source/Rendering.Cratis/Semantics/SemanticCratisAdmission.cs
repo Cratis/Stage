@@ -63,6 +63,7 @@ internal static partial class SemanticCratisAdmission
         Collect(() => ValidateEventTypeIdentities(context, slices, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => SemanticProvidedValueRendering.Admit(context, slices, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => SemanticAvailabilityRendering.Admit(context, diagnostics), context.Application.Id, diagnostics, context);
+        Collect(() => RehearsalAccessRendering.Admit(context, diagnostics), context.Application.Id, diagnostics, context);
 
         var analysedBodies = 0;
         foreach (var located in slices)

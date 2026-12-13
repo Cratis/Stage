@@ -32,8 +32,22 @@ public static class refusal_dispositions
         (["EsmGoldenVectors.V68"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:764f553313baac364ffe0f9b11cde4f8afe19ac8a161cc5a9d729bd99748d2dd")]),
         (["ProjectionTemplatesCorpus.V68"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:24cd1234aea7987e1c715a7ec4c46217bcdabddd2f80fca08563b52ed13ecf0b")]),
 
-        // The v74 golden declares its rehearsals next to a state-change slice with events and no command to render; the rehearsals themselves render.
-        (["EsmGoldenVectors.V74"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:7dae35fd65f84df0ac482e014bd645e8710b93bc1eb2ac8afeef809a02e16bf1")]),
+        // The v74 and v77 goldens declare their rehearsals next to a state-change slice with events and no command to render; the rehearsals themselves render.
+        (["EsmGoldenVectors.V74", "EsmGoldenVectors.V77"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:7dae35fd65f84df0ac482e014bd645e8710b93bc1eb2ac8afeef809a02e16bf1")]),
+
+        // The v75 golden protects command reads by stream and from a reducer. Stage renders the strict protected-read shape only, so it
+        // refuses these reads per owner rather than render a read that ignores its stream or reducer.
+        (["EsmGoldenVectors.V75"], conformance_surface.Host,
+        [
+            new("STAGE-ESM-016", "slice", "sem1:7ef424b24199e2cec2c175909001b1a5d7997f1416a355637a87d6a843fd43c9"),
+            new("STAGE-ESM-016", "slice", "sem1:9f6f10ca6ab9e26b28db078fbec67e353b010a22863e0fc336948175fd58df98")
+        ]),
+        (["EsmGoldenVectors.V75"], conformance_surface.Renderer,
+        [
+            new("STAGE-ESM-016", null, "sem1:42d81fa191fc59ebdb5e558a0c7a90ec49c2e9b4ba66cf0ae8bf6c48005d54c3"),
+            new("STAGE-ESM-016", null, "sem1:7f8e5779abda4eae7b2326ebda3e3ed4a77f282adc5d828dea5add3200037125"),
+            new("STAGE-ESM-016", null, "sem1:a55be00486eb54c6479044e7fc77e39aa352a828ed12d92c572f4854720069df")
+        ]),
 
         // A generate rule has an implementation body the interpreter never runs: the Host refuses the command by design (Stage#510).
         (["GenerationFixturesCorpus.V21", "GenerationFixturesCorpus.V21R2"], conformance_surface.Host, [new("STAGE-ESM-028", "command", "sem1:cb7e91a776653c53ea020a87d6d589bb82d105ed85303402d8081ebf9d62a964")]),
@@ -41,13 +55,13 @@ public static class refusal_dispositions
         // ESM v29 add/subtract by a product whose factors are not both properties of the event: Chronicle's projection engine adds one event property.
         (["EsmGoldenVectors.V29"], conformance_surface.Renderer, [new("STAGE-ESM-050", null, "sem1:569083a6f62ce80edfc569cac4c7b0cfa3985680155539e45d7e1cfc180f5016")]),
 
-        // Original and replacement ESM v36 vectors retain trigger, join or schedule shapes Stage does not render.
-        (["EsmGoldenVectors.V36", "EsmGoldenVectors.LifecycleV36R2"], conformance_surface.Host,
+        // Original and replacement ESM v36 vectors, and the v76 golden that gives the same lifecycles identities, retain trigger, join or schedule shapes Stage does not render.
+        (["EsmGoldenVectors.V36", "EsmGoldenVectors.LifecycleV36R2", "EsmGoldenVectors.V76"], conformance_surface.Host,
         [
             new("STAGE-LIFECYCLE-001", "stateMachine", "InvoiceLifecycle"),
             new("STAGE-LIFECYCLE-001", "workflow", "Collect")
         ]),
-        (["EsmGoldenVectors.V36", "EsmGoldenVectors.LifecycleV36R2"], conformance_surface.Renderer,
+        (["EsmGoldenVectors.V36", "EsmGoldenVectors.LifecycleV36R2", "EsmGoldenVectors.V76"], conformance_surface.Renderer,
         [
             new("STAGE-LIFECYCLE-001", null, "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6"),
             new("STAGE-LIFECYCLE-005", null, "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6"),

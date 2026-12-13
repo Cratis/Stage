@@ -24,9 +24,10 @@ internal static class SemanticPolicyArtifactRenderer
         var names = SemanticPolicyNames.For(context);
 
         // Operations that share a policy share one file. Its bytes depend on the whole application, never on
-        // which of its operations are selected, so independent renders of different scopes agree.
+        // which of its operations are selected, so independent renders of different scopes agree. The policies of
+        // rehearsals belong to no slice, so every scope renders them.
         var emitted = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var operation in SemanticPolicyNames.Operations(slices, context.Application.Policies))
+        foreach (var operation in SemanticPolicyNames.Operations(slices, context.Application.Policies).Concat(SemanticPolicyNames.RehearsalOperations(context)))
         {
             var name = names[operation.Id];
             if (emitted.Add(name.ClassName))
@@ -241,7 +242,7 @@ internal static class SemanticPolicyArtifactRenderer
         }
 
         AppendModuleInitializer(builder, operation, context, name);
-        return new(Path.Combine(context.PoliciesFolder, $"{name.ClassName}.cs"), builder.ToString()) { Sources = [.. name.Sources] };
+        return new(Path.Combine(context.PoliciesFolder, $"{name.ClassName}.cs"), builder.ToString()) { Sources = [.. SemanticPolicyNames.Owners(context, name)] };
     }
 
     // Each state policy reads its models first and is unavailable, so denies, when a key, an instance or the read is missing.

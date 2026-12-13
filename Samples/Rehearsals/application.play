@@ -3,16 +3,26 @@
 //
 // A rehearsal is selected per request by an authorized caller and
 // defaults to none, which is production. Stage renders each one as an
-// Arc rehearsal with its preset, and binds the settings that have
-// their own value in it under rehearsals:<Name>.
+// Arc rehearsal with who may select it, who may override availability
+// in it and its preset, and binds the settings that have their own
+// value in it under rehearsals:<Name>.
 //
-// Needs Screenplay 7.20 or later (ESM v74).
+// Needs Screenplay 7.24 or later (ESM v77 for who may use a rehearsal).
 // ============================================================
 
 domain Partners
 
 audience Preview
   description "Customers trying what comes next"
+
+audience Rehearsers
+  description "People who work in rehearsals"
+
+audience Testers
+  description "People who switch parts off to try a rehearsal without them"
+
+policy RehearsalUsers
+  require role "Tester" or role "Developer"
 
 secret PartnerKey
   description "The API key of the partner's production system"
@@ -32,9 +42,16 @@ system PartnerApi
   setting apiKey from secret PartnerKey
   setting apiKey in Staging from secret PartnerSandboxKey
 
-// Its preset applies on top of production: it grants Preview and suspends settlement.
+// Who may select it: callers who hold Rehearsers or Testers in production, and then satisfy
+// RehearsalUsers. Testers who satisfy RehearsalUsers may also switch parts and audiences off
+// for their own requests while in it. Its preset applies on top of production: it grants
+// Preview and suspends settlement.
 rehearsal Staging
   description "Against the partner's test system"
+  available for Rehearsers or Testers
+  authorize RehearsalUsers
+  overrides narrow for Testers
+    authorize RehearsalUsers
   grants Preview
   suspends Payments/Settlement
 

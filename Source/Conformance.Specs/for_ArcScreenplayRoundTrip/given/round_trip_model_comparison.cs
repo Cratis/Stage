@@ -48,9 +48,9 @@ internal static class round_trip_model_comparison
     static SemanticModelComparison Payload(ExecutableSemanticModel expected, ExecutableSemanticModel actual, bool covered, bool meaningLoss)
     {
         // Native comparison retains version headers and ownership; it neither fabricates a promotion nor claims equivalence.
-        if (!covered) return Compare(SemanticModelNormalizer.Normalize(expected), SemanticModelNormalizer.Normalize(actual));
+        if (!covered) return Compare(round_trip_specifications.Normalize(expected), round_trip_specifications.Normalize(actual));
         if (meaningLoss) return Compare(round_trip_model_profile.NormalizePayload(expected), round_trip_model_profile.NormalizePayload(actual));
-        return Compare(SemanticModelNormalizer.Normalize(round_trip_model_profile.Convert(expected)), SemanticModelNormalizer.Normalize(round_trip_model_profile.Convert(actual)));
+        return Compare(round_trip_specifications.Normalize(round_trip_model_profile.Convert(expected)), round_trip_specifications.Normalize(round_trip_model_profile.Convert(actual)));
     }
 
     static SemanticModelComparison WithMeaningLoss(SemanticModelComparison payload, ExecutableSemanticModel expected, ExecutableSemanticModel actual, round_trip_meaning_gates.meaning_change change)

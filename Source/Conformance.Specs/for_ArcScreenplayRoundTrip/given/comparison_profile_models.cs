@@ -38,6 +38,24 @@ internal static class comparison_profile_models
 
     public static ExecutableSemanticModel Golden(int version) => SemanticModelSerializer.Deserialize(EsmGoldenVectors.Get(version).Bytes.AsSpan());
 
+    public static ExecutableSemanticModel Scenario(string name = "DepositOnce", string? commandSource = null, string? eventSource = null, bool indexed = false) =>
+        round_trip_fixtures.Compile($"""
+            module Banking
+              feature Accounts
+                feature Deposits
+                  slice StateChange Deposit
+                    command Deposit
+                      id String identifier
+                      produces event Deposited
+                        for id
+                        value String = id{SecondProduction(indexed)}
+                    specification {name}
+                      when Deposit{For(commandSource)}
+                        id = "one"
+                      then Deposited{For(eventSource)}
+                        value = "one"{SecondExpectation(indexed, eventSource)}
+            """);
+
     // Deliberately malformed input for source-revalidation specs only; production conversion must reject it before promotion.
     public static ExecutableSemanticModel Unchecked(ExecutableSemanticModel model, LanguageVersion language, SemanticVersion semantic, SemanticApplication application) =>
         (ExecutableSemanticModel)typeof(ExecutableSemanticModel).GetConstructor(
@@ -75,4 +93,10 @@ internal static class comparison_profile_models
         Features = [.. feature.Features.Select(child => Commands(child, change))],
         Slices = [.. feature.Slices.Select(slice => slice with { Commands = [.. slice.Commands.Select(change)] })]
     };
+
+    static string SecondProduction(bool indexed) => indexed ? "\n          produces event DepositedAgain\n            for id" : string.Empty;
+
+    static string SecondExpectation(bool indexed, string? source) => indexed ? $"\n          then DepositedAgain{For(source)}" : string.Empty;
+
+    static string For(string? source) => source is null ? string.Empty : $"\n            for \"{source}\"";
 }

@@ -25,11 +25,11 @@ internal static class round_trip_shared_version
         try
         {
             var validated = ExecutableSemanticModel.Create(model.LanguageVersion, model.SemanticVersion, model.Application);
-            return SemanticModelNormalizer.Normalize(validated);
+            return round_trip_specifications.Normalize(validated);
         }
         catch (InvalidSemanticContract exception) when (RequiresUnavailableIntroduction(exception, model.SemanticVersion))
         {
-            return SemanticModelNormalizer.NormalizeCanonicalJson(HistoricalJson(model.LanguageVersion, model.SemanticVersion, model.Application));
+            return SemanticModelNormalizer.NormalizeCanonicalJson(HistoricalJson(model.LanguageVersion, model.SemanticVersion, round_trip_specifications.Project(model.Application)));
         }
     }
 

@@ -11,18 +11,32 @@ using Xunit;
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_rendering_rehearsals.given;
 
 /// <summary>
-/// A model with an audience and a part to suspend, compiled from Screenplay source with and without the rehearsals it declares.
+/// A model with audiences, a policy and a part to suspend, compiled from Screenplay source with and without the rehearsals it declares.
 /// </summary>
+/// <remarks>
+/// Staging uses every access gate: who may select it by availability and by policy, and who may narrow availability in it. The command
+/// authorizes with the same policy, so the rehearsal and the command share one generated policy.
+/// </remarks>
 internal static class a_model_with_rehearsals
 {
     internal const string Production = """
         audience Preview
           description "Customers trying what comes next"
 
+        audience Rehearsers
+          description "May work in rehearsals"
+
+        audience Testers
+          description "May try parts on and off in a rehearsal"
+
+        policy RehearsalUsers
+          require role "Tester" or role "Developer"
+
         module Payments
           feature Settlement
             slice StateChange SettlePayment
               command SettlePayment
+                authorize RehearsalUsers
                 paymentId Uuid identifier
                 reference String
                 produces PaymentSettled
@@ -49,8 +63,16 @@ internal static class a_model_with_rehearsals
 
         rehearsal Staging
           description "Against the partners' test systems"
+          available for Rehearsers or Testers
+          authorize RehearsalUsers
+          overrides narrow for Testers and not Preview
+            authorize RehearsalUsers
           grants Preview
           suspends Payments/Settlement
+
+        rehearsal Load-Test
+          available for Rehearsers
+          overrides widen for Testers
 
         rehearsal Demo
         """;
@@ -67,8 +89,10 @@ internal static class a_model_with_rehearsals
     internal static ArtifactRenderProfile Profile(SemanticCompilation compilation) =>
         CratisRendering.WithRealization(CratisRendering.CreateProfile(compilation.Model.Application.Name, new("Partners", "Partners")), compilation);
 
-    internal static ArtifactRenderPlan Plan(SemanticCompilation compilation, ArtifactRenderProfile profile) =>
-        new CratisArtifactRenderPlanner().Plan(new(compilation.Model, SemanticExecutionPlan.Compile(compilation.Model, []).Plan!, profile, new(ArtifactRenderScopeKind.Application, compilation.Model.Application.Id)));
+    internal static ArtifactRenderPlan Plan(SemanticCompilation compilation, ArtifactRenderProfile profile) => Plan(compilation.Model, profile);
+
+    internal static ArtifactRenderPlan Plan(ExecutableSemanticModel model, ArtifactRenderProfile profile) =>
+        new CratisArtifactRenderPlanner().Plan(new(model, SemanticExecutionPlan.Compile(model, []).Plan!, profile, new(ArtifactRenderScopeKind.Application, model.Application.Id)));
 
     internal static string? Text(ArtifactRenderPlan plan, string path) =>
         plan.Artifacts.SingleOrDefault(artifact => artifact.RelativePath == path) is { } artifact ? Encoding.UTF8.GetString(artifact.Bytes.AsSpan()).ReplaceLineEndings("\n") : null;

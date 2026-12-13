@@ -136,6 +136,13 @@ internal static class SemanticSurfaceLedger
         // portable ESM, and render as rehearsal-scoped configuration bindings that fall back to the production value.
         Add(entries, "SemanticApplication", rendered, "Rehearsals");
         Add(entries, "SemanticRehearsal", rendered, "Description Grants Name Suspends");
+
+        // ESM v77 rehearsal access renders into the same registration (Cratis/Stage#1393): the availability gates as engine expressions
+        // a caller passes to select the rehearsal, the policy as the generated Arc authorization policy, and the overrides as the
+        // permission with its own gates and policy.
+        Add(entries, "SemanticRehearsal", rendered, "Availability Overrides Policy");
+        Add(entries, "SemanticRehearsalOverrides", rendered, "Availability Permission Policy");
+        Add(entries, "SemanticAvailabilityOverridePermission", rendered, "Narrow Widen");
         Add(entries, "SemanticModule", rendered, "Available");
         Add(entries, "SemanticFeature", rendered, "Available");
         Add(entries, "SemanticSlice", rendered, "Available");
@@ -699,6 +706,11 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticReadPathExpression", reads, "Read PropertyId");
         Add(entries, "SemanticOneOfExpression", rejected("STAGE-ESM-006"), "CollectionProperty");
 
+        // ESM v75 stream-scoped, reducer-built and per-stream protected command reads are not rendered yet, so a model that uses them is
+        // refused per owner instead of rendering a read that ignores its stream or reducer.
+        Add(entries, "SemanticDecisionRead", rejected("STAGE-ESM-016"), "Stream Reducer");
+        Add(entries, "SemanticReadModel", rejected("STAGE-ESM-016"), "Stream");
+
         // State machines and workflows (ESM v36, Screenplay 5.1.0). The runtime drives them on the Orleans silo and the renderer emits
         // Cratis.Choreography state machines and workflow definitions; what neither can express is refused with its STAGE-LIFECYCLE diagnostic.
         var lifecycleNotRendered = rejected("STAGE-LIFECYCLE-010");
@@ -719,6 +731,8 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticWorkflowNode", scheduled, "Every At OnDayOfWeek OnDayOfMonth");
         Add(entries, "SemanticWorkflowNode", lifecycleNotRendered, "Items MaxParallel JoinMode JoinCount");
         Add(entries, "SemanticWorkflowEdge", rendered, "From Outlet To");
+        Add(entries, "SemanticWorkflow", ignored("Semantic identity of the workflow; the renderer names a workflow by its name."), "Id");
+        Add(entries, "SemanticWorkflowNode", ignored("Semantic identity of the node; the renderer names a node by its name within its workflow."), "Id");
         Add(entries, "SemanticWorkflowNodeKind", rendered, "Trigger Action Wait Decision Approval");
         Add(entries, "SemanticWorkflowNodeKind", lifecycleNotRendered, "ForEach Join");
         Add(entries, "SemanticWorkflowNode", lifecycleNotRendered, "System Ability Inputs Returns RequirementId");

@@ -35,7 +35,15 @@ internal static partial class SemanticAvailabilityRendering
     /// <param name="context">The semantic application.</param>
     /// <returns><see langword="true"/> when the model uses availability.</returns>
     internal static bool Uses(SemanticApplicationContext context) =>
-        !context.Application.Audiences.IsDefaultOrEmpty || !context.Application.Availabilities.IsDefaultOrEmpty || Gates(context).Count != 0;
+        !context.Application.Audiences.IsDefaultOrEmpty || !context.Application.Availabilities.IsDefaultOrEmpty || Gates(context).Count != 0 ||
+        RehearsalAccessRendering.Gates(context).Any();
+
+    /// <summary>
+    /// Renders one gate line as the expression the availability engine evaluates.
+    /// </summary>
+    /// <param name="requirement">The gate line.</param>
+    /// <returns>The C# expression that builds the engine expression.</returns>
+    internal static string ExpressionOf(SemanticAvailabilityRequirement requirement) => Expression(requirement);
 
     /// <summary>
     /// Refuses every availability shape the generated gates cannot evaluate faithfully.
@@ -57,6 +65,14 @@ internal static partial class SemanticAvailabilityRendering
             foreach (var requirement in gate.Requirements)
             {
                 Refusal(requirement, $"The gate on {gate.Description}", context, diagnostics);
+            }
+        }
+
+        foreach (var (owner, requirements) in RehearsalAccessRendering.Gates(context))
+        {
+            foreach (var requirement in requirements)
+            {
+                Refusal(requirement, $"The gate on {owner}", context, diagnostics);
             }
         }
 

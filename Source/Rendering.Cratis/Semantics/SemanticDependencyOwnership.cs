@@ -15,7 +15,7 @@ internal static class SemanticDependencyOwnership
     ];
 
     static readonly HashSet<string> _members = [with(comparer: StringComparer.Ordinal),
-        "SemanticProperty", "SemanticReadModelQueryArgument", "SemanticQueryFilter", "SemanticQueryKeyPart"
+        "SemanticProperty", "SemanticReadModelQueryArgument", "SemanticQueryFilter", "SemanticQueryKeyPart", "SemanticWorkflow", "SemanticWorkflowNode"
     ];
 
     internal static bool DeclaresIdentity(Type? type) => type is not null && (_declarations.Contains(type.Name) || _members.Contains(type.Name));

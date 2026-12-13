@@ -1,12 +1,17 @@
 ---
 title: Rehearsals rendering
-description: "How Stage renders the rehearsals of a model: the Arc registration with each preset, the rehearsal values of system settings, and the Chronicle merge setting."
+description: "How Stage renders the rehearsals of a model: the Arc registration with who may select each and its preset, the rehearsal values of system settings, and the Chronicle merge setting."
 ---
 
 A rehearsal is a stage inside the production deployment: an authorized caller selects it per request, and without one a request runs in production. It has its own configuration, its own availability preset on top of production, and its own data. Stage renders the first two into the generated application and registers the rehearsal with Arc, which resolves it per request and links it to Chronicle.
 
 ```text
 audience Preview
+audience Rehearsers
+audience Testers
+
+policy RehearsalUsers
+  require role "Tester" or role "Developer"
 
 system PartnerApi
   setting baseUrl = "https://api.partner.example"
@@ -16,13 +21,17 @@ system PartnerApi
 
 rehearsal Staging
   description "Against the partner's test system"
+  available for Rehearsers or Testers
+  authorize RehearsalUsers
+  overrides narrow for Testers
+    authorize RehearsalUsers
   grants Preview
   suspends Payments/Settlement
 ```
 
 [`Samples/Rehearsals`](https://github.com/Cratis/Stage/tree/main/Samples/Rehearsals) is this model as a complete application.
 
-Stage reads rehearsals from Screenplay 7.20 or later (ESM v74), and the generated application references Arc 25.50 or later, the first Arc release with `WithRehearsal`. Stage pins both.
+Stage reads rehearsals from Screenplay 7.20 or later (ESM v74), and who may use them from Screenplay 7.24 or later (ESM v77). The generated application references Arc 25.60 or later, the first Arc release whose `WithRehearsal` takes availability gates, a policy and overrides. Stage pins both.
 
 ## What Stage generates
 
@@ -30,10 +39,11 @@ A model that declares a rehearsal gets the files below. A model that declares no
 
 | File | Generated |
 | --- | --- |
-| `GeneratedRehearsals/Registration.cs` | One `WithRehearsal(name, ...)` per rehearsal on Arc's builder, with its `Description`, `Grants` and `Suspends`. |
+| `GeneratedRehearsals/Registration.cs` | One `WithRehearsal(name, ...)` per rehearsal on Arc's builder, with its `Description`, availability gates, `Authorize`, `AllowsOverrides`, `Grants` and `Suspends`. |
+| `GeneratedPolicies/<Policy>Policy.cs` | The policy a rehearsal or its overrides authorize with, as an Arc authorization policy, when no command or query already renders it. |
 | `Program.cs` | `configureArcBuilder` passes the Arc builder through `GeneratedRehearsals.Registration.Register`. |
 | `appsettings.json` | The literal rehearsal values of system settings, under `rehearsals:<Rehearsal>:systems:<System>:<setting>`. |
-| `README.md` | A Rehearsals section with each preset, the secrets to supply, and how to allow merging. |
+| `README.md` | A Rehearsals section with who may select each rehearsal and override availability in it, each preset, the secrets to supply, and how to allow merging. |
 
 The registration for the model above:
 
@@ -41,13 +51,39 @@ The registration for the model above:
 global::Cratis.Arc.Rehearsals.ArcBuilderRehearsalExtensions.WithRehearsal(arc, "Staging", rehearsal =>
 {
     rehearsal.Description("Against the partner's test system");
+    rehearsal.Available(Gate(global::Cratis.Arc.Availability.AvailabilityExpression.AnyOf(
+        global::Cratis.Arc.Availability.AvailabilityExpression.For("Rehearsers"),
+        global::Cratis.Arc.Availability.AvailabilityExpression.For("Testers"))));
+    rehearsal.Authorize("RehearsalUsers");
+    rehearsal.AllowsOverrides(global::Cratis.Arc.Switching.AvailabilityOverridePermission.Narrow, overrides =>
+    {
+        overrides.Available(Gate(global::Cratis.Arc.Availability.AvailabilityExpression.For("Testers")));
+        overrides.Authorize("RehearsalUsers");
+    });
     rehearsal.Grants("Preview");
     rehearsal.Suspends("Payments/Settlement");
     Configure("Staging", rehearsal);
 });
 ```
 
-Rehearsals are registered in ordinal order of their names, and the audiences and parts of a preset in ordinal order, so two models that declare the same rehearsals in another order render the same.
+Rehearsals are registered in ordinal order of their names, and the audiences and parts of a preset in ordinal order, so two models that declare the same rehearsals in another order render the same. The policy name is the one the generated `[Authorize(Policy = ...)]` of a command or query uses for the same policy, so a render with a domain placement prefixes it the same way.
+
+## Who may use a rehearsal
+
+Arc lets a caller select a rehearsal in two steps, as it does for a command or a query: availability first, then authorization. Outside Development:
+
+- A rehearsal that declares neither `available` nor `authorize` cannot be selected. The README lists it as Development only.
+- A rehearsal that declares only one of them is decided by that one. An `available` gate alone still needs an authenticated caller.
+- A caller passes the availability gates with the audiences it holds in production: tenant, user and system grants. The rehearsal's own preset and rehearsal-level grants never count, so a rehearsal cannot make itself available.
+- Availability overrides are possible only inside a rehearsal that declares `overrides`, for callers who pass its gates and satisfy its policy. Production always runs as declared.
+
+| Model | Rendered |
+| --- | --- |
+| `available for <Audience>`, `available when ...`, `available with <Availability>` | `rehearsal.Available(Gate(...))`, one call per gate line, every one of which must hold. Each gate is the availability engine expression Stage renders for a module, feature or slice gate (see [Availability rendering](availability-rendering.md)). |
+| `authorize <Policy>` | `rehearsal.Authorize("<Policy>")`: the Arc authorization policy a command or query that authorizes with the same policy uses. Stage renders the policy once, shared between them. |
+| `overrides narrow for ...` or `overrides widen for ...` | `rehearsal.AllowsOverrides(AvailabilityOverridePermission.Narrow` or `.Widen, overrides => ...)` with the overrides' own gates and policy. |
+
+`Gate` wraps the engine expression in a small `ModelGate` term the registration declares, because the model names audiences and availability blocks rather than declaring them as types. The availability engine evaluates it like any other gate. A rehearsal with an availability gate makes the application register the availability engine even when nothing else in the model is gated.
 
 ## The preset
 
@@ -96,3 +132,10 @@ The rehearsals travel in their own hashed render profile input, `cratis-realizat
 - names a rehearsal that does not match `^[A-Za-z][A-Za-z0-9-]{0,31}$`, is `Production` or `Main` in any casing, or repeats another name in any casing
 - grants an audience the model does not declare, or suspends a path that names no module, feature or slice of the model
 - gives a setting a value in a rehearsal that is not declared, or gives it both a literal and a secret
+
+Who may use a rehearsal comes from the model itself. Stage refuses the model, with these diagnostics:
+
+| Code | Refused |
+| --- | --- |
+| `STAGE-ESM-077` | A rehearsal gate or overrides gate with a condition the availability engine cannot evaluate, as for any other gate. |
+| `STAGE-ESM-092` | A rehearsal or its overrides authorizes with a policy that cannot decide over the caller alone: it reads recorded state, is decided by an implementation, or compares a claim with a value of a command or query. A rehearsal has no command or query to supply that value. Name a policy over roles, claims with literal values or authentication instead. |

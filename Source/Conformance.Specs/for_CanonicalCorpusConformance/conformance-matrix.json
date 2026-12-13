@@ -1,9 +1,10 @@
 {
-  "corpusVersion": "7.20.0",
-  "minimumVectorCount": 134,
+  "corpusVersion": "7.24.0",
+  "minimumVectorCount": 137,
   "excludedTypes": {
     "ClockScheduleVectors": "Raw schedule bytes only; the package carries no model for it.",
     "EsmConformanceVectors": "Unknown-preserving reader fixtures under the reserved conformance version; not executable semantic models.",
+    "ProtectedStreamReadsCorpus": "Its ESM bytes are the v75 golden, which EsmGoldenVectors.V75 covers.",
     "ScreenCompositionCorpus": "Scene and screen-composition vectors, not executable semantic models; for_ScreenCompositionCorpus covers them.",
     "TextRulesCorpus": "Source forms only; the package carries no vector with an application name or ESM bytes."
   },
@@ -2969,6 +2970,36 @@
         { "code": "STAGE-ESM-014", "artifact": "sem1:543d722222ecc9363625ea96fff9c39ea6e7e9c45e71f27c384335161a4b5b65", "issue": 1365 } ] }
     },
     "EsmGoldenVectors.V74": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "n/a:no-specifications" },
+      "host": { "outcome": "supported" },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-004", "artifact": "sem1:7dae35fd65f84df0ac482e014bd645e8710b93bc1eb2ac8afeef809a02e16bf1", "byDesign": "The state-change slice declares events but has no command to render." } ] }
+    },
+    "EsmGoldenVectors.V75": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "n/a:no-specifications" },
+      "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:7ef424b24199e2cec2c175909001b1a5d7997f1416a355637a87d6a843fd43c9", "byDesign": "Stage renders the strict protected-read shape only; it refuses stream-scoped and reducer protected reads per owner rather than render a read that ignores its stream or reducer." },
+        { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9f6f10ca6ab9e26b28db078fbec67e353b010a22863e0fc336948175fd58df98", "byDesign": "Stage renders the strict protected-read shape only; it refuses stream-scoped and reducer protected reads per owner rather than render a read that ignores its stream or reducer." } ] },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "artifact": "sem1:42d81fa191fc59ebdb5e558a0c7a90ec49c2e9b4ba66cf0ae8bf6c48005d54c3", "byDesign": "Stage renders the strict protected-read shape only; it refuses stream-scoped and reducer protected reads per owner rather than render a read that ignores its stream or reducer." },
+        { "code": "STAGE-ESM-016", "artifact": "sem1:7f8e5779abda4eae7b2326ebda3e3ed4a77f282adc5d828dea5add3200037125", "byDesign": "Stage renders the strict protected-read shape only; it refuses stream-scoped and reducer protected reads per owner rather than render a read that ignores its stream or reducer." },
+        { "code": "STAGE-ESM-016", "artifact": "sem1:a55be00486eb54c6479044e7fc77e39aa352a828ed12d92c572f4854720069df", "byDesign": "Stage renders the strict protected-read shape only; it refuses stream-scoped and reducer protected reads per owner rather than render a read that ignores its stream or reducer." } ] }
+    },
+    "EsmGoldenVectors.V76": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "supported" },
+      "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-LIFECYCLE-001", "kind": "stateMachine", "artifact": "InvoiceLifecycle", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-001", "kind": "workflow", "artifact": "Collect", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-LIFECYCLE-001", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-005", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-007", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] }
+    },
+    "EsmGoldenVectors.V77": {
       "loader": { "outcome": "supported" },
       "executor": { "outcome": "n/a:no-specifications" },
       "host": { "outcome": "supported" },

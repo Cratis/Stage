@@ -14,6 +14,10 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 /// Builds the application rendered from a model that declares rehearsals against the pinned Arc packages, with the customization that opts
 /// a rehearsal into merging, as <c language="text">Samples/Rehearsals/Customizations/Rehearsals.cs</c> shows it.
 /// </summary>
+/// <remarks>
+/// The model's Staging rehearsal uses every access gate - <c language="text">available for</c>, <c language="text">authorize</c> and
+/// <c language="text">overrides</c> with its own gate and policy - so the build compiles them against Arc's rehearsal builder.
+/// </remarks>
 public class when_building_an_application_with_rehearsals : a_generated_application
 {
     const string Customization = """

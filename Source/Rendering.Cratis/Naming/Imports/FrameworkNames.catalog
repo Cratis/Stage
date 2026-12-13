@@ -2,16 +2,16 @@
 # Regenerate: STAGE_WRITE_FRAMEWORK_NAME_CATALOG=1 dotnet test Source/Rendering.Cratis/Rendering.Cratis.csproj --filter "FullyQualifiedName~for_FrameworkNameCatalog"
 format	1
 scaffold	3
-pin	Cratis	25.60.0
-pin	Cratis.Arc.Chronicle.Testing	25.60.0
-pin	Cratis.Arc.MongoDB	25.60.0
+pin	Cratis	25.61.0
+pin	Cratis.Arc.Chronicle.Testing	25.61.0
+pin	Cratis.Arc.MongoDB	25.61.0
 pin	Cratis.Choreography	2.13.1
 pin	Cratis.Choreography.Chronicle	2.13.1
 pin	Cratis.Chronicle	19.239.0
 pin	Cratis.Chronicle.AspNetCore	19.239.0
 pin	Cratis.Chronicle.Testing	19.239.0
-pin	Cratis.Screenplay	7.24.0
-pin	Cratis.Screenplay.Matching	7.24.0
+pin	Cratis.Screenplay	7.26.0
+pin	Cratis.Screenplay.Matching	7.26.0
 pin	Cratis.Specifications	5.3.0
 pin	Cratis.Specifications.XUnit	5.3.0
 pin	Microsoft.NET.Test.Sdk	18.13.0
@@ -26,19 +26,19 @@ package	AS	Azure.Security.KeyVault.Certificates	4.6.0
 package	AS	Azure.Security.KeyVault.Secrets	4.6.0
 package	AS	BouncyCastle.Cryptography	2.7.0
 package	AS	Castle.Core	5.2.1
-package	AS	Cratis	25.60.0
-package	AS	Cratis.Arc	25.60.0
+package	AS	Cratis	25.61.0
+package	AS	Cratis.Arc	25.61.0
 package	AS	Cratis.Arc.Availability	25.24.0
-package	AS	Cratis.Arc.Chronicle	25.60.0
-package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.60.0
-package	AS	Cratis.Arc.Chronicle.Testing	25.60.0
-package	AS	Cratis.Arc.Core	25.60.0
-package	AS	Cratis.Arc.Core.CodeAnalysis	25.60.0
-package	AS	Cratis.Arc.MongoDB	25.60.0
+package	AS	Cratis.Arc.Chronicle	25.61.0
+package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.61.0
+package	AS	Cratis.Arc.Chronicle.Testing	25.61.0
+package	AS	Cratis.Arc.Core	25.61.0
+package	AS	Cratis.Arc.Core.CodeAnalysis	25.61.0
+package	AS	Cratis.Arc.MongoDB	25.61.0
 package	AS	Cratis.Arc.ProxyGenerator.Build	25.31.2
-package	AS	Cratis.Arc.Screenplay.Embedded	25.60.0
-package	AS	Cratis.Arc.Swagger	25.60.0
-package	AS	Cratis.Arc.Testing	25.60.0
+package	AS	Cratis.Arc.Screenplay.Embedded	25.61.0
+package	AS	Cratis.Arc.Swagger	25.61.0
+package	AS	Cratis.Arc.Testing	25.61.0
 package	AS	Cratis.Choreography	2.13.1
 package	AS	Cratis.Choreography.Chronicle	2.13.1
 package	AS	Cratis.Choreography.Storage	2.13.1
@@ -51,9 +51,9 @@ package	AS	Cratis.Chronicle.Testing	19.239.0
 package	AS	Cratis.Fundamentals	7.38.0
 package	AS	Cratis.Metrics.Roslyn	7.38.0
 package	AS	Cratis.Observability.SourceGenerators	7.38.0
-package	AS	Cratis.Screenplay	7.24.0
-package	AS	Cratis.Screenplay.Contexts	7.24.0
-package	AS	Cratis.Screenplay.Matching	7.24.0
+package	AS	Cratis.Screenplay	7.26.0
+package	AS	Cratis.Screenplay.Contexts	7.26.0
+package	AS	Cratis.Screenplay.Matching	7.26.0
 package	AS	Cratis.Specifications	5.3.0
 package	AS	Cratis.Specifications.XUnit	5.3.0
 package	AS	DnsClient	1.8.0
@@ -2703,6 +2703,7 @@ type	AS	Cratis.Arc	ArcApplicationBuilder	class
 type	AS	Cratis.Arc	ArcApplicationBuilderExtensions	static
 type	AS	Cratis.Arc	ArcApplicationExtensions	static
 type	AS	Cratis.Arc	ArcBuilder	class
+type	AS	Cratis.Arc	ArcBuilderAuthorizationExtensions	static
 type	AS	Cratis.Arc	ArcBuilderExtensions	static
 type	AS	Cratis.Arc	ArcOptions	class
 type	AS	Cratis.Arc	ArcStartupFilter	class
@@ -2766,6 +2767,7 @@ type	AS	Cratis.Arc.Authorization	AllowAnonymousExtensions	static
 type	AS	Cratis.Arc.Authorization	AmbiguousAuthorizationLevel	class
 type	AS	Cratis.Arc.Authorization	AnonymousAspNetAuthorizationPolicyRegistration	class
 type	AS	Cratis.Arc.Authorization	AnonymousEvaluator	class
+type	AS	Cratis.Arc.Authorization	ArcAuthorizationBuilder	class
 type	AS	Cratis.Arc.Authorization	ArcAuthorizationPolicyRuntime	class
 type	AS	Cratis.Arc.Authorization	AspNetAnonymousEvaluator	class
 type	AS	Cratis.Arc.Authorization	AspNetAuthorizationAttributeEvaluator	class
@@ -2779,6 +2781,7 @@ type	AS	Cratis.Arc.Authorization	AuthorizationDeclarations	class
 type	AS	Cratis.Arc.Authorization	AuthorizationEvaluation	class
 type	AS	Cratis.Arc.Authorization	AuthorizationEvaluator	class
 type	AS	Cratis.Arc.Authorization	AuthorizationIdentityChanged	class
+type	AS	Cratis.Arc.Authorization	AuthorizationManifest	class
 type	AS	Cratis.Arc.Authorization	AuthorizationPolicyContext	class
 type	AS	Cratis.Arc.Authorization	AuthorizationPolicyRegistration	class
 type	AS	Cratis.Arc.Authorization	AuthorizationPolicyServiceCollectionExtensions	static
@@ -2790,10 +2793,12 @@ type	AS	Cratis.Arc.Authorization	AuthorizeAttribute	attribute
 type	AS	Cratis.Arc.Authorization	CommandCaller	class
 type	AS	Cratis.Arc.Authorization	CommandCallerClaim	class
 type	AS	Cratis.Arc.Authorization	CurrentPrincipalAccessor	class
+type	AS	Cratis.Arc.Authorization	DeclareRoleAttribute	attribute
 type	AS	Cratis.Arc.Authorization	IAnonymousEvaluator	interface
 type	AS	Cratis.Arc.Authorization	IAuthorizationAttributeEvaluator	interface
 type	AS	Cratis.Arc.Authorization	IAuthorizationEmissionRuntime	interface
 type	AS	Cratis.Arc.Authorization	IAuthorizationEvaluator	interface
+type	AS	Cratis.Arc.Authorization	IAuthorizationManifest	interface
 type	AS	Cratis.Arc.Authorization	IAuthorizationPolicy	interface
 type	AS	Cratis.Arc.Authorization	IAuthorizationPolicyResolution	interface
 type	AS	Cratis.Arc.Authorization	IAuthorizationPolicyRuntime	interface
@@ -2804,7 +2809,9 @@ type	AS	Cratis.Arc.Authorization	IFallbackAuthorizationEvaluator	interface
 type	AS	Cratis.Arc.Authorization	IResourceFreeRequirement	interface
 type	AS	Cratis.Arc.Authorization	ISystemExecution	interface
 type	AS	Cratis.Arc.Authorization	InvalidAuthorizationConfiguration	class
+type	AS	Cratis.Arc.Authorization	OperationAuthorization	class
 type	AS	Cratis.Arc.Authorization	RequiresScopeAttribute	attribute
+type	AS	Cratis.Arc.Authorization	RoleDeclaration	class
 type	AS	Cratis.Arc.Authorization	RolesAttribute	attribute
 type	AS	Cratis.Arc.Authorization	StateAwareAuthorizationPolicy`1	class
 type	AS	Cratis.Arc.Authorization	StateDenialReason	enum
@@ -6398,6 +6405,7 @@ type	AS	Cratis.Screenplay.Semantics	EsmSchemaV74Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV75Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV76Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV77Support	static
+type	AS	Cratis.Screenplay.Semantics	EsmSchemaV78Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV7Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV8Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV9Support	static
@@ -6713,6 +6721,7 @@ type	AS	Cratis.Screenplay.Semantics	SemanticRehearsals	static
 type	AS	Cratis.Screenplay.Semantics	SemanticRequirement	class
 type	AS	Cratis.Screenplay.Semantics	SemanticResolvedExpression	class
 type	AS	Cratis.Screenplay.Semantics	SemanticRevision	struct
+type	AS	Cratis.Screenplay.Semantics	SemanticRole	class
 type	AS	Cratis.Screenplay.Semantics	SemanticRoleCondition	class
 type	AS	Cratis.Screenplay.Semantics	SemanticRuleCheck	class
 type	AS	Cratis.Screenplay.Semantics	SemanticRuleStatus	enum
@@ -7207,7 +7216,9 @@ type	AS	Cratis.Screenplay.Syntax	RetiredOutletPlace	enum
 type	AS	Cratis.Screenplay.Syntax	RetiredSlotContribution	class
 type	AS	Cratis.Screenplay.Syntax	RetiredSlotItems	class
 type	AS	Cratis.Screenplay.Syntax	RetiredToolbar	class
+type	AS	Cratis.Screenplay.Syntax	RoleCarriesSyntax	class
 type	AS	Cratis.Screenplay.Syntax	RoleConditionSyntax	class
+type	AS	Cratis.Screenplay.Syntax	RoleSyntax	class
 type	AS	Cratis.Screenplay.Syntax	RootTemplateSyntax	class
 type	AS	Cratis.Screenplay.Syntax	SampleDataBindingSyntax	class
 type	AS	Cratis.Screenplay.Syntax	SampleDataFieldSyntax	class
@@ -15166,7 +15177,7 @@ type	AS	Xunit.Sdk	XunitTestRunner	class
 type	AS	Xunit.Sdk	XunitTheoryTestCase	class
 type	AS	Xunit.Sdk	XunitTheoryTestCaseRunner	class
 extensions	AS		CreateTestClass DiagnosticMessages DiagnosticMessagesOrDefault DisableParallelization DisableParallelizationOrDefault DisposeTestClass GetAllMessages GetCustomAttributes GetMatchingMethods MaxParallelThreads MaxParallelThreadsOrDefault MethodDisplay MethodDisplayOptions MethodDisplayOptionsOrDefault MethodDisplayOrDefault ParallelAlgorithm ParallelAlgorithmOrDefault PreEnumerateTheories PreEnumerateTheoriesOrDefault ShowLiveOutput ShowLiveOutputOrDefault StopOnTestFail StopOnTestFailOrDefault SynchronousMessageReporting SynchronousMessageReportingOrDefault ToRuntimeMethod ToRuntimeType
-extensions	AS	Cratis.Arc	AddCratisArc AddCratisArcActivitySource AddCratisArcCore AddCratisArcMeter ConfigureArcDefaults ConvertTo IsEnumerableOfQueryArgumentElement MapFallbackToFile MapGet MapPost RunAsync SanitizeUrl ToKebabCase UseCratisArc UsePathBase UseStaticFiles WithCapabilities WithChronicle WithVerifiedCallers WithoutControllers
+extensions	AS	Cratis.Arc	AddCratisArc AddCratisArcActivitySource AddCratisArcCore AddCratisArcMeter Authorization ConfigureArcDefaults ConvertTo IsEnumerableOfQueryArgumentElement MapFallbackToFile MapGet MapPost RunAsync SanitizeUrl ToKebabCase UseCratisArc UsePathBase UseStaticFiles WithCapabilities WithChronicle WithVerifiedCallers WithoutControllers
 extensions	AS	Cratis.Arc.Authorization	AddArcAnonymousAspNetAuthorizationPolicy AddArcAuthorizationPolicy IsAnonymousAllowed
 extensions	AS	Cratis.Arc.Availability	WithAvailability
 extensions	AS	Cratis.Arc.Availability.ManifestFile	ToCondition ToExpression ToManifest
@@ -15365,6 +15376,7 @@ base	AS	Cratis.Arc.Authentication.RolesResult	System.Object	Deconstruct Equality
 base	AS	Cratis.Arc.Authorization.AmbiguousAuthorizationLevel	System.Exception	-	-
 base	AS	Cratis.Arc.Authorization.AnonymousAspNetAuthorizationPolicyRegistration	System.Object	Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString	-
 base	AS	Cratis.Arc.Authorization.AnonymousEvaluator	System.Object	IsAnonymousAllowed	-
+base	AS	Cratis.Arc.Authorization.ArcAuthorizationBuilder	System.Object	DeclareRole	-
 base	AS	Cratis.Arc.Authorization.ArcAuthorizationPolicyRuntime	System.Object	HasPolicy Resolve Validate	-
 base	AS	Cratis.Arc.Authorization.AspNetAnonymousEvaluator	System.Object	IsAnonymousAllowed	-
 base	AS	Cratis.Arc.Authorization.AspNetAuthorizationAttributeEvaluator	System.Object	GetAuthorizationInfo GetAuthorizationRequirements	-
@@ -15377,6 +15389,7 @@ base	AS	Cratis.Arc.Authorization.AuthorizationDeclaration	System.Object	AllowsAn
 base	AS	Cratis.Arc.Authorization.AuthorizationDeclarations	System.Object	For	-
 base	AS	Cratis.Arc.Authorization.AuthorizationEvaluation	System.Object	IsAuthorized	-
 base	AS	Cratis.Arc.Authorization.AuthorizationEvaluator	System.Object	Check IsAuthorized	-
+base	AS	Cratis.Arc.Authorization.AuthorizationManifest	System.Object	Deconstruct Empty EqualityContract Equals GetHashCode Operations PrintMembers Roles ToString	-
 base	AS	Cratis.Arc.Authorization.AuthorizationPolicyContext	System.Object	Deconstruct EqualityContract Equals GetHashCode Principal PrintMembers ProvidedValues ReceivedAt Resource Target ToString Values ValuesAs	-
 base	AS	Cratis.Arc.Authorization.AuthorizationPolicyRegistration	System.Object	Deconstruct EqualityContract Equals EvaluatesAnonymous GetHashCode Name PolicyType PrintMembers ToString	-
 base	AS	Cratis.Arc.Authorization.AuthorizationPrincipalScope	System.Object	-	-
@@ -15386,6 +15399,8 @@ base	AS	Cratis.Arc.Authorization.AuthorizationStartupValidation	System.Object	St
 base	AS	Cratis.Arc.Authorization.AuthorizeAttribute	System.Attribute	AuthenticationSchemes Policy Roles	-
 base	AS	Cratis.Arc.Authorization.CurrentPrincipalAccessor	System.Object	BeginScope Current	-
 base	AS	Cratis.Arc.Authorization.InvalidAuthorizationConfiguration	System.Exception	-	-
+base	AS	Cratis.Arc.Authorization.OperationAuthorization	System.Object	AllowsAnonymous CommandKind Deconstruct EqualityContract Equals GetHashCode Kind Name Policies PrintMembers QueryKind Roles Scopes ToString	-
+base	AS	Cratis.Arc.Authorization.RoleDeclaration	System.Object	Carries Deconstruct Description EqualityContract Equals GetHashCode Name OperatorOnly PrintMembers ToString	-
 base	AS	Cratis.Arc.Authorization.StateAwareAuthorizationPolicy`1	System.Object	Decide GetKey IsAuthorized OnDenied Read	-
 base	AS	Cratis.Arc.Authorization.SystemExecution	System.Object	As AsSystem	-
 base	AS	Cratis.Arc.Availability.ArcAvailabilityGate	System.Object	Decide GatedParts GatesOf IsGated OnChanged Scopes SwitchedOff	-
@@ -15748,7 +15763,7 @@ base	AS	Cratis.Arc.Identity.ForwardedIdentityKey	System.Object	KeyId SecretBase6
 base	AS	Cratis.Arc.Identity.ForwardedIdentityOptions	System.Object	Audience ClientCertificate Enabled Keys	-
 base	AS	Cratis.Arc.Identity.ForwardedIdentityV2.ForwardedIdentityNonceStoreNotConfigured	System.Exception	-	-
 base	AS	Cratis.Arc.Identity.ForwardedIdentityV2.InvalidForwardedIdentityPublicKey	System.Exception	-	-
-base	AS	Cratis.Arc.Identity.IdentityDetails	System.Object	Deconstruct Details EqualityContract Equals GetHashCode IsUserAuthorized PrintMembers ToString	-
+base	AS	Cratis.Arc.Identity.IdentityDetails	System.Object	Deconstruct Details EqualityContract Equals GetHashCode IsUserAuthorized PrintMembers Roles ToString	-
 base	AS	Cratis.Arc.Identity.IdentityId	Cratis.Concepts.ConceptAs`1	Deconstruct Empty EqualityContract Equals GetHashCode PrintMembers	-
 base	AS	Cratis.Arc.Identity.IdentityName	Cratis.Concepts.ConceptAs`1	Deconstruct Empty EqualityContract Equals GetHashCode PrintMembers	-
 base	AS	Cratis.Arc.Identity.IdentityProvider	System.Object	Get IdentityCookieName ModifyDetails SetCookieForHttpResponse	-
@@ -17361,7 +17376,7 @@ base	AS	Cratis.Screenplay.Syntax.AgentTokensSyntax	Cratis.Screenplay.Syntax.Synt
 base	AS	Cratis.Screenplay.Syntax.AgentsSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Operations PrintMembers ToString Tokens	-
 base	AS	Cratis.Screenplay.Syntax.AnonymousConditionSyntax	Cratis.Screenplay.Syntax.PolicyConditionSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.ApplicationContextSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description EqualityContract Equals GetHashCode Members PrintMembers ToString	-
-base	AS	Cratis.Screenplay.Syntax.ApplicationSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Agents Audiences Authentication Availabilities Behaviors CommandReadMode Concepts Context Deconstruct DefaultLocale DesignSystems Domain EqualityContract Equals EventSources Examples Exposures FileImports GetHashCode Identity Imports InstanceContributions Layouts Modules Onboarding Personas Policies PrintMembers Provides Purposes ReactionProductionMode Rehearsals RetiredForms SampleDataPacks Screens Secrets Seeds Shapes Sinks SourceOptions StateMachines StickyNotes Storylines Systems Templates Themes TimeZone ToString Triggers Types UiProfiles Users Workflows	-
+base	AS	Cratis.Screenplay.Syntax.ApplicationSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Agents Audiences Authentication Availabilities Behaviors CommandReadMode Concepts Context Deconstruct DefaultLocale DesignSystems Domain EqualityContract Equals EventSources Examples Exposures FileImports GetHashCode Identity Imports InstanceContributions Layouts Modules Onboarding Personas Policies PrintMembers Provides Purposes ReactionProductionMode Rehearsals RetiredForms Roles SampleDataPacks Screens Secrets Seeds Shapes Sinks SourceOptions StateMachines StickyNotes Storylines Systems Templates Themes TimeZone ToString Triggers Types UiProfiles Users Workflows	-
 base	AS	Cratis.Screenplay.Syntax.ApplicationTriggerInteractionTriggerSyntax	Cratis.Screenplay.Syntax.InteractionTriggerSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString TriggerName	-
 base	AS	Cratis.Screenplay.Syntax.ArithmeticExpressionSyntax	Cratis.Screenplay.Syntax.ExpressionSyntax	Deconstruct EqualityContract Equals GetHashCode Left Operator PrintMembers Right ToString	-
 base	AS	Cratis.Screenplay.Syntax.ArrangementContainerSyntax	Cratis.Screenplay.Syntax.ArrangementNodeSyntax	Children Columns Deconstruct EqualityContract Equals Gap GetHashCode Grow Kind PrintMembers Rows Span ToString	-
@@ -17639,7 +17654,9 @@ base	AS	Cratis.Screenplay.Syntax.RehearsalSyntax	Cratis.Screenplay.Syntax.Syntax
 base	AS	Cratis.Screenplay.Syntax.RequirementSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Condition Deconstruct EqualityContract Equals GetHashCode Message PrintMembers Severity ToString	-
 base	AS	Cratis.Screenplay.Syntax.ResponseFieldSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Name PrintMembers Source ToString Type	-
 base	AS	Cratis.Screenplay.Syntax.RetiredForm	System.Object	Deconstruct EqualityContract Equals GetHashCode Location PrintMembers ToString	-
+base	AS	Cratis.Screenplay.Syntax.RoleCarriesSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers Role ToString	-
 base	AS	Cratis.Screenplay.Syntax.RoleConditionSyntax	Cratis.Screenplay.Syntax.PolicyConditionSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers Role ToString	-
+base	AS	Cratis.Screenplay.Syntax.RoleSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Carries Deconstruct Description EqualityContract Equals GetHashCode Name OperatorOnly PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.RootTemplateSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Blueprint Deconstruct EqualityContract Equals GetHashCode Name Options PrintMembers ToString Version	-
 base	AS	Cratis.Screenplay.Syntax.SampleDataBindingSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Pack PrintMembers ReadModel ToString	-
 base	AS	Cratis.Screenplay.Syntax.SampleDataFieldSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Kind Name PrintMembers Rows ToString Value	-
@@ -17682,7 +17699,7 @@ base	AS	Cratis.Screenplay.Syntax.ScreenTitleSyntax	Cratis.Screenplay.Syntax.Scre
 base	AS	Cratis.Screenplay.Syntax.ScreenToolbarSyntax	Cratis.Screenplay.Syntax.ScreenDirectiveSyntax	Buttons Deconstruct EqualityContract Equals GetHashCode Items Name PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.ScreenUsesBehaviorSyntax	Cratis.Screenplay.Syntax.ScreenDirectiveSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString Uses	-
 base	AS	Cratis.Screenplay.Syntax.ScreenVisualSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals File GetHashCode Kind PrintMembers ToString	-
-base	AS	Cratis.Screenplay.Syntax.ScreenplaySyntaxWalker	System.Object	VisitAbility VisitAbilityOutcome VisitAddMapping VisitAgentOperation VisitAgentTokens VisitAgents VisitAll VisitAnonymousCondition VisitApplication VisitApplicationContext VisitApplicationTriggerInteractionTrigger VisitArithmeticExpression VisitArrangement VisitArrangementContainer VisitArrangementNode VisitArrangementOverride VisitArrangementSlot VisitAttachments VisitAudience VisitAuthenticatedCondition VisitAuthentication VisitAuthenticationProvider VisitAuthorize VisitAvailability VisitAvailabilityRequirement VisitAvailable VisitBehavior VisitBehaviorArgument VisitBehaviorParameter VisitBuiltInInteractionTrigger VisitCapture VisitCaptureAppend VisitCaptureChildren VisitCaptureMapEntry VisitCaptureMapOperation VisitCaptureNested VisitCaptureSource VisitCaptureSourceSetting VisitCaptureSplit VisitCaptureTranslation VisitCaptureWhen VisitCaseValueExpression VisitCausedByExpression VisitChildren VisitChildrenOrdering VisitClaimCondition VisitClaimIdentitySource VisitClearMapping VisitClearWith VisitClockOffsetExpression VisitCloseDialogAction VisitCodeBlock VisitCodeIdentitySource VisitCodeValidate VisitCommand VisitCommandCalendar VisitCommandFormLayout VisitCommandResponse VisitCommandStream VisitComparisonCondition VisitCompositeKey VisitConcept VisitConceptAttribute VisitConcurrency VisitCondition VisitConfirmAction VisitConstraint VisitContextExpression VisitContextMember VisitContribution VisitCountMapping VisitDateOfExpression VisitDeclarativeValidate VisitDecrementMapping VisitDefaultLocale VisitDependsOn VisitDesignSystem VisitDialogTemplate VisitDomain VisitEnvironmentExpression VisitEvent VisitEventContextExpression VisitEventInteractionTrigger VisitEventSource VisitEventSourceIdExpression VisitEventSpec VisitEventStream VisitEventStreamIdPart VisitEvery VisitExecuteCommandAction VisitExposure VisitExpression VisitExpressionKey VisitFeature VisitFileConstraint VisitFileIdentitySource VisitFileImport VisitFileReference VisitFileValidate VisitForm VisitFormColumn VisitFormField VisitFormFieldPlacement VisitFormLayoutColumn VisitFormPopulate VisitFormWidth VisitFrom VisitGeneration VisitGraph VisitGraphEdge VisitGraphEdgeBlock VisitGraphFrom VisitGraphNode VisitGraphNodeBlock VisitGraphProjection VisitGraphQuery VisitGraphRemove VisitHandler VisitIdentity VisitIdentityDetail VisitIdentityExpression VisitIdentitySource VisitImplementation VisitImplementationHint VisitImport VisitIncrementMapping VisitInstanceContributions VisitInteractionAction VisitInteractionAlternative VisitInteractionArgument VisitInteractionBinding VisitInteractionOtherwise VisitInteractionTrigger VisitIntervalConstraint VisitIntervalInteractionTrigger VisitInvocationBranch VisitInvocationRefusal VisitInvocationValueExpression VisitInvokes VisitJoin VisitJoinEvent VisitKey VisitKeyPart VisitLayout VisitLifecycleSpecification VisitListExpression VisitLiteralExpression VisitLogicalCondition VisitLogicalPolicyCondition VisitLogicalPolicyRequirement VisitMapping VisitModule VisitNavigateAction VisitNavigateBackAction VisitNavigationItem VisitNavigationLogo VisitNavigationTarget VisitNested VisitNode VisitNotPolicyCondition VisitNotifyAction VisitObjectExpression VisitObjectMember VisitObserverFilter VisitOnboarding VisitOpenDialogAction VisitOperation VisitOperationPhase VisitOutlet VisitOutletGroup VisitOutletItem VisitOutletPosition VisitPathExpression VisitPerformer VisitPersona VisitPlace VisitPolicy VisitPolicyCondition VisitPolicyReference VisitPolicyRequirement VisitPossibleEvent VisitPossibleEvents VisitProduces VisitProjection VisitProjectionBlock VisitProjectionEntersOn VisitProjectionVariant VisitProperty VisitPropertyMapping VisitPropertyResponseSource VisitProvide VisitProvideSource VisitPurpose VisitPurposeReference VisitPurposeTransfer VisitQuery VisitQueryIdentitySource VisitQueryParameter VisitQueryRowFilter VisitQueryTone VisitQueryToneCase VisitRaiseTriggerAction VisitRawExpression VisitReaction VisitReactionIdentity VisitReactionTrigger VisitReadModel VisitReads VisitRecordCommandResponse VisitRecordSpecificationReturn VisitReducer VisitReducerRule VisitRefreshQueryAction VisitRefusalExpression VisitRehearsal VisitRehearsalGrant VisitRehearsalOverrides VisitRehearsalSuspension VisitRemoveKeyMapping VisitRemoveViaJoin VisitRemoveWith VisitRequirement VisitResponseField VisitRoleCondition VisitSampleDataPack VisitSampleDataRow VisitSampleDataSelection VisitSampleDataSet VisitScalarCommandResponse VisitScalarSpecificationReturn VisitScreen VisitScreenAction VisitScreenActionAlternative VisitScreenActionOtherwise VisitScreenBehavior VisitScreenCode VisitScreenColumn VisitScreenComponent VisitScreenData VisitScreenDataFilter VisitScreenDirective VisitScreenField VisitScreenGuardedAction VisitScreenNavigate VisitScreenNeed VisitScreenProvision VisitScreenSection VisitScreenSlot VisitScreenSummary VisitScreenTable VisitScreenTableSearch VisitScreenTemplate VisitScreenTemplateReference VisitScreenTitle VisitScreenToolbar VisitScreenUsesBehavior VisitSecret VisitSeed VisitSeedEvent VisitSeedGroup VisitSetMapping VisitSetOnceMapping VisitSetStateAction VisitShape VisitSink VisitSlice VisitSlot VisitSourceItemExpression VisitSpecification VisitSpecificationAbilityAnswer VisitSpecificationAbsentReadModel VisitSpecificationCaller VisitSpecificationCallerClaim VisitSpecificationCallerPersona VisitSpecificationCapture VisitSpecificationCase VisitSpecificationClock VisitSpecificationCommand VisitSpecificationCompensated VisitSpecificationDenied VisitSpecificationError VisitSpecificationEvent VisitSpecificationExample VisitSpecificationGeneratedValue VisitSpecificationGraph VisitSpecificationGraphElement VisitSpecificationInvocation VisitSpecificationNoResult VisitSpecificationNoStream VisitSpecificationNoTags VisitSpecificationOperation VisitSpecificationOperationFailure VisitSpecificationParameter VisitSpecificationQuery VisitSpecificationQueryResult VisitSpecificationReadModel VisitSpecificationRedelivery VisitSpecificationReturn VisitSpecificationStream VisitSpecificationTimeZone VisitSpecificationTrigger VisitSpecificationWhenQuery VisitState VisitStateCondition VisitStateEntry VisitStateMachine VisitStateTransition VisitStickyNote VisitStoryline VisitStorylineStep VisitStringsExpression VisitSubtractMapping VisitSystem VisitSystemActivation VisitSystemExtension VisitSystemSetting VisitTag VisitTemplateExpression VisitTemplateInterpolation VisitTemplatePart VisitTemplateSlotContent VisitTemplateText VisitTheme VisitTimeZone VisitToolbarButton VisitTrigger VisitTriggerData VisitType VisitTypeRef VisitUiBinding VisitUiProfile VisitUniqueEventConstraint VisitUniquePropertyConstraint VisitUser VisitUsesBehavior VisitUsesScreen VisitValidate VisitValidationRule VisitVariant VisitWorkflow VisitWorkflowEdge VisitWorkflowNode	-
+base	AS	Cratis.Screenplay.Syntax.ScreenplaySyntaxWalker	System.Object	VisitAbility VisitAbilityOutcome VisitAddMapping VisitAgentOperation VisitAgentTokens VisitAgents VisitAll VisitAnonymousCondition VisitApplication VisitApplicationContext VisitApplicationTriggerInteractionTrigger VisitArithmeticExpression VisitArrangement VisitArrangementContainer VisitArrangementNode VisitArrangementOverride VisitArrangementSlot VisitAttachments VisitAudience VisitAuthenticatedCondition VisitAuthentication VisitAuthenticationProvider VisitAuthorize VisitAvailability VisitAvailabilityRequirement VisitAvailable VisitBehavior VisitBehaviorArgument VisitBehaviorParameter VisitBuiltInInteractionTrigger VisitCapture VisitCaptureAppend VisitCaptureChildren VisitCaptureMapEntry VisitCaptureMapOperation VisitCaptureNested VisitCaptureSource VisitCaptureSourceSetting VisitCaptureSplit VisitCaptureTranslation VisitCaptureWhen VisitCaseValueExpression VisitCausedByExpression VisitChildren VisitChildrenOrdering VisitClaimCondition VisitClaimIdentitySource VisitClearMapping VisitClearWith VisitClockOffsetExpression VisitCloseDialogAction VisitCodeBlock VisitCodeIdentitySource VisitCodeValidate VisitCommand VisitCommandCalendar VisitCommandFormLayout VisitCommandResponse VisitCommandStream VisitComparisonCondition VisitCompositeKey VisitConcept VisitConceptAttribute VisitConcurrency VisitCondition VisitConfirmAction VisitConstraint VisitContextExpression VisitContextMember VisitContribution VisitCountMapping VisitDateOfExpression VisitDeclarativeValidate VisitDecrementMapping VisitDefaultLocale VisitDependsOn VisitDesignSystem VisitDialogTemplate VisitDomain VisitEnvironmentExpression VisitEvent VisitEventContextExpression VisitEventInteractionTrigger VisitEventSource VisitEventSourceIdExpression VisitEventSpec VisitEventStream VisitEventStreamIdPart VisitEvery VisitExecuteCommandAction VisitExposure VisitExpression VisitExpressionKey VisitFeature VisitFileConstraint VisitFileIdentitySource VisitFileImport VisitFileReference VisitFileValidate VisitForm VisitFormColumn VisitFormField VisitFormFieldPlacement VisitFormLayoutColumn VisitFormPopulate VisitFormWidth VisitFrom VisitGeneration VisitGraph VisitGraphEdge VisitGraphEdgeBlock VisitGraphFrom VisitGraphNode VisitGraphNodeBlock VisitGraphProjection VisitGraphQuery VisitGraphRemove VisitHandler VisitIdentity VisitIdentityDetail VisitIdentityExpression VisitIdentitySource VisitImplementation VisitImplementationHint VisitImport VisitIncrementMapping VisitInstanceContributions VisitInteractionAction VisitInteractionAlternative VisitInteractionArgument VisitInteractionBinding VisitInteractionOtherwise VisitInteractionTrigger VisitIntervalConstraint VisitIntervalInteractionTrigger VisitInvocationBranch VisitInvocationRefusal VisitInvocationValueExpression VisitInvokes VisitJoin VisitJoinEvent VisitKey VisitKeyPart VisitLayout VisitLifecycleSpecification VisitListExpression VisitLiteralExpression VisitLogicalCondition VisitLogicalPolicyCondition VisitLogicalPolicyRequirement VisitMapping VisitModule VisitNavigateAction VisitNavigateBackAction VisitNavigationItem VisitNavigationLogo VisitNavigationTarget VisitNested VisitNode VisitNotPolicyCondition VisitNotifyAction VisitObjectExpression VisitObjectMember VisitObserverFilter VisitOnboarding VisitOpenDialogAction VisitOperation VisitOperationPhase VisitOutlet VisitOutletGroup VisitOutletItem VisitOutletPosition VisitPathExpression VisitPerformer VisitPersona VisitPlace VisitPolicy VisitPolicyCondition VisitPolicyReference VisitPolicyRequirement VisitPossibleEvent VisitPossibleEvents VisitProduces VisitProjection VisitProjectionBlock VisitProjectionEntersOn VisitProjectionVariant VisitProperty VisitPropertyMapping VisitPropertyResponseSource VisitProvide VisitProvideSource VisitPurpose VisitPurposeReference VisitPurposeTransfer VisitQuery VisitQueryIdentitySource VisitQueryParameter VisitQueryRowFilter VisitQueryTone VisitQueryToneCase VisitRaiseTriggerAction VisitRawExpression VisitReaction VisitReactionIdentity VisitReactionTrigger VisitReadModel VisitReads VisitRecordCommandResponse VisitRecordSpecificationReturn VisitReducer VisitReducerRule VisitRefreshQueryAction VisitRefusalExpression VisitRehearsal VisitRehearsalGrant VisitRehearsalOverrides VisitRehearsalSuspension VisitRemoveKeyMapping VisitRemoveViaJoin VisitRemoveWith VisitRequirement VisitResponseField VisitRole VisitRoleCarries VisitRoleCondition VisitSampleDataPack VisitSampleDataRow VisitSampleDataSelection VisitSampleDataSet VisitScalarCommandResponse VisitScalarSpecificationReturn VisitScreen VisitScreenAction VisitScreenActionAlternative VisitScreenActionOtherwise VisitScreenBehavior VisitScreenCode VisitScreenColumn VisitScreenComponent VisitScreenData VisitScreenDataFilter VisitScreenDirective VisitScreenField VisitScreenGuardedAction VisitScreenNavigate VisitScreenNeed VisitScreenProvision VisitScreenSection VisitScreenSlot VisitScreenSummary VisitScreenTable VisitScreenTableSearch VisitScreenTemplate VisitScreenTemplateReference VisitScreenTitle VisitScreenToolbar VisitScreenUsesBehavior VisitSecret VisitSeed VisitSeedEvent VisitSeedGroup VisitSetMapping VisitSetOnceMapping VisitSetStateAction VisitShape VisitSink VisitSlice VisitSlot VisitSourceItemExpression VisitSpecification VisitSpecificationAbilityAnswer VisitSpecificationAbsentReadModel VisitSpecificationCaller VisitSpecificationCallerClaim VisitSpecificationCallerPersona VisitSpecificationCapture VisitSpecificationCase VisitSpecificationClock VisitSpecificationCommand VisitSpecificationCompensated VisitSpecificationDenied VisitSpecificationError VisitSpecificationEvent VisitSpecificationExample VisitSpecificationGeneratedValue VisitSpecificationGraph VisitSpecificationGraphElement VisitSpecificationInvocation VisitSpecificationNoResult VisitSpecificationNoStream VisitSpecificationNoTags VisitSpecificationOperation VisitSpecificationOperationFailure VisitSpecificationParameter VisitSpecificationQuery VisitSpecificationQueryResult VisitSpecificationReadModel VisitSpecificationRedelivery VisitSpecificationReturn VisitSpecificationStream VisitSpecificationTimeZone VisitSpecificationTrigger VisitSpecificationWhenQuery VisitState VisitStateCondition VisitStateEntry VisitStateMachine VisitStateTransition VisitStickyNote VisitStoryline VisitStorylineStep VisitStringsExpression VisitSubtractMapping VisitSystem VisitSystemActivation VisitSystemExtension VisitSystemSetting VisitTag VisitTemplateExpression VisitTemplateInterpolation VisitTemplatePart VisitTemplateSlotContent VisitTemplateText VisitTheme VisitTimeZone VisitToolbarButton VisitTrigger VisitTriggerData VisitType VisitTypeRef VisitUiBinding VisitUiProfile VisitUniqueEventConstraint VisitUniquePropertyConstraint VisitUser VisitUsesBehavior VisitUsesScreen VisitValidate VisitValidationRule VisitVariant VisitWorkflow VisitWorkflowEdge VisitWorkflowNode	-
 base	AS	Cratis.Screenplay.Syntax.SecretSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description EqualityContract Equals GetHashCode Name PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.SeedEventSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals Event GetHashCode PrintMembers Properties ToString	-
 base	AS	Cratis.Screenplay.Syntax.SeedGroupSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals EventSourceId Events GetHashCode PrintMembers ToString	-

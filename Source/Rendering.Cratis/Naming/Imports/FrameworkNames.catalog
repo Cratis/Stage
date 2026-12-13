@@ -10,8 +10,8 @@ pin	Cratis.Choreography.Chronicle	2.13.1
 pin	Cratis.Chronicle	19.239.0
 pin	Cratis.Chronicle.AspNetCore	19.239.0
 pin	Cratis.Chronicle.Testing	19.239.0
-pin	Cratis.Screenplay	7.26.0
-pin	Cratis.Screenplay.Matching	7.26.0
+pin	Cratis.Screenplay	7.27.0
+pin	Cratis.Screenplay.Matching	7.27.0
 pin	Cratis.Specifications	5.3.0
 pin	Cratis.Specifications.XUnit	5.3.0
 pin	Microsoft.NET.Test.Sdk	18.13.0
@@ -51,9 +51,9 @@ package	AS	Cratis.Chronicle.Testing	19.239.0
 package	AS	Cratis.Fundamentals	7.38.0
 package	AS	Cratis.Metrics.Roslyn	7.38.0
 package	AS	Cratis.Observability.SourceGenerators	7.38.0
-package	AS	Cratis.Screenplay	7.26.0
-package	AS	Cratis.Screenplay.Contexts	7.26.0
-package	AS	Cratis.Screenplay.Matching	7.26.0
+package	AS	Cratis.Screenplay	7.27.0
+package	AS	Cratis.Screenplay.Contexts	7.27.0
+package	AS	Cratis.Screenplay.Matching	7.27.0
 package	AS	Cratis.Specifications	5.3.0
 package	AS	Cratis.Specifications.XUnit	5.3.0
 package	AS	DnsClient	1.8.0
@@ -7172,6 +7172,7 @@ type	AS	Cratis.Screenplay.Syntax	PresentationValueSyntax	class
 type	AS	Cratis.Screenplay.Syntax	ProducesSyntax	class
 type	AS	Cratis.Screenplay.Syntax	ProfileAppearanceSyntax	class
 type	AS	Cratis.Screenplay.Syntax	ProfileIdentitySyntax	class
+type	AS	Cratis.Screenplay.Syntax	PropertyChoiceSyntax	class
 type	AS	Cratis.Screenplay.Syntax	PropertyMappingSyntax	class
 type	AS	Cratis.Screenplay.Syntax	PropertyResponseSourceSyntax	class
 type	AS	Cratis.Screenplay.Syntax	PropertySyntax	class
@@ -7474,6 +7475,7 @@ type	AS	Cratis.Screenplay.Ui	UiField	class
 type	AS	Cratis.Screenplay.Ui	UiInput	class
 type	AS	Cratis.Screenplay.Ui	UiLayout	class
 type	AS	Cratis.Screenplay.Ui	UiNavigation	class
+type	AS	Cratis.Screenplay.Ui	UiPropertyChoice	class
 type	AS	Cratis.Screenplay.Ui	UiRegion	class
 type	AS	Cratis.Screenplay.Ui	UiScene	class
 type	AS	Cratis.Screenplay.Ui	UiSceneAction	class
@@ -17621,6 +17623,7 @@ base	AS	Cratis.Screenplay.Syntax.Projections.TemplateExpressionSyntax	Cratis.Scr
 base	AS	Cratis.Screenplay.Syntax.Projections.TemplateInterpolationSyntax	Cratis.Screenplay.Syntax.Projections.TemplatePartSyntax	Deconstruct EqualityContract Equals Expression GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.Projections.TemplatePartSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.Projections.TemplateTextSyntax	Cratis.Screenplay.Syntax.Projections.TemplatePartSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers Text ToString	-
+base	AS	Cratis.Screenplay.Syntax.PropertyChoiceSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers Property Query Show ToString	-
 base	AS	Cratis.Screenplay.Syntax.PropertyMappingSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers Property Source SourceLength SourceLocation ToString	-
 base	AS	Cratis.Screenplay.Syntax.PropertyResponseSourceSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers Property ToString	-
 base	AS	Cratis.Screenplay.Syntax.PropertySyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode IdentifierModifier IsGenerated IsIdentifier IsKey IsSubject Name NameWasEscaped PrintMembers ToString Type	-
@@ -17773,8 +17776,8 @@ base	AS	Cratis.Screenplay.Syntax.TemplateSlotSyntax	Cratis.Screenplay.Syntax.Syn
 base	AS	Cratis.Screenplay.Syntax.ThemeModeValuesSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Mode PrintMembers ToString Values	-
 base	AS	Cratis.Screenplay.Syntax.ThemeSyntax	Cratis.Screenplay.Syntax.SyntaxNode	CompatibleWith Deconstruct EqualityContract Equals GetHashCode Implements ModeValues Name Palette PrintMembers ToString Values	-
 base	AS	Cratis.Screenplay.Syntax.TimeZoneSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Configurable Deconstruct EqualityContract Equals GetHashCode Id PrintMembers ToString	-
-base	AS	Cratis.Screenplay.Syntax.ToolbarButtonSyntax	Cratis.Screenplay.Syntax.OutletItemSyntax	Authorize Confirm Deconstruct Emphasis EnabledWhen EqualityContract Equals GetHashCode Icon Opens OpensSlot PrintMembers Runs Slice Subject ToString	-
-base	AS	Cratis.Screenplay.Syntax.ToolbarItemSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Confirm Deconstruct EnabledWhen EqualityContract Equals GetHashCode Icon Kind Label Name Parameters Presentation PrintMembers Subject Target ToString	-
+base	AS	Cratis.Screenplay.Syntax.ToolbarButtonSyntax	Cratis.Screenplay.Syntax.OutletItemSyntax	Authorize Choices Confirm Deconstruct Emphasis EnabledWhen EqualityContract Equals GetHashCode Icon Opens OpensSlot PrintMembers Runs Slice Subject ToString	-
+base	AS	Cratis.Screenplay.Syntax.ToolbarItemSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Choices Confirm Deconstruct EnabledWhen EqualityContract Equals GetHashCode Icon Kind Label Name Parameters Presentation PrintMembers Subject Target ToString	-
 base	AS	Cratis.Screenplay.Syntax.TriggerDataSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString Type	-
 base	AS	Cratis.Screenplay.Syntax.TriggerSourceSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.TriggerSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Data Deconstruct Description EqualityContract Equals File GetHashCode Name PrintMembers ToString	-

@@ -82,10 +82,6 @@ internal static class StageSceneDocument
         {
             throw new InvalidArtifactRenderContract(string.Join(Environment.NewLine, diagnostics.All.Select(error => $"{error.Code}: {error.Message}")));
         }
-        foreach (var warning in diagnostics.All.Where(diagnostic => diagnostic.Code == CommandReferences.UnusableChoiceCode))
-        {
-            warnings?.Add(new(warning.Code, ArtifactRenderDiagnosticSeverity.Warning, warning.Message, context.Application.Id));
-        }
         var commands = schemas.ToDictionary(
             entry => entry.Name,
             entry =>
@@ -100,15 +96,7 @@ internal static class StageSceneDocument
         EnrichColumns(document, context);
         GeneratedScreenDataFilters.Apply(document, context.Application);
 
-        // A toolbar slice button opens a task dialog built from its command's schema, so the runtime document carries the schemas -
-        // and, from the canonical document, the structure - only where one is used. An application with no such button is
-        // byte-identical to what it was before slice buttons existed.
-        if (CanonicalSceneJson.NamesSlices(document))
-        {
-            document["commandSchemas"] = new JsonObject(commands
-                .OrderBy(command => command.Key, StringComparer.Ordinal)
-                .Select(command => new KeyValuePair<string, JsonNode?>(command.Key, JsonValue.Create(command.Value.Schema))));
-        }
+        EnrichToolbarSchemas(document, context, diagnostics, commands);
 
         if (document["screens"] is JsonArray screens)
         {
@@ -118,6 +106,11 @@ internal static class StageSceneDocument
             }
         }
 
+        foreach (var warning in diagnostics.All.Where(diagnostic => diagnostic.Code == CommandReferences.UnusableChoiceCode))
+        {
+            warnings?.Add(new(warning.Code, ArtifactRenderDiagnosticSeverity.Warning, warning.Message, context.Application.Id));
+        }
+
         document["responseContracts"] = new CommandResponseContracts(context.Application, numericEnumerations: true).From(
             document,
             name => JsonNamingPolicy.CamelCase.ConvertName(GeneratedPascalCase.From(name)),
@@ -125,6 +118,44 @@ internal static class StageSceneDocument
         ResponseMemberNames.Apply(document, name => JsonNamingPolicy.CamelCase.ConvertName(GeneratedPascalCase.From(name)));
         GeneratedSceneMemberNames.Arguments(document, commands.ToDictionary(pair => pair.Key, pair => pair.Value.Names, StringComparer.Ordinal));
         return CanonicalSceneJson.Write(document);
+    }
+
+    // Toolbar dialogs use the runtime command schemas. Leave documents without a toolbar command schema unchanged.
+    static void EnrichToolbarSchemas(JsonObject document, SemanticApplicationContext context, global::Cratis.Scene.Screenplay.ConversionDiagnostics diagnostics, IReadOnlyDictionary<string, Command> commands)
+    {
+        var toolbarActions = ToolbarChoiceSchemas.ItemActions(document).ToArray();
+        if (!CanonicalSceneJson.NamesSlices(document) && toolbarActions.Length == 0) return;
+
+        var runtimeSchemas = commands.ToDictionary(command => command.Key, command => command.Value.Schema, StringComparer.Ordinal);
+        var modeled = context.Commands.Values.ToLookup(command => command.Name, StringComparer.Ordinal);
+        foreach (var (action, command) in toolbarActions)
+        {
+            if (modeled[command].FirstOrDefault() is not { } model) continue;
+
+            if (ToolbarChoiceSchemas.For(context.Application, command, action["choices"], model.Properties, diagnostics, context.MemberNames.WireProperty) is { } choice)
+            {
+                runtimeSchemas[choice.Key] = choice.Value;
+            }
+
+            RenameToolbarParameters(action, model.Properties, context);
+        }
+
+        document["commandSchemas"] = new JsonObject(runtimeSchemas.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+            .Select(entry => new KeyValuePair<string, JsonNode?>(entry.Key, JsonValue.Create(entry.Value))));
+    }
+
+    static void RenameToolbarParameters(JsonObject action, IEnumerable<SemanticProperty> properties, SemanticApplicationContext context)
+    {
+        if (action["parameters"] is not JsonArray parameters) return;
+
+        var inputs = properties.ToDictionary(property => property.Name, StringComparer.Ordinal);
+        foreach (var parameter in parameters.OfType<JsonObject>())
+        {
+            if (parameter["name"]?.GetValue<string>() is { } name && inputs.TryGetValue(name, out var input))
+            {
+                parameter["name"] = context.MemberNames.WireProperty(input);
+            }
+        }
     }
 
     static void EnrichColumns(JsonNode? node, SemanticApplicationContext context, IReadOnlySet<string>? screenQueries = null)

@@ -149,6 +149,7 @@ export interface StageDataState {
     screen: string;
     routes: StageRoutes | undefined;
     routesReady: boolean;
+    sceneCommandSchemas?: Record<string, string>;
 
     /** The parameters the screen's address carries - and nothing else. */
     parameters: Record<string, string>;
@@ -235,6 +236,7 @@ export const commandSettleDelays = [500, 1500, 3000, 6000, 10000, 15000];
 export interface StageDataProviderProps {
     routes: StageRoutes | undefined;
     routesReady?: boolean;
+    sceneCommandSchemas?: Record<string, string>;
     parameters?: Record<string, string>;
     locale: string;
     locales: string[];
@@ -244,7 +246,7 @@ export interface StageDataProviderProps {
 
 const noParameters: Record<string, string> = {};
 
-export function StageDataProvider({ routes, routesReady = true, parameters: addressParameters = noParameters, locale, locales, screen, children }: StageDataProviderProps) {
+export function StageDataProvider({ routes, routesReady = true, sceneCommandSchemas, parameters: addressParameters = noParameters, locale, locales, screen, children }: StageDataProviderProps) {
     const { queries, registerQueryResult } = useQueryRegistry<QueryState>();
     const [sessionVersion, setSessionVersion] = useState(0);
     const [selections, setSelections] = useState<Record<string, Record<string, unknown> | undefined>>({});
@@ -345,6 +347,7 @@ export function StageDataProvider({ routes, routesReady = true, parameters: addr
         screen,
         routes,
         routesReady,
+        sceneCommandSchemas,
         parameters,
         session,
         queries,
@@ -365,7 +368,7 @@ export function StageDataProvider({ routes, routesReady = true, parameters: addr
         registerQueryResult,
         refreshVersion: refreshRequests.version,
         refreshQueryName: refreshRequests.query,
-    }), [clearSelection, locale, locales, queries, refreshAfterCommand, settling, refreshQuery, refreshRequests.query, refreshRequests.version, registerQueryResult, publishComponentOutputs, withdrawComponentOutputs, queryResults, resolveArgument, resolveBinding, routes, routesReady, parameters, session, screen, selectRow, selected, selections, setComponentOutput]);
+    }), [clearSelection, locale, locales, queries, refreshAfterCommand, settling, refreshQuery, refreshRequests.query, refreshRequests.version, registerQueryResult, publishComponentOutputs, withdrawComponentOutputs, queryResults, resolveArgument, resolveBinding, routes, routesReady, sceneCommandSchemas, parameters, session, screen, selectRow, selected, selections, setComponentOutput]);
 
     return <StageDataContext.Provider value={state}><AwaitingQueryContext.Provider value={registerAwaitingQuery}>{children}</AwaitingQueryContext.Provider></StageDataContext.Provider>;
 }

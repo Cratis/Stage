@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
+using Cratis.Scene.Model;
 using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Semantics;
@@ -92,8 +93,11 @@ public static class SceneSynthesizer
             .Where(entry => entry.Schema is not null)
             .ToDictionary(entry => entry.Name, entry => CommandFormRuntimeMetadata.FromSchema(entry.Name, entry.Schema!), StringComparer.Ordinal);
         scene = ResponseMemberNames.Apply(scene, ResponseMember);
-        var enriched = CommandFormRuntimeMetadata.Apply(scene, commands) with
+        var enriched = CommandFormRuntimeMetadata.Apply(scene, commands);
+        var schemas = ToolbarSchemas(enriched, model.Application, slices.SelectMany(located => located.Slice.Commands), commands, diagnostics);
+        enriched = enriched with
         {
+            CommandSchemas = schemas,
             ConversionDiagnostics = [.. scene.ConversionDiagnostics, .. diagnostics.All],
             ResponseContracts = new CommandResponseContracts(model.Application).FromScreens(JsonSerializer.SerializeToNode(scene.Screens, _responseContractJson)!.AsArray(), ResponseMember, property => property.Name)
         };
@@ -114,6 +118,29 @@ public static class SceneSynthesizer
                 command is null ? null : commands.GetValueOrDefault(command.Name),
                 ColumnOptions(model.Application, readModel?.Properties ?? [])));
         }));
+    }
+
+    static IReadOnlyDictionary<string, string>? ToolbarSchemas(
+        SceneApplication scene,
+        SemanticApplication application,
+        IEnumerable<SemanticCommand> commands,
+        IReadOnlyDictionary<string, CommandFormRuntimeCommand> forms,
+        global::Cratis.Scene.Screenplay.ConversionDiagnostics diagnostics)
+    {
+        var actions = ToolbarChoiceSchemas.ItemActions(JsonSerializer.SerializeToNode(scene, SceneJson.Options)!).ToArray();
+        if (actions.Length == 0) return scene.CommandSchemas;
+
+        var properties = commands.GroupBy(command => command.Name, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First().Properties, StringComparer.Ordinal);
+        var schemas = forms.ToDictionary(entry => entry.Key, entry => entry.Value.Schema, StringComparer.Ordinal);
+        foreach (var (action, command) in actions)
+        {
+            if (properties.TryGetValue(command, out var inputs) && ToolbarChoiceSchemas.For(application, command, action["choices"], inputs, diagnostics) is { } choice)
+            {
+                schemas[choice.Key] = choice.Value;
+            }
+        }
+
+        return schemas;
     }
 
     static Dictionary<string, IReadOnlyList<string>> ColumnOptions(SemanticApplication application, IEnumerable<SemanticProperty> properties) => properties

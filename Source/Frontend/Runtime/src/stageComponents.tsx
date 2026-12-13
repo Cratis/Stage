@@ -28,6 +28,7 @@ import { availabilityOfCommand, combineAvailability, useElementGate } from './el
 import { navigateToScreen } from './stageNavigation';
 import { isGuardedAction, StageSceneGuardedAction as StageGuardedAction } from './stageData';
 import { useRowInteractions } from './stageRowInteractions';
+import { BoundToolbarCommand, itemToolbarAction, toolbarChoiceSchema } from './stageItemToolbar';
 import { useStageFilterArguments } from './stageSceneRouting';
 import { useTableSearch } from './stageTableSearch';
 import { fixedDataFilters } from './stageDataSources';
@@ -344,10 +345,12 @@ function StageCommandAction({ element: input, interactions }: RegisteredProps) {
     const command = registeredCommand(text(element, 'command'), text(element, 'typeName'), text(element, 'route'));
     const awaiting = useIdentifiersAwaitingSelection(element, subject);
     const row = subjectRowOf(subject, selectedRows);
-    const { parameters, queryResults } = useStageData();
-    const subjectValues = row ? itemSubjectElement(element, properties, row).properties.subjectValues : undefined;
-    const values = { ...parameters, ...(isRecord(subjectValues) ? subjectValues : {}) };
-    const availability = useCommandAvailability(command, values, queryResults);
+    const data = useStageData();
+    const onItemToolbar = element.properties.itemToolbar === true;
+    const form = row ? (onItemToolbar ? itemToolbarAction(element, properties, row, data) : itemSubjectElement(element, properties, row)) : element;
+    const subjectValues = form.properties.subjectValues;
+    const values = { ...data.parameters, ...(isRecord(subjectValues) ? subjectValues : {}) };
+    const availability = useCommandAvailability(command, values, data.queryResults);
     const gate = useElementGate('action', text(element, 'command'), values);
 
     // What withholds an action, strongest first: the part is not in the caller's offer (not rendered), an operator suspended it (a short message), or the
@@ -370,7 +373,10 @@ function StageCommandAction({ element: input, interactions }: RegisteredProps) {
         return <StageActionTrigger id={element.id} sceneId={element.id} label={label} unavailable disabled title={availability.reason || 'Not available for this data'} interactions={interactions} />;
     }
 
-    return <StageCommandDialog element={row ? itemSubjectElement(element, properties, row) : element} label={label} />;
+    if (onItemToolbar && row && text(element, 'schema') && Array.isArray(form.properties.fields) && form.properties.fields.length === 0 && isRecord(subjectValues)) {
+        return <BoundToolbarCommand id={element.id} command={text(element, 'command')} label={label} values={subjectValues} interactions={interactions} />;
+    }
+    return <StageCommandDialog element={form} label={label} />;
 }
 
 /**
@@ -587,6 +593,8 @@ function toolbarItemOf(owner: string, item: OutletItem): ExternalComponent | und
             ...(button.icon ? { icon: button.icon } : {}),
             ...(button.confirm ? { confirm: button.confirm } : {}),
             ...(button.subject ? { actionSubject: button.subject } : {}),
+            ...(button.choices ? { choices: button.choices } : {}),
+            inputParameters: button.parameters ?? [],
         },
         slots: {},
     } as unknown as ExternalComponent;
@@ -640,13 +648,14 @@ function carriedByRows(property: SchemaProperty, subject: ActionSubject | undefi
  */
 function StageToolbarCommand(props: RegisteredProps) {
     const { element } = props;
-    const { routes, parameters } = useStageData();
+    const { routes, sceneCommandSchemas, parameters } = useStageData();
     const name = text(element, 'name', element.id);
     const command = text(element, 'target');
     const label = text(element, 'label', name);
-    const schema = routes?.commandSchemas?.[command];
-    const properties = useMemo(() => schemaPropertiesOf(schema ?? ''), [schema]);
     const subject = actionSubjectOf(element);
+    const scopedSchema = subject === 'item' ? toolbarChoiceSchema(element, command, sceneCommandSchemas) : undefined;
+    const schema = scopedSchema ?? routes?.commandSchemas?.[command] ?? sceneCommandSchemas?.[command];
+    const properties = useMemo(() => schemaPropertiesOf(schema ?? ''), [schema]);
     const creates = useMemo(() => subject === undefined && createsEntity(schema ?? ''), [schema, subject]);
     const { selectableRows: screenRows, selectedRows } = useScreenRows();
     const selectableRows = creates ? [] : screenRows;
@@ -655,7 +664,9 @@ function StageToolbarCommand(props: RegisteredProps) {
     const awaiting = subject === undefined && !creates ? identifiersAwaitingSelection(properties, parameters, selectedRows, selectableRows) : [];
     const askedFields = toolbarCommandFields(schema, properties, parameters, subject, selectableRows);
     const intent = creates ? { createsEntity: true } : subjectActionProperties(element, subject);
-    const action = { ...element, componentName: 'core:action', properties: { command, label, emphasis: text(element, 'emphasis'), ...askedFields, ...intent } } as ExternalComponent;
+    const inputParameters = element.properties.inputParameters;
+    const itemToolbar = subject === 'item' && Array.isArray(inputParameters);
+    const action = { ...element, componentName: 'core:action', properties: { command, label, emphasis: text(element, 'emphasis'), ...askedFields, ...intent, ...(itemToolbar ? { itemToolbar, inputParameters } : {}) } } as ExternalComponent;
 
     return (
         <span className='stage-toolbar-action' data-scene-toolbar-item={name}>

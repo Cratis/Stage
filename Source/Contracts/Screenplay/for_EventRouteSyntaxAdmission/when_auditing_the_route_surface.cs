@@ -26,8 +26,9 @@ public class when_auditing_the_route_surface : Specification
         // Application collections are traversed by the walker. Screen navigation and routed slots belong to UiSyntaxAdmission,
         // not event routing. Concurrency dimensions describe append scope, not a named route selection.
         // Production and possible-event streams are traversed as CommandStreamSyntax; observer filters are refused by ReactionIdentitySyntaxAdmission.
+        // A per-stream read model and a read by stream select a stream on the read side and are detected like command routes.
         // Every other owner below has explicit route detection in EventRouteSyntaxAdmission.
-        string.Join(' ', actual).ShouldEqual("ApplicationSyntax.EventSources CommandStreamSyntax.Stream CommandStreamSyntax.StreamId CommandStreamSyntax.StreamIdParts CommandSyntax.Stream CommandSyntax.StreamCandidates ConcurrencySyntax.EventStreamId ConcurrencySyntax.EventStreamType EventSourceSyntax.Streams EventStreamSyntax.StreamId EventStreamSyntax.StreamIdParts ObserverFilterSyntax.Stream PossibleEventSyntax.Stream ProducesSyntax.Stream ScreenNavigateSyntax.Route SlotSyntax.Routed SlotSyntax.RoutedBy SpecificationEventSyntax.NoStream SpecificationEventSyntax.Stream SpecificationExampleSyntax.NoStream SpecificationExampleSyntax.Stream SpecificationRedeliverySyntax.NoStream SpecificationRedeliverySyntax.Stream SpecificationStreamSyntax.Stream SpecificationStreamSyntax.StreamId SpecificationStreamSyntax.StreamIdParts");
+        string.Join(' ', actual).ShouldEqual("ApplicationSyntax.EventSources CommandStreamSyntax.Stream CommandStreamSyntax.StreamId CommandStreamSyntax.StreamIdParts CommandSyntax.Stream CommandSyntax.StreamCandidates ConcurrencySyntax.EventStreamId ConcurrencySyntax.EventStreamType EventSourceSyntax.Streams EventStreamSyntax.StreamId EventStreamSyntax.StreamIdParts ObserverFilterSyntax.Stream PossibleEventSyntax.Stream ProducesSyntax.Stream ReadModelSyntax.Stream ReadModelSyntax.StreamCandidates ReadsSyntax.AllStreams ReadsSyntax.Stream ScreenNavigateSyntax.Route SlotSyntax.Routed SlotSyntax.RoutedBy SpecificationEventSyntax.NoStream SpecificationEventSyntax.Stream SpecificationExampleSyntax.NoStream SpecificationExampleSyntax.Stream SpecificationRedeliverySyntax.NoStream SpecificationRedeliverySyntax.Stream SpecificationStreamSyntax.Stream SpecificationStreamSyntax.StreamId SpecificationStreamSyntax.StreamIdParts");
     }
 
     [Fact]
@@ -42,6 +43,9 @@ public class when_auditing_the_route_surface : Specification
             new PossibleEventSyntax("InvoiceRegistered", null, false, new("Invoice", "Changes", location), [], location),
             new CommandStreamSyntax("Invoice", "Changes", location),
             new CommandSyntax("RegisterInvoice", [], null, [], [], null, location) { StreamCandidates = [new("Invoice", "Changes", location)] },
+            new ReadModelSyntax("InvoiceTotals", [], location) { Stream = new("Invoice", "Changes", location) },
+            new ReadsSyntax("InvoiceTotals", "invoiceId", location) { Stream = new("Invoice", "Changes", location) },
+            new ReadsSyntax("InvoiceTotals", "invoiceId", location) { AllStreams = "Invoice" },
             new SpecificationEventSyntax("InvoiceRegistered", [], location) { Stream = stream },
             new SpecificationExampleSyntax("Registered", "InvoiceRegistered", [], location) { Stream = stream },
             new SpecificationRedeliverySyntax("InvoiceRegistered", "React", [], location) { Stream = stream },

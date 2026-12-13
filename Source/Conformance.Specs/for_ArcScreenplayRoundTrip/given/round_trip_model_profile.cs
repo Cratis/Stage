@@ -40,7 +40,7 @@ internal static class round_trip_model_profile
     {
         var validated = ValidateNative(model);
         EnsureCovered(validated);
-        return SemanticModelNormalizer.Normalize(AtCommon(validated));
+        return round_trip_specifications.Normalize(AtCommon(validated));
     }
 
     static ExecutableSemanticModel AtCommon(ExecutableSemanticModel validated)

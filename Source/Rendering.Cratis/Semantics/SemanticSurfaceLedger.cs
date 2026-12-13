@@ -143,6 +143,11 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticRehearsal", rendered, "Availability Overrides Policy");
         Add(entries, "SemanticRehearsalOverrides", rendered, "Availability Permission Policy");
         Add(entries, "SemanticAvailabilityOverridePermission", rendered, "Narrow Widen");
+
+        // ESM v78 role declarations render as Arc [assembly: DeclareRole] declarations, so the application's authorization manifest
+        // lists every role the model declares with its description, the roles it carries and whether only the operator may assign it.
+        Add(entries, "SemanticApplication", rendered, "Roles");
+        Add(entries, "SemanticRole", rendered, "Carries Description Name OperatorOnly");
         Add(entries, "SemanticModule", rendered, "Available");
         Add(entries, "SemanticFeature", rendered, "Available");
         Add(entries, "SemanticSlice", rendered, "Available");

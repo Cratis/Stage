@@ -43,7 +43,7 @@ const outletAction = {
     ...item, title: identity, icon: identity, slice: { kind: 'slice', reason: 'Opening a slice resolves its application screen' },
     command: { kind: 'command', reason: 'Opening an outlet command resolves its slice; opens:none remains a direct command' },
     navigateTo: child('DestinationReference'), builtIn: identity, opens: identity, opensIn: layout, subject: data,
-    enabledWhen: data, confirm: identity, authorize: data,
+    enabledWhen: data, confirm: identity, authorize: data, choices: data, parameters: data,
 } satisfies NavigationFields<Model.OutletAction>;
 const template = {
     name: layout, slots: list('Slot'), arrangement: child('Arrangement'), content: slots, displayName: identity, description: identity,

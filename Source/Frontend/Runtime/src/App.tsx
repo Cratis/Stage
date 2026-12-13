@@ -485,7 +485,7 @@ function StageScope({ scene, notes, routeState, strings, navigation, profile, pr
                 {shellSettings && <StageShellSettingsApplier settings={shellSettings} onSystemSchemeChange={onSystemSchemeChange} />}
                 <ColorSchemeMirror />
                 <StageApplicationContext scene={scene} screen={navigation.primaryScreen} notes={notes} />
-                <StageDataProvider routes={routeState.routes} routesReady={routeState.ready} parameters={navigation.currentParameters} locale={strings.locale} locales={strings.locales} screen={navigation.primaryScreen ?? scene.screens[0]?.name ?? ''}>
+                <StageDataProvider routes={routeState.routes} routesReady={routeState.ready} sceneCommandSchemas={scene.commandSchemas} parameters={navigation.currentParameters} locale={strings.locale} locales={strings.locales} screen={navigation.primaryScreen ?? scene.screens[0]?.name ?? ''}>
                     <StageInteractions activity={activity} notesEnabled={notes.enabled} routesReady={routeState.ready} scene={scene} setActivity={setActivity} strings={strings}>
                         <StageStructureProvider structure={scene.structure} screens={scene.screens}>
                             <StageOutletsScope source={scene} screen={navigation.primaryScreen}>{children}</StageOutletsScope>

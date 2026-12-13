@@ -24,7 +24,7 @@ const planShipment = JSON.stringify({
     },
 });
 const routes = { commands: { PlanShipment: '/api/plan' }, queries: { AllShipments: '/api/shipments' }, commandSchemas: { PlanShipment: planShipment } };
-const rows = [{ orderId: '7d1c8f3a-0000-4000-8000-000000000001', consignee: 'Fjordline' }, { orderId: '7d1c8f3a-0000-4000-8000-000000000002', consignee: 'Norsk Fisk' }];
+const rows = [{ orderId: '7d1c8f3a-0000-4000-8000-000000000001', consignee: 'Fjordline' }, { orderId: '7d1c8f3a-0000-4000-8000-000000000002', consignee: 'Norsk Fisk', carrier: 'Other' }];
 const typedOrder = '9a9a9a9a-0000-4000-8000-000000000009';
 
 async function renderShipments(actionProperties: Record<string, unknown> = {}, plain = false, screenRows = rows, schema = planShipment) {
@@ -37,8 +37,11 @@ async function renderShipments(actionProperties: Record<string, unknown> = {}, p
     vi.stubGlobal('fetch', fetched);
     globalThis.location.hash = '#/Shipments';
     const table = element('shipments', 'core:table', { query: 'AllShipments', typeName: 'ShipmentRow' }, { columns: [element('consignee', 'core:column', { property: 'consignee', label: 'Consignee' })] });
-    const item = element('plan', plain ? 'core:action' : 'core:toolbarItem', { name: 'plan', kind: 'Action', label: 'Add shipment', target: 'PlanShipment', command: 'PlanShipment', ...actionProperties });
-    const Action = plain ? stageComponents['core:action'] : StageToolbarItem;
+    const isOutlet = Array.isArray(actionProperties.items);
+    const item = isOutlet
+        ? element('plan', 'core:outletItems', { name: 'plan', kind: 'actions', ...actionProperties })
+        : element('plan', plain ? 'core:action' : 'core:toolbarItem', { name: 'plan', kind: 'Action', label: 'Add shipment', target: 'PlanShipment', command: 'PlanShipment', ...actionProperties });
+    const Action = isOutlet ? stageComponents['core:outletItems'] : plain ? stageComponents['core:action'] : StageToolbarItem;
     await act(async () => {
         render(<StageDataProvider routes={activeRoutes} locale='en' locales={['en']} screen='Shipments'>
             <Action element={item} slots={{}} />
@@ -90,18 +93,34 @@ describe('a toolbar action that creates an entity beside a list carrying a relat
         expect((screen.getByRole('button', { name: 'Add shipment' }) as HTMLButtonElement).disabled).toBe(true);
     });
 
-    it('preserves an explicit item binding through the creation form', async () => {
-        const fetched = await renderShipments({ actionSubject: 'item', subjectInputs: { orderId: { subject: 'item.orderId' }, carrier: { subject: 'item.consignee' } } });
-        fireEvent.click(screen.getByText('Norsk Fisk'));
-        fireEvent.click(screen.getByRole('button', { name: 'Add shipment' }));
-        const dialog = await screen.findByRole('dialog');
-        expect(within(dialog).queryByLabelText('Order Id', { exact: false })).toBeNull();
-        expect(within(dialog).queryByLabelText('Carrier', { exact: false })).toBeNull();
-        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Add shipment' })); });
+    describe('given an item action and a selected shipment', () => {
+        it.each([
+            { label: 'submits directly when every input is bound', carrierPath: 'item.consignee', asked: false },
+            { label: 'asks for an unbound input without guessing from a same-named row property', carrierPath: undefined, asked: true },
+        ])('$label', async ({ carrierPath, asked }) => {
+            const inputParameters = [
+                { name: 'orderId', binding: { kind: 'dataContext', path: 'item.orderId' } },
+                ...(carrierPath ? [{ name: 'carrier', binding: { kind: 'dataContext', path: carrierPath } }] : []),
+            ];
+            const fetched = await renderShipments({ items: [{ kind: 'button', id: 'plan', title: 'Add shipment', command: 'PlanShipment', subject: 'item', parameters: inputParameters }] });
+            fireEvent.click(screen.getByText('Norsk Fisk'));
 
-        await waitFor(() => expect(fetched.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
-        const [, init] = fetched.mock.calls.find(([, request]) => request?.method === 'POST')!;
-        expect(JSON.parse(String(init?.body))).toEqual({ orderId: rows[1].orderId, carrier: rows[1].consignee });
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add shipment' })); });
+            if (asked) {
+                const dialog = await screen.findByRole('dialog');
+                expect(within(dialog).queryByLabelText('Order Id', { exact: false })).toBeNull();
+                const carrier = within(dialog).getByLabelText('Carrier', { exact: false });
+                expect((carrier as HTMLInputElement).value).toBe('');
+                fireEvent.change(carrier, { target: { value: 'Posten' } });
+                await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: 'Add shipment' })); });
+            } else {
+                expect(screen.queryByRole('dialog')).toBeNull();
+            }
+
+            await waitFor(() => expect(fetched.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
+            const [, init] = fetched.mock.calls.find(([, request]) => request?.method === 'POST')!;
+            expect(JSON.parse(String(init?.body))).toEqual({ orderId: rows[1].orderId, carrier: asked ? 'Posten' : rows[1].consignee });
+        });
     });
 
     it('submits the entered identifier rather than the selected row key', async () => {

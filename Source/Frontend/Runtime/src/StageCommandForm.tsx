@@ -94,11 +94,12 @@ export function StageCommandForm({ element, cancellable }: StageCommandFormProps
     const populationKey = JSON.stringify(answered ?? null);
     const populated = useMemo(() => answered, [populationKey]);
     const { selectableRows, selectedRows, rowAction, subjectValues } = commandFormSubject(element, rows, schemaText);
-    const suppliedReferences = useMemo(() => suppliedReferenceValues(schema, data.parameters, selectedRows, subjectValues), [schema, selectedRows, data.parameters, subjectValues]);
+    const itemToolbar = element.properties.itemToolbar === true;
+    const suppliedReferences = useMemo(() => itemToolbar ? {} : suppliedReferenceValues(schema, data.parameters, selectedRows, subjectValues), [itemToolbar, schema, selectedRows, data.parameters, subjectValues]);
     const askedFields = useMemo(() => referenceFieldsToAsk(fields, suppliedReferences), [fields, suppliedReferences]);
 
     // What the action binds from its subject row wins over the session, which only holds what nobody chose.
-    const initialValues = useMemo(() => ({ ...populated, ...sessionIdentifiers(fields, schema, data.parameters, selectedRows, selectableRows, rowAction), ...suppliedReferences, ...subjectValues, ...initialCommandValues(fields, data.parameters) }), [populated, fields, schema, data.parameters, selectedRows, selectableRows, rowAction, suppliedReferences, subjectValues]);
+    const initialValues = useMemo(() => ({ ...populated, ...(itemToolbar ? {} : sessionIdentifiers(fields, schema, data.parameters, selectedRows, selectableRows, rowAction)), ...suppliedReferences, ...subjectValues, ...(itemToolbar ? {} : initialCommandValues(fields, data.parameters)) }), [populated, itemToolbar, fields, schema, data.parameters, selectedRows, selectableRows, rowAction, suppliedReferences, subjectValues]);
     // A reference supplied after mounting hides its picker, but must also update the native command without resetting other edits.
     const currentValues = useMemo(() => ({ ...Object.fromEntries(Object.keys(suppliedReferences).map(name => [name, initialValues[name]])), ...argumentValues }), [suppliedReferences, initialValues, argumentValues]);
     const renderedFields = useMemo(() => form ? renderFields(form, askedFields, schema) : undefined, [form, askedFields, schema]);

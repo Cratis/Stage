@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Semantics.Projections;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
@@ -11,8 +12,11 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </summary>
 internal static partial class SemanticCratisAdmission
 {
-    // Whether the flat rendering takes this projection: one transition, keyed by the event source, mapping every property from the event.
-    internal static bool FlatProjectionRenders(SemanticApplicationContext context, SemanticProjection projection, SemanticReadModel readModel)
+    // The flat model-bound shape takes its name from the read model and maps every property from one event keyed by its source.
+    internal static bool FlatProjectionRenders(SemanticApplicationContext context, SemanticProjection projection, SemanticReadModel readModel) =>
+        GeneratedPascalCase.ProjectionNameMatchesReadModel(projection.Name, readModel.Name) && FlatProjectionUsesEventSource(context, projection, readModel);
+
+    internal static bool FlatProjectionUsesEventSource(SemanticApplicationContext context, SemanticProjection projection, SemanticReadModel readModel)
     {
         if (projection.Transitions.Length != 1)
         {

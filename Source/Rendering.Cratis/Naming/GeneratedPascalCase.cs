@@ -93,11 +93,16 @@ internal static class GeneratedPascalCase
         return names.Distinct(StringComparer.Ordinal).Count() == names.Length && !names.Contains("readModels", StringComparer.Ordinal);
     }
 
-    // Screenplay variant projections carry an internal length-prefixed name, not an authored CLR name.
+    internal static bool ProjectionNameMatchesReadModel(string name, string readModel)
+    {
+        var model = From(readModel);
+        return ProjectionName(name, model) == model;
+    }
+
     internal static string ProjectionImplementation(string name, string readModel)
     {
         var model = From(readModel);
-        var projection = name.Contains(':', StringComparison.Ordinal) ? model : From(name);
+        var projection = ProjectionName(name, model);
         return projection == model ? $"{projection}Projection" : projection;
     }
 
@@ -120,6 +125,9 @@ internal static class GeneratedPascalCase
             generated.Distinct(StringComparer.OrdinalIgnoreCase).Count() == generated.Length &&
             generated.All(name => name != From(typeName) && !reserved.Contains(name));
     }
+
+    // Screenplay variant projections carry an internal length-prefixed name, not an authored CLR name.
+    static string ProjectionName(string name, string model) => name.Contains(':', StringComparison.Ordinal) ? model : From(name);
 
     internal static string From(string name)
     {

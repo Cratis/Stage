@@ -47,7 +47,7 @@ public class when_planning_the_register_project_application : a_register_project
     [Fact] void should_render_the_event_destination_as_the_identifier() => Content("Projects/Registration/RegisterProject/RegisterProject.cs").ShouldContain("public ProjectRegistered Handle() => new(ProjectId, Name);");
     [Fact] void should_explicitly_provide_the_canonical_destination() => Content("Projects/Registration/RegisterProject/RegisterProject.cs").ShouldContain("public EventSourceId GetEventSourceId() => ProjectId;");
     [Fact] void should_implement_the_event_source_provider() => Content("Projects/Registration/RegisterProject/RegisterProject.cs").ShouldContain("public record RegisterProject(ProjectId ProjectId, ProjectName Name) : ICanProvideEventSourceId");
-    [Fact] void should_render_the_one_instance_projection() => Content("Projects/Registration/ProjectLookup/ProjectLookup.cs").ShouldContain("[FromEvent<ProjectRegistered>]");
+    [Fact] void should_preserve_the_projection_name_in_an_explicit_class() => Content("Projects/Registration/ProjectLookup/ProjectLookup.cs").ShouldContain("class ProjectSummaryProjection : IProjectionFor<ProjectSummary>");
     [Fact] void should_render_the_optional_snapshot_query() => Content("Projects/Registration/ProjectLookup/ProjectLookup.cs").ShouldContain("public static async Task<ProjectSummary?> ProjectById");
     [Fact] void should_render_the_success_command_specification() => ContentEnding("when_registering_a_project.cs").ShouldContain("ShouldHaveAppendedEvent<RegisterProject, ProjectRegistered>");
     [Fact] void should_render_the_rejection_specification() => ContentEnding("when_rejecting_an_empty_project_name.cs").ShouldContain("ShouldHaveValidationErrors");

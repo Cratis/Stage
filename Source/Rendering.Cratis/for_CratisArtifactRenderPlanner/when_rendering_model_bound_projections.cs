@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text;
+using Cratis.Screenplay.CanonicalCorpus;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Rendering;
@@ -28,10 +29,10 @@ public class when_rendering_model_bound_projections
                 name ProjectName
               query ProjectDetailsById => ProjectDetails?
                 by projectId ProjectId
-              projection ProjectDetailsProjection => ProjectDetails
+              projection ProjectDetails => ProjectDetails
                 from ProjectRegistered key projectId
                   name = name
-              projection ProjectSummaryProjection => ProjectSummary
+              projection ProjectSummary => ProjectSummary
                 from ProjectRegistered
                   projectId = $eventSourceId
                   name = name
@@ -64,6 +65,28 @@ public class when_rendering_model_bound_projections
     {
         Assert.True(plan.Success, string.Join(Environment.NewLine, plan.Diagnostics));
         return Encoding.UTF8.GetString(plan.Artifacts.Single(artifact => artifact.RelativePath == File).Bytes.AsSpan());
+    }
+
+    [Theory]
+    [InlineData("ProjectSummary", false)]
+    [InlineData("project_summary", false)]
+    [InlineData("ProjectSummary", true)]
+    [InlineData("project_summary", true)]
+    public void should_render_model_bound_when_the_rendered_name_matches_the_read_model(string projectionName, bool modern)
+    {
+        var source = RegisterProjectCorpus.LegacyV1.SourceForms.Single(form => form.Name == "single").Documents.Single().Text
+            .Replace("projection ProjectSummaryProjection =>", $"projection {projectionName} =>", StringComparison.Ordinal);
+        var code = Code(Plan(source, modern));
+        Assert.Contains("[FromEvent<ProjectRegistered>]", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("IProjectionFor<ProjectSummary>", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void should_render_a_named_scope_as_an_explicit_projection()
+    {
+        var source = Source.Replace("projection ProjectSummary =>", "projection SummaryUpdates =>", StringComparison.Ordinal);
+        var code = Code(Plan(source, true));
+        Assert.Contains("class SummaryUpdates : IProjectionFor<ProjectSummary>", code, StringComparison.Ordinal);
     }
 
     [Fact]

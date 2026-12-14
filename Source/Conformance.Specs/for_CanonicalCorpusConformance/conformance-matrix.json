@@ -1,6 +1,6 @@
 {
-  "corpusVersion": "7.27.0",
-  "minimumVectorCount": 138,
+  "corpusVersion": "7.29.0",
+  "minimumVectorCount": 140,
   "excludedTypes": {
     "ClockScheduleVectors": "Raw schedule bytes only; the package carries no model for it.",
     "EsmConformanceVectors": "Unknown-preserving reader fixtures under the reserved conformance version; not executable semantic models.",
@@ -3013,6 +3013,13 @@
       "renderer": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-004", "artifact": "sem1:7dae35fd65f84df0ac482e014bd645e8710b93bc1eb2ac8afeef809a02e16bf1", "byDesign": "The state-change slice declares events but has no command to render." } ] }
     },
+    "EsmGoldenVectors.V79": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "n/a:no-specifications" },
+      "host": { "outcome": "supported" },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-068", "artifact": "sem1:a3473406e21416916bdc718fdb9cb33989f9688bba46fc235c4e8b613323ee02", "issue": 976 } ] }
+    },
     "EsmGoldenVectors.V8": {
       "loader": { "outcome": "supported" },
       "executor": { "outcome": "refused", "refusals": [
@@ -3107,6 +3114,14 @@
         { "code": "STAGE-ESM-026", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000000032", "issue": 204 },
         { "code": "STAGE-ESM-030", "artifact": "sem1:000000000000000000000000000000000000000000000000000000000000232c", "byDesign": "Chronicle reserves the stored name; frozen golden vector, Screenplay#893 PLAY0802 forbids it in current models; Stage refuses by decision on Stage#536" },
         { "code": "STAGE-ESM-030", "artifact": "sem1:0000000000000000000000000000000000000000000000000000000000002333", "byDesign": "Chronicle reserves the stored name; frozen golden vector, Screenplay#893 PLAY0802 forbids it in current models; Stage refuses by decision on Stage#536" } ] }
+    },
+    "EsmGoldenVectors.V80": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "n/a:no-specifications" },
+      "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "kind": "application", "artifact": "sem1:a3473406e21416916bdc718fdb9cb33989f9688bba46fc235c4e8b613323ee02", "byDesign": "Stage has not audited ESM v80 group authorization." } ] },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "artifact": "sem1:a3473406e21416916bdc718fdb9cb33989f9688bba46fc235c4e8b613323ee02", "byDesign": "Stage has not audited ESM v80 group authorization." } ] }
     },
     "EsmGoldenVectors.V9": {
       "loader": { "outcome": "supported" },

@@ -181,6 +181,9 @@ internal sealed partial class SemanticApplicationContext
     /// </summary>
     public IReadOnlyList<(SemanticSlice Slice, SemanticConstraint Constraint)> Constraints { get; }
 
+    // A fluent projection selected only to preserve the name keeps the flat fixture identity check.
+    internal List<SemanticProjectionTransition> NamePreservingFlatTransitions { get; } = [];
+
     /// <summary>
     /// Gets the identities of the queries a performer answers, which the application lists beside the declared ones.
     /// </summary>
@@ -391,7 +394,7 @@ internal sealed partial class SemanticApplicationContext
     {
         foreach (var (id, located) in _slices.ToArray())
         {
-            if (located.Slice.Projections.IsDefaultOrEmpty || !located.Slice.Projections.Any(NeedsScope))
+            if (located.Slice.Projections.IsDefaultOrEmpty)
             {
                 continue;
             }
@@ -400,24 +403,29 @@ internal sealed partial class SemanticApplicationContext
             {
                 Slice = located.Slice with
                 {
-                    Projections = [.. located.Slice.Projections.Select(projection => NeedsScope(projection) && RenderableScope(projection) is { } scope
-                        ? projection with { Transitions = [], Scope = scope }
-                        : projection)]
+                    Projections = [.. located.Slice.Projections.Select(LowerFlatProjection)]
                 }
             };
         }
 
         Projections = IndexIdentities(_slices.Values.SelectMany(_ => _.Slice.Projections), _ => _.Id, "projection");
 
-        // Only a projection whose scope the scoped admission takes is converted: any other keeps its flat refusal.
-        SemanticProjectionScope? RenderableScope(SemanticProjection projection) =>
-            SemanticFlatProjectionScopes.ToScope(projection) is { } scope &&
-            SemanticScopedProjectionSupport.Rejection(scope, this, ReadModels[projection.ReadModel].Properties) is null ? scope : null;
+        SemanticProjection LowerFlatProjection(SemanticProjection projection)
+        {
+            if (!ReadModels.TryGetValue(projection.ReadModel, out var readModel) ||
+                SemanticCratisAdmission.FlatProjectionRenders(this, projection, readModel) ||
+                SemanticFlatProjectionScopes.RenderableScope(projection, readModel, this) is not { } scope)
+            {
+                return projection;
+            }
 
-        bool NeedsScope(SemanticProjection projection) =>
-            projection.Scope is null && !projection.Transitions.IsEmpty && projection.Target == SemanticProjectionTargetKind.ReadModel &&
-            ReadModels.TryGetValue(projection.ReadModel, out var readModel) && readModel.Properties.Count(property => property.IsIdentifier) == 1 &&
-            !SemanticCratisAdmission.FlatProjectionRenders(this, projection, readModel);
+            if (SemanticCratisAdmission.FlatProjectionUsesEventSource(this, projection, readModel))
+            {
+                NamePreservingFlatTransitions.AddRange(projection.Transitions);
+            }
+
+            return projection with { Transitions = [], Scope = scope };
+        }
     }
 
     // Validation rules the target cannot interpret (Stage#810) deny the enclosing command rather than dropping its contract.

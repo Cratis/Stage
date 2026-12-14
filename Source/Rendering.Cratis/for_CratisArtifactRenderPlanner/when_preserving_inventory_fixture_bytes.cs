@@ -25,6 +25,7 @@ public class when_preserving_inventory_fixture_bytes
     // Recaptured for Cratis/Stage#967: Choreography Program.cs hosting and Arc's automatic typed decision reads.
     // Re-frozen for Cratis/Stage#1116: the scaffold registers the provided value resolver, and Screenplay 6.26.0 and Choreography 2.7.0 move the pins.
     // Re-frozen for Cratis/Stage#970: only Program.cs gains the Diagnostics import and defaults event-source id tracing to Omitted.
+    // Re-frozen for Cratis/Stage#1384: the changed fixtures preserve distinct projection names in their generated slice source.
     static readonly Dictionary<string, string> _digests = new(StringComparer.Ordinal)
     {
         // Re-frozen for Cratis/Stage#120 merged with train 10: authentication artifacts and host wiring on top of the train 10 output.
@@ -35,18 +36,18 @@ public class when_preserving_inventory_fixture_bytes
         ["composite keys"] = "6982f12b3e8311c3eab43eea7185635fc070ebaac435a357d6da1c7b05fcb979",
 
         // Re-frozen for Cratis/Stage#1084 (denied query, policy typed contexts): the policy runtime's #pragma lines now render at column 0.
-        ["denied query"] = "40d116dbf8f7fa2e373eea94b603f223f6acb506074a7a801b280f22579e3294",
-        ["folder"] = "ea8d031a2c39d5acd03f925fddfe02b7f6a9ac7b47b061c330d9f502f8673535",
-        ["policy typed contexts"] = "edf910a2398cc26f52beafcb5177e9fb493f6c40f2cc490c212125811deb5dea",
-        ["query"] = "64e8e28d211976cc7d794e9d98a8570918c288438976266e4ac5c2f98f38f32c",
+        ["denied query"] = "55c6dfbf5b54d183798cfaa7b98f4b06f5383c5885fa60cf6f537a67c137803b",
+        ["folder"] = "3abfd72b9dc39341a4783ec8ff3f101cae822b88a1d7df727f1e62f6b043ad4d",
+        ["policy typed contexts"] = "660cefce83eb6dfe8401d140363043ddcaa273c07df6c57b782117dd7c1990cc",
+        ["query"] = "c18ea8e8f37f49abea4d2cac0c139849c19dfd4b26378d0f526547dc1c814a92",
         ["reaction production"] = "6f6958d7a87d711c85bbac68d55962defa4b3c25870297e40a9bfe73c0d0ea66",
         ["redelivery"] = "8dd248fb6f30307655b774d4775886b9f6d4e3b5e7f8ffc86a0dfa7aa5a146c4",
         ["reducer typed contexts"] = "745c03955ce9e0e82dd36b157ef04afa414521b26dfee71a9460c231502a1b46",
-        ["relocated"] = "ea8d031a2c39d5acd03f925fddfe02b7f6a9ac7b47b061c330d9f502f8673535",
-        ["reordered"] = "ea8d031a2c39d5acd03f925fddfe02b7f6a9ac7b47b061c330d9f502f8673535",
-        ["scoped projections"] = "84aed15d7a632f94875b56606ef3802af8fa11a268c90cda656e8a3dbb8a9321",
-        ["single"] = "ea8d031a2c39d5acd03f925fddfe02b7f6a9ac7b47b061c330d9f502f8673535",
-        ["strings"] = "f15a9a1046b0d6c5a15e8ecb6254fee2a4d653975351d71a82a9c211beaafb42",
+        ["relocated"] = "3abfd72b9dc39341a4783ec8ff3f101cae822b88a1d7df727f1e62f6b043ad4d",
+        ["reordered"] = "3abfd72b9dc39341a4783ec8ff3f101cae822b88a1d7df727f1e62f6b043ad4d",
+        ["scoped projections"] = "b8fae3db03c6ea113ac7464f9ab6ba30ac29c7b4c8f96596b4dedc43a4e68dd2",
+        ["single"] = "3abfd72b9dc39341a4783ec8ff3f101cae822b88a1d7df727f1e62f6b043ad4d",
+        ["strings"] = "abafb9c98934ed26848b2bda7780780f1fb9b5d7de28c7dff0b003b2bb3caf57",
 
         // Recaptured for the .NET 11 train: capture state text now freezes the .NET 10 double-to-decimal conversion; reverting that change alone restores 0c3509e0.
         ["translation specification"] = "cbcab49cbfaaa074e6f29a471564eec3b90180fd65f5620845f885875ae7f56b",

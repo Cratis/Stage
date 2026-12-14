@@ -96,7 +96,10 @@ internal static partial class SemanticCratisAdmission
                 continue;
             }
 
-            if (projection.Scope is { } scope)
+            var loweredScope = GeneratedPascalCase.ProjectionNameMatchesReadModel(projection.Name, readModel.Name)
+                ? null
+                : SemanticFlatProjectionScopes.RenderableScope(projection, readModel, context);
+            if ((projection.Scope ?? loweredScope) is { } scope)
             {
                 if (!GeneratedPascalCase.ProjectionTypeNameIsSafe(projection.Name))
                 {
@@ -105,9 +108,10 @@ internal static partial class SemanticCratisAdmission
                 }
 
                 var rejection = SemanticScopedProjectionSupport.Rejection(scope, context, readModel.Properties);
-                if (rejection is not null || !projection.Transitions.IsEmpty)
+                var reason = rejection ?? (projection.Scope is not null && !projection.Transitions.IsEmpty ? "A scope cannot also have flat transitions." : null);
+                if (reason is not null)
                 {
-                    diagnostics.Add(Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: {rejection ?? "A scope cannot also have flat transitions."}", projection.Id));
+                    diagnostics.Add(Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: {reason}", projection.Id));
                 }
 
                 continue;
@@ -127,11 +131,7 @@ internal static partial class SemanticCratisAdmission
                 continue;
             }
 
-            if (!context.Events.TryGetValue(transition.EventContract, out var @event) ||
-                transition.AffectedInstance.Cardinality != AffectedInstanceCardinality.One ||
-                !IsProperty(transition.AffectedInstance.Key, SemanticExpressionRootKind.Event, @event.Properties.Select(_ => _.Id)) ||
-                !SemanticFlatProjectionSupport.MappingsMatch(transition.Mappings, readModel.Properties, @event.Properties, SemanticExpressionRootKind.Event) ||
-                !UsesEventSourceIdentity(context, transition, @event, readModel))
+            if (!FlatProjectionRenders(context, projection, readModel))
             {
                 diagnostics.Add(Error("STAGE-ESM-009", $"Projection '{projection.Name}' cannot preserve its affected instance with model-bound Cratis projection semantics.", projection.Id));
             }

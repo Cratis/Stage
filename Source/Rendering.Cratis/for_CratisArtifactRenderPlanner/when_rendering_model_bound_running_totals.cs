@@ -69,7 +69,7 @@ public class when_rendering_model_bound_running_totals
                 lastBatch String optional
                 parcelsOpen Int
               query AllShelves => observable ShelfFigures[]
-              projection ShelfFiguresProjection => ShelfFigures
+              projection ShelfFigures => ShelfFigures
                 from SkuRegistered key sku
                   sku = sku
                 from StockReceived key sku

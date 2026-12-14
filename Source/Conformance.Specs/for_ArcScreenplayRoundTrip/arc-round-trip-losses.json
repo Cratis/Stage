@@ -1,7 +1,7 @@
 {
   "schema": "cratis.screenplay.loss-ledger/v1",
   "target": "cratis-arc",
-  "corpusVersion": "7.27.0",
+  "corpusVersion": "7.29.0",
   "minimumFixtureCount": 29,
   "budget": {
     "maximumEntries": 103,
@@ -244,22 +244,6 @@
       "direction": "adapter",
       "diagnostics": [],
       "issue": "Cratis/Arc#3547"
-    },
-    {
-      "fixture": "RegisterProjectCorpus.LegacyV1",
-      "change": "missing",
-      "path": "/application/modules[Projects]/features[Registration]/slices[ProjectLookup]/projections[ProjectSummaryProjection]",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Arc#3552"
-    },
-    {
-      "fixture": "RegisterProjectCorpus.LegacyV1",
-      "change": "unexpected",
-      "path": "/application/modules[Projects]/features[Registration]/slices[ProjectLookup]/projections[ProjectSummary]",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Arc#3552"
     },
     {
       "fixture": "RegisterProjectCorpus.LegacyV1",

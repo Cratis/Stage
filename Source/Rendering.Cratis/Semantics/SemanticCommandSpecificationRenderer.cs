@@ -26,8 +26,11 @@ internal static partial class SemanticCommandSpecificationRenderer
         var when = specification.When!;
         var command = context.Commands[when.Command];
         var located = context.DeclaringSlice(specification.Id);
-        var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, specification) };
-        var generated = new SemanticGeneratedCommandSpecification(specification, command, types, context);
+
+        // A reaction executes as the reactor, not as the append specification's authored caller.
+        var commandFixture = reaction is null ? specification : specification with { GivenCaller = null };
+        var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, commandFixture) };
+        var generated = new SemanticGeneratedCommandSpecification(commandFixture, command, types, context);
         var behavior = SemanticSpecificationClassNames.Behavior(specification);
         var ownNamespace = $"{SliceNaming.Namespace(context.RootNamespace, located.Path)}.{behavior}";
         var builder = context.SpecificationBuilder()
@@ -41,9 +44,9 @@ internal static partial class SemanticCommandSpecificationRenderer
 
         var commandName = types.SliceType(command.Id, command.Name);
         var arguments = generated.Arguments();
-        var scope = new SpecificationScope(builder, specification, command, context, types, SeedsEventLog(specification, command, context), commandName, arguments) { ReactionPrelude = reaction };
+        var scope = new SpecificationScope(builder, commandFixture, command, context, types, SeedsEventLog(commandFixture, command, context), commandName, arguments) { ReactionPrelude = reaction };
 
-        RenderHeader(scope, behavior);
+        RenderHeader(scope, behavior, reaction is null ? null : specification.GivenCaller);
         RenderEstablish(scope, generated);
         RenderBecause(scope);
         RenderOutcome(scope, generated);
@@ -85,16 +88,16 @@ internal static partial class SemanticCommandSpecificationRenderer
              SemanticGeneratedFreshness.Destinations(command, context).Any());
     }
 
-    static void RenderHeader(SpecificationScope scope, string behavior)
+    static void RenderHeader(SpecificationScope scope, string behavior, SemanticCaller? authoredCaller)
     {
         // The scenario owns a service provider and disposes it, so the specification that owns the scenario
         // has to dispose it in turn. Generated code is built in someone else's repository, frequently with
         // analysis as errors, and an undisposed owned resource is a build failure there that they cannot fix
         // by editing the file.
         var builder = scope.Builder;
-        scope.Context.Docs(scope.Specification.Id).Render(builder, $"Specifies {Identifiers.ToWords(scope.Specification.Name)}.")
-            .OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable")
-            .Line($"readonly global::Cratis.Arc.Testing.Commands.CommandScenario<{scope.CommandName}> _scenario = new();")
+        scope.Context.Docs(scope.Specification.Id).Render(builder, $"Specifies {Identifiers.ToWords(scope.Specification.Name)}.");
+        SemanticReactionSpecificationRenderer.OpenSpecificationClass(builder, behavior, authoredCaller);
+        builder.Line($"readonly global::Cratis.Arc.Testing.Commands.CommandScenario<{scope.CommandName}> _scenario = new();")
             .Line(SemanticSpecificationValuesRenderer.Declarations)
             .Line("global::Cratis.Arc.Commands.CommandResult _result = null!;");
         if (scope.CountsGivenEvents)

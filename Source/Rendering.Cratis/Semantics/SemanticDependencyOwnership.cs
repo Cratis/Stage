@@ -10,7 +10,7 @@ internal static class SemanticDependencyOwnership
 {
     static readonly HashSet<string> _declarations = [with(comparer: StringComparer.Ordinal),
         "SemanticApplication", "SemanticModule", "SemanticFeature", "SemanticSlice", "SemanticConcept", "SemanticCompositeType",
-        "SemanticEventContract", "SemanticCommand", "SemanticReadModel", "SemanticProjection", "SemanticKeyedQuery",
+        "SemanticEventContract", "SemanticCommand", "SemanticReadModel", "SemanticProjection", "SemanticKeyedQuery", "SemanticPerformedQuery", "SemanticGraphQuery",
         "SemanticSpecification", "SemanticReaction", "SemanticCapture", "SemanticApplicationTrigger", "SemanticEventSource", "SemanticEventStream", "SemanticSystem"
     ];
 
@@ -23,12 +23,14 @@ internal static class SemanticDependencyOwnership
     internal static SemanticId Owner(object node, SemanticId enclosing) => node switch
     {
         SemanticReducer reducer => reducer.ReadModel,
+        SemanticGraphQuery query => query.Id ?? enclosing,
         SemanticTypedContextDescriptor descriptor => descriptor.OperationId ?? enclosing,
         _ => _declarations.Contains(node.GetType().Name) ? Identity(node) : enclosing
     };
 
     internal static void Register(object node, SemanticId owner, SemanticDependencyGraph graph)
     {
+        if (node is SemanticGraphQuery { Id: null }) return; // Graph queries before v79 have no identity.
         if (DeclaresIdentity(node.GetType())) graph.Declare(Identity(node), owner);
     }
 

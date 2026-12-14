@@ -35,6 +35,10 @@ public static class refusal_dispositions
         // The v74, v77 and v78 goldens declare their rehearsals and roles next to a state-change slice with events and no command to render; the rehearsals and roles themselves render.
         (["EsmGoldenVectors.V74", "EsmGoldenVectors.V77", "EsmGoldenVectors.V78"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:7dae35fd65f84df0ac482e014bd645e8710b93bc1eb2ac8afeef809a02e16bf1")]),
 
+        // The Screenplay package carries v80 too, but Stage has not audited group authorization.
+        (["EsmGoldenVectors.V80"], conformance_surface.Host, [new("STAGE-ESM-016", "application", "sem1:a3473406e21416916bdc718fdb9cb33989f9688bba46fc235c4e8b613323ee02")]),
+        (["EsmGoldenVectors.V80"], conformance_surface.Renderer, [new("STAGE-ESM-016", null, "sem1:a3473406e21416916bdc718fdb9cb33989f9688bba46fc235c4e8b613323ee02")]),
+
         // The v75 golden protects command reads by stream and from a reducer. Stage renders the strict protected-read shape only, so it
         // refuses these reads per owner rather than render a read that ignores its stream or reducer.
         (["EsmGoldenVectors.V75"], conformance_surface.Host,

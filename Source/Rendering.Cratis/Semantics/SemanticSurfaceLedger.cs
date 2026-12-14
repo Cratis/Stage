@@ -148,6 +148,12 @@ internal static class SemanticSurfaceLedger
         // lists every role the model declares with its description, the roles it carries and whether only the operator may assign it.
         Add(entries, "SemanticApplication", rendered, "Roles");
         Add(entries, "SemanticRole", rendered, "Carries Description Name OperatorOnly");
+
+        // Screenplay 7.29.0 also describes v80 groups; do not admit their authorization semantics.
+        Add(entries, "SemanticApplication", clock, "Groups");
+        Add(entries, "SemanticGroup", clock, "Name Description");
+        Add(entries, "SemanticGroupCondition", clock, "Group");
+
         Add(entries, "SemanticModule", rendered, "Available");
         Add(entries, "SemanticFeature", rendered, "Available");
         Add(entries, "SemanticSlice", rendered, "Available");
@@ -188,7 +194,7 @@ internal static class SemanticSurfaceLedger
         // them against Neo4j; the renderer does not render a graph query yet and refuses it with STAGE-ESM-068.
         var graphQuery = rejected("STAGE-ESM-068");
         Add(entries, "SemanticApplication", graphQuery, "GraphQueries");
-        Add(entries, "SemanticGraphQuery", graphQuery, "Name Graph ReadModel Cardinality Delivery Arguments Matches Conditions Returns Authorization");
+        Add(entries, "SemanticGraphQuery", graphQuery, "Name Graph ReadModel Cardinality Delivery Arguments Matches Conditions Returns Authorization Id DeclaringSlice");
         Add(entries, "SemanticGraphQueryArgument", graphQuery, "Name Type IsKey");
         Add(entries, "SemanticGraphMatch", graphQuery, "IsOptional Start Hops");
         Add(entries, "SemanticGraphPatternNode", graphQuery, "Alias Label");
@@ -497,8 +503,7 @@ internal static class SemanticSurfaceLedger
         // ESM v48 agent exposure declares which executable operations an agent may call, and with what token and scope. It is a contract for the
         // Studio/MCP surface that exposes the application, not behavior of the generated backend, which neither renders nor refuses it.
         Add(entries, "SemanticApplication", ignored("Agent exposure is a contract for the hosting surface; the generated backend neither renders nor refuses it."), "Agents");
-        Add(entries, "SemanticAgents", ignored("Agent exposure is a contract for the hosting surface."), "TokenKind Operations");
-        Add(entries, "SemanticAgentOperation", ignored("Agent exposure is a contract for the hosting surface."), "Kind Operation Scope Description");
+        AddAgentOperations(entries);
 
         // Systems and the abilities they declare are performed by the Stage host through extension backends, from the model's lock. They are a
         // contract for the hosting surface, not behavior of the generated backend, which neither renders nor refuses them.
@@ -510,9 +515,6 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticAbilityEffect", ignored(systems), "Safe Idempotent Once");
         Add(entries, "SemanticAbilityRealization", ignored(systems), "Kind RequirementId");
         Add(entries, "SemanticAbilityRealizationKind", ignored(systems), "None Code Extension");
-        Add(entries, "SemanticAgentOperationKind", ignored("Agent exposure is a contract for the hosting surface."), "Command Query");
-        Add(entries, "SemanticAgentScope", ignored("Agent exposure is a contract for the hosting surface."), "Read Write");
-        Add(entries, "SemanticAgentTokenKind", ignored("Agent exposure is a contract for the hosting surface."), "Personal");
 
         // ESM v49 compares a recorded property with the caller's identifier. The generated policy reads it from the authorized principal the way
         // the generated MemberIdentity does (the provider's subject, then the name identifier, then sub), unless the application declares its own
@@ -769,6 +771,23 @@ internal static class SemanticSurfaceLedger
 
         // ESM v67 membership executes in the semantic runtime. State-view admission refuses it for generated queries.
         Add(entries, "SemanticConditionOperand", rendered, "Member");
+    }
+
+    static void AddAgentOperations(Dictionary<string, SemanticSurfaceDisposition> entries)
+    {
+        var agent = new SemanticSurfaceDisposition(SemanticSurfaceDispositionKind.Ignored, "Agent exposure is a contract for the hosting surface.");
+        Add(entries, "SemanticAgents", agent, "TokenKind Operations");
+        Add(entries, "SemanticAgentOperation", agent, "Kind Operation Scope Description");
+        Add(entries, "SemanticAgentOperationKind", agent, "Command Query");
+        Add(entries, "SemanticAgentScope", agent, "Read Write");
+        Add(entries, "SemanticAgentTokenKind", agent, "Personal");
+
+        // ESM v79 records performed query identities for the agent contract; the declaration does not execute the performer.
+        var performedQuery = new SemanticSurfaceDisposition(SemanticSurfaceDispositionKind.Ignored, "Performed queries carry operation metadata; this declaration does not execute the performer.");
+        Add(entries, "SemanticSlice", performedQuery, "PerformedQueries");
+        Add(entries, "SemanticPerformedQuery", performedQuery, "Id Name ReadModel Cardinality Delivery Arguments Authorization");
+        Add(entries, "SemanticPerformedQueryArgument", performedQuery, "Name Kind Type IsOptional");
+        Add(entries, "SemanticPerformedQueryArgumentKind", performedQuery, "Key Filter");
     }
 
     static void AddStateEntryBodies(Dictionary<string, SemanticSurfaceDisposition> entries)

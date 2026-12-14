@@ -13,12 +13,6 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics.Projections;
 /// </summary>
 internal static class SemanticFlatProjectionScopes
 {
-    // Use the same scoped admission for a directly inspected projection and a lowered render plan.
-    internal static SemanticProjectionScope? RenderableScope(SemanticProjection projection, SemanticReadModel readModel, SemanticApplicationContext context) =>
-        projection.Scope is null && !projection.Transitions.IsEmpty && projection.Target == SemanticProjectionTargetKind.ReadModel &&
-        readModel.Properties.Count(property => property.IsIdentifier) == 1 && ToScope(projection) is { } scope &&
-        SemanticScopedProjectionSupport.Rejection(scope, context, readModel.Properties) is null ? scope : null;
-
     /// <summary>
     /// Gets the scope that says what the flat transitions of a projection say.
     /// </summary>
@@ -57,4 +51,10 @@ internal static class SemanticFlatProjectionScopes
 
         return SemanticProjectionScope.Empty with { From = froms.ToImmutable() };
     }
+
+    // Use the same scoped admission for a directly inspected projection and a lowered render plan.
+    internal static SemanticProjectionScope? RenderableScope(SemanticProjection projection, SemanticReadModel readModel, SemanticApplicationContext context) =>
+        projection.Scope is null && !projection.Transitions.IsEmpty && projection.Target == SemanticProjectionTargetKind.ReadModel &&
+        readModel.Properties.Count(property => property.IsIdentifier) == 1 && ToScope(projection) is { } scope &&
+        SemanticScopedProjectionSupport.Rejection(scope, context, readModel.Properties) is null ? scope : null;
 }

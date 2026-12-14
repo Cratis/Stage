@@ -108,9 +108,10 @@ internal static partial class SemanticCratisAdmission
                 }
 
                 var rejection = SemanticScopedProjectionSupport.Rejection(scope, context, readModel.Properties);
-                if (rejection is not null || (loweredScope is null && !projection.Transitions.IsEmpty))
+                var reason = rejection ?? (projection.Scope is not null && !projection.Transitions.IsEmpty ? "A scope cannot also have flat transitions." : null);
+                if (reason is not null)
                 {
-                    diagnostics.Add(Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: {rejection ?? "A scope cannot also have flat transitions."}", projection.Id));
+                    diagnostics.Add(Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: {reason}", projection.Id));
                 }
 
                 continue;

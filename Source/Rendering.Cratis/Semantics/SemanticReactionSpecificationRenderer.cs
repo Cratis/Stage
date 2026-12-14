@@ -38,6 +38,7 @@ internal static partial class SemanticReactionSpecificationRenderer
     internal static void OpenSpecificationClass(CSharpCodeBuilder builder, string behavior, SemanticCaller? caller)
     {
         builder.OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable");
+
         // The class-local marker describes the authored append fixture, not the reactor's runtime identity.
         if (caller is not null)
         {

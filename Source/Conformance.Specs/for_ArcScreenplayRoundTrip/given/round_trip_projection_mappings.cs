@@ -63,7 +63,10 @@ internal static class round_trip_projection_mappings
         var assignments = new Dictionary<string, NormalizedSemanticNode>(StringComparer.Ordinal);
         foreach (var assignment in list.Items)
         {
-            if (Target(assignment) is not { } target || !assignments.TryAdd(target, assignment)) return null;
+            if (Target(assignment) is not { } target || !assignments.TryAdd(target, assignment))
+            {
+                return null;
+            }
         }
 
         return NormalizedSemanticNode.Set(assignments);
@@ -74,7 +77,10 @@ internal static class round_trip_projection_mappings
         if (mapping.Kind != NormalizedSemanticNodeKind.Object ||
             !mapping.Members.TryGetValue("targetProperty", out var target) ||
             target.Kind != NormalizedSemanticNodeKind.Leaf ||
-            !target.Value.StartsWith('"')) return null;
+            !target.Value.StartsWith('"'))
+        {
+            return null;
+        }
 
         var reference = JsonSerializer.Deserialize<string>(target.Value);
         return reference?.StartsWith("@/application/", StringComparison.Ordinal) == true ? reference[1..] : null;

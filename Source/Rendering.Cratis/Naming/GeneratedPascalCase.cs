@@ -127,7 +127,7 @@ internal static class GeneratedPascalCase
     }
 
     // Screenplay variant projections carry an internal length-prefixed name, not an authored CLR name.
-    static string ProjectionName(string name, string model) => name.Contains(':', StringComparison.Ordinal) ? model : From(name);
+    internal static string ProjectionName(string name, string model) => name.Contains(':', StringComparison.Ordinal) ? model : From(name);
 
     internal static string From(string name)
     {

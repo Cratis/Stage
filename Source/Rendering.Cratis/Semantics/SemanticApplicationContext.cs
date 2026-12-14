@@ -153,9 +153,6 @@ internal sealed partial class SemanticApplicationContext
     /// </summary>
     public IReadOnlyDictionary<SemanticId, SemanticProjection> Projections { get; private set; }
 
-    // A fluent projection selected only to preserve the name keeps the flat fixture identity check.
-    internal List<SemanticProjectionTransition> NamePreservingFlatTransitions { get; } = [];
-
     /// <summary>Gets reducer definitions across all slices.</summary>
     public IReadOnlyList<SemanticReducer> Reducers { get; }
 
@@ -183,6 +180,9 @@ internal sealed partial class SemanticApplicationContext
     /// Gets every append-time constraint in the application with the slice declaring it.
     /// </summary>
     public IReadOnlyList<(SemanticSlice Slice, SemanticConstraint Constraint)> Constraints { get; }
+
+    // A fluent projection selected only to preserve the name keeps the flat fixture identity check.
+    internal List<SemanticProjectionTransition> NamePreservingFlatTransitions { get; } = [];
 
     /// <summary>
     /// Gets the identities of the queries a performer answers, which the application lists beside the declared ones.

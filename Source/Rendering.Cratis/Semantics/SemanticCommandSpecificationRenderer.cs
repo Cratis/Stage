@@ -26,6 +26,7 @@ internal static partial class SemanticCommandSpecificationRenderer
         var when = specification.When!;
         var command = context.Commands[when.Command];
         var located = context.DeclaringSlice(specification.Id);
+
         // A reaction executes as the reactor, not as the append specification's authored caller.
         var commandFixture = reaction is null ? specification : specification with { GivenCaller = null };
         var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, commandFixture) };

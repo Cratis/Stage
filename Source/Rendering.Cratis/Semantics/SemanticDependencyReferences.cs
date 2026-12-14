@@ -45,7 +45,7 @@ internal static class SemanticDependencyReferences
         SemanticScreenExtension:System
         SemanticScreenComponent:System Handles
         SemanticScreenSignalHandler:Commands
-        SemanticSlice:Commands Constraints Events Projections Queries ReadModels Specifications Reducers Reactions Captures Screens
+        SemanticSlice:Commands Constraints Events Projections Queries ReadModels Specifications Reducers Reactions Captures Screens PerformedQueries
         """,
         [SemanticDependencyKind.TypeReference] = """
         SemanticCompositeType:Properties
@@ -144,8 +144,10 @@ internal static class SemanticDependencyReferences
         SemanticKeyedQuery:Argument ReadModel KeyProperty Authorization Filters KeyParts Tones
         SemanticQueryTone:Cases
         SemanticQueryToneCase:Condition
-        SemanticGraphQuery:ReadModel Arguments Conditions Returns Authorization Collects
+        SemanticGraphQuery:ReadModel Arguments Conditions Returns Authorization Collects DeclaringSlice
         SemanticGraphQueryArgument:Type
+        SemanticPerformedQuery:ReadModel Arguments Authorization
+        SemanticPerformedQueryArgument:Type
         SemanticGraphCondition:Literal
         SemanticGraphReturn:Property
         SemanticGraphCollect:Property Row Members

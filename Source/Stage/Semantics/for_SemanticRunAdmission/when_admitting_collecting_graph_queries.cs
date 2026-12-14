@@ -13,8 +13,8 @@ public class when_admitting_collecting_graph_queries : for_SemanticGraphViews.gi
 
     void Because() => _features = SemanticRunAdmission.ModelFeatures(_model);
 
-    [Fact] void should_select_the_v54_pair() => (_model.LanguageVersion, _model.SemanticVersion).ShouldEqual((LanguageVersion.V54, SemanticVersion.V54));
-    [Fact] void should_run_the_v54_pair() => SemanticRunAdmission.SupportsRun(_model).ShouldBeTrue();
+    [Fact] void should_select_the_v79_pair() => (_model.LanguageVersion, _model.SemanticVersion).ShouldEqual((LanguageVersion.V79, SemanticVersion.V79));
+    [Fact] void should_run_the_v79_pair() => SemanticRunAdmission.SupportsRun(_model).ShouldBeTrue();
     [Fact] void should_classify_every_member_of_the_collects() => SemanticRunAdmission.RunStanding(_model, new HashSet<SemanticId>()).UnknownMembers.ShouldBeEmpty();
     [Fact] void should_raise_no_feature() => _features.ShouldBeEmpty();
     [Fact] void should_not_block_the_model() => SemanticRunAdmission.BlockingModelFeatures(_application).ShouldBeEmpty();

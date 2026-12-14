@@ -28,6 +28,7 @@ internal static class SemanticDependencyDiscriminators
         SemanticAttachmentResolution:Resolved UnresolvedFile Pending
         SemanticSliceKind:StateChange StateView Automation Translate
         SemanticPerformedQueryArgumentKind:Key Filter
+        SemanticAgentOperationKind:Query
         SemanticClaimTargetKind:Artifact Literal Subject
         SemanticProjectionValueKind:Literal EventProperty EventSourceIdentity EventContext Template
         SemanticProjectionKeyKind:Value Composite Parts

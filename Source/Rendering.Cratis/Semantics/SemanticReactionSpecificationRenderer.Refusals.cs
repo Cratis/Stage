@@ -22,8 +22,8 @@ internal static partial class SemanticReactionSpecificationRenderer
         var decision = typed is not null && !invoked[0].Reads.IsDefaultOrEmpty;
         var builder = context.SpecificationBuilder().Namespace($"{SliceNaming.Namespace(context.RootNamespace, located.Path)}.{behavior}")
             .Using("Cratis.Arc.Commands").Using("Cratis.Arc.Chronicle.Testing.Commands").Using("Cratis.Arc.Testing.Commands")
-            .Using("Cratis.Specifications").Using("Microsoft.Extensions.DependencyInjection").Using("NSubstitute").Using("Xunit")
-            .OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable");
+            .Using("Cratis.Specifications").Using("Microsoft.Extensions.DependencyInjection").Using("NSubstitute").Using("Xunit");
+        OpenSpecificationClass(builder, behavior, specification.GivenCaller);
         RenderScenarioField(builder, typed);
         builder.Line(SemanticSpecificationValuesRenderer.Declarations);
         if (!recordOnly)

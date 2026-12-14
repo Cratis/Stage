@@ -14,7 +14,7 @@ public class when_loading_a_graph_query_name : given.a_source_tree
     [InlineData("FindByGraph", false)]
     async Task should_report_a_name_clash_only_when_both_queries_share_the_name(string graphQuery, bool clashes)
     {
-        File.WriteAllText(Path.Combine(_root, "nested", "source.play"), $$"""
+        await File.WriteAllTextAsync(Path.Combine(_root, "nested", "source.play"), $$"""
             module People
               feature Memberships
                 slice StateView Browse

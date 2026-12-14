@@ -256,7 +256,8 @@ internal static partial class SemanticSpecificationAdmission
     {
         if (selected.Trigger.Invokes.IsEmpty)
             return ProductionExpectationsMatch(context, specification, selected) ? null : "The production expectations cannot be represented by this reactor scenario.";
-        var lowered = selected.Lower(specification, context);
+        // The authored caller belongs to the append specification, not the invoked command.
+        var lowered = selected.Lower(specification, context) with { GivenCaller = null };
 
         // The original append has no command action. Apply the command generation safeguard only after lowering.
         if (!WithRenderableGeneratedValues(context, [lowered], diagnostics).Any()) return null;

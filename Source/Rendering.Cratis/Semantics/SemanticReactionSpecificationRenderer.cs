@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text.Json;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
@@ -32,6 +33,16 @@ internal static partial class SemanticReactionSpecificationRenderer
         }
 
         return RenderProductions(specification, context, prelude);
+    }
+
+    internal static void OpenSpecificationClass(CSharpCodeBuilder builder, string behavior, SemanticCaller? caller)
+    {
+        builder.OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable");
+        // The class-local marker describes the authored append fixture, not the reactor's runtime identity.
+        if (caller is not null)
+        {
+            builder.Line($"// STAGE-REACTION-CALLER: {JsonSerializer.Serialize(caller, JsonSerializerOptions.Web)}");
+        }
     }
 
     internal static void RenderHeader(CSharpCodeBuilder builder, SemanticReactionSpecificationPrelude prelude, SemanticApplicationContext context, string behavior)
@@ -139,8 +150,8 @@ internal static partial class SemanticReactionSpecificationRenderer
         var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, specification) };
         var builder = context.SpecificationBuilder().Namespace($"{SliceNaming.Namespace(context.RootNamespace, located.Path)}.{behavior}")
             .Using("Cratis.Specifications");
-        context.Docs(specification.Id).Render(builder, $"Specifies {Identifiers.ToWords(specification.Name)}.")
-            .OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable");
+        context.Docs(specification.Id).Render(builder, $"Specifies {Identifiers.ToWords(specification.Name)}.");
+        OpenSpecificationClass(builder, behavior, specification.GivenCaller);
         RenderHeader(builder, prelude, context, behavior);
         builder.Line(SemanticSpecificationValuesRenderer.Declarations).BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Because()");
         RenderAppend(builder, prelude, context, types);

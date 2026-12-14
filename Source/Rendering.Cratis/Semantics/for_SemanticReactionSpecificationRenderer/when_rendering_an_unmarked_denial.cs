@@ -17,7 +17,7 @@ public class when_rendering_an_unmarked_denial : given.a_reaction_specification
     void should_preserve_the_authored_caller_as_recoverable_metadata()
     {
         const string marker = "// STAGE-REACTION-CALLER: ";
-        var line = Assert.Single(_source.Split('\n').Select(line => line.Trim()).Where(line => line.StartsWith(marker, StringComparison.Ordinal)));
+        var line = Assert.Single(_source.Split('\n').Select(line => line.Trim()), line => line.StartsWith(marker, StringComparison.Ordinal));
         var caller = JsonSerializer.Deserialize<SemanticCaller>(line[marker.Length..], JsonSerializerOptions.Web)!;
 
         Assert.True(caller.Authenticated);

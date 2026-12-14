@@ -168,7 +168,7 @@ public class when_rendering_model_bound_flat_scopes : Specification
                     id String
                   query IdentityById => EventIdentity?
                     by id String
-                  projection EventIdentities => EventIdentity
+                  projection EventIdentity => EventIdentity
                     from Recorded
                       id = $eventSourceId
                     from Changed
@@ -176,7 +176,7 @@ public class when_rendering_model_bound_flat_scopes : Specification
                     from Removed
                       id = $eventSourceId
             """;
-        var source = Base + "\n" + Indent(example.Fields, 8) + "\n      query SnapshotById => Snapshot?\n        by id String\n      projection Snapshots => Snapshot\n" + Indent(example.Projection.Replace(" key id", " key sourceKey", StringComparison.Ordinal), 8) + "\n" + identity + "\n      specification SharedSnapshot\n";
+        var source = Base + "\n" + Indent(example.Fields, 8) + "\n      query SnapshotById => Snapshot?\n        by id String\n      projection Snapshot => Snapshot\n" + Indent(example.Projection.Replace(" key id", " key sourceKey", StringComparison.Ordinal), 8) + "\n" + identity + "\n      specification SharedSnapshot\n";
         if (example.Seed) source += "        given readmodel Snapshot\n          id = \"target\"\n";
         else source += $"        {(example.Final is not null || example.Repeat ? "given" : "when append")} Recorded\n          for \"transport\"\n          sourceKey = \"target\"\n          value = \"one\"\n          amount = 2\n";
         if (example.Repeat) source += "        when append Recorded\n          for \"second-transport\"\n          sourceKey = \"target\"\n          value = \"two\"\n          amount = 2\n";
@@ -224,7 +224,7 @@ public class when_rendering_model_bound_flat_scopes : Specification
                         var defaults = new Defaults(new InMemoryClientArtifactsProvider
                         {
                             EventTypes = [typeof(Recorded), typeof(Changed), typeof(Removed)],
-                            {{(modelBound ? "ModelBoundProjections" : "Projections")}} = [typeof({{(modelBound ? "Snapshot" : "Snapshots")}})]
+                            {{(modelBound ? "ModelBoundProjections" : "Projections")}} = [typeof({{(modelBound ? "Snapshot" : "SnapshotProjection")}})]
                         });
                         using var scenario = new ReadModelScenario<Snapshot>(default, defaults);
                         {{VectorBody(name)}}
@@ -267,7 +267,7 @@ public class when_rendering_model_bound_flat_scopes : Specification
          _scenario = new(default, new global::Cratis.Chronicle.Testing.Defaults(new global::Cratis.Chronicle.Testing.InMemoryClientArtifactsProvider
         {
             EventTypes = [typeof({{Prefix}}Recorded), typeof({{Prefix}}Changed), typeof({{Prefix}}Removed)],
-            {{(modern ? "ModelBoundProjections" : "Projections")}} = [typeof({{Prefix}}{{(modern ? "Snapshot" : "Snapshots")}})]
+            {{(modern ? "ModelBoundProjections" : "Projections")}} = [typeof({{Prefix}}{{(modern ? "Snapshot" : "SnapshotProjection")}})]
         }));
         """;
 

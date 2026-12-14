@@ -64,6 +64,6 @@ internal static class round_trip_model_comparison
         return new([.. payload.Differences.Add(loss).OrderBy(difference => difference.Path, StringComparer.Ordinal)]);
     }
 
-    static SemanticModelComparison Compare(NormalizedSemanticModel expected, NormalizedSemanticModel actual) =>
-        SemanticModelEquivalence.Compare(round_trip_invocation_mappings.Normalize(expected), round_trip_invocation_mappings.Normalize(actual));
+    internal static SemanticModelComparison Compare(NormalizedSemanticModel expected, NormalizedSemanticModel actual) =>
+        round_trip_projection_mappings.Compare(round_trip_invocation_mappings.Normalize(expected), round_trip_invocation_mappings.Normalize(actual));
 }

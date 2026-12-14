@@ -201,7 +201,7 @@ public class when_rendering_model_bound_flat_ordering : Specification
 
     static async Task Execute(ArtifactRenderPlan plan, Vector vector, bool modelBound)
     {
-        var artifacts = modelBound ? "ModelBoundProjections = [typeof(Snapshot)]" : "Projections = [typeof(Snapshots)]";
+        var artifacts = modelBound ? "ModelBoundProjections = [typeof(Snapshot)]" : "Projections = [typeof(SnapshotProjection)]";
         var append = vector.Contextual ? """
             var start = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
             ulong sequence = 0;

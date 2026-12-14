@@ -29,6 +29,7 @@ public class when_preserving_optional_lookup_plan_bytes : Specification
 
     [Fact] void should_admit_the_lookup_only_application() => _plan.Success.ShouldBeTrue();
 
+    // Re-frozen for Cratis/Stage#1384: preserve the authored projection name in an explicit projection class.
     // Re-frozen for #656: generated Scene layouts are empty and screen layout names defer to the blueprint.
     // Re-frozen for Cratis/Stage#707: the default scaffold no longer installs or configures PrimeReact (package.json Prime deps, main.tsx
     // provider/theme/licence, vite styledPrimeReact/licence, primeicons) and pins Scene 4.80.2 and Components 4.34.0.
@@ -41,11 +42,11 @@ public class when_preserving_optional_lookup_plan_bytes : Specification
     // Re-frozen for #937: only Directory.Packages.props pins Pkcs to 10.0.14 and documents Xml runtime servicing.
     // Re-frozen for Cratis/Stage#967: the scaffold emits Choreography hosting and registers Chronicle telemetry options.
     // Re-frozen for Cratis/Stage#970: only Program.cs gains the Diagnostics import and defaults event-source id tracing to Omitted.
-    [Fact] void should_confine_changes_to_common_and_using_placement() => FrozenScaffoldPins.Digest(_plan, Legacy(QualifiedCommonOutput.Restore(_plan, () => invoice_model.Plan(_model)))).ShouldEqual("07c4caf74df31c00a31b7464966ecc554f91a1a9b4b3dffd6b0e2bab3562a620");
+    [Fact] void should_confine_changes_to_common_and_using_placement() => FrozenScaffoldPins.Digest(_plan, Legacy(QualifiedCommonOutput.Restore(_plan, () => invoice_model.Plan(_model)))).ShouldEqual("9fbeb9aee4f19a558af9e0139d98c67f6bb48bcc5776cded3bc2d123ffd65314");
 
     // Re-frozen for #424: generated C# uses short type names and using directives; the qualified restore above still matches.
     // Re-frozen for Cratis/Stage#816 and Cratis/Stage#757: only src/bindings.ts command imports and the package.json fundamentals resolution change.
-    [Fact] void should_preserve_every_planned_artifact_byte_without_event_sources() => FrozenScaffoldPins.Digest(_plan, Legacy(_plan.Artifacts)).ShouldEqual("d0fd7c921f961a626d95454877bbe7243041ca4a2991a149b04bff9685b83ded");
+    [Fact] void should_preserve_every_planned_artifact_byte_without_event_sources() => FrozenScaffoldPins.Digest(_plan, Legacy(_plan.Artifacts)).ShouldEqual("e9231769e264c0c2c6790a43d7f6d3cc8dc977578eebd1e6126dd95fbeda69f5");
 
     // Re-frozen when the license header became the caller's choice and specifications moved into the application project.
     // Re-frozen for #424: generated C# uses short type names and using directives.
@@ -59,13 +60,13 @@ public class when_preserving_optional_lookup_plan_bytes : Specification
     // Re-frozen for Cratis/Stage#1266: only README.md documents the local settings file and Development run command.
     // Re-frozen for Cratis/Stage#1279: indented scene JSON
     // Re-frozen for Cratis/Stage#995: only Program.cs gains a terminal 404 for /.cratis/on-behalf before the SPA fallback.
-    [Fact] void should_emit_the_frozen_plan_bytes() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("184378e16d6215258eadf7a7b9f6d75a7790f10a350b527a3dc0b73c158cf0e3");
-    [Fact] void should_change_only_the_on_behalf_reservation_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore)).ShouldEqual("9e5eeb622866641f81c6cfd76926239f34b53ee0a9b47a9f46af24cea74da509");
-    [Fact] void should_change_only_the_local_settings_instructions_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore)).ShouldEqual("246da75a3222e940e86db236b098b870fdc575445ff5ccf718e96cf7abfda538");
-    [Fact] void should_change_only_the_customizations_hook_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("e3bf76274bbb8300823d4dc66655fd3cbd2d27c60729272bb5c65864fe1f012f");
-    [Fact] void should_change_only_scene_indentation() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore)).ShouldEqual("58b403e6939ec1a34baefef5be4cbd0b709d0e4a330b2fb50bc4682519b0884b");
-    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("d3f4e29b64bf78fd733b2678446493decbd58745e7926cfff0c0b5fd1256a0d4");
-    [Fact] void should_change_only_concept_query_arguments_runtime_pins_slice_sources_and_optional_stage_import_from_the_previous_frozen_plan() => PreviousRealizationDigest().ShouldEqual("6e82af06698b78ca2d48e1a695e0e4d2add26c6658c21c918b123b2f86af405a");
+    [Fact] void should_emit_the_frozen_plan_bytes() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("34b5da9a66b991481979fc6737ac8eb29088eb4a754a0c2da51c27342a662175");
+    [Fact] void should_change_only_the_on_behalf_reservation_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore)).ShouldEqual("8273fc523241f83ad52ddff69d263dbca2318774010cf9de6298028cb1a09c69");
+    [Fact] void should_change_only_the_local_settings_instructions_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore)).ShouldEqual("613c6c374fbd0c8eca0bdb22ff15a0361521d3571c7e3d56a0b06d2c7ebc1880");
+    [Fact] void should_change_only_the_customizations_hook_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("caebea22982a035a8246b811fa760a5a4a62c3f21130f009279c7befa888c6a1");
+    [Fact] void should_change_only_scene_indentation() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore)).ShouldEqual("e62a1b3e36bb104094c91184f86f19b0849808c7c829ab0223078c5a5ab30d6a");
+    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("9dd61bfbf0a07aaaec7d944dfe0da6a1243e2e72ea300662576c20da26e09e8a");
+    [Fact] void should_change_only_concept_query_arguments_runtime_pins_slice_sources_and_optional_stage_import_from_the_previous_frozen_plan() => PreviousRealizationDigest().ShouldEqual("97ce2a5a478607b59f0b6bea33d27b641631b4ca677d40773f374ce4c8f0377f");
 
     [Fact]
     void should_attribute_the_frozen_plan_changes_to_yarn_cache_yarn_preapproval_and_debug_telemetry()
@@ -85,11 +86,11 @@ public class when_preserving_optional_lookup_plan_bytes : Specification
 
         // Undo only the exact Arc#3975 Program.cs order change when proving these older telemetry/Yarn-only boundaries.
         // Cratis/Stage#1242 also hands the strings to Arc's localization; restore those frontend edits with it.
-        FrozenScaffoldPins.Digest(_plan, beforeTelemetry.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))).ShouldEqual("0e3636fa200881e3c4c2441635d1564df116f8e83599bb207b1169a07955e683");
+        FrozenScaffoldPins.Digest(_plan, beforeTelemetry.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))).ShouldEqual("6f388cf23570d072641dee68d21d59f30b73c9483033c5086543d05bc5d431f2");
         var beforeYarn = beforeTelemetry.Select(artifact => artifact.RelativePath == ".gitignore"
             ? PlannedArtifact.CreateText(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()).Replace(".yarn/\n", string.Empty, StringComparison.Ordinal), artifact.Sources)
             : artifact).ToImmutableArray();
-        FrozenScaffoldPins.Digest(_plan, beforeYarn.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))).ShouldEqual("961b585fe9e57dcc050c40ef2bb6bd9466281cb051c727f53b9708e6838489a3");
+        FrozenScaffoldPins.Digest(_plan, beforeYarn.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))).ShouldEqual("aa293e9f522e41b2e9e21765878a1782416af32ebeb853d55e6e5495f0ac18d5");
     }
 
     string PreviousRealizationDigest() => ArtifactRenderPlan.ComputeDigest(

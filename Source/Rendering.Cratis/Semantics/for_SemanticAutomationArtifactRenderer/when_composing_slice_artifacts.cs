@@ -77,7 +77,7 @@ public class when_composing_slice_artifacts : given.an_automation
         Plan();
         _plan.Success.ShouldBeTrue();
         RenderedOutput.Errors(Files()).ShouldBeEmpty();
-        Encoding.UTF8.GetString(_plan.Artifacts.Single(artifact => artifact.RelativePath.EndsWith("/FollowUp.cs", StringComparison.Ordinal)).Bytes.AsSpan()).ShouldContain("FromEvent<Started>");
+        Encoding.UTF8.GetString(_plan.Artifacts.Single(artifact => artifact.RelativePath.EndsWith("/FollowUp.cs", StringComparison.Ordinal)).Bytes.AsSpan()).ShouldContain("class SummaryProjection : IProjectionFor<Summary>");
     }
 
     RenderedFile[] Files() => Files(_plan);

@@ -105,8 +105,9 @@ public class when_strict_planning_retains_performer_metadata : given.a_source_pl
         // Recomputed for the Arc 25.36.0, Screenplay 7.15.0 and showrunner notes 3.5.1 pins (Cratis/Stage#1357).
         // Recomputed for the Arc 25.50.0 NuGet and npm pins (Cratis/Stage#1368).
         // Recomputed for the Arc 25.61.0 NuGet and npm pins (Arc role declarations).
+        // Recomputed for Cratis/Stage#1384: the RegisterProject lookup now has an explicit ProjectSummaryProjection class.
         // Keep exact equality with untruncated failure output for future intentional snapshot changes.
-        _defaultLegacy.Digest.ShouldEqual("3829997831d21b8cd00f94975aecec979816011c2f7bedafcc06585335f0576c");
+        _defaultLegacy.Digest.ShouldEqual("212635db5dd491883c39177085d78ee21da9b29801d3feb8a9d38cddb58e18c9");
         Assert.DoesNotContain(_normal.Plan.Diagnostics, diagnostic => diagnostic.Code.StartsWith("STAGE-DEGRADE-", StringComparison.Ordinal));
         Assert.Equal(ArtifactRenderOutcome.Partial, _normal.Plan.Outcome);
         Assert.Null(_normal.Plan.Inventory);

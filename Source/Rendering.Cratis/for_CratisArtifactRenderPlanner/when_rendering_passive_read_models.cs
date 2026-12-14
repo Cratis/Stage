@@ -127,7 +127,10 @@ public class when_rendering_passive_read_models : Specification
     [Fact]
     void should_render_model_bound_passive_projections()
     {
-        var compilation = Compile(Source.Replace("        remove with Removed\n", string.Empty, StringComparison.Ordinal).Replace("        reads Balance by id\n", string.Empty, StringComparison.Ordinal));
+        var compilation = Compile(Source
+            .Replace("projection BuildBalance =>", "projection Balance =>", StringComparison.Ordinal)
+            .Replace("        remove with Removed\n", string.Empty, StringComparison.Ordinal)
+            .Replace("        reads Balance by id\n", string.Empty, StringComparison.Ordinal));
         var profile = CratisRendering.WithPassiveReadModels(Profile(compilation), compilation);
         var convention = ReducerConventionInput.Read("Projects", """{"version":3,"application":"Projects","reducerConvention":"classic","projectionConvention":"model-bound"}""");
         var plan = Plan(compilation, ReplaceInputs(profile, [.. profile.Inputs, convention]));

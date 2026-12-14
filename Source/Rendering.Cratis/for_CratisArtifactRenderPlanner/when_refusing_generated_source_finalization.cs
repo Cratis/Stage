@@ -90,7 +90,9 @@ public class when_refusing_generated_source_finalization
         Assert.True(projectionStart >= 0);
         var projection = source[projectionStart..];
         Assert.Equal(2, projection.Split("          name = name", StringSplitOptions.None).Length);
-        source = source[..projectionStart] + projection.Replace("          name = name", "          projectName = name", StringComparison.Ordinal);
+        source = source[..projectionStart] + projection
+            .Replace("projection ProjectSummaryProjection =>", "projection ProjectSummary =>", StringComparison.Ordinal)
+            .Replace("          name = name", "          projectName = name", StringComparison.Ordinal);
         source += $"\n      query AllProjects => ProjectSummary[]\n        performer\n          ```csharp\n          {body}\n          ```\n";
         var loaded = opaque_policy_model.Load(source);
         return new(loaded.Model, loaded.Plan, CratisRendering.CreateProfile(loaded.Model.Application.Name, new("Projects", "Projects")), new(ArtifactRenderScopeKind.Application, loaded.Model.Application.Id))

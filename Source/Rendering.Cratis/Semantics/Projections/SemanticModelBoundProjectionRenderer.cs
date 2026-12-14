@@ -16,7 +16,7 @@ internal static class SemanticModelBoundProjectionRenderer
     const string Namespace = "global::Cratis.Chronicle.Projections.ModelBound";
 
     /// <summary>
-    /// Gets whether the projection is expressed as model-bound attributes. Any other shape stays a fluent projection class.
+    /// Gets whether the projection is expressed as model-bound attributes without losing its name. Any other projection stays a fluent projection class.
     /// Under version four, add and subtract by one event property, increment, decrement, clear of an optional property and zero starts are also expressed.
     /// </summary>
     /// <param name="projection">The projection.</param>
@@ -24,9 +24,10 @@ internal static class SemanticModelBoundProjectionRenderer
     /// <param name="context">The semantic application.</param>
     /// <returns>Whether the projection renders as model-bound attributes.</returns>
     public static bool Expresses(SemanticProjection projection, SemanticReadModel readModel, SemanticApplicationContext context) =>
-        context.ReducerConvention.ModelBoundFlatScopes
+        GeneratedPascalCase.ProjectionNameMatchesReadModel(projection.Name, readModel.Name) &&
+        (context.ReducerConvention.ModelBoundFlatScopes
             ? SemanticFlatModelBoundProjectionRenderer.Expresses(projection, readModel, context)
-            : ExpressesRetained(projection, readModel, context);
+            : ExpressesRetained(projection, readModel, context));
 
     /// <summary>
     /// Gets the attributes that go on the read model type, in scope order.

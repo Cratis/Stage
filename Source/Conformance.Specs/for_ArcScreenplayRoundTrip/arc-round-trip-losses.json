@@ -248,22 +248,6 @@
     {
       "fixture": "RegisterProjectCorpus.LegacyV1",
       "change": "missing",
-      "path": "/application/modules[Projects]/features[Registration]/slices[ProjectLookup]/projections[ProjectSummaryProjection]",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Arc#3552"
-    },
-    {
-      "fixture": "RegisterProjectCorpus.LegacyV1",
-      "change": "unexpected",
-      "path": "/application/modules[Projects]/features[Registration]/slices[ProjectLookup]/projections[ProjectSummary]",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Arc#3552"
-    },
-    {
-      "fixture": "RegisterProjectCorpus.LegacyV1",
-      "change": "missing",
       "path": "/application/modules[Projects]/features[Registration]/slices[RegisterProject]/specifications[RegisteringAProject]",
       "direction": "adapter",
       "diagnostics": [],

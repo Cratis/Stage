@@ -12,7 +12,8 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisRendering.given;
 public class a_domain_policy_plan : Specification
 {
     static readonly Lazy<LoadedSemanticModel> _model = new(() => opaque_policy_model.Load(
-        opaque_policy_model.Source("return context.Identity.IsAuthenticated && context.Subject != \"\";", "Custom and Staff") + "\n" +
+        opaque_policy_model.Source("return context.Identity.IsAuthenticated && context.Subject != \"\";", "Custom and Staff")
+            .Replace("projection InvoiceSummaryProjection =>", "projection InvoiceSummary =>", StringComparison.Ordinal) + "\n" +
         when_rendering_a_pure_reducer.Source
             .Replace("Guid.Parse(\"00000000-0000-0000-0000-000000000001\")", "context.Event.Id", StringComparison.Ordinal)
             .Replace("command PlaceOrder\n", "command PlaceOrder\n        authorize Staff\n", StringComparison.Ordinal)

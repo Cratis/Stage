@@ -29,6 +29,7 @@ internal static partial class SemanticSpecificationAdmission
     static bool GivenKeysMatchProjectedProperties(SemanticApplicationContext context, SemanticSpecification specification) =>
         specification.GivenEvents.All(given => context.Projections.Values
             .SelectMany(projection => projection.Transitions)
+            .Concat(context.NamePreservingFlatTransitions)
             .Where(transition => transition.EventContract == given.EventContract)
             .All(transition => transition.AffectedInstance.Key is SemanticResolvedExpression { Root: SemanticExpressionRootKind.Event } key &&
                 given.Values.SingleOrDefault(value => value.TargetProperty == key.Target)?.Value is { } propertyValue &&

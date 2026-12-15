@@ -131,6 +131,11 @@ internal static class SemanticVersionFeatures
     internal const string KeyPartsLookup = "STAGE-ESM-047";
 
     /// <summary>
+    /// The code for caller-sourced query arguments, which the renderer cannot bind to the caller yet.
+    /// </summary>
+    internal const string CallerSourcedQueryArgument = "STAGE-ESM-094";
+
+    /// <summary>
     /// The code for read models with several key parts, or parts projection keys, in a shape the renderer cannot preserve.
     /// </summary>
     internal const string CompositeReadModelKeys = "STAGE-ESM-048";
@@ -248,6 +253,26 @@ internal static class SemanticVersionFeatures
         foreach (var query in slice.Queries.Where(query => !query.KeyParts.IsDefaultOrEmpty))
         {
             yield return new(KeyPartsLookup, StageExecutionCapability.Query, query.Id, "query", $"Query '{query.Name}' looks up one instance by key parts (ESM v27); Stage#839 depends on Chronicle#4265 for looking up a read model by a composite key.");
+        }
+    }
+
+    /// <summary>
+    /// Finds the caller-sourced query arguments of one slice, which the renderer refuses.
+    /// </summary>
+    /// <param name="slice">The slice.</param>
+    /// <returns>One refusal per caller-sourced query argument, in model order.</returns>
+    internal static IEnumerable<SemanticVersionFeature> CallerSourcedQueryArgumentsInSlice(SemanticSlice slice)
+    {
+        foreach (var query in slice.Queries)
+        {
+            if (query.Argument is not { Source: { } source } argument) continue;
+            var token = source switch
+            {
+                SemanticQueryArgumentSource.IdentityId => "identity.id",
+                SemanticQueryArgumentSource.IdentityUserName => "identity.userName",
+                _ => source.ToString()
+            };
+            yield return new(CallerSourcedQueryArgument, StageExecutionCapability.Query, query.Id, "query", $"Query '{query.Name}' fills '{argument.Name}' from the caller's {token} (ESM v83); the Cratis target does not render caller-sourced query arguments yet (Cratis/Stage#1404).");
         }
     }
 

@@ -155,6 +155,21 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticGroup", rendered, "Name Description");
         Add(entries, "SemanticGroupCondition", rendered, "Group");
 
+        // ESM v81 identity details (Cratis/Stage#1401): the host resolves none of them yet. The declaration is carried but never read,
+        // so it is ignored; a command mapping that reads $identity.<detail> needs the per-request resolution Stage does not perform
+        // (and /.cratis/me presentation data is no substitute), so that read refuses at the command that makes it (STAGE-ESM-016).
+        var identityNotResolved = ignored("Caller identity details are resolved per request by a host; Stage declares them but does not resolve them, so only a model that reads one is refused.");
+        Add(entries, "SemanticApplication", identityNotResolved, "Identity");
+        Add(entries, "SemanticIdentity", identityNotResolved, "Description Details");
+        Add(entries, "SemanticIdentityDetail", identityNotResolved, "Name Type Source");
+        Add(entries, "SemanticIdentitySource", identityNotResolved, "$type");
+        Add(entries, "SemanticClaimIdentitySource", identityNotResolved, "Claim");
+        Add(entries, "SemanticQueryIdentitySource", identityNotResolved, "Query By");
+        Add(entries, "SemanticCodeIdentitySource", identityNotResolved, "RequirementId");
+        Add(entries, "SemanticTypeReferenceKind", identityNotResolved, "IdentityReadModel");
+        Add(entries, "SemanticExpressionKind", clock, "IdentityDetail");
+        Add(entries, "SemanticIdentityDetailExpression", clock, "Detail Type");
+
         Add(entries, "SemanticModule", rendered, "Available");
         Add(entries, "SemanticFeature", rendered, "Available");
         Add(entries, "SemanticSlice", rendered, "Available");
@@ -356,7 +371,7 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticQueryToneCase", rendered, "Condition Outcome");
         Add(entries, "SemanticQueryToneOutcome", rendered, "Label Tone");
 
-        Add(entries, "SemanticReadModelQueryArgument", rendered, "Id Name Type");
+        AddCallerSourcedQueryMembers(entries, rendered, graphQuery);
         Add(entries, "SemanticQueryCardinality", rendered, "ZeroOrOne Many");
         Add(entries, "SemanticQueryCardinality", rejected("STAGE-ESM-010"), "Unknown One");
         Add(entries, "SemanticQueryDelivery", rendered, "Snapshot Live");
@@ -386,6 +401,9 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticProjectionEventProperty", rendered, "Path");
         Add(entries, "SemanticProjectionEvery", rendered, "IncludeChildren Mappings SubscribesToAllEvents");
         Add(entries, "SemanticProjectionFrom", rendered, "EventContract Key Mappings ParentKey");
+        // ESM v82 update-only handlers change only an existing row and never backfill a miss. Chronicle has no such path (a join can backfill
+        // historical events by event source id), so the flag refuses; it is never dropped, lowered to an upsert or translated to a join (Cratis/Stage#1403).
+        Add(entries, "SemanticProjectionFrom", rejected("STAGE-ESM-093"), "UpdateOnly");
         Add(entries, "SemanticProjectionJoin", rendered, "EventContract Key Mappings On");
         Add(entries, "SemanticProjectionJoinRemoval", rendered, "EventContract Key");
         Add(entries, "SemanticProjectionKey", rendered, "Kind");
@@ -757,6 +775,21 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticLifecycleExpectationKind", verifiedByTheReferenceEvaluator, "Invokes");
 
         return entries;
+    }
+
+    static void AddCallerSourcedQueryMembers(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition rendered, SemanticSurfaceDisposition graphQuery)
+    {
+        Add(entries, "SemanticReadModelQueryArgument", rendered, "Id Name Type");
+        // Refuse the sourced argument rather than expose a caller-owned key as endpoint input.
+        Add(entries, "SemanticReadModelQueryArgument", new(SemanticSurfaceDispositionKind.Rejected, SemanticVersionFeatures.CallerSourcedQueryArgument), "Source");
+        // A caller-sourced key part still needs the unsupported composite key lookup.
+        Add(entries, "SemanticQueryKeyPart", new(SemanticSurfaceDispositionKind.Rejected, SemanticVersionFeatures.KeyPartsLookup), "Source");
+        // Both source tokens are recognized; their owning properties decide admission.
+        Add(entries, "SemanticQueryArgumentSource", rendered, "IdentityId IdentityUserName");
+        // The caller's user name is specification input only.
+        Add(entries, "SemanticCaller", rendered, "UserName");
+        // Graph caller and denial fixtures require graph query specification rendering.
+        Add(entries, "SemanticGraphSpecification", graphQuery, "GivenCaller ThenDenied");
     }
 
     static void AddEsm64Through67(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition screenMetadata, SemanticSurfaceDisposition rendered)

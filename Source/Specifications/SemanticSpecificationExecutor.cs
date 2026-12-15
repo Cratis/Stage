@@ -450,19 +450,34 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
 
         var facts = context.Facts.Skip(specification.GivenEvents.Length).ToArray();
         var destinations = context.Destinations.Skip(specification.GivenEvents.Length).ToArray();
-        foreach (var assertion in specification.ThenQueries)
+        var queries = specification.ThenQueries;
+        for (var index = 0; index < queries.Length; index++)
         {
-            if (!SemanticPolicyEvaluator.Allows(plan.Queries[assertion.Query], assertion.Key, plan, specification.GivenCaller, context.ReadModelInstances))
+            var assertion = queries[index];
+            var query = plan.Queries[assertion.Query];
+            if (query.Argument?.Source is { } source)
+            {
+                if (SemanticRunQueries.ResolveCallerKey(source, specification.GivenCaller) is not { } key)
+                {
+                    return Rejected(slice, specification, SemanticRejection.Unauthorized);
+                }
+
+                assertion = assertion with { Key = key };
+                queries = queries.SetItem(index, assertion);
+            }
+
+            if (!SemanticPolicyEvaluator.Allows(query, assertion.Key, plan, specification.GivenCaller, context.ReadModelInstances))
             {
                 return Rejected(slice, specification, SemanticRejection.Unauthorized);
             }
-            if (SemanticQueryValidation.Failures(plan, plan.Queries[assertion.Query], assertion).FirstOrDefault() is { } validation)
+            if (SemanticQueryValidation.Failures(plan, query, assertion).FirstOrDefault() is { } validation)
             {
                 return Rejected(slice, specification, new SemanticRejection(validation.Message) { Category = SemanticRejectionCategory.Validation });
             }
         }
+        specification = specification with { ThenQueries = queries };
         var failures = SemanticExpectationComparer.Compare(specification, new(facts, destinations, plan, actionFacts) { Invocations = invocations }).ToList();
-        var (projected, projectionBlocker, projectionFailures) = ProjectWorld(context, runtimeTypes, defaults);
+        var (projected, projectionBlocker, projectionFailures) = ProjectWorld(specification, context, runtimeTypes, defaults);
         if (projectionBlocker is not null) return Unsupported(slice, specification, projectionBlocker);
         failures.AddRange(projectionFailures);
         var trace = new SemanticExecutionTrace(
@@ -503,10 +518,8 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         return fact.EventSource.Type.Primitive.ToString();
     }
 
-    static (IReadOnlyList<SemanticRunProjections.Projected> Rows, SemanticUnsupportedCapability? Blocker, IEnumerable<string> Failures) ProjectWorld(SemanticRunContext context, SemanticRuntimeTypes runtimeTypes, Defaults defaults)
+    static (IReadOnlyList<SemanticRunProjections.Projected> Rows, SemanticUnsupportedCapability? Blocker, IEnumerable<string> Failures) ProjectWorld(SemanticSpecification specification, SemanticRunContext context, SemanticRuntimeTypes runtimeTypes, Defaults defaults)
     {
-        var specification = context.Specification;
-
         // Expected rejection/denial is settled without projection replay, even when the command accepts.
         if (!specification.ThenErrors.IsEmpty || specification.ThenDenied) return ([], null, []);
         var projected = SemanticRunProjections.Execute(context.Plan, specification, context, runtimeTypes, defaults);

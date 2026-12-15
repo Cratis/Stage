@@ -16,7 +16,7 @@ public class when_classifying_semantic_members
     [Fact]
     public void should_classify_every_type_reference_kind() => AssertCoverage(
         [SemanticTypeReferenceKind.Primitive, SemanticTypeReferenceKind.Concept, SemanticTypeReferenceKind.CompositeType],
-        [SemanticTypeReferenceKind.Unknown]);
+        [SemanticTypeReferenceKind.Unknown, SemanticTypeReferenceKind.IdentityReadModel]);
 
     [Fact]
     public void should_classify_every_primitive_type() => AssertCoverage(
@@ -57,7 +57,7 @@ public class when_classifying_semantic_members
     [Fact]
     public void should_classify_every_mapping_expression_kind() => AssertCoverage(
         [SemanticExpressionKind.Resolved, SemanticExpressionKind.ReadPath],
-        [SemanticExpressionKind.Unknown, SemanticExpressionKind.Value, SemanticExpressionKind.EventContext, SemanticExpressionKind.Refusal, SemanticExpressionKind.OneOf, SemanticExpressionKind.InvocationValue, SemanticExpressionKind.Clock]);
+        [SemanticExpressionKind.Unknown, SemanticExpressionKind.Value, SemanticExpressionKind.EventContext, SemanticExpressionKind.Refusal, SemanticExpressionKind.OneOf, SemanticExpressionKind.InvocationValue, SemanticExpressionKind.Clock, SemanticExpressionKind.IdentityDetail]);
 
     // Clock values (ESM v61) are not a mapping source here: the command clock admission removes those it renders from the command receipt, and refuses the rest.
     // Admission accepts null only for optional values and arrays only for collections of scalars.

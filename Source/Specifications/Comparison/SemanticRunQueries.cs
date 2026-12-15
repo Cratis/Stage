@@ -9,6 +9,18 @@ namespace Cratis.Stage.Specifications.Comparison;
 
 internal static class SemanticRunQueries
 {
+    internal static SemanticValue? ResolveCallerKey(SemanticQueryArgumentSource source, SemanticCaller? caller)
+    {
+        if (caller is not { Authenticated: true }) return null;
+        var value = source switch
+        {
+            SemanticQueryArgumentSource.IdentityId => caller.Id,
+            SemanticQueryArgumentSource.IdentityUserName => caller.UserName,
+            _ => null
+        };
+        return string.IsNullOrEmpty(value) ? null : SemanticValue.Text(value);
+    }
+
     internal static SemanticRunProjections.Projected[] Select(
         SemanticExecutionPlan plan,
         SemanticSpecificationQueryResult assertion,

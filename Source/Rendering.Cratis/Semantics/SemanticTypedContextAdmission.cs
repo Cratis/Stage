@@ -43,7 +43,10 @@ internal static class SemanticTypedContextAdmission
         SemanticImplementationRole.StateEntryBody,
 
         // Screenplay's public ProvideContext is the contract; its catalog does not publish a descriptor for this role.
-        SemanticImplementationRole.ProvideValue
+        SemanticImplementationRole.ProvideValue,
+
+        // Screenplay does not publish descriptors for caller identity detail providers.
+        SemanticImplementationRole.IdentityDetailValue
     ];
 
     internal static bool RequiresDescriptor(SemanticImplementationRole role) => _descriptorBackedRoles.Contains(role);

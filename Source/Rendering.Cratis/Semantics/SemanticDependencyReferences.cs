@@ -12,7 +12,9 @@ internal static class SemanticDependencyReferences
         ExecutableSemanticModel:Application
         SemanticApplication:Concepts Modules Types Policies EventSources Triggers Graphs GraphProjections GraphSpecifications GraphQueries
         SemanticApplication:Audiences Availabilities
-        SemanticApplication:Rehearsals
+        SemanticApplication:Rehearsals Identity
+        SemanticIdentity:Details
+        SemanticIdentityDetail:Source
         SemanticRehearsal:Availability Overrides
         SemanticRehearsalOverrides:Availability
         SemanticApplication:Screens
@@ -51,6 +53,7 @@ internal static class SemanticDependencyReferences
         SemanticCompositeType:Properties
         SemanticProperty:Type
         SemanticTypeReference:Target
+        SemanticIdentityDetail:Type
         SemanticEventContract:Properties
         SemanticReadModel:Properties PropertyOrder
         SemanticCommand:Properties
@@ -68,6 +71,7 @@ internal static class SemanticDependencyReferences
         SemanticResolvedExpression:Target
         SemanticRefusalExpression:Type
         SemanticEventContextExpression:Type
+        SemanticIdentityDetailExpression:Type
         SemanticClockExpression:Type Operand
         SemanticClockOperand:AmountFrom
         SemanticClockAmountReference:Property
@@ -142,6 +146,7 @@ internal static class SemanticDependencyReferences
         """,
         [SemanticDependencyKind.Query] = """
         SemanticKeyedQuery:Argument ReadModel KeyProperty Authorization Filters KeyParts Tones
+        SemanticQueryIdentitySource:Query By
         SemanticQueryTone:Cases
         SemanticQueryToneCase:Condition
         SemanticGraphQuery:ReadModel Arguments Conditions Returns Authorization Collects DeclaringSlice

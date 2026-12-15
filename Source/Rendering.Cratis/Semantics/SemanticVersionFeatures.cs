@@ -131,6 +131,11 @@ internal static class SemanticVersionFeatures
     internal const string KeyPartsLookup = "STAGE-ESM-047";
 
     /// <summary>
+    /// The code for caller-sourced query arguments, which the renderer cannot bind to the caller yet.
+    /// </summary>
+    internal const string CallerSourcedQueryArgument = "STAGE-ESM-094";
+
+    /// <summary>
     /// The code for read models with several key parts, or parts projection keys, in a shape the renderer cannot preserve.
     /// </summary>
     internal const string CompositeReadModelKeys = "STAGE-ESM-048";
@@ -252,6 +257,26 @@ internal static class SemanticVersionFeatures
     }
 
     /// <summary>
+    /// Finds the caller-sourced query arguments of one slice, which the renderer refuses.
+    /// </summary>
+    /// <param name="slice">The slice.</param>
+    /// <returns>One refusal per caller-sourced query argument, in model order.</returns>
+    public static IEnumerable<SemanticVersionFeature> CallerSourcedQueryArgumentsInSlice(SemanticSlice slice)
+    {
+        foreach (var query in slice.Queries)
+        {
+            if (query.Argument is not { Source: { } source } argument) continue;
+            var token = source switch
+            {
+                SemanticQueryArgumentSource.IdentityId => "identity.id",
+                SemanticQueryArgumentSource.IdentityUserName => "identity.userName",
+                _ => source.ToString()
+            };
+            yield return new(CallerSourcedQueryArgument, StageExecutionCapability.Query, query.Id, "query", $"Query '{query.Name}' fills '{argument.Name}' from the caller's {token} (ESM v83); the Cratis target does not render caller-sourced query arguments yet (Cratis/Stage#1404).");
+        }
+    }
+
+    /// <summary>
     /// Checks whether a read model is identified by several key parts.
     /// </summary>
     /// <param name="readModel">The read model.</param>
@@ -276,6 +301,20 @@ internal static class SemanticVersionFeatures
                     projection.Id,
                     "projection",
                     $"Projection '{projection.Name}' adds or subtracts a product of two event values (ESM v29) that the Cratis renderer cannot lower: {found.Rejection}.")));
+
+    /// <summary>
+    /// Finds update-only root projection handlers that Chronicle cannot render without backfilling.
+    /// </summary>
+    /// <param name="slice">The slice.</param>
+    /// <returns>One refusal per projection with an update-only handler.</returns>
+    public static IEnumerable<SemanticVersionFeature> UpdateOnlyProjectionsInSlice(SemanticSlice slice) =>
+        slice.Projections.Where(projection => projection.Scope?.From.Any(from => from.UpdateOnly) == true)
+            .Select(projection => new SemanticVersionFeature(
+                "STAGE-ESM-093",
+                StageExecutionCapability.Projection,
+                projection.Id,
+                "projection",
+                $"Projection '{projection.Name}' uses an update-only handler (ESM v82); Chronicle cannot render it without backfilling historical events (Cratis/Stage#1403)."));
 
     /// <summary>
     /// Finds the structural automation and public-event constructs of one slice.

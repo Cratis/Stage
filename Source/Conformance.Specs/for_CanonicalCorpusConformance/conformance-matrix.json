@@ -3130,6 +3130,14 @@
       "renderer": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "artifact": "sem1:db44e0966eb7889c99761c9a217a37fa185c7fb3751b7b35fdf8dae62e2fd803", "byDesign": "Stage does not resolve caller identity details per request, so a command that reads one is refused." } ] }
     },
+    "EsmGoldenVectors.V82": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "n/a:no-specifications" },
+      "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:06d12c4ffa5e8c0420191f6639e954808e0ee467ca6c073c9b1d8ba620e54cc8", "byDesign": "Stage does not resolve caller identity details per request, so a command that reads one is refused." } ] },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "artifact": "sem1:db44e0966eb7889c99761c9a217a37fa185c7fb3751b7b35fdf8dae62e2fd803", "byDesign": "Stage does not resolve caller identity details per request, so a command that reads one is refused." } ] }
+    },
     "EsmGoldenVectors.V9": {
       "loader": { "outcome": "supported" },
       "executor": { "outcome": "refused", "refusals": [

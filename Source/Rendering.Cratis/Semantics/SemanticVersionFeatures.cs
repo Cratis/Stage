@@ -278,6 +278,17 @@ internal static class SemanticVersionFeatures
                     $"Projection '{projection.Name}' adds or subtracts a product of two event values (ESM v29) that the Cratis renderer cannot lower: {found.Rejection}.")));
 
     /// <summary>
+    /// Finds update-only root projection handlers that Chronicle cannot render without backfilling.
+    /// </summary>
+    /// <param name="slice">The slice.</param>
+    /// <returns>One refusal per projection with an update-only handler.</returns>
+    internal static IEnumerable<SemanticVersionFeature> UpdateOnlyProjectionsInSlice(SemanticSlice slice) =>
+        slice.Projections.Where(projection => projection.Scope?.From.Any(from => from.UpdateOnly) == true)
+            .Select(projection => new SemanticVersionFeature(
+                "STAGE-ESM-093", StageExecutionCapability.Projection, projection.Id, "projection",
+                $"Projection '{projection.Name}' uses an update-only handler (ESM v82); Chronicle cannot render it without backfilling historical events (Cratis/Stage#1403)."));
+
+    /// <summary>
     /// Finds the structural automation and public-event constructs of one slice.
     /// </summary>
     /// <param name="slice">The slice.</param>

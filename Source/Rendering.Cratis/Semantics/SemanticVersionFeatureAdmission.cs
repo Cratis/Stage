@@ -38,6 +38,7 @@ internal static class SemanticVersionFeatureAdmission
                 .Where(feature => feature.Kind != "event" || feature.Code is not (SemanticVersionFeatures.PublicEvents or SemanticVersionFeatures.ForeignEvents) || !SemanticTranslationAdmission.AdmitsEvent(feature.Artifact, slice, context))
                 .Concat(SemanticVersionFeatures.CompositeKeysInSlice(slice))
                 .Concat(SemanticVersionFeatures.ProjectionProductsInSlice(slice, context))
+                .Concat(SemanticVersionFeatures.UpdateOnlyProjectionsInSlice(slice))
                 .Concat(SemanticVersionFeatures.ReactionBatchesInSlice(context.Application, slice))
                 .Concat(slice.Commands.SelectMany(command => SemanticVersionFeatures.InCommand(command).Except(SemanticVersionFeatures.RoutesInCommand(command))
                     .Concat(SemanticVersionFeatures.UnsupportedGenerated(command, context.Application.Concepts))))

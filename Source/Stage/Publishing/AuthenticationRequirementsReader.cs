@@ -64,6 +64,9 @@ internal static class AuthenticationRequirementsReader
             case SemanticClaimCondition claim:
                 claims.Add((claim.Claim, claim.Value));
                 break;
+            case SemanticGroupCondition group:
+                claims.Add(("groups", group.Group));
+                break;
             case SemanticOpaquePolicyCondition:
                 opaque = true;
                 break;

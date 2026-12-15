@@ -11,7 +11,7 @@ internal static class SemanticDependencyVariants
     static readonly HashSet<string> _variants = [with(comparer: StringComparer.Ordinal),
         "SemanticResolvedExpression", "SemanticValueExpression", "SemanticEventContextExpression", "SemanticRefusalExpression", "SemanticReadPathExpression",
         "SemanticTextValue", "SemanticNumberValue", "SemanticBooleanValue", "SemanticNullValue", "SemanticArrayValue", "SemanticCompositeValue",
-        "SemanticComparison", "SemanticLogicalCondition", "SemanticAnonymousCondition", "SemanticAuthenticatedCondition", "SemanticRoleCondition", "SemanticClaimCondition",
+        "SemanticComparison", "SemanticLogicalCondition", "SemanticAnonymousCondition", "SemanticAuthenticatedCondition", "SemanticRoleCondition", "SemanticGroupCondition", "SemanticClaimCondition",
         "SemanticLogicalPolicyCondition", "SemanticNotPolicyCondition", "SemanticOpaquePolicyCondition", "SemanticPolicyReference", "SemanticLogicalAuthorization",
         "SemanticProjectionValueKey", "SemanticProjectionPartsKey", "SemanticProjectionCompositeKey", "SemanticProjectionLiteral",
         "SemanticProjectionEventProperty", "SemanticProjectionEventSourceIdentity", "SemanticProjectionEventContextValue",

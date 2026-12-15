@@ -85,7 +85,8 @@ public class when_comparing_with_the_audited_gate : Specification
         (new(76, 0), new(76, 0)),
         (new(77, 0), new(77, 0)),
         (new(78, 0), new(78, 0)),
-        (new(79, 0), new(79, 0))
+        (new(79, 0), new(79, 0)),
+        (new(80, 0), new(80, 0))
     ];
 
     readonly List<string> _descriptorMismatches = [];
@@ -146,7 +147,8 @@ public class when_comparing_with_the_audited_gate : Specification
     void should_scan_the_screenplay_7_9_through_7_12_pairs() => new[] { (LanguageVersion.V61, SemanticVersion.V61), (LanguageVersion.V62, SemanticVersion.V62), (LanguageVersion.V63, SemanticVersion.V63), (LanguageVersion.V64, SemanticVersion.V64), (LanguageVersion.V65, SemanticVersion.V65), (LanguageVersion.V66, SemanticVersion.V66), (LanguageVersion.V67, SemanticVersion.V67), (LanguageVersion.V68, SemanticVersion.V68) }.ShouldEachConformTo(pair =>
         CratisEsmSupport.Descriptor.ScansMembers(pair.Item1, pair.Item2));
     [Fact] void should_scan_the_v79_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V79, SemanticVersion.V79).ShouldBeTrue();
-    [Fact] void should_keep_v80_outside_the_audit() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V80, SemanticVersion.V80).ShouldEqual(EsmVersionStanding.FutureMajor);
+    [Fact] void should_scan_the_v80_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V80, SemanticVersion.V80).ShouldBeTrue();
+    [Fact] void should_keep_v81_outside_the_audit() => CratisEsmSupport.Descriptor.Classify(new LanguageVersion(81, 0), new SemanticVersion(81, 0)).ShouldEqual(EsmVersionStanding.FutureMajor);
     [Fact] void should_describe_the_range() => CratisEsmSupport.Descriptor.Accepts.ToString().ShouldEqual(">=32.0 <33");
 
     static IEnumerable<SemanticVersion> Versions() => Enumerable.Range(1, 40)

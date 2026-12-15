@@ -39,6 +39,7 @@ internal static class SemanticVersionFeatureAdmission
                 .Concat(SemanticVersionFeatures.CompositeKeysInSlice(slice))
                 .Concat(SemanticVersionFeatures.CallerSourcedQueryArgumentsInSlice(slice))
                 .Concat(SemanticVersionFeatures.ProjectionProductsInSlice(slice, context))
+                .Concat(SemanticVersionFeatures.UpdateOnlyProjectionsInSlice(slice))
                 .Concat(SemanticVersionFeatures.ReactionBatchesInSlice(context.Application, slice))
                 .Concat(slice.Commands.SelectMany(command => SemanticVersionFeatures.InCommand(command).Except(SemanticVersionFeatures.RoutesInCommand(command))
                     .Concat(SemanticVersionFeatures.UnsupportedGenerated(command, context.Application.Concepts))))

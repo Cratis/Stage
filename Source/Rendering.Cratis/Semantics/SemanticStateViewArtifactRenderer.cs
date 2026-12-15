@@ -442,7 +442,7 @@ internal static class SemanticStateViewArtifactRenderer
         var whereClock = SemanticQueryWhereRendering.UsesClock(query);
         if (query.Where is not null)
         {
-            predicates = [.. predicates, $"instance.{SemanticQueryWhereRendering.MatchName(methodName)}({(whereClock ? "reading.Today" : string.Empty)})"];
+            predicates = [.. predicates, $"instance.{SemanticQueryWhereRendering.MatchName(methodName)}({SemanticQueryWhereRendering.MatchArguments(query)})"];
         }
 
         var filterExpression = predicates.Length == 0 ? string.Empty : $"instance => {string.Join(" && ", predicates)}";
@@ -530,7 +530,6 @@ internal static class SemanticStateViewArtifactRenderer
             .EndBlock();
     }
 
-    // A fixed row filter on a snapshot collection: the generated member reads Arc's local date only when the filter compares with today.
     static void RenderWhereQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, string readModelName, string methodName, string[] parameters, string filterExpression, RenderedQueryFilter[] filters, bool clock, SemanticApplicationContext context)
     {
         var searchable = filters.Length > 0 && query.Filters.Any(filter => filter.Match is not null);

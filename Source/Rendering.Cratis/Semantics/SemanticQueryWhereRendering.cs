@@ -11,13 +11,15 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// Renders a query's fixed row filter as an instance method of the read model that the generated snapshot query applies to each row before any tone.
 /// </summary>
 /// <remarks>
-/// A clock operand reads Arc's local date, as a tone does. A live query is refused because its rows are re-evaluated only at the clock boundary.
+/// Clock operands use one Arc reading for the snapshot: the local date for today and the captured instant for now.
 /// </remarks>
 internal static class SemanticQueryWhereRendering
 {
     internal static bool UsesClock(SemanticKeyedQuery query) => SemanticQueryCalendarSupport.UsesClock(query.Where);
 
     internal static string MatchName(string methodName) => $"Matches{methodName}";
+
+    internal static string MatchArguments(SemanticKeyedQuery query) => string.Join(", ", ClockParts(query).Select(part => part.Argument));
 
     internal static string? Rejection(SemanticApplicationContext context, SemanticKeyedQuery query, SemanticReadModel? readModel)
     {
@@ -37,17 +39,30 @@ internal static class SemanticQueryWhereRendering
             return $"Query '{query.Name}' declares a clock row filter, which Stage renders only for a fixed or default time zone.";
         }
 
-        return SemanticQueryToneRendering.CanRender(where, readModel, context)
+        return SemanticQueryToneRendering.CanRender(where, readModel, context, allowNow: true)
             ? null
             : $"Query '{query.Name}' declares a row filter condition Stage cannot render: it compares a Date property with today, or a text, boolean or missing value.";
     }
 
     internal static void RenderMatch(CSharpCodeBuilder builder, SemanticKeyedQuery query, SemanticReadModel readModel, string methodName, SemanticApplicationContext context)
     {
-        var parameters = UsesClock(query) ? "global::System.DateOnly today" : string.Empty;
+        var parameters = string.Join(", ", ClockParts(query).Select(part => part.Parameter));
         builder.BlankLine().Summary($"Gets whether a row is kept by the fixed row filter of {Identifiers.ToWords(query.Name)}.")
             .OpenBlock($"bool {MatchName(methodName)}({parameters})")
             .Line($"return {SemanticQueryToneRendering.Condition(query.Where!, readModel, context)};")
             .EndBlock();
+    }
+
+    static IEnumerable<(string Parameter, string Argument)> ClockParts(SemanticKeyedQuery query)
+    {
+        if (SemanticQueryCalendarSupport.UsesClock(query.Where, SemanticClockKind.Today))
+        {
+            yield return ("global::System.DateOnly today", "reading.Today");
+        }
+
+        if (SemanticQueryCalendarSupport.UsesClock(query.Where, SemanticClockKind.Now))
+        {
+            yield return ("global::System.DateTimeOffset now", "reading.Instant");
+        }
     }
 }

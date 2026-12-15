@@ -135,7 +135,7 @@ package	AS	Microsoft.Extensions.Compliance.Abstractions	10.11.1
 package	AS	Microsoft.Extensions.DependencyInjection.AutoActivation	10.11.1
 package	AS	Microsoft.Extensions.DependencyModel	10.0.16
 package	AS	Microsoft.Extensions.Diagnostics.ExceptionSummarization	10.11.1
-package	AS	Microsoft.Extensions.FileSystemGlobbing	11.0.0
+package	AS	Microsoft.Extensions.FileSystemGlobbing	11.0.1
 package	AS	Microsoft.Extensions.Http.Diagnostics	10.11.1
 package	AS	Microsoft.Extensions.Http.Resilience	10.11.1
 package	AS	Microsoft.Extensions.Resilience	10.11.1
@@ -6410,6 +6410,9 @@ type	AS	Cratis.Screenplay.Semantics	EsmSchemaV78Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV79Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV7Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV80Support	static
+type	AS	Cratis.Screenplay.Semantics	EsmSchemaV81Support	static
+type	AS	Cratis.Screenplay.Semantics	EsmSchemaV82Support	static
+type	AS	Cratis.Screenplay.Semantics	EsmSchemaV83Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV8Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV9Support	static
 type	AS	Cratis.Screenplay.Semantics	EventContractId	struct
@@ -6506,12 +6509,14 @@ type	AS	Cratis.Screenplay.Semantics	SemanticCaptureTemplatePart	class
 type	AS	Cratis.Screenplay.Semantics	SemanticCaptureTranslation	class
 type	AS	Cratis.Screenplay.Semantics	SemanticChildrenPlacement	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticClaimCondition	class
+type	AS	Cratis.Screenplay.Semantics	SemanticClaimIdentitySource	class
 type	AS	Cratis.Screenplay.Semantics	SemanticClaimTargetKind	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticClockAmountReference	class
 type	AS	Cratis.Screenplay.Semantics	SemanticClockExpression	class
 type	AS	Cratis.Screenplay.Semantics	SemanticClockKind	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticClockOperand	class
 type	AS	Cratis.Screenplay.Semantics	SemanticClockUnit	enum
+type	AS	Cratis.Screenplay.Semantics	SemanticCodeIdentitySource	class
 type	AS	Cratis.Screenplay.Semantics	SemanticCodeProvideSource	class
 type	AS	Cratis.Screenplay.Semantics	SemanticCodeValidation	class
 type	AS	Cratis.Screenplay.Semantics	SemanticCommand	class
@@ -6613,11 +6618,15 @@ type	AS	Cratis.Screenplay.Semantics	SemanticHandlerResultDestinationKinds	static
 type	AS	Cratis.Screenplay.Semantics	SemanticHandlerResultEntry	class
 type	AS	Cratis.Screenplay.Semantics	SemanticHostProvideSource	class
 type	AS	Cratis.Screenplay.Semantics	SemanticId	struct
+type	AS	Cratis.Screenplay.Semantics	SemanticIdentity	class
 type	AS	Cratis.Screenplay.Semantics	SemanticIdentityAssignment	class
 type	AS	Cratis.Screenplay.Semantics	SemanticIdentityCatalog	class
 type	AS	Cratis.Screenplay.Semantics	SemanticIdentityCatalogMigrationPlan	class
+type	AS	Cratis.Screenplay.Semantics	SemanticIdentityDetail	class
+type	AS	Cratis.Screenplay.Semantics	SemanticIdentityDetailExpression	class
 type	AS	Cratis.Screenplay.Semantics	SemanticIdentityOrigin	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticIdentityRename	class
+type	AS	Cratis.Screenplay.Semantics	SemanticIdentitySource	class
 type	AS	Cratis.Screenplay.Semantics	SemanticImplementationBodySpan	struct
 type	AS	Cratis.Screenplay.Semantics	SemanticImplementationRequirement	class
 type	AS	Cratis.Screenplay.Semantics	SemanticImplementationRole	enum
@@ -6694,10 +6703,12 @@ type	AS	Cratis.Screenplay.Semantics	SemanticPropertyMapping	class
 type	AS	Cratis.Screenplay.Semantics	SemanticPropertyValue	class
 type	AS	Cratis.Screenplay.Semantics	SemanticProvideSource	class
 type	AS	Cratis.Screenplay.Semantics	SemanticProvidedValue	class
+type	AS	Cratis.Screenplay.Semantics	SemanticQueryArgumentSource	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticQueryCardinality	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticQueryDelivery	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticQueryFilter	class
 type	AS	Cratis.Screenplay.Semantics	SemanticQueryFilterValue	class
+type	AS	Cratis.Screenplay.Semantics	SemanticQueryIdentitySource	class
 type	AS	Cratis.Screenplay.Semantics	SemanticQueryKeyPart	class
 type	AS	Cratis.Screenplay.Semantics	SemanticQueryProvideSource	class
 type	AS	Cratis.Screenplay.Semantics	SemanticQueryTone	class
@@ -17357,6 +17368,7 @@ base	AS	Cratis.Screenplay.Semantics.SemanticAvailabilityRequirement	System.Objec
 base	AS	Cratis.Screenplay.Semantics.SemanticCommandResponse	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Semantics.SemanticCondition	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Semantics.SemanticExpression	System.Object	Deconstruct EqualityContract Equals FromValue GetHashCode Kind PrintMembers Property ToString	-
+base	AS	Cratis.Screenplay.Semantics.SemanticIdentitySource	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Semantics.SemanticPolicyCondition	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Semantics.SemanticProjectionKey	System.Object	Deconstruct EqualityContract Equals EventSourceIdentity GetHashCode Kind PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Semantics.SemanticProjectionValue	System.Object	Deconstruct EqualityContract Equals EventContext EventProperty EventSourceIdentity GetHashCode Kind Literal PrintMembers ToString	-
@@ -17606,7 +17618,7 @@ base	AS	Cratis.Screenplay.Syntax.Projections.EventSourceIdExpressionSyntax	Crati
 base	AS	Cratis.Screenplay.Syntax.Projections.EventSpecSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals Event GetHashCode Key PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.Projections.EverySyntax	Cratis.Screenplay.Syntax.Projections.ProjectionBlockSyntax	AutoMap Deconstruct EqualityContract Equals GetHashCode IncludeChildren Mappings PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.Projections.ExpressionKeySyntax	Cratis.Screenplay.Syntax.Projections.KeySyntax	Deconstruct EqualityContract Equals Expression GetHashCode PrintMembers ToString	-
-base	AS	Cratis.Screenplay.Syntax.Projections.FromSyntax	Cratis.Screenplay.Syntax.Projections.ProjectionBlockSyntax	Deconstruct EqualityContract Equals Events GetHashCode Key Mappings ParentKey PrintMembers ToString	-
+base	AS	Cratis.Screenplay.Syntax.Projections.FromSyntax	Cratis.Screenplay.Syntax.Projections.ProjectionBlockSyntax	Deconstruct EqualityContract Equals Events GetHashCode Key Mappings ParentKey PrintMembers ToString UpdateOnly	-
 base	AS	Cratis.Screenplay.Syntax.Projections.GraphEdgeBlockSyntax	Cratis.Screenplay.Syntax.Projections.ProjectionBlockSyntax	Blocks Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString Type	-
 base	AS	Cratis.Screenplay.Syntax.Projections.GraphFromSyntax	Cratis.Screenplay.Syntax.Projections.ProjectionBlockSyntax	Deconstruct EqualityContract Equals Event ForEach GetHashCode Identity Key Mappings PrintMembers Source Target ToString	-
 base	AS	Cratis.Screenplay.Syntax.Projections.GraphNodeBlockSyntax	Cratis.Screenplay.Syntax.Projections.ProjectionBlockSyntax	Blocks Deconstruct EqualityContract Equals GetHashCode Label PrintMembers ToString	-
@@ -17733,7 +17745,7 @@ base	AS	Cratis.Screenplay.Syntax.Specifications.SpecificationAbilityAnswerSyntax
 base	AS	Cratis.Screenplay.Syntax.Specifications.SpecificationAbsentReadModelSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Key Name PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.Specifications.SpecificationCallerClaimSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString Type Value	-
 base	AS	Cratis.Screenplay.Syntax.Specifications.SpecificationCallerPersonaSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString	-
-base	AS	Cratis.Screenplay.Syntax.Specifications.SpecificationCallerSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Authenticated Claims Deconstruct EqualityContract Equals GetHashCode Id PrintMembers Roles ToString	-
+base	AS	Cratis.Screenplay.Syntax.Specifications.SpecificationCallerSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Authenticated Claims Deconstruct EqualityContract Equals GetHashCode Id PrintMembers Roles ToString UserName	-
 base	AS	Cratis.Screenplay.Syntax.Specifications.SpecificationCaptureSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Capture Deconstruct EqualityContract Equals GetHashCode PrintMembers Record ToString	-
 base	AS	Cratis.Screenplay.Syntax.Specifications.SpecificationCaseSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString Values	-
 base	AS	Cratis.Screenplay.Syntax.Specifications.SpecificationClockSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Instant PrintMembers ToString	-

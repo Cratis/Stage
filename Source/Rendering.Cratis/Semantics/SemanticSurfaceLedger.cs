@@ -371,7 +371,7 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticQueryToneCase", rendered, "Condition Outcome");
         Add(entries, "SemanticQueryToneOutcome", rendered, "Label Tone");
 
-        Add(entries, "SemanticReadModelQueryArgument", rendered, "Id Name Type");
+        AddCallerSourcedQueryMembers(entries, rendered, graphQuery);
         Add(entries, "SemanticQueryCardinality", rendered, "ZeroOrOne Many");
         Add(entries, "SemanticQueryCardinality", rejected("STAGE-ESM-010"), "Unknown One");
         Add(entries, "SemanticQueryDelivery", rendered, "Snapshot Live");
@@ -775,6 +775,21 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticLifecycleExpectationKind", verifiedByTheReferenceEvaluator, "Invokes");
 
         return entries;
+    }
+
+    static void AddCallerSourcedQueryMembers(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition rendered, SemanticSurfaceDisposition graphQuery)
+    {
+        Add(entries, "SemanticReadModelQueryArgument", rendered, "Id Name Type");
+        // Refuse the sourced argument rather than expose a caller-owned key as endpoint input.
+        Add(entries, "SemanticReadModelQueryArgument", new(SemanticSurfaceDispositionKind.Rejected, SemanticVersionFeatures.CallerSourcedQueryArgument), "Source");
+        // A caller-sourced key part still needs the unsupported composite key lookup.
+        Add(entries, "SemanticQueryKeyPart", new(SemanticSurfaceDispositionKind.Rejected, SemanticVersionFeatures.KeyPartsLookup), "Source");
+        // Both source tokens are recognized; their owning properties decide admission.
+        Add(entries, "SemanticQueryArgumentSource", rendered, "IdentityId IdentityUserName");
+        // The caller's user name is specification input only.
+        Add(entries, "SemanticCaller", rendered, "UserName");
+        // Graph caller and denial fixtures require graph query specification rendering.
+        Add(entries, "SemanticGraphSpecification", graphQuery, "GivenCaller ThenDenied");
     }
 
     static void AddEsm64Through67(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition screenMetadata, SemanticSurfaceDisposition rendered)

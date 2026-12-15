@@ -780,10 +780,7 @@ internal static class SemanticSurfaceLedger
 
     static void AddCallerSourcedQueryMembers(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition rendered, SemanticSurfaceDisposition graphQuery)
     {
-        Add(entries, "SemanticReadModelQueryArgument", rendered, "Id Name Type");
-
-        // Refuse the sourced argument rather than expose a caller-owned key as endpoint input.
-        Add(entries, "SemanticReadModelQueryArgument", new(SemanticSurfaceDispositionKind.Rejected, SemanticVersionFeatures.CallerSourcedQueryArgument), "Source");
+        Add(entries, "SemanticReadModelQueryArgument", rendered, "Id Name Type Source");
 
         // A caller-sourced key part still needs the unsupported composite key lookup.
         Add(entries, "SemanticQueryKeyPart", new(SemanticSurfaceDispositionKind.Rejected, SemanticVersionFeatures.KeyPartsLookup), "Source");

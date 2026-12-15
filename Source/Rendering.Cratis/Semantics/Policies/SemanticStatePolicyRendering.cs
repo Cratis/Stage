@@ -36,10 +36,15 @@ internal static class SemanticStatePolicyRendering
     internal static string CallerId(SemanticApplicationContext context) => $"{PolicyValuesName(context)}.CallerId(context)!";
 
     // The claims a specification's caller carries, as C# expressions: its roles, its claims and, when it names one, its identifier as the name identifier.
-    internal static IEnumerable<string> CallerClaims(SemanticCaller caller)
+    internal static IEnumerable<string> CallerClaims(SemanticCaller caller, bool includeUserName = false)
     {
         var claims = caller.Roles.Select(role => $"new global::System.Security.Claims.Claim(global::System.Security.Claims.ClaimTypes.Role, {CSharpCodeBuilder.StringLiteral(role)})")
             .Concat(caller.Claims.Select(claim => $"new global::System.Security.Claims.Claim({CSharpCodeBuilder.StringLiteral(claim.Type)}, {CSharpCodeBuilder.StringLiteral(claim.Value)})"));
+
+        if (includeUserName && caller.UserName is { } userName)
+        {
+            claims = claims.Prepend($"new global::System.Security.Claims.Claim(global::System.Security.Claims.ClaimTypes.Name, {CSharpCodeBuilder.StringLiteral(userName)})");
+        }
 
         return caller.Id is { } id
             ? claims.Append($"new global::System.Security.Claims.Claim(global::System.Security.Claims.ClaimTypes.NameIdentifier, {CSharpCodeBuilder.StringLiteral(id)})")

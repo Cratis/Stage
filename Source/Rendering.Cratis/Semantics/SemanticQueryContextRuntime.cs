@@ -26,13 +26,15 @@ internal static class SemanticQueryContextRuntime
         string returnType,
         SemanticTypeSystem types,
         SemanticImplementationRequirement requirement,
-        string body)
+        string body,
+        SemanticApplicationContext context)
     {
         var arguments = Arguments(query).ToArray();
         if (query.Delivery == SemanticQueryDelivery.Live)
         {
-            builder.OpenBlock($"public static {returnType} {method}({Parameters(query, types)})")
-                .Line($"var __stageContext = new StageQueryContext_{method}(new StageQueryArguments_{method}({string.Join(", ", arguments.Select(Name))}), __stageTenantAccessor.Current.Value, __stageQueryContexts.Current.AuthorizedPrincipal ?? __stagePrincipalAccessor.Current ?? new global::System.Security.Claims.ClaimsPrincipal(), __stageQueryContexts.Current.ReceivedAt);")
+            builder.OpenBlock($"public static {returnType} {method}({Parameters(query, types)})");
+            new SemanticCallerQueryRendering(query, types, context).BindArgument(builder);
+            builder.Line($"var __stageContext = new StageQueryContext_{method}(new StageQueryArguments_{method}({string.Join(", ", arguments.Select(Name))}), __stageTenantAccessor.Current.Value, __stageQueryContexts.Current.AuthorizedPrincipal ?? __stagePrincipalAccessor.Current ?? new global::System.Security.Claims.ClaimsPrincipal(), __stageQueryContexts.Current.ReceivedAt);")
                 .Line($"var __stageReadModels = new StagePerformer_{method}.LiveReadModels<{model}>(__stageReadModelStore.Observe<{model}>());")
                 .Line($"return StagePerformer_{method}.ToSubject(StagePerformer_{method}.Perform(__stageReadModels, __stageContext{string.Concat(arguments.Select(argument => $", {Name(argument)}"))}));")
                 .EndBlock().BlankLine();
@@ -40,8 +42,9 @@ internal static class SemanticQueryContextRuntime
             return;
         }
         var invocation = $"StagePerformer_{method}.Perform(__stageReadModels, __stageContext{string.Concat(arguments.Select(argument => $", {Name(argument)}"))})";
-        builder.OpenBlock($"public static async {returnType} {method}({Parameters(query, types)})")
-            .Line($"var __stageContext = new StageQueryContext_{method}(new StageQueryArguments_{method}({string.Join(", ", arguments.Select(Name))}), __stageTenantAccessor.Current.Value, __stageQueryContexts.Current.AuthorizedPrincipal ?? __stagePrincipalAccessor.Current ?? new global::System.Security.Claims.ClaimsPrincipal(), __stageQueryContexts.Current.ReceivedAt);")
+        builder.OpenBlock($"public static async {returnType} {method}({Parameters(query, types)})");
+        new SemanticCallerQueryRendering(query, types, context).BindArgument(builder);
+        builder.Line($"var __stageContext = new StageQueryContext_{method}(new StageQueryArguments_{method}({string.Join(", ", arguments.Select(Name))}), __stageTenantAccessor.Current.Value, __stageQueryContexts.Current.AuthorizedPrincipal ?? __stagePrincipalAccessor.Current ?? new global::System.Security.Claims.ClaimsPrincipal(), __stageQueryContexts.Current.ReceivedAt);")
             .Line($"var __stageReadModels = await __stageReadModelStore.GetInstances<{model}>();")
             .Line($"return {invocation};")
             .EndBlock().BlankLine();
@@ -178,7 +181,7 @@ internal static class SemanticQueryContextRuntime
             "global::Cratis.Arc.Tenancy.ITenantIdAccessor __stageTenantAccessor",
             "global::Cratis.Arc.Authorization.ICurrentPrincipalAccessor __stagePrincipalAccessor"
         ];
-        return string.Join(", ", dependencies.Concat(Arguments(query).Select(argument => Parameter(argument, types, optionalDefault: true))));
+        return string.Join(", ", dependencies.Concat(Arguments(query).Where(argument => argument.Source is null).Select(argument => Parameter(argument, types, optionalDefault: true))));
     }
 
     static void RenderBody(CSharpCodeBuilder builder, SemanticKeyedQuery query, string model, string method, SemanticTypeSystem types, string body, string requirementId)

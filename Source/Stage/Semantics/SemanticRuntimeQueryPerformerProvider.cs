@@ -64,7 +64,7 @@ public sealed class SemanticRuntimeQueryPerformerProvider : IQueryPerformerProvi
                 var name = ModelNaming.ToIdentifier(readModel.Name);
                 var type = factory.CreateReadModelType(located.TypeNamespace, name);
                 var targets = runtime.Plan.Queries.Values.Where(query => query.ReadModel == readModel.Id).ToArray();
-                if (targets.Length > 0 && targets.All(query => query.Authorization is null))
+                if (targets.Length > 0 && targets.All(query => query.Authorization is null && query.Argument?.Source is null))
                 {
                     // A modeled query that shares a conventional name is served as itself below; registering the
                     // conventional one too would give two performers one identity.

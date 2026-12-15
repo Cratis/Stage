@@ -126,7 +126,7 @@ internal static class DefaultSceneComposition
             return null;
         }
 
-        if (query.Argument is null)
+        if (query.Argument is not { Source: null })
         {
             return null;
         }

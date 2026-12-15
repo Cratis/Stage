@@ -30,7 +30,7 @@ internal static partial class SemanticSpecificationAdmission
 
     static bool QueryArgumentsHaveCompleteValues(SemanticApplicationContext context, SemanticSpecification specification) =>
         specification.ThenQueries.All(expected => !context.Queries.TryGetValue(expected.Query, out var query) ||
-            ((query.Argument is null || HasCompleteValue(context, query.Argument.Type, expected.Key)) &&
+            ((query.Argument is null || query.Argument.Source is not null || HasCompleteValue(context, query.Argument.Type, expected.Key)) &&
                 query.Filters.All(filter => expected.Filters.Where(value => value.Filter == filter.Id)
                     .All(value => HasCompleteValue(context, filter.Type, value.Value)))));
 
@@ -58,10 +58,10 @@ internal static partial class SemanticSpecificationAdmission
 
     static bool HasProtectedQueryWithRenderableKey(SemanticSpecificationQueryResult expected, SemanticApplicationContext context) =>
         context.Queries.TryGetValue(expected.Query, out var query) && IsProtected(context, query) &&
-        (query.Argument is null || IsScalar(expected.Key));
+        (query.Argument is null || query.Argument.Source is not null || IsScalar(expected.Key));
 
     static bool TryGetSeedableQuery(SemanticSpecificationQueryResult expected, SemanticApplicationContext context, out SemanticKeyedQuery query) =>
-        context.Queries.TryGetValue(expected.Query, out query!) && !IsProtected(context, query) &&
+        context.Queries.TryGetValue(expected.Query, out query!) && (query.Argument?.Source is not null || !IsProtected(context, query)) &&
         query is { Cardinality: SemanticQueryCardinality.ZeroOrOne, Delivery: SemanticQueryDelivery.Snapshot };
 
     static string? AuthorizationRejectionReason(SemanticApplicationContext context, SemanticSpecification specification) =>

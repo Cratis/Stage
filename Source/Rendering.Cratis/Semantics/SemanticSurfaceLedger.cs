@@ -401,6 +401,7 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticProjectionEventProperty", rendered, "Path");
         Add(entries, "SemanticProjectionEvery", rendered, "IncludeChildren Mappings SubscribesToAllEvents");
         Add(entries, "SemanticProjectionFrom", rendered, "EventContract Key Mappings ParentKey");
+
         // ESM v82 update-only handlers change only an existing row and never backfill a miss. Chronicle has no such path (a join can backfill
         // historical events by event source id), so the flag refuses; it is never dropped, lowered to an upsert or translated to a join (Cratis/Stage#1403).
         Add(entries, "SemanticProjectionFrom", rejected("STAGE-ESM-093"), "UpdateOnly");
@@ -780,14 +781,19 @@ internal static class SemanticSurfaceLedger
     static void AddCallerSourcedQueryMembers(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition rendered, SemanticSurfaceDisposition graphQuery)
     {
         Add(entries, "SemanticReadModelQueryArgument", rendered, "Id Name Type");
+
         // Refuse the sourced argument rather than expose a caller-owned key as endpoint input.
         Add(entries, "SemanticReadModelQueryArgument", new(SemanticSurfaceDispositionKind.Rejected, SemanticVersionFeatures.CallerSourcedQueryArgument), "Source");
+
         // A caller-sourced key part still needs the unsupported composite key lookup.
         Add(entries, "SemanticQueryKeyPart", new(SemanticSurfaceDispositionKind.Rejected, SemanticVersionFeatures.KeyPartsLookup), "Source");
+
         // Both source tokens are recognized; their owning properties decide admission.
         Add(entries, "SemanticQueryArgumentSource", rendered, "IdentityId IdentityUserName");
+
         // The caller's user name is specification input only.
         Add(entries, "SemanticCaller", rendered, "UserName");
+
         // Graph caller and denial fixtures require graph query specification rendering.
         Add(entries, "SemanticGraphSpecification", graphQuery, "GivenCaller ThenDenied");
     }

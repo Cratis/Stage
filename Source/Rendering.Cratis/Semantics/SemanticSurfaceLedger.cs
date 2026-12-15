@@ -401,6 +401,9 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticProjectionEventProperty", rendered, "Path");
         Add(entries, "SemanticProjectionEvery", rendered, "IncludeChildren Mappings SubscribesToAllEvents");
         Add(entries, "SemanticProjectionFrom", rendered, "EventContract Key Mappings ParentKey");
+        // ESM v82 update-only handlers change only an existing row and never backfill a miss. Chronicle has no such path (a join can backfill
+        // historical events by event source id), so the flag refuses; it is never dropped, lowered to an upsert or translated to a join (Cratis/Stage#1403).
+        Add(entries, "SemanticProjectionFrom", rejected("STAGE-ESM-093"), "UpdateOnly");
         Add(entries, "SemanticProjectionJoin", rendered, "EventContract Key Mappings On");
         Add(entries, "SemanticProjectionJoinRemoval", rendered, "EventContract Key");
         Add(entries, "SemanticProjectionKey", rendered, "Kind");

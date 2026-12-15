@@ -23,7 +23,7 @@ Stage admits a model whose language and semantic versions are the same audited p
 | 43 to 49 | Audited |
 | 51 | Accepted for specifications only; live execution and rendering are refused |
 | 53, 54 | Audited |
-| 56 to 81 | Audited |
+| 56 to 82 | Audited |
 | 32.x minor versions (for example 32.1) | Admitted with a warning that Stage has not audited the pair |
 | Other unaudited pairs, including 33.x, 34.x, 42, 50, 52, 55 and 81 or later | Refused |
 | Language and semantic versions that differ | Refused |
@@ -46,6 +46,11 @@ with one source: a token claim, a keyed read-model query, or code. A command can
 mapping (`$identity.<detail>`). Stage does not resolve identity details per request, and `/.cratis/me` presentation
 data is no substitute, so Stage refuses a command that reads a detail (`STAGE-ESM-016`) in the sandbox and the renderer.
 A model that only declares the block is admitted; the block is carried but not rendered. Models below v81 need no migration.
+
+With [ESM v82](schemas/esm-v82.schema.json), a root projection `from` handler can be update-only (`updateOnly: true`): it
+changes an existing matching row and never creates one or backfills later. Chronicle has no no-backfill path yet (a join can
+backfill historical events by event source id), so Stage refuses an update-only handler (`STAGE-ESM-093`) rather than drop
+the flag or render an ordinary upsert. Models below v82 need no migration.
 
 ## What the sandbox runs and what it refuses
 

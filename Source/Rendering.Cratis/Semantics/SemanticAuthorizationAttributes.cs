@@ -28,7 +28,7 @@ internal static class SemanticAuthorizationAttributes
     /// <param name="query">The admitted query.</param>
     /// <param name="context">The semantic application.</param>
     /// <returns>The attribute name.</returns>
-    public static string For(SemanticKeyedQuery query, SemanticApplicationContext context) => query.Authorization is null
+    public static string For(SemanticKeyedQuery query, SemanticApplicationContext context) => query.Authorization is null && query.Argument?.Source is null
         ? "global::Cratis.Arc.Authorization.AllowAnonymousAttribute"
         : $"global::Cratis.Arc.Authorization.AuthorizeAttribute(Policy = {CSharpCodeBuilder.StringLiteral(SemanticPolicyArtifactRenderer.PolicyName(context, query.Id))})";
 }

@@ -206,13 +206,18 @@ internal static class GeneratedTypeNames
             foreach (var name in Names("GeneratedAuthentication", type, application.Id, "Generated")) yield return name;
         }
 
+        if (selectedSlices.Any(located => located.Slice.Queries.Any(query => query.Argument?.Source is not null)))
+        {
+            foreach (var name in Names("GeneratedPolicies", "CallerSourcedQueryAttribute", application.Id, "Generated")) yield return name;
+        }
+
         if (selectedSlices.Any(located => located.Slice.Commands.Any(command => command.Authorization is not null) ||
-            located.Slice.Queries.Any(query => query.Authorization is not null)))
+            located.Slice.Queries.Any(HasQueryPolicy)))
         {
             foreach (var name in Names("GeneratedPolicies", "PolicyValues", application.Id, "Generated")) yield return name;
             var declared = new HashSet<string>(StringComparer.Ordinal);
             foreach (var operation in selectedSlices.SelectMany(located => located.Slice.Commands.Where(command => command.Authorization is not null).Select(command => command.Id)
-                .Concat(located.Slice.Queries.Where(query => query.Authorization is not null).Select(query => query.Id))))
+                .Concat(located.Slice.Queries.Where(HasQueryPolicy).Select(query => query.Id))))
             {
                 if (policyClassName is null || !declared.Add(policyClassName(operation))) continue;
                 foreach (var name in Names(policiesNamespace, policyClassName(operation), operation, "Generated", generated: true)) yield return name;
@@ -309,4 +314,6 @@ internal static class GeneratedTypeNames
 
     static IEnumerable<SemanticConstraint> Constraints(SemanticFeature feature) =>
         feature.Slices.SelectMany(slice => slice.Constraints).Concat(feature.Features.SelectMany(Constraints));
+
+    static bool HasQueryPolicy(SemanticKeyedQuery query) => query.Authorization is not null || query.Argument?.Source is not null;
 }

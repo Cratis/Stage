@@ -150,7 +150,10 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
                 return unsupported;
             }
 
-            var request = SemanticExecutionRequest.ForQueries([new(query.Id, key) { Filters = filters }]) with { Caller = SemanticCallers.From(principal) };
+            var request = SemanticExecutionRequest.ForQueries([new(query.Id, key) { Filters = filters }]) with
+            {
+                Caller = SemanticCallers.From(principal, resolveQueryIdentity: query.Argument?.Source is not null)
+            };
             return _evaluator.Execute(Plan, _world, request);
         }
         finally

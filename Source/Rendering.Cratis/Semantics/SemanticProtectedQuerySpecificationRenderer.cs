@@ -18,7 +18,7 @@ internal static class SemanticProtectedQuerySpecificationRenderer
         var query = context.Queries[expected.Query];
         var readModel = context.ReadModels[query.ReadModel];
         var located = context.DeclaringSlice(specification.Id);
-        var name = SemanticSpecificationClassNames.Queried(specification, query, allowThrough: true);
+        var name = SemanticSpecificationClassNames.Queried(specification, query, allowThrough: query.Argument?.Source is null || specification.GivenReadModels.IsEmpty);
 
         var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, specification) };
         var readModelName = types.SliceType(readModel.Id, readModel.Name);
@@ -50,9 +50,9 @@ internal static class SemanticProtectedQuerySpecificationRenderer
             .Line("_scenario.Services.AddSingleton<global::Cratis.Arc.Authorization.ICurrentPrincipalAccessor>(_principalAccessor);");
         Write(builder, Seeds(specification, expected, routedReplay, context, types));
 
-        var caller = specification.GivenCaller!;
-        var claims = Policies.SemanticStatePolicyRendering.CallerClaims(caller);
-        var authentication = caller.Authenticated ? "\"Screenplay\"" : "null";
+        var caller = specification.GivenCaller;
+        var claims = caller is null ? [] : Policies.SemanticStatePolicyRendering.CallerClaims(caller, query.Argument?.Source is not null);
+        var authentication = caller?.Authenticated == true ? "\"Screenplay\"" : "null";
         builder.EndBlock().BlankLine()
             .OpenBlock("async global::System.Threading.Tasks.Task Because()")
             .Line($"var principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}));")
@@ -75,7 +75,7 @@ internal static class SemanticProtectedQuerySpecificationRenderer
     static string Arguments(SemanticSpecificationQueryResult expected, SemanticApplicationContext context, SemanticTypeSystem types)
     {
         var query = context.Queries[expected.Query];
-        var key = query.Argument is { } argument
+        var key = query.Argument is { Source: null } argument
             ? new[] { $"[{CSharpCodeBuilder.StringLiteral(Identifiers.ToCamelCase(argument.Name))}] = {Key(expected, context, types)}" }
             : [];
         return string.Join(", ", key.Concat(query.Filters.Select(filter =>
@@ -89,9 +89,20 @@ internal static class SemanticProtectedQuerySpecificationRenderer
 
     static IEnumerable<string> Seeds(SemanticSpecification specification, SemanticSpecificationQueryResult expected, bool routedReplay, SemanticApplicationContext context, SemanticTypeSystem types)
     {
-        var key = Key(expected, context, types);
+        var query = context.Queries[expected.Query];
+        var key = query.Argument is { Source: { } callerSource } argument
+            ? types.Value(SemanticValue.Text((callerSource == SemanticQueryArgumentSource.IdentityId ? specification.GivenCaller?.Id : specification.GivenCaller?.UserName) ?? string.Empty), argument.Type)
+            : Key(expected, context, types);
         var replay = Replay(specification, context.ReadModels[context.Queries[expected.Query].ReadModel], context);
         var seed = routedReplay ? "await _readModelScenario" : "_scenario";
+        foreach (var given in specification.GivenReadModels)
+        {
+            var model = context.ReadModels[given.ReadModel];
+            var type = types.SliceType(model.Id, model.Name);
+            var arguments = model.Properties.Select(property => types.Value(given.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
+            yield return $"_scenario.Given.ForEventSource((global::Cratis.Chronicle.Events.EventSourceId){types.Value(given.Key, query.Argument!.Type)}).ReadModel(new {type}({string.Join(", ", arguments)}));";
+        }
+
         foreach (var given in specification.GivenEvents)
         {
             var @event = context.Events[given.EventContract];

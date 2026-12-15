@@ -53,11 +53,11 @@ backfill historical events by event source id), so Stage refuses an update-only 
 the flag or render an ordinary upsert. Models below v82 need no migration.
 
 With [ESM v83](schemas/esm-v83.schema.json), a read-model query can take its argument or a composite key part from
-`$identity.id` or `$identity.userName` rather than from request input. Stage audits the pair and continues to render
-supported queries without a caller source. The Cratis renderer refuses a caller-sourced argument (`STAGE-ESM-094`)
-and still refuses lookups by composite key parts (`STAGE-ESM-047`). Specification fixtures can carry a caller's user
-name; the renderer does not consume it. Graph query specifications can also carry a caller and expect denial, but
-graph query rendering remains refused (`STAGE-ESM-068`). Models below v83 need no migration.
+`$identity.id` or `$identity.userName` rather than from request input. Stage renders a caller-sourced argument without
+exposing it as an endpoint parameter and denies the query when the authenticated caller or the value is missing.
+Lookups by composite key parts remain refused (`STAGE-ESM-047`). Specification fixtures can supply the caller and
+expect denial, including for graph queries. Graph query rendering remains refused (`STAGE-ESM-068`). Models below
+v83 need no migration.
 
 ## What the sandbox runs and what it refuses
 
@@ -87,7 +87,7 @@ the single command, trigger, reaction or specification that needs it, and the re
 | Screen title bindings (ESM 65) | The heading and current breadcrumb show the loaded item’s value; the authored title is used until a value is available and in navigation menus | Same as the hosted app; no extra query | No backend behavior |
 | Fixed screen data filters (ESM 66) | Cratis Stage attaches fixed arguments to screen data sources | Applied alongside `by`; fixed values take precedence over runtime arguments | `STAGE-ESM-016` if a fixed filter cannot be applied |
 | Query collection membership filters (ESM 67) | Exact scalar or child-member match; an omitted, null or empty optional Arc query argument leaves rows unfiltered | Refused: Chronicle exposes no server-side membership predicate; filtering after `GetInstances` would fetch all rows | `STAGE-ESM-016` (renderer) |
-| Caller-sourced read-model query arguments (ESM 83) | Screenplay takes the key from the authenticated caller, not request input | Refused rather than exposing the key as a request argument | `STAGE-ESM-094` (renderer) |
+| Caller-sourced read-model query arguments (ESM 83) | Screenplay takes the key from the authenticated caller, not request input | Rendered as an authenticated caller key; no client parameter | — |
 | Unaudited ESM pair or unknown version | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 | Any other unaudited member, including security-relevant ones | The whole model is refused | The whole model is refused | `STAGE-ESM-016` |
 

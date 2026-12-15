@@ -53,8 +53,11 @@ internal static class SemanticPolicyArtifactRenderer
         AppendThreeValuedHelpers(builder);
         AppendCanonicalTargets(builder);
         AppendValueResolution(builder);
-        AppendPathResolution(builder);
+        var callerKeys = context.Queries.Values.Any(query => query.Argument?.Source is not null);
+        AppendPathResolution(builder, callerKeys);
+        if (callerKeys) SemanticCallerQueryRendering.AppendRuntime(builder);
         builder.EndBlock();
+        if (callerKeys) SemanticCallerQueryRendering.AppendAttribute(builder);
 
         return new(Path.Combine("GeneratedPolicies", "Policies.cs"), builder.ToString()) { Sources = [context.Application.Id] };
     }
@@ -227,7 +230,9 @@ internal static class SemanticPolicyArtifactRenderer
         var builder = context.CodeBuilder()
             .Namespace(context.PoliciesNamespace)
             .Using("Cratis.Arc.Authorization");
-        var expression = Authorization(operation.Authorization, context, properties, isCommand, argument, subject, operation.Id);
+        var expression = operation.Authorization is { } authorization
+            ? Authorization(authorization, context, properties, isCommand, argument, subject, operation.Id)
+            : "true";
         var statePolicies = SemanticStatePolicyRendering.Referenced(operation.Authorization, context);
         builder.Summary("Enforces the effective Screenplay authorization of a modeled policy.")
             .OpenBlock(statePolicies.Count == 0
@@ -251,15 +256,16 @@ internal static class SemanticPolicyArtifactRenderer
     static void AppendStateAuthorization(CSharpCodeBuilder builder, PolicyOperation operation, SemanticApplicationContext context, string expression, IReadOnlyList<(SemanticPolicy Policy, SemanticPolicyReference Reference)> statePolicies)
     {
         var (properties, isCommand, argument, _) = operation.Inputs(context);
-        builder.OpenBlock(AuthorizeSignature.Replace("public global", "public async global", StringComparison.Ordinal))
-            .Line("#pragma warning disable CA1031 // A failing read denies the policy: it fails closed.");
+        builder.OpenBlock(AuthorizeSignature.Replace("public global", "public async global", StringComparison.Ordinal));
+        AppendCallerQueryGuard(builder, operation, context, "false");
+        builder.Line("#pragma warning disable CA1031 // A failing read denies the policy: it fails closed.");
         foreach (var (policy, reference) in statePolicies)
         {
             SemanticStatePolicyRendering.Preamble(builder, policy, reference, context, properties, isCommand, argument);
         }
 
         builder.Line("#pragma warning restore CA1031");
-        if (SemanticCratisAdmission.OpaquePolicies(operation.Authorization, context.Application.Policies).Any())
+        if (HasOpaquePolicy(operation, context))
         {
             builder.Line("var unavailable = false;")
                 .Line($"var allowed = {expression};")
@@ -275,26 +281,47 @@ internal static class SemanticPolicyArtifactRenderer
 
     static void AppendStatelessAuthorization(CSharpCodeBuilder builder, PolicyOperation operation, SemanticApplicationContext context, string expression)
     {
-        if (!SemanticCratisAdmission.OpaquePolicies(operation.Authorization, context.Application.Policies).Any())
+        var opaque = HasOpaquePolicy(operation, context);
+        if (!opaque && operation.Query?.Argument?.Source is null)
         {
             builder.ExpressionMember(AuthorizeSignature, $"global::System.Threading.Tasks.ValueTask.FromResult({expression})");
             return;
         }
 
-        // Terms evaluate left to right with C# short-circuiting, as Screenplay's ordered gates do. A reached
-        // opaque term that cannot be given its context denies the whole authorization rather than becoming false.
-        builder.OpenBlock(AuthorizeSignature)
-            .Line("var unavailable = false;")
-            .Line($"var allowed = {expression};")
-            .Line("return global::System.Threading.Tasks.ValueTask.FromResult(allowed && !unavailable);")
-            .EndBlock();
+        builder.OpenBlock(AuthorizeSignature);
+        AppendCallerQueryGuard(builder, operation, context, "global::System.Threading.Tasks.ValueTask.FromResult(false)");
+        if (opaque)
+        {
+            // A reached opaque term that cannot be given its context denies the whole authorization.
+            builder.Line("var unavailable = false;")
+                .Line($"var allowed = {expression};")
+                .Line("return global::System.Threading.Tasks.ValueTask.FromResult(allowed && !unavailable);");
+        }
+        else
+        {
+            builder.Line($"return global::System.Threading.Tasks.ValueTask.FromResult({expression});");
+        }
+
+        builder.EndBlock();
+    }
+
+    static bool HasOpaquePolicy(PolicyOperation operation, SemanticApplicationContext context) =>
+        operation.Authorization is { } authorization && SemanticCratisAdmission.OpaquePolicies(authorization, context.Application.Policies).Any();
+
+    static void AppendCallerQueryGuard(CSharpCodeBuilder builder, PolicyOperation operation, SemanticApplicationContext context, string denied)
+    {
+        if (operation.Query?.Argument?.Source is { } source)
+        {
+            builder.Line($"if (!{Values(context)}.BindCallerQueryKey(context, {(source == SemanticQueryArgumentSource.IdentityId ? "true" : "false")})) return {denied};");
+        }
     }
 
     // Arc strips guest roles and claims. Preserve this policy's exact anonymous opt-in.
     static void AppendModuleInitializer(CSharpCodeBuilder builder, PolicyOperation operation, SemanticApplicationContext context, PolicyName name)
     {
         var (properties, _, _, subject) = operation.Inputs(context);
-        var anonymous = AllowsGuest(operation.Authorization, context, properties, subject) ? ", evaluatesAnonymous: true" : string.Empty;
+        var anonymous = operation.Query?.Argument?.Source is null && operation.Authorization is { } authorization &&
+            AllowsGuest(authorization, context, properties, subject) ? ", evaluatesAnonymous: true" : string.Empty;
         var registration = context.Domain.Count == 0 ? "Registration" : $"global::{context.RootNamespace}.GeneratedPolicies.Registration";
         var policyName = CSharpCodeBuilder.StringLiteral(PolicyName(context, operation.Id));
         builder.BlankLine()
@@ -428,7 +455,8 @@ internal static class SemanticPolicyArtifactRenderer
             .Line("return false;")
             .EndBlock();
 
-    static void AppendPathResolution(CSharpCodeBuilder builder) =>
+    static void AppendPathResolution(CSharpCodeBuilder builder, bool callerKeys)
+    {
         builder.Summary("Resolves a declared public-property path as a policy target.")
             .Parameter("value", "The object owning the path.").Parameter("path", "The dot-separated public-property path.")
             .Parameter("uuidTarget", "Whether the target requires canonical UUID text.")
@@ -450,11 +478,18 @@ internal static class SemanticPolicyArtifactRenderer
             .Parameter("dateTarget", "Whether the target requires canonical date text.")
             .Parameter("dateTimeTarget", "Whether the target requires canonical date-time text.")
             .Returns("The target text, or null when the query argument is unavailable or unsupported.")
-            .OpenBlock("public static string? Query(global::Cratis.Arc.Authorization.AuthorizationPolicyContext context, string argument, string path, bool uuidTarget = false, bool dateTarget = false, bool dateTimeTarget = false)")
-            .Line("if (context.Target is not global::System.Reflection.MethodInfo method || !method.GetParameters().Any(parameter => string.Equals(parameter.Name, argument, global::System.StringComparison.Ordinal)) ||")
+            .OpenBlock("public static string? Query(global::Cratis.Arc.Authorization.AuthorizationPolicyContext context, string argument, string path, bool uuidTarget = false, bool dateTarget = false, bool dateTimeTarget = false)");
+        if (callerKeys)
+        {
+            builder.Line("if (context.Target.IsDefined(typeof(CallerSourcedQueryAttribute), false))")
+                .Line("    return path == argument && context.Resource is global::Cratis.Arc.Queries.QueryContext { SubscriptionScope: string callerKey } ? Value(callerKey, uuidTarget, dateTarget, dateTimeTarget) : null;");
+        }
+
+        builder.Line("if (context.Target is not global::System.Reflection.MethodInfo method || !method.GetParameters().Any(parameter => string.Equals(parameter.Name, argument, global::System.StringComparison.Ordinal)) ||")
             .Line("    context.Resource is not global::Cratis.Arc.Queries.QueryContext { Arguments: { } arguments } || !arguments.TryGetValue(argument, out var key)) return null;")
             .Line("return path == argument ? Value(key, uuidTarget, dateTarget, dateTimeTarget) : Path(key, path[(argument.Length + 1)..], uuidTarget, dateTarget, dateTimeTarget);")
             .EndBlock();
+    }
 
     static SemanticPolicyCondition ConditionOf(SemanticApplicationContext context, SemanticPolicyReference reference) =>
         context.Application.Policies.Single(policy => policy.Name == reference.Name).Condition;

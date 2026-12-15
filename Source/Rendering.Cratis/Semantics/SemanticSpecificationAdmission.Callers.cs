@@ -30,33 +30,41 @@ internal static partial class SemanticSpecificationAdmission
 
     internal static bool CanDenyQueryOnly(SemanticSpecification specification, SemanticApplicationContext context) =>
         specification.When is null && specification.WhenAppended is null && specification.ThenDenied &&
-        specification.GivenCaller is { } caller &&
-        !caller.Claims.Any(claim => SemanticCratisAdmission.IsRoleClaim(claim.Type)) &&
+        (specification.GivenCaller is not { } caller || !caller.Claims.Any(claim => SemanticCratisAdmission.IsRoleClaim(claim.Type))) &&
         specification.GivenEvents.IsEmpty && specification.GivenReadModels.IsEmpty &&
         specification.ThenEvents.IsEmpty && specification.ThenReadModels.IsEmpty && specification.ThenErrors.IsEmpty &&
         specification.ThenQueries.Length == 1 && specification.ThenQueries[0].Results.IsEmpty &&
-        HasProtectedQueryWithRenderableKey(specification.ThenQueries[0], context);
+        HasProtectedQueryWithRenderableKey(specification.ThenQueries[0], context) &&
+        (specification.GivenCaller is not null || context.Queries[specification.ThenQueries[0].Query].Argument?.Source is not null);
 
     internal static bool CanSeedQueryOnly(SemanticSpecification specification, SemanticApplicationContext context)
     {
         if (specification.When is not null || specification.WhenAppended is not null ||
             !specification.GivenEvents.IsEmpty ||
-            specification.GivenReadModels.Length != 1 || specification.ThenQueries.Length != 1 || !specification.ThenAbsentReadModels.IsEmpty ||
+            specification.GivenReadModels.IsEmpty || specification.ThenQueries.Length != 1 || !specification.ThenAbsentReadModels.IsEmpty ||
             !specification.ThenEvents.IsEmpty || !specification.ThenReadModels.IsEmpty ||
             !specification.ThenErrors.IsEmpty || specification.ThenDenied)
         {
             return false;
         }
 
-        var given = specification.GivenReadModels[0];
         var expected = specification.ThenQueries[0];
-        return TryGetSeedableQuery(expected, context, out var query) &&
-            (specification.GivenCaller is null || SemanticAnonymousAccess.IsAnonymous(query.Authorization, context.Application.Policies)) &&
-            context.ReadModels.TryGetValue(given.ReadModel, out var readModel) && query.ReadModel == given.ReadModel &&
-            Equals(given.Key, expected.Key) && expected.Results.Length == 1 &&
+        if (!TryGetSeedableQuery(expected, context, out var query) ||
+            !context.ReadModels.TryGetValue(query.ReadModel, out var readModel) || expected.Results.Length != 1)
+        {
+            return false;
+        }
+
+        bool Complete(SemanticSpecificationReadModel given) => given.ReadModel == query.ReadModel &&
             ValuesMatch(given.Values, readModel.Properties) && IsScalar(given.Key) &&
-            readModel.Properties.SingleOrDefault(_ => _.IsIdentifier) is { } identifier &&
-            given.Values.Any(_ => _.TargetProperty == identifier.Id && Equals(_.Value, given.Key));
+            readModel.Properties.SingleOrDefault(property => property.IsIdentifier) is { } identifier &&
+            given.Values.Any(value => value.TargetProperty == identifier.Id && Equals(value.Value, given.Key));
+
+        return query.Argument?.Source is not null
+            ? specification.GivenCaller is { Authenticated: true } && specification.GivenReadModels.All(Complete)
+            : specification.GivenReadModels is [var given] &&
+                (specification.GivenCaller is null || SemanticAnonymousAccess.IsAnonymous(query.Authorization, context.Application.Policies)) &&
+                Equals(given.Key, expected.Key) && Complete(given);
     }
 
     static bool HasRenderableCommandDenial(SemanticApplicationContext context, SemanticSpecification specification, SemanticCommand command, bool reactionInvocation) =>
@@ -64,5 +72,5 @@ internal static partial class SemanticSpecificationAdmission
             (specification.GivenCaller is not null || reactionInvocation));
 
     static bool IsProtected(SemanticApplicationContext context, SemanticKeyedQuery query) =>
-        SemanticAnonymousAccess.RequiresCaller(query.Authorization, context.Application.Policies);
+        query.Argument?.Source is not null || SemanticAnonymousAccess.RequiresCaller(query.Authorization, context.Application.Policies);
 }

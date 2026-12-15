@@ -48,10 +48,10 @@ public class when_deciding_query_expectations : Specification
 
     static string Members(string group, string rows) => $"        then query MembersOf\n          arguments\n            groupId = \"{group}\"\n{rows}";
 
-    static (bool Passed, bool SameAsReference) Decide(string then)
+    static (bool Passed, bool SameAsReference) Decide(string then, string modelSource = Model)
     {
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("M"));
-        var source = $"{Model}      specification S\n{Seed}{then}";
+        var source = $"{modelSource}      specification S\n{Seed}{then}";
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("m"), "m", "M.play", source);
         var compilation = new SemanticModelCompiler().Compile("M", SemanticDocumentSet.Create([document], catalog));
         Assert.True(compilation.Success, string.Join("; ", compilation.Diagnostics));
@@ -84,6 +84,21 @@ public class when_deciding_query_expectations : Specification
     public void should_decide_a_literal_an_optional_match_and_an_exact_row_as_the_reference_runner_does(string then, bool passes)
     {
         var (passed, same) = Decide(then);
+        passed.ShouldEqual(passes);
+        same.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("        given caller\n          authenticated\n          claim \"access\" = \"reader\"\n", false, true)]
+    [InlineData("        given caller\n          authenticated\n          claim \"access\" = \"other\"\n", true, true)]
+    [InlineData("        given caller\n          authenticated\n", false, false)]
+    [InlineData("        given caller\n          authenticated\n          claim \"access\" = \"reader\"\n", true, false)]
+    public void should_apply_the_caller_and_assert_denial(string caller, bool expectDenied, bool passes)
+    {
+        var protectedModel = "policy GraphReader\n  require claim \"access\" matches \"reader\"\n" +
+            Model.Replace("query OpsMembers => Membership[] graph G\n", "query OpsMembers => Membership[] graph G\n        authorize GraphReader\n", StringComparison.Ordinal);
+        var rows = expectDenied ? "        then denied\n" : "          result\n            person = \"Kari\"\n";
+        var (passed, same) = Decide($"{caller}        then query OpsMembers\n{rows}", protectedModel);
         passed.ShouldEqual(passes);
         same.ShouldBeTrue();
     }

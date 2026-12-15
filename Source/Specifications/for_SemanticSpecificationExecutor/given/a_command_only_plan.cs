@@ -38,7 +38,7 @@ public class a_command_only_plan : Specification
         return Replace(model, slice, specification);
     }
 
-    protected SemanticExecutionPlan WithBehavior(SemanticSpecification specification, SemanticCommand? command = null, SemanticConstraint? constraint = null, SemanticPolicy? policy = null, bool keepProjections = false)
+    protected SemanticExecutionPlan WithBehavior(SemanticSpecification specification, SemanticCommand? command = null, SemanticConstraint? constraint = null, SemanticPolicy? policy = null, bool keepProjections = false, SemanticGroup? group = null)
     {
         var model = keepProjections ? _originalModel : _plan.Model;
         var module = model.Application.Modules.Single();
@@ -59,9 +59,11 @@ public class a_command_only_plan : Specification
         var application = model.Application with
         {
             Modules = [module with { Features = [feature with { Slices = [.. feature.Slices.Select(slice => slice.Id == originalSlice.Id ? updatedSlice : slice)] }] }],
-            Policies = policy is null ? model.Application.Policies : [.. model.Application.Policies, policy]
+            Policies = policy is null ? model.Application.Policies : [.. model.Application.Policies, policy],
+            Groups = group is null ? model.Application.Groups : [group]
         };
-        return SemanticExecutionPlan.Compile(ExecutableSemanticModel.Create(model.LanguageVersion, model.SemanticVersion, application)).Plan!;
+        var (language, semantics) = group is null ? (model.LanguageVersion, model.SemanticVersion) : (LanguageVersion.V80, SemanticVersion.V80);
+        return SemanticExecutionPlan.Compile(ExecutableSemanticModel.Create(language, semantics, application)).Plan!;
     }
 
     protected SemanticExecutionPlan WithProjection(SemanticSpecification specification) => Replace(_originalModel, _originalModel.Application.Modules.Single().Features.Single().Slices.Single(candidate => candidate.Kind == SemanticSliceKind.StateChange), specification, false);

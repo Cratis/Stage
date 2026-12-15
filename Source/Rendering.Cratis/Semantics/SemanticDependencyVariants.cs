@@ -16,6 +16,7 @@ internal static class SemanticDependencyVariants
         "SemanticProjectionValueKey", "SemanticProjectionPartsKey", "SemanticProjectionCompositeKey", "SemanticProjectionLiteral",
         "SemanticProjectionEventProperty", "SemanticProjectionEventSourceIdentity", "SemanticProjectionEventContextValue",
         "SemanticQueryProvideSource", "SemanticHostProvideSource", "SemanticValueProvideSource",
+        "SemanticClaimIdentitySource", "SemanticQueryIdentitySource", "SemanticCodeIdentitySource", "SemanticIdentityDetailExpression",
         "SemanticScalarCommandResponse", "SemanticRecordCommandResponse", "SemanticScalarSpecificationResponse", "SemanticRecordSpecificationResponse"
     ];
 

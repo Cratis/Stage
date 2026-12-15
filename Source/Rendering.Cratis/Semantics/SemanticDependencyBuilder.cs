@@ -70,7 +70,7 @@ internal sealed class SemanticDependencyBuilder(SemanticApplicationContext conte
         if (property.Name != "Primitive") return false;
         return node switch
         {
-            SemanticTypeReference { Primitive: SemanticPrimitiveType.Unknown } reference => reference.Kind is SemanticTypeReferenceKind.Concept or SemanticTypeReferenceKind.CompositeType,
+            SemanticTypeReference { Primitive: SemanticPrimitiveType.Unknown } reference => reference.Kind is SemanticTypeReferenceKind.Concept or SemanticTypeReferenceKind.CompositeType or SemanticTypeReferenceKind.IdentityReadModel,
             SemanticContextTypeDefinition { Kind: SemanticTypeReferenceKind.CompositeType, Primitive: SemanticPrimitiveType.Unknown } => true,
             _ => false
         };

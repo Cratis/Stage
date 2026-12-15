@@ -12,6 +12,7 @@ internal static class SemanticDependencyDiscriminators
         AffectedInstanceCardinality:One ZeroOrOne Many
         SemanticQueryCardinality:One ZeroOrOne Many
         SemanticQueryDelivery:Snapshot Live
+        SemanticQueryArgumentSource:IdentityId IdentityUserName
         SemanticCaptureMapKind:Value Template Split
         SemanticCaptureConditionKind:AnyChanged AllChanged Transition Added Removed Expression
         SemanticCaptureFieldKind:Value Record Records
@@ -44,9 +45,9 @@ internal static class SemanticDependencyDiscriminators
         SemanticRuleStatus:NotEvaluable Satisfied Failed
         SemanticValidationSeverity:Error Information Warning
         SemanticPrimitiveType:Uuid Text WholeNumber DecimalNumber Boolean Date DateTime
-        SemanticTypeReferenceKind:Primitive Concept CompositeType
+        SemanticTypeReferenceKind:Primitive Concept CompositeType IdentityReadModel
         SemanticValueKind:Null Text Number Boolean Array Composite
-        SemanticExpressionKind:Value Resolved EventContext Refusal ReadPath
+        SemanticExpressionKind:Value Resolved EventContext Refusal ReadPath IdentityDetail
         SemanticEventContextValueKind:EventSourceIdentity Occurred CausedBySubject CausedByName CausedByUserName
         SemanticExpressionRootKind:Command Event Trigger
         SemanticExpressionSourceKind:Property

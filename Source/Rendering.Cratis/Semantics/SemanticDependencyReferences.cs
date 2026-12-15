@@ -92,7 +92,8 @@ internal static class SemanticDependencyReferences
         SemanticScreenData:Query Filters
         SemanticScreenAction:Command Inputs Then
         SemanticScreenInput:Property
-        SemanticScreenNavigation:Screen
+        SemanticScreenNavigation:Screen Parameters
+        SemanticScreenNavigationParameter:Argument
         SemanticScreenAdoption:Screen Provisions
         SemanticScreenProvision:Query
         SemanticProjectionChildren:Ordering

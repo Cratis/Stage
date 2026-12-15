@@ -119,7 +119,9 @@ internal static class SemanticCommandClockAdmission
             if (ResolveSlice(application) is not { } owner || At(owner.Slice.Specifications, owner.Position, "Specifications") is not { } specification) return false;
             if (identity != owner.Slice.Id && identity != specification.Id) return false;
             if (!IsGivenTimeZoneLeaf(owner.Position + 1) || !SemanticCommandClockSupport.Iana(specification.GivenTimeZone)) return false;
-            return runtime || SpecifiesContextCalendar(owner.Slice, specification);
+            return runtime || SpecifiesContextCalendar(owner.Slice, specification) ||
+                (specification.When is null && !specification.ThenQueries.IsEmpty && specification.ThenQueries.All(expected =>
+                    owner.Slice.Queries.Any(query => query.Id == expected.Query && query.Calendar is not null)));
         }
 
         static bool SpecifiesContextCalendar(SemanticSlice slice, SemanticSpecification specification) => specification.When is { } when &&

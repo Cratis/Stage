@@ -499,10 +499,13 @@ internal static class SemanticStateViewArtifactRenderer
 
             var live = parameters.Concat(["global::Cratis.Arc.Calendar.IClockBoundaries boundaries", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants"]);
 
+            if (SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } liveZones) live = live.Append(liveZones);
+
             // Arc's query analyzer accepts a synchronous ISubject, so the boundary context begins when the first subscriber arrives.
-            var reevaluate = $"global::System.Reactive.Linq.Observable.SelectMany(global::System.Reactive.Linq.Observable.Defer(() => global::System.Reactive.Threading.Tasks.TaskObservableExtensions.ToObservable(boundaries.Begin(tenants.Current, {SemanticQueryToneRendering.Zone(context)}, global::System.Threading.CancellationToken.None).AsTask())), boundary => global::Cratis.Arc.Calendar.ClockBoundarySubjectExtensions.ReevaluateAtBoundaries(instances, boundary, (rows, reading) => new global::Cratis.Arc.Calendar.ClockEvaluation<{items}>(global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(rows, row => row.{apply}(reading.Today))), global::Cratis.Arc.Calendar.LocalDateChanges.NextLocalDateChange(reading.Zone, reading.Instant))))";
+            var reevaluate = $"global::System.Reactive.Linq.Observable.SelectMany(global::System.Reactive.Linq.Observable.Defer(() => global::System.Reactive.Threading.Tasks.TaskObservableExtensions.ToObservable(boundaries.Begin(tenants.Current, {SemanticQueryCalendarRendering.Zone(query, context)}, global::System.Threading.CancellationToken.None).AsTask())), boundary => global::Cratis.Arc.Calendar.ClockBoundarySubjectExtensions.ReevaluateAtBoundaries(instances, boundary, (rows, reading) => new global::Cratis.Arc.Calendar.ClockEvaluation<{items}>(global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(rows, row => row.{apply}(reading.Today))), global::Cratis.Arc.Calendar.LocalDateChanges.NextLocalDateChange(reading.Zone, reading.Instant))))";
             builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", live)})");
             new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
+            SemanticQueryCalendarRendering.BindZone(builder, query, context);
             builder.Line($"var instances = {source};")
                 .Line($"return {Guarded($"global::System.Reactive.Subjects.Subject.Create<{items}>(instances, {reevaluate})")};")
                 .EndBlock();
@@ -514,11 +517,13 @@ internal static class SemanticStateViewArtifactRenderer
             : $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
         clock |= SemanticQueryWhereRendering.UsesClock(query);
         var all = clock ? parameters.Concat(["global::Cratis.Arc.Calendar.IApplicationCalendar calendar", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants", "global::System.TimeProvider time"]) : parameters;
+        if (clock && SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } zones) all = all.Append(zones);
         builder.OpenBlock($"public static async global::System.Threading.Tasks.Task<{items}> {methodName}({string.Join(", ", all)})");
         new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
         if (clock)
         {
-            builder.Line($"var reading = await calendar.Read(time.GetUtcNow(), tenants.Current, {SemanticQueryToneRendering.Zone(context)}, global::System.Threading.CancellationToken.None);");
+            SemanticQueryCalendarRendering.BindZone(builder, query, context);
+            builder.Line($"var reading = await calendar.Read(time.GetUtcNow(), tenants.Current, {SemanticQueryCalendarRendering.Zone(query, context)}, global::System.Threading.CancellationToken.None);");
         }
 
         builder.Line($"return {Guarded($"global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select({snapshot}, row => row.{apply}({(toneClock ? "reading.Today" : string.Empty)})))")};")
@@ -531,11 +536,13 @@ internal static class SemanticStateViewArtifactRenderer
         var searchable = filters.Length > 0 && query.Filters.Any(filter => filter.Match is not null);
         var all = clock ? parameters.Concat(["global::Cratis.Arc.Calendar.IApplicationCalendar calendar", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants", "global::System.TimeProvider time"]) : parameters;
         var filtered = $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
+        if (clock && SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } zones) all = all.Append(zones);
         builder.OpenBlock($"public static {SnapshotReturnType(readModelName, searchable)} {methodName}({string.Join(", ", all)})");
         new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
         if (clock)
         {
-            builder.Line($"var reading = await calendar.Read(time.GetUtcNow(), tenants.Current, {SemanticQueryToneRendering.Zone(context)}, global::System.Threading.CancellationToken.None);");
+            SemanticQueryCalendarRendering.BindZone(builder, query, context);
+            builder.Line($"var reading = await calendar.Read(time.GetUtcNow(), tenants.Current, {SemanticQueryCalendarRendering.Zone(query, context)}, global::System.Threading.CancellationToken.None);");
         }
 
         builder.Line($"return {GuardRequiredFilters(SnapshotExpression(filtered, searchable), filters, readModelName, methodName)};")

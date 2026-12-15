@@ -181,6 +181,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         ScreenPartitionsInput.TryRead(request.Profile, request.Model, out var partitions, out _);
         var userInterface = UserInterfaceSlices(request, context, slices, diagnostics) is { } interfaceSlices ? omission.Apply(interfaceSlices) : null;
+        diagnostics.AddRange(SemanticVersionFeatureAdmission.VerifyScreenDialogs(context, slices, userInterface, partitions is not null));
         var sceneJson = AdmittedScene(request, partitions, userInterface, diagnostics);
 
         // The semantic model carries no screen, so the strings a screen uses are first known here.
@@ -203,9 +204,15 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         {
             artifacts.Add(Artifact(CommandReceiptTimeRendering.Render(context.RootNamespace, context.GeneratedTypes)));
         }
-        if (slices.Any(slice => slice.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
+        var queryCalendar = slices.SelectMany(located => located.Slice.Queries)
+            .Any(SemanticQueryCalendarSupport.UsesContextClock);
+        if (queryCalendar || slices.Any(slice => slice.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
         {
             artifacts.Add(Artifact(CommandCalendarRendering.Render(context.RootNamespace)));
+        }
+        if (queryCalendar)
+        {
+            artifacts.Add(Artifact(QueryCalendarRendering.Render(context.RootNamespace)));
         }
 
         if (slices.SelectMany(located => located.Slice.Commands).Any(SemanticCommandClockSupport.UsesValueOffset))

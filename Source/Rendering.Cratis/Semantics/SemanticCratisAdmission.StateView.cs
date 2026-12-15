@@ -139,22 +139,16 @@ internal static partial class SemanticCratisAdmission
 
         foreach (var query in slice.Queries.Where(query => ValidateQueryAuthorization(context, query, diagnostics) && Policies.SemanticQueryNarrowingRendering.Admits(context, query, diagnostics)))
         {
-            if (query.Calendar is not null)
-            {
-                diagnostics.Add(Error("STAGE-ESM-016", $"Query '{query.Name}' declares a query calendar, which Stage does not render or run yet (Cratis/Stage#1362).", query.Id));
-                continue;
-            }
-
             var readModel = slice.ReadModels.SingleOrDefault(_ => _.Id == query.ReadModel);
             if (SemanticQueryWhereRendering.Rejection(context, query, readModel) is { } whereRejection)
             {
-                diagnostics.Add(Error("STAGE-ESM-016", whereRejection, query.Id));
+                diagnostics.Add(Error("STAGE-ESM-016", SemanticQueryCalendarRendering.Describe(query, whereRejection), query.Id));
                 continue;
             }
 
             if (SemanticQueryToneRendering.Rejection(context, query, readModel) is { } toneRejection)
             {
-                diagnostics.Add(Error("STAGE-ESM-016", toneRejection, query.Id));
+                diagnostics.Add(Error("STAGE-ESM-016", SemanticQueryCalendarRendering.Describe(query, toneRejection), query.Id));
                 continue;
             }
 

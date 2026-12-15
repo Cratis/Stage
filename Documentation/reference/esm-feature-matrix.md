@@ -23,7 +23,7 @@ Stage admits a model whose language and semantic versions are the same audited p
 | 43 to 49 | Audited |
 | 51 | Accepted for specifications only; live execution and rendering are refused |
 | 53, 54 | Audited |
-| 56 to 80 | Audited |
+| 56 to 81 | Audited |
 | 32.x minor versions (for example 32.1) | Admitted with a warning that Stage has not audited the pair |
 | Other unaudited pairs, including 33.x, 34.x, 42, 50, 52, 55 and 81 or later | Refused |
 | Language and semantic versions that differ | Refused |
@@ -40,6 +40,12 @@ policy can require a group. A group condition holds when the caller's `groups` c
 name, so Stage renders it as a match of the `groups` claim, the same way it renders a claim with a literal
 value. A group reference to an undeclared local name is an error (`PLAY1233` to `PLAY1236`); a `prefix:name` group
 owned by another system is never reported. Models below v80 need no migration.
+
+With [ESM v81](schemas/esm-v81.schema.json), an application can declare an `identity` block of caller details, each
+with one source: a token claim, a keyed read-model query, or code. A command can read a detail in a produced-event
+mapping (`$identity.<detail>`). Stage does not resolve identity details per request, and `/.cratis/me` presentation
+data is no substitute, so Stage refuses a command that reads a detail (`STAGE-ESM-016`) in the sandbox and the renderer.
+A model that only declares the block is admitted; the block is carried but not rendered. Models below v81 need no migration.
 
 ## What the sandbox runs and what it refuses
 

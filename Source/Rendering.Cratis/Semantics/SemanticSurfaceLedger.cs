@@ -155,6 +155,21 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticGroup", rendered, "Name Description");
         Add(entries, "SemanticGroupCondition", rendered, "Group");
 
+        // ESM v81 identity details (Cratis/Stage#1401): the host resolves none of them yet. The declaration is carried but never read,
+        // so it is ignored; a command mapping that reads $identity.<detail> needs the per-request resolution Stage does not perform
+        // (and /.cratis/me presentation data is no substitute), so that read refuses at the command that makes it (STAGE-ESM-016).
+        var identityNotResolved = ignored("Caller identity details are resolved per request by a host; Stage declares them but does not resolve them, so only a model that reads one is refused.");
+        Add(entries, "SemanticApplication", identityNotResolved, "Identity");
+        Add(entries, "SemanticIdentity", identityNotResolved, "Description Details");
+        Add(entries, "SemanticIdentityDetail", identityNotResolved, "Name Type Source");
+        Add(entries, "SemanticIdentitySource", identityNotResolved, "$type");
+        Add(entries, "SemanticClaimIdentitySource", identityNotResolved, "Claim");
+        Add(entries, "SemanticQueryIdentitySource", identityNotResolved, "Query By");
+        Add(entries, "SemanticCodeIdentitySource", identityNotResolved, "RequirementId");
+        Add(entries, "SemanticTypeReferenceKind", identityNotResolved, "IdentityReadModel");
+        Add(entries, "SemanticExpressionKind", clock, "IdentityDetail");
+        Add(entries, "SemanticIdentityDetailExpression", clock, "Detail Type");
+
         Add(entries, "SemanticModule", rendered, "Available");
         Add(entries, "SemanticFeature", rendered, "Available");
         Add(entries, "SemanticSlice", rendered, "Available");

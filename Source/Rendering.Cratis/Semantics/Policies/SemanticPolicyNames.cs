@@ -111,9 +111,9 @@ internal static class SemanticPolicyNames
     public static IReadOnlyList<PolicyOperation> Operations(IEnumerable<LocatedSemanticSlice> slices, IEnumerable<SemanticPolicy> policies) =>
     [
         .. slices.SelectMany(located => located.Slice.Commands.Where(command => command.Authorization is not null)
-                .Select(command => new PolicyOperation(command.Id, command.Name, command.Authorization!, located, command, null)))
-            .Concat(slices.SelectMany(located => located.Slice.Queries.Where(query => query.Authorization is not null)
-                .Select(query => new PolicyOperation(query.Id, query.Name, query.Authorization!, located, null, query))))
+                .Select(command => new PolicyOperation(command.Id, command.Name, command.Authorization, located, command, null)))
+            .Concat(slices.SelectMany(located => located.Slice.Queries.Where(query => query.Authorization is not null || query.Argument?.Source is not null)
+                .Select(query => new PolicyOperation(query.Id, query.Name, query.Authorization, located, null, query))))
             .OrderBy(operation => operation.Id.ToString(), StringComparer.Ordinal)
     ];
 
@@ -213,11 +213,12 @@ internal static class SemanticPolicyNames
             : [located.Module.Name, .. features.Select(feature => feature.Name), located.Slice.Name];
     }
 
-    static string Base(SemanticAuthorization authorization) => authorization switch
+    static string Base(SemanticAuthorization? authorization) => authorization switch
     {
         SemanticPolicyReference reference => GeneratedPascalCase.From(reference.Name),
         SemanticLogicalAuthorization { Operator: SemanticLogicalOperator.And } logical => $"{Base(logical.Left)}And{Base(logical.Right)}",
         SemanticLogicalAuthorization { Operator: SemanticLogicalOperator.Or } logical => $"{Base(logical.Left)}Or{Base(logical.Right)}",
+        null => "CallerQueryKey",
         _ => "Authorization"
     };
 
@@ -229,9 +230,12 @@ internal static class SemanticPolicyNames
         try
         {
             var (properties, isCommand, argument, subject) = operation.Inputs(context);
-            var expression = SemanticPolicyArtifactRenderer.Authorization(operation.Authorization, context, properties, isCommand, argument, subject, operation.Id, naming: true);
-            var guest = SemanticPolicyArtifactRenderer.AllowsGuest(operation.Authorization, context, properties, subject);
-            return $"{expression}|{guest}";
+            var expression = operation.Authorization is { } authorization
+                ? SemanticPolicyArtifactRenderer.Authorization(authorization, context, properties, isCommand, argument, subject, operation.Id, naming: true)
+                : "true";
+            var guest = operation.Authorization is { } policy && SemanticPolicyArtifactRenderer.AllowsGuest(policy, context, properties, subject);
+            var source = operation.Query?.Argument?.Source;
+            return source is null ? $"{expression}|{guest}" : $"{expression}|caller:{source}";
         }
         catch (Exception exception) when (exception is InvalidOperationException or KeyNotFoundException or ArgumentException or UnsupportedSemanticRendering or InvalidTypedContext)
         {
@@ -267,7 +271,7 @@ internal sealed record PolicyRehearsal(string Name, bool Overrides);
 internal sealed record PolicyOperation(
     SemanticId Id,
     string Name,
-    SemanticAuthorization Authorization,
+    SemanticAuthorization? Authorization,
     LocatedSemanticSlice? Located,
     SemanticCommand? Command,
     SemanticKeyedQuery? Query)

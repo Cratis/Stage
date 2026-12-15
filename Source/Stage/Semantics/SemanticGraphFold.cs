@@ -31,7 +31,11 @@ public static class SemanticGraphFold
         }
 
         var readModels = SemanticGraphQueries.ReadModels(application);
-        foreach (var expectation in specification.ThenQueries) SemanticGraphQueries.Assert(application, readModels, state, expectation, failures);
+        var authorization = new SemanticGraphSpecificationAuthorization(application, specification);
+        foreach (var expectation in specification.ThenQueries)
+        {
+            if (authorization.ShouldAssert(expectation, failures)) SemanticGraphQueries.Assert(application, readModels, state, expectation, failures);
+        }
 
         return failures.ToImmutable();
     }

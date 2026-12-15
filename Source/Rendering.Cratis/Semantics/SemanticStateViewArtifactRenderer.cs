@@ -245,8 +245,11 @@ internal static class SemanticStateViewArtifactRenderer
             RenderObservableLookup(
                 documentation,
                 readModelName,
-                $"public static global::System.Reactive.Subjects.ISubject<{readModelName}?> {methodName}(global::Cratis.Chronicle.ReadModels.IReadModels readModels, {QueryArgument.For(query.Argument!, types).Parameter})",
-                KeyPredicates(query, readModel, types).Single());
+                $"public static global::System.Reactive.Subjects.ISubject<{readModelName}?> {methodName}(global::Cratis.Chronicle.ReadModels.IReadModels readModels, {KeyParameter(query.Argument!, types)})",
+                KeyPredicates(query, readModel, types).Single(),
+                query,
+                types,
+                context);
             return;
         }
 
@@ -268,17 +271,20 @@ internal static class SemanticStateViewArtifactRenderer
         if (query.Cardinality == SemanticQueryCardinality.Many)
         {
             var property = readModel.Properties.Single(_ => _.Id == query.KeyProperty);
-            documentation.ExpressionMember(
-                $"public static async global::System.Threading.Tasks.Task<global::System.Collections.Generic.IEnumerable<{readModelName}>> {methodName}(global::Cratis.Chronicle.ReadModels.IReadModels readModels, {argument.Parameter})",
+            new SemanticCallerQueryRendering(query, types, context).Member(
+                documentation,
+                $"public static async global::System.Threading.Tasks.Task<global::System.Collections.Generic.IEnumerable<{readModelName}>> {methodName}(global::Cratis.Chronicle.ReadModels.IReadModels readModels, {KeyParameter(query.Argument, types)})",
                 $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), instance => global::System.Collections.Generic.EqualityComparer<{types.Type(query.Argument.Type)}>.Default.Equals(instance.{Identifiers.ToPascalCase(property.Name)}, {argument.Name}))");
             return;
         }
 
         // Arc's analyzers flag a raw string or Guid parameter that the method converts to an event source id, so declare the id itself.
         var raw = query.Argument.Type.Kind == SemanticTypeReferenceKind.Primitive && query.Argument.Type.Primitive is SemanticPrimitiveType.Text or SemanticPrimitiveType.Uuid;
-        documentation.ExpressionMember(
-            $"public static async global::System.Threading.Tasks.Task<{readModelName}?> {methodName}(global::Cratis.Chronicle.ReadModels.IReadModels readModels, {(raw ? $"global::Cratis.Chronicle.Events.EventSourceId {argument.Name}" : argument.Parameter)})",
-            $"await readModels.GetInstanceById<{readModelName}>({(raw ? argument.Name : $"(global::Cratis.Chronicle.Events.EventSourceId){argument.Name}")})");
+        var parameter = raw && query.Argument.Source is null ? $"global::Cratis.Chronicle.Events.EventSourceId {argument.Name}" : KeyParameter(query.Argument, types);
+        new SemanticCallerQueryRendering(query, types, context).Member(
+            documentation,
+            $"public static async global::System.Threading.Tasks.Task<{readModelName}?> {methodName}(global::Cratis.Chronicle.ReadModels.IReadModels readModels, {parameter})",
+            $"await readModels.GetInstanceById<{readModelName}>({(raw && query.Argument.Source is null ? argument.Name : $"(global::Cratis.Chronicle.Events.EventSourceId){argument.Name}")})");
     }
 
     static CSharpCodeBuilder RenderQueryDocumentation(CSharpCodeBuilder builder, SemanticKeyedQuery query, SemanticApplicationContext context)
@@ -287,7 +293,7 @@ internal static class SemanticStateViewArtifactRenderer
         if (!context.PerformedQueries.Contains(query.Id))
         {
             documentation.Parameter("readModels", "The read-model store.");
-            if (query.Argument is { } argument)
+            if (query.Argument is { Source: null } argument)
             {
                 documentation.Parameter(QueryArgument.For(argument, new SemanticTypeSystem(context)).Name, $"The {Identifiers.ToWords(argument.Name)} to query.");
             }
@@ -300,7 +306,13 @@ internal static class SemanticStateViewArtifactRenderer
                         : $"The text to search for; empty or omitted matches every {Identifiers.ToWords(context.ReadModels[query.ReadModel].Name)}.");
             }
         }
-        documentation.Returns("The matching read-model result.").Attribute(SemanticAuthorizationAttributes.For(query, context));
+        documentation.Returns("The matching read-model result.");
+        if (query.Argument?.Source is not null)
+        {
+            documentation.Attribute($"global::{context.RootNamespace}.GeneratedPolicies.CallerSourcedQueryAttribute");
+        }
+
+        documentation.Attribute(SemanticAuthorizationAttributes.For(query, context));
         if (context.MemberNames.Query(query) != Identifiers.ToPascalCase(query.Name))
         {
             var path = GeneratedApiRoutes.QueryPath(SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(query.Id).Path), Identifiers.ToPascalCase(query.Name));
@@ -398,18 +410,19 @@ internal static class SemanticStateViewArtifactRenderer
         var admission = SemanticImplementationAdmission.AdmitPerformer(context, query);
         if (admission is { Reason: null, Requirement: { } requirement, Body: { } body })
         {
-            SemanticQueryContextRuntime.Render(builder, query, readModelName, methodName, returnType, types, requirement, body);
+            SemanticQueryContextRuntime.Render(builder, query, readModelName, methodName, returnType, types, requirement, body, context);
             return;
         }
 
         SemanticQueryContextRuntime.RenderGap(builder, query, context, admission);
     }
 
-    static void RenderObservableLookup(CSharpCodeBuilder builder, string readModelName, string declaration, string predicate)
+    static void RenderObservableLookup(CSharpCodeBuilder builder, string readModelName, string declaration, string predicate, SemanticKeyedQuery query, SemanticTypeSystem types, SemanticApplicationContext context)
     {
         // Adapt both sides without eagerly subscribing: Arc's subscription owns Chronicle's observation lifetime.
-        builder.OpenBlock(declaration)
-            .Line($"var instances = readModels.Observe<{readModelName}>(instance => {predicate});")
+        builder.OpenBlock(declaration);
+        new SemanticCallerQueryRendering(query, types, context).BindArgument(builder);
+        builder.Line($"var instances = readModels.Observe<{readModelName}>(instance => {predicate});")
             .Line($"return global::System.Reactive.Subjects.Subject.Create<{readModelName}?>(")
             .Line($"    global::System.Reactive.Observer.Create<{readModelName}?>(instance => instances.OnNext(instance is null ? [] : [instance]), instances.OnError, instances.OnCompleted),")
             .Line("    global::System.Reactive.Linq.Observable.Select(instances, values => global::System.Linq.Enumerable.FirstOrDefault(values)));")
@@ -420,7 +433,8 @@ internal static class SemanticStateViewArtifactRenderer
     {
         var observable = query is { Cardinality: SemanticQueryCardinality.Many, Delivery: SemanticQueryDelivery.Live };
         var filters = query.Filters.Select(filter => RenderFilter(filter, readModel, types, observable)).ToArray();
-        var parameters = KeyParameters(query, types).Concat(filters.Select(filter => filter.Parameter))
+        IEnumerable<string> key = query.Argument is { } argument ? [KeyParameter(argument, types)] : [];
+        var parameters = key.Concat(filters.Select(filter => filter.Parameter))
             .Prepend("global::Cratis.Chronicle.ReadModels.IReadModels readModels");
         var predicates = KeyPredicates(query, readModel, types).Concat(filters.Select(filter => filter.Predicate)).ToArray();
         var readModelName = Identifiers.ToPascalCase(readModel.Name);
@@ -452,7 +466,8 @@ internal static class SemanticStateViewArtifactRenderer
         var returnType = observable
             ? $"global::System.Reactive.Subjects.ISubject<global::System.Collections.Generic.IEnumerable<{readModelName}>>"
             : SnapshotReturnType(readModelName, searchable);
-        builder.ExpressionMember(
+        new SemanticCallerQueryRendering(query, types, context).Member(
+            builder,
             $"public static {returnType} {methodName}({string.Join(", ", parameters)})",
             GuardRequiredFilters(expression, filters, readModelName, methodName));
     }
@@ -474,8 +489,9 @@ internal static class SemanticStateViewArtifactRenderer
             var source = $"readModels.Observe<{readModelName}>({filterExpression})";
             if (!clock)
             {
-                builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", parameters)})")
-                    .Line($"var instances = {source};")
+                builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", parameters)})");
+                new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
+                builder.Line($"var instances = {source};")
                     .Line($"return {Guarded($"global::System.Reactive.Subjects.Subject.Create<{items}>(instances, global::System.Reactive.Linq.Observable.Select(instances, rows => global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(rows, row => row.{apply}()))))")};")
                     .EndBlock();
                 return;
@@ -485,8 +501,9 @@ internal static class SemanticStateViewArtifactRenderer
 
             // Arc's query analyzer accepts a synchronous ISubject, so the boundary context begins when the first subscriber arrives.
             var reevaluate = $"global::System.Reactive.Linq.Observable.SelectMany(global::System.Reactive.Linq.Observable.Defer(() => global::System.Reactive.Threading.Tasks.TaskObservableExtensions.ToObservable(boundaries.Begin(tenants.Current, {SemanticQueryToneRendering.Zone(context)}, global::System.Threading.CancellationToken.None).AsTask())), boundary => global::Cratis.Arc.Calendar.ClockBoundarySubjectExtensions.ReevaluateAtBoundaries(instances, boundary, (rows, reading) => new global::Cratis.Arc.Calendar.ClockEvaluation<{items}>(global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(rows, row => row.{apply}(reading.Today))), global::Cratis.Arc.Calendar.LocalDateChanges.NextLocalDateChange(reading.Zone, reading.Instant))))";
-            builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", live)})")
-                .Line($"var instances = {source};")
+            builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", live)})");
+            new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
+            builder.Line($"var instances = {source};")
                 .Line($"return {Guarded($"global::System.Reactive.Subjects.Subject.Create<{items}>(instances, {reevaluate})")};")
                 .EndBlock();
             return;
@@ -498,6 +515,7 @@ internal static class SemanticStateViewArtifactRenderer
         clock |= SemanticQueryWhereRendering.UsesClock(query);
         var all = clock ? parameters.Concat(["global::Cratis.Arc.Calendar.IApplicationCalendar calendar", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants", "global::System.TimeProvider time"]) : parameters;
         builder.OpenBlock($"public static async global::System.Threading.Tasks.Task<{items}> {methodName}({string.Join(", ", all)})");
+        new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
         if (clock)
         {
             builder.Line($"var reading = await calendar.Read(time.GetUtcNow(), tenants.Current, {SemanticQueryToneRendering.Zone(context)}, global::System.Threading.CancellationToken.None);");
@@ -514,6 +532,7 @@ internal static class SemanticStateViewArtifactRenderer
         var all = clock ? parameters.Concat(["global::Cratis.Arc.Calendar.IApplicationCalendar calendar", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants", "global::System.TimeProvider time"]) : parameters;
         var filtered = $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
         builder.OpenBlock($"public static {SnapshotReturnType(readModelName, searchable)} {methodName}({string.Join(", ", all)})");
+        new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
         if (clock)
         {
             builder.Line($"var reading = await calendar.Read(time.GetUtcNow(), tenants.Current, {SemanticQueryToneRendering.Zone(context)}, global::System.Threading.CancellationToken.None);");
@@ -531,8 +550,8 @@ internal static class SemanticStateViewArtifactRenderer
             ? $"async global::System.Threading.Tasks.Task<global::System.Linq.IQueryable<{readModelName}>>"
             : $"async global::System.Threading.Tasks.Task<global::System.Collections.Generic.IEnumerable<{readModelName}>>";
 
-    static IEnumerable<string> KeyParameters(SemanticKeyedQuery query, SemanticTypeSystem types) =>
-        query.Argument is { } keyed ? [QueryArgument.For(keyed, types).Parameter] : [];
+    static string KeyParameter(SemanticReadModelQueryArgument argument, SemanticTypeSystem types) =>
+        argument.Source is null ? QueryArgument.For(argument, types).Parameter : SemanticCallerQueryRendering.Dependencies;
 
     static IEnumerable<string> KeyPredicates(SemanticKeyedQuery query, SemanticReadModel readModel, SemanticTypeSystem types) =>
         query.Argument is { } keyed

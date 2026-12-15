@@ -116,11 +116,11 @@ internal static partial class SemanticSpecificationAdmission
 
     static bool QueryMatches(SemanticApplicationContext context, SemanticSpecificationQueryResult expected) =>
         context.Queries.TryGetValue(expected.Query, out var query) &&
-        context.ReadModels.TryGetValue(query.ReadModel, out var readModel) && (query.Argument is null || IsScalar(expected.Key)) &&
+        context.ReadModels.TryGetValue(query.ReadModel, out var readModel) && (query.Argument is null || query.Argument.Source is not null || IsScalar(expected.Key)) &&
         !CannotCompareScopedPresence(context, query.ReadModel, expected.Exactly, []) &&
         expected.Results.Length > 0 && expected.Results.All(result => result.ReadModel == query.ReadModel &&
             !CannotCompareScopedPresence(context, query.ReadModel, result.Exactly, result.Values) &&
-            (query.Cardinality == SemanticQueryCardinality.Many || Equals(result.Key, expected.Key)) &&
+            (query.Cardinality == SemanticQueryCardinality.Many || query.Argument?.Source is not null || Equals(result.Key, expected.Key)) &&
             ValuesMatch(result.Values, readModel.Properties, result.Exactly || expected.Exactly) &&
             CanCompareQueryResult(result.Values, readModel.Properties) &&
             IsScalar(result.Key));

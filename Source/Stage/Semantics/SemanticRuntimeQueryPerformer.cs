@@ -66,7 +66,7 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
         _context = context;
         _byId = byId;
         _filters = filters ?? [];
-        Parameters = byId ? new QueryParameters { { query?.Argument?.Name ?? "id", typeof(string) } } : [];
+        Parameters = byId && query?.Argument?.Source is null ? new QueryParameters { { query?.Argument?.Name ?? "id", typeof(string) } } : [];
         foreach (var part in query?.KeyParts ?? [])
         {
             Parameters.Add(part.Name, typeof(string));
@@ -126,7 +126,7 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
             SemanticWorld.Empty,
             SemanticExecutionRequest.ForQueries([new(_query.Id, Key(context))]) with
             {
-                Caller = SemanticCallers.From(_context.HttpContext?.User ?? new())
+                Caller = SemanticCallers.From(_context.HttpContext?.User ?? new(), resolveQueryIdentity: _query.Argument?.Source is not null)
             });
         return result is not SemanticRejected { Category: SemanticRejectionCategory.Unauthorized };
     }
@@ -237,7 +237,7 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
                 _runtime.Plan.Model.Application);
         }
 
-        if (_query?.Argument is not { } argument)
+        if (_query?.Argument is not { Source: null } argument)
         {
             return SemanticValue.Null;
         }

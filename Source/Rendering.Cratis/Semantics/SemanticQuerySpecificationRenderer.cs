@@ -27,7 +27,7 @@ internal static class SemanticQuerySpecificationRenderer
         SemanticApplicationContext context)
     {
         var query = context.Queries[expected.Query];
-        if (SemanticAnonymousAccess.RequiresCaller(query.Authorization, context.Application.Policies))
+        if (query.Argument?.Source is not null || SemanticAnonymousAccess.RequiresCaller(query.Authorization, context.Application.Policies))
         {
             return SemanticProtectedQuerySpecificationRenderer.Render(specification, expected, context);
         }
@@ -141,6 +141,11 @@ internal static class SemanticQuerySpecificationRenderer
     {
         var query = context.Queries[expected.Query];
         var readModel = context.ReadModels[query.ReadModel];
+        if (query.Argument?.Source is not null)
+        {
+            return SemanticProtectedQuerySpecificationRenderer.Render(specification, expected, context);
+        }
+
         var argument = query.Argument ?? throw UnsupportedSemanticRendering.For("seeded query argument", query.Name);
         var given = specification.GivenReadModels.Single();
         var result = expected.Results.Single();

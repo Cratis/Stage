@@ -27,6 +27,9 @@ internal sealed record SemanticVersionFeature(string Code, StageExecutionCapabil
 /// </remarks>
 internal static class SemanticVersionFeatures
 {
+    /// <summary>The code for screen-dialog navigation that the pinned Scene renderer cannot lower.</summary>
+    internal const string ScreenDialogNavigation = "STAGE-ESM-094";
+
     /// <summary>The code for passive projections that cannot replay only the requested event-source stream.</summary>
     internal const string PassiveReadModelReplay = "STAGE-ESM-061";
 
@@ -290,6 +293,26 @@ internal static class SemanticVersionFeatures
                 projection.Id,
                 "projection",
                 $"Projection '{projection.Name}' uses an update-only handler (ESM v82); Chronicle cannot render it without backfilling historical events (Cratis/Stage#1403)."));
+
+    /// <summary>
+    /// Finds screens that open another screen as a dialog (ESM v84).
+    /// </summary>
+    /// <param name="application">The semantic application, including free screens.</param>
+    /// <param name="slices">The slices in scope for rendering.</param>
+    /// <returns>One refusal per originating screen.</returns>
+    public static IEnumerable<SemanticVersionFeature> ScreenDialogsInSlices(SemanticApplication application, IEnumerable<SemanticSlice> slices)
+    {
+        var selected = slices.ToArray();
+        var adopted = selected.SelectMany(slice => slice.Adoptions).Select(adoption => adoption.Screen).ToHashSet();
+        return selected.SelectMany(slice => slice.Screens).Concat(application.Screens.Where(screen => adopted.Contains(screen.Id)))
+            .Where(screen => !screen.Navigation.IsDefaultOrEmpty && screen.Navigation.Any(navigation => navigation.Opens == "screen-dialog"))
+            .Select(screen => new SemanticVersionFeature(
+                ScreenDialogNavigation,
+                StageExecutionCapability.PlanIssue,
+                screen.Id,
+                "screen",
+                $"Screen '{screen.Name}' opens another screen as a dialog (ESM v84); the pinned Scene renderer cannot bind open-time arguments or close only the innermost screen dialog without a result."));
+    }
 
     /// <summary>
     /// Finds the structural automation and public-event constructs of one slice.

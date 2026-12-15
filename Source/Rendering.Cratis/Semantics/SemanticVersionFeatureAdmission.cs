@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Rendering.Cratis.Scene;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
@@ -63,6 +64,30 @@ internal static class SemanticVersionFeatureAdmission
                 ? diagnostic with { ReferencingSlices = [.. owners] }
                 : diagnostic)
             .Concat(slices.SelectMany(located => SemanticReactionBodyRendering.ReturnDiagnostics(located, context)))];
+    }
+
+    /// <summary>
+    /// Checks for screen-dialog semantics the pinned Scene renderer cannot preserve.
+    /// </summary>
+    /// <param name="context">The render context.</param>
+    /// <param name="slices">The slices selected for semantic rendering.</param>
+    /// <param name="userInterface">The slices selected for the frontend, if rendered.</param>
+    /// <param name="partitioned">Whether the authored Scene is partitioned by slice.</param>
+    /// <returns>Blocking diagnostics attributed to the originating screens.</returns>
+    public static IEnumerable<ArtifactRenderDiagnostic> VerifyScreenDialogs(
+        SemanticApplicationContext context,
+        IReadOnlyList<LocatedSemanticSlice> slices,
+        IReadOnlyList<LocatedSemanticSlice>? userInterface,
+        bool partitioned)
+    {
+        if (context.Request.Model.SemanticVersion.Major < SemanticVersion.V84.Major) return [];
+
+        // An unpartitioned authored Scene is carried whole, including screens outside a scoped render.
+        var wholeScene = userInterface is not null && !partitioned && context.Request.Profile.Inputs.Any(input =>
+            input.Name == $"{CratisArtifactRenderProfileAdmission.ProjectInputPrefix}{SceneCompositionInput.RelativePath}");
+        var screenSlices = wholeScene ? context.AllSlices : userInterface ?? slices;
+        return SemanticVersionFeatures.ScreenDialogsInSlices(context.Application, screenSlices.Select(located => located.Slice))
+            .Select(feature => Diagnostic(feature, context));
     }
 
     // Maps each event to the selected slices that declare or reference it, so an event diagnostic can be attributed.

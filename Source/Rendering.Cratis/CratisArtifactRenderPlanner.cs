@@ -181,6 +181,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         ScreenPartitionsInput.TryRead(request.Profile, request.Model, out var partitions, out _);
         var userInterface = UserInterfaceSlices(request, context, slices, diagnostics) is { } interfaceSlices ? omission.Apply(interfaceSlices) : null;
+        diagnostics.AddRange(SemanticVersionFeatureAdmission.VerifyScreenDialogs(context, slices, userInterface, partitions is not null));
         var sceneJson = AdmittedScene(request, partitions, userInterface, diagnostics);
 
         // The semantic model carries no screen, so the strings a screen uses are first known here.

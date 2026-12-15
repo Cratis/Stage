@@ -553,7 +553,7 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticScreenField", ignored("Screens are a stack-neutral UI contract."), "Label Property");
         Add(entries, "SemanticScreenAction", ignored("Screens are a stack-neutral UI contract."), "Command Label Subject Inputs When Then");
         Add(entries, "SemanticScreenInput", ignored("Screens are a stack-neutral UI contract."), "Property From");
-        Add(entries, "SemanticScreenNavigation", ignored("Screens are a stack-neutral UI contract."), "Screen Trigger Opens By");
+        AddScreenNavigation(entries);
         Add(entries, "SemanticScreenLayout", ignored("Screens are a stack-neutral UI contract."), "Fits Regions");
         Add(entries, "SemanticScreenRegion", ignored("Screens are a stack-neutral UI contract."), "Name Kind Title Shows Actions Regions");
 
@@ -776,6 +776,16 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticLifecycleExpectationKind", verifiedByTheReferenceEvaluator, "Invokes");
 
         return entries;
+    }
+
+    static void AddScreenNavigation(Dictionary<string, SemanticSurfaceDisposition> entries)
+    {
+        var screenMetadata = new SemanticSurfaceDisposition(SemanticSurfaceDispositionKind.Ignored, "Screens are a stack-neutral UI contract.");
+        Add(entries, "SemanticScreenNavigation", screenMetadata, "Screen Trigger By");
+        Add(entries, "SemanticScreenNavigation", new(SemanticSurfaceDispositionKind.Ignored, "Legacy navigation changes no backend contract; the renderer separately refuses the v84 screen-dialog value."), "Opens");
+        var screenDialog = new SemanticSurfaceDisposition(SemanticSurfaceDispositionKind.Rejected, SemanticVersionFeatures.ScreenDialogNavigation);
+        Add(entries, "SemanticScreenNavigation", screenDialog, "Parameters");
+        Add(entries, "SemanticScreenNavigationParameter", screenDialog, "Name Argument From");
     }
 
     static void AddCallerSourcedQueryMembers(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition rendered, SemanticSurfaceDisposition graphQuery)

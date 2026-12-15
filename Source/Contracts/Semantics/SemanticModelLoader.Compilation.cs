@@ -26,6 +26,9 @@ public static partial class SemanticModelLoader
     [GeneratedRegex("""^[ \t]*title[ \t]+(?:"(?:[^"\\\r\n]|\\.)*"|\$strings\.[\w.]+)[ \t]+from[ \t]+data[ \t]+""", RegexOptions.Multiline | RegexOptions.NonBacktracking)]
     private static partial Regex DataBoundTitle { get; }
 
+    [GeneratedRegex(@"^[ \t]*(?:open|item[ \t]+[^\s]+)[ \t]+dialog[ \t]+screen[ \t]+[^\s]", RegexOptions.Multiline | RegexOptions.NonBacktracking)]
+    private static partial Regex ScreenDialogOpener { get; }
+
     internal static SemanticModelLoadResult FinishCompilation(CompilationResult<SemanticCompilation> compiled, ImmutableArray<Diagnostic> attachmentDiagnostics, ReleaseBaselineAssessment baseline, CancellationToken cancellationToken, PhysicalSources? sources = null, bool allowRefusedSpecifications = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -39,7 +42,7 @@ public static partial class SemanticModelLoader
         // Screenplay reports the descriptors of a model with a refused specification beside the refused value, not on the compiled result.
         var typedContextDescriptors = compiled.Value is null ? compiled.SpecificationRefusedTypedContextDescriptors : compiled.TypedContextDescriptors;
 
-        // Screenplay admits fixed filters and title bindings only in executable screens.
+        // Screenplay admits fixed filters, title bindings and screen-dialog navigation only in executable screens.
         (executable, var executableScreenRefusals) = WithExecutableScreens(executable);
         if (executableScreenRefusals.Length > 0)
         {
@@ -91,9 +94,8 @@ public static partial class SemanticModelLoader
 
     static (SemanticCompilation Compilation, ImmutableArray<string> Refusals) WithExecutableScreens(SemanticCompilation compilation)
     {
-        // Only a source that fixes a filter or binds its title pays for the second parse.
-        if (!compilation.Documents.Documents.Any(document => document.Text.Contains("screen ", StringComparison.Ordinal) &&
-            (document.Text.Contains("filter ", StringComparison.Ordinal) || DataBoundTitle.IsMatch(document.Text))))
+        // Only sources that might use an opted-in screen feature pay for the second parse.
+        if (!compilation.Documents.Documents.Any(document => MayUseExecutableScreens(document.Text)))
         {
             return (compilation, []);
         }
@@ -112,8 +114,16 @@ public static partial class SemanticModelLoader
         }
 
         var screens = admitted.Model.Application.Modules.SelectMany(module => module.Features).SelectMany(SlicesOf).SelectMany(slice => slice.Screens).Concat(admitted.Model.Application.Screens);
-        return (screens.Any(screen => screen.TitleFrom is not null || screen.Data.Any(data => !data.Filters.IsDefaultOrEmpty)) ? admitted : compilation, []);
+        return (screens.Any(UsesExecutableScreenFeature) ? admitted : compilation, []);
     }
+
+    static bool MayUseExecutableScreens(string text) => ScreenDialogOpener.IsMatch(text) ||
+        (text.Contains("screen ", StringComparison.Ordinal) &&
+            (text.Contains("filter ", StringComparison.Ordinal) || DataBoundTitle.IsMatch(text)));
+
+    static bool UsesExecutableScreenFeature(SemanticScreen screen) => screen.TitleFrom is not null ||
+        screen.Data.Any(data => !data.Filters.IsDefaultOrEmpty) ||
+        (!screen.Navigation.IsDefaultOrEmpty && screen.Navigation.Any(navigation => navigation.Opens == "screen-dialog"));
 
     static IEnumerable<SemanticSlice> SlicesOf(SemanticFeature feature) => feature.Slices.Concat(feature.Features.SelectMany(SlicesOf));
 

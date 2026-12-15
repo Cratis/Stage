@@ -25,8 +25,23 @@ internal static partial class SemanticSpecificationAdmission
         specification.GivenCaller?.Claims.Any(claim => SemanticCratisAdmission.IsRoleClaim(claim.Type)) != true;
 
     static bool HasRenderableQueryExpectations(SemanticApplicationContext context, SemanticSpecification specification) =>
-        OpaquePolicyRejectionReason(context, specification) is null &&
+        QueryCalendarRejection(context, specification) is null && OpaquePolicyRejectionReason(context, specification) is null &&
         ProtectedCollectionRejectionReason(context, specification) is null && QueryArgumentsHaveCompleteValues(context, specification);
+
+    static string? QueryCalendarRejection(SemanticApplicationContext context, SemanticSpecification specification)
+    {
+        foreach (var expected in specification.ThenQueries)
+        {
+            if (!context.Queries.TryGetValue(expected.Query, out var query) || query.Calendar is null) continue;
+            if (query is { Delivery: SemanticQueryDelivery.Live, Where: not null })
+                return SemanticQueryCalendarRendering.Describe(query, "Stage does not render a fixed row filter on a live query.");
+            if (query.Delivery == SemanticQueryDelivery.Live && !specification.GivenReadModels.IsEmpty)
+                return SemanticQueryCalendarRendering.Describe(query, "Stage does not generate a seeded live query specification.");
+            if (SemanticQueryCalendarSupport.ContextMember(query) is not null)
+                return SemanticQueryCalendarRendering.Describe(query, "Stage does not supply a context calendar member in generated query specifications.");
+        }
+        return null;
+    }
 
     static bool QueryArgumentsHaveCompleteValues(SemanticApplicationContext context, SemanticSpecification specification) =>
         specification.ThenQueries.All(expected => !context.Queries.TryGetValue(expected.Query, out var query) ||

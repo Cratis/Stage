@@ -16,9 +16,7 @@ internal static class EsmRangeSurface
         .Where(entry => !Gated.Contains(entry.Key)).ToImmutableDictionary(StringComparer.Ordinal);
 
     internal static string RefusalReason(SemanticUnknownMember member) =>
-        member.Path is { } path && path.Contains("].Queries[", StringComparison.Ordinal) && path.Contains("].Calendar", StringComparison.Ordinal)
-            ? $"Unaudited ESM member {member.Member} at {member.Path}: a query calendar is not rendered or run yet (Cratis/Stage#1362)."
-            : $"Unaudited ESM member {member.Member} at {member.Path}.";
+        $"Unaudited ESM member {member.Member} at {member.Path}.";
 
     internal static bool UsesMembership(SemanticCondition? condition, SemanticReadModel? readModel) => condition switch
     {

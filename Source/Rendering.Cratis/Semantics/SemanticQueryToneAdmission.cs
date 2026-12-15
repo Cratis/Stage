@@ -39,6 +39,9 @@ internal static partial class SemanticQueryToneAdmission
     [GeneratedRegex(@"^Application\.Modules\[(?<module>0|[1-9]\d*)\]\.Features\[(?<feature>0|[1-9]\d*)\](?:\.Features\[(?<feature>0|[1-9]\d*)\])*\.Slices\[(?<slice>0|[1-9]\d*)\]\.Queries\[(?<query>0|[1-9]\d*)\]\.Where(?<tail>(?:\.(?:Left|Right))*\.Right\.Clock(?<amount>\.Amount)?(?<leaf>\.(?:Kind|Unit))?)$", RegexOptions.ExplicitCapture, 1000)]
     private static partial Regex WherePath { get; }
 
+    [GeneratedRegex(@"^Application\.Modules\[(?<module>0|[1-9]\d*)\]\.Features\[(?<feature>0|[1-9]\d*)\](?:\.Features\[(?<feature>0|[1-9]\d*)\])*\.Slices\[(?<slice>0|[1-9]\d*)\]\.Queries\[(?<query>0|[1-9]\d*)\]\.Calendar\.(?<leaf>TimeZone|ContextMember)$", RegexOptions.ExplicitCapture, 1000)]
+    private static partial Regex CalendarPath { get; }
+
     [GeneratedRegex(@"^(?:\.Cases\[(?<case>0|[1-9]\d*)\]\.Outcome|\.Otherwise)\.(?<leaf>Label|Tone)$", RegexOptions.ExplicitCapture, 1000)]
     private static partial Regex OutcomeTail { get; }
 
@@ -56,7 +59,15 @@ internal static partial class SemanticQueryToneAdmission
 
     static bool Admits(SemanticApplication application, SemanticUnknownMember member)
     {
-        if (!_toneMembers.Contains(member.Member, StringComparer.Ordinal) || string.IsNullOrEmpty(member.Path)) return false;
+        if (string.IsNullOrEmpty(member.Path)) return false;
+        if (string.Equals(member.Member, "SemanticCommandCalendar.TimeZone", StringComparison.Ordinal) ||
+            string.Equals(member.Member, "SemanticCommandCalendar.ContextMember", StringComparison.Ordinal))
+        {
+            var calendar = CalendarPath.Match(member.Path);
+            return calendar.Success && QueryOf(application, calendar)?.Calendar is not null &&
+                member.Member == $"SemanticCommandCalendar.{calendar.Groups["leaf"].Value}";
+        }
+        if (!_toneMembers.Contains(member.Member, StringComparer.Ordinal)) return false;
         if (WherePath.Match(member.Path) is { Success: true } where)
         {
             // A fixed row filter's clock operand sits at the same shape as a tone case's, under the query's own Where.

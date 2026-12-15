@@ -47,7 +47,8 @@ public static class SemanticRuntimeHosting
         services.AddSingleton<ISemanticRuntime>(provider => new SemanticRuntime(plan, provider.GetRequiredService<IAppendSemanticFacts>(), world, bodies)
         {
             FactReader = provider.GetService<ISemanticFactReader>(),
-            Zones = provider.GetService<SemanticCalendarZones>() ?? SemanticCalendarZones.Empty
+            Zones = provider.GetService<SemanticCalendarZones>() ?? SemanticCalendarZones.Empty,
+            QueryTime = provider.GetService<TimeProvider>() ?? TimeProvider.System
         });
     }
 

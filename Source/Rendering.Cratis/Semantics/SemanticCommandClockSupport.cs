@@ -55,9 +55,14 @@ internal static class SemanticCommandClockSupport
         {
             return (command.Calendar?.TimeZone ?? suppliedZone ?? ApplicationZone(application), null);
         }
+        return ContextZone($"Command '{command.Name}'", member, suppliedZone);
+    }
+
+    internal static (string? Zone, string? Failure) ContextZone(string operation, string member, string? suppliedZone)
+    {
         if (string.IsNullOrWhiteSpace(suppliedZone))
         {
-            return (null, $"Command '{command.Name}' reads its calendar from $context.{member}, and the execution request supplies none.");
+            return (null, $"{operation} reads its calendar from $context.{member}, and the execution request supplies none.");
         }
         return Iana(suppliedZone) ? (suppliedZone, null) : (null, $"The calendar time zone '{suppliedZone}' is not a known IANA time zone.");
     }

@@ -35,6 +35,7 @@ internal sealed class RenderAuthorizationNormalizer(SemanticApplication applicat
         SemanticAnonymousCondition => new RenderAuthorization.Anonymous(),
         SemanticRoleCondition value => new RenderAuthorization.Role(value.Role),
         SemanticClaimCondition value => new RenderAuthorization.Claim(value.Claim, value.TargetKind, value.Value),
+        SemanticGroupCondition value => new RenderAuthorization.Claim("groups", SemanticClaimTargetKind.Literal, value.Group),
         SemanticOpaquePolicyCondition value => new RenderAuthorization.OpaquePolicy(value.RequirementId),
         SemanticNotPolicyCondition value => new RenderAuthorization.NotPolicy(Policy(value.Operand)),
         SemanticLogicalPolicyCondition value when Enum.IsDefined(value.Operator) => new RenderAuthorization.Logical(Policy(value.Left), value.Operator, Policy(value.Right)),

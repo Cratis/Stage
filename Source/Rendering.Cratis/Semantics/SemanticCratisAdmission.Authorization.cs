@@ -357,6 +357,7 @@ internal static partial class SemanticCratisAdmission
     {
         SemanticAuthenticatedCondition or SemanticOpaquePolicyCondition or SemanticStatePolicyCondition => true,
         SemanticRoleCondition { Role: not null } => true,
+        SemanticGroupCondition { Group: not null } => true,
         SemanticClaimCondition claim => CanRender(claim),
         SemanticLogicalPolicyCondition { Operator: SemanticLogicalOperator.And or SemanticLogicalOperator.Or } logical =>
             CanRender(logical.Left) && CanRender(logical.Right),

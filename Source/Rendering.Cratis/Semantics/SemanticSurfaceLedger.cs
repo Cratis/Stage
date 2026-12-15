@@ -149,10 +149,11 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticApplication", rendered, "Roles");
         Add(entries, "SemanticRole", rendered, "Carries Description Name OperatorOnly");
 
-        // Screenplay 7.29.0 also describes v80 groups; do not admit their authorization semantics.
-        Add(entries, "SemanticApplication", clock, "Groups");
-        Add(entries, "SemanticGroup", clock, "Name Description");
-        Add(entries, "SemanticGroupCondition", clock, "Group");
+        // ESM v80 group declarations list the groups an application names; a group policy condition renders as a match of the caller's
+        // "groups" claim against the exact group name, like any literal claim condition. The declaration's description is documentation.
+        Add(entries, "SemanticApplication", rendered, "Groups");
+        Add(entries, "SemanticGroup", rendered, "Name Description");
+        Add(entries, "SemanticGroupCondition", rendered, "Group");
 
         Add(entries, "SemanticModule", rendered, "Available");
         Add(entries, "SemanticFeature", rendered, "Available");

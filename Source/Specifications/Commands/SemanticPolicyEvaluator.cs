@@ -163,6 +163,7 @@ internal static class SemanticPolicyEvaluator
         SemanticAuthenticatedCondition => principal.Identity?.IsAuthenticated == true,
         SemanticRoleCondition role => principal.IsInRole(role.Role),
         SemanticClaimCondition claim => principal.Identity?.AuthenticationType == SystemAuthentication ? null : ClaimMatches(claim, plan, caller, artifact, subject, properties),
+        SemanticGroupCondition group => ClaimMatches(new SemanticClaimCondition("groups", SemanticClaimTargetKind.Literal, group.Group), plan, caller, artifact, subject, properties),
         SemanticNotPolicyCondition not => Not(Condition(not.Operand, plan, caller, principal, artifact, subject, properties, state)),
         SemanticStatePolicyCondition recorded => state is not null && SemanticConditionEvaluator.Evaluate(recorded.Condition, new Dictionary<SemanticId, SemanticValue>(), null, state),
         SemanticLogicalPolicyCondition { Operator: SemanticLogicalOperator.And } logical => And(Condition(logical.Left, plan, caller, principal, artifact, subject, properties, state), Condition(logical.Right, plan, caller, principal, artifact, subject, properties, state)),

@@ -203,9 +203,15 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         {
             artifacts.Add(Artifact(CommandReceiptTimeRendering.Render(context.RootNamespace, context.GeneratedTypes)));
         }
-        if (slices.Any(slice => slice.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
+        var queryCalendar = slices.SelectMany(located => located.Slice.Queries)
+            .Any(SemanticQueryCalendarSupport.UsesContextClock);
+        if (queryCalendar || slices.Any(slice => slice.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
         {
             artifacts.Add(Artifact(CommandCalendarRendering.Render(context.RootNamespace)));
+        }
+        if (queryCalendar)
+        {
+            artifacts.Add(Artifact(QueryCalendarRendering.Render(context.RootNamespace)));
         }
 
         if (slices.SelectMany(located => located.Slice.Commands).Any(SemanticCommandClockSupport.UsesValueOffset))

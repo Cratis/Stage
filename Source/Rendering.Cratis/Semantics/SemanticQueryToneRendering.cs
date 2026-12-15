@@ -17,7 +17,7 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </remarks>
 internal static class SemanticQueryToneRendering
 {
-    internal static bool UsesClock(SemanticQueryTone tone) => tone.Cases.Any(@case => UsesClock(@case.Condition));
+    internal static bool UsesClock(SemanticQueryTone tone) => tone.Cases.Any(@case => SemanticQueryCalendarSupport.UsesClock(@case.Condition));
 
     internal static string? Rejection(SemanticApplicationContext context, SemanticKeyedQuery query, SemanticReadModel? readModel)
     {
@@ -33,7 +33,7 @@ internal static class SemanticQueryToneRendering
             return $"Query '{query.Name}' declares tone '{tone.Field}', whose members collide with a property of read model '{readModel.Name}'.";
         }
 
-        if (UsesClock(tone) && !SemanticCommandClockSupport.FixedCalendar(context.Application))
+        if (UsesClock(tone) && query.Calendar is null && !SemanticCommandClockSupport.FixedCalendar(context.Application))
         {
             return $"Query '{query.Name}' declares a clock tone, which Stage renders only for a fixed or default time zone.";
         }
@@ -75,13 +75,6 @@ internal static class SemanticQueryToneRendering
     internal static string Zone(SemanticApplicationContext context) => context.Application.TimeZone is { } zone
         ? $"global::System.TimeZoneInfo.FindSystemTimeZoneById({CSharpCodeBuilder.StringLiteral(zone.Id)})"
         : "null";
-
-    internal static bool UsesClock(SemanticCondition condition) => condition switch
-    {
-        SemanticLogicalCondition logical => UsesClock(logical.Left) || UsesClock(logical.Right),
-        SemanticComparison comparison => comparison.Right.Clock is not null,
-        _ => false
-    };
 
     internal static bool CanRender(SemanticCondition condition, SemanticReadModel readModel, SemanticApplicationContext context) => condition switch
     {

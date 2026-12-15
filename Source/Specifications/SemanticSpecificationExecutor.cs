@@ -474,6 +474,10 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
             {
                 return Rejected(slice, specification, new SemanticRejection(validation.Message) { Category = SemanticRejectionCategory.Validation });
             }
+            if (SemanticRunQueryTones.CalendarFailure(plan.Model.Application, query, specification) is { } calendarFailure)
+            {
+                return Rejected(slice, specification, new SemanticRejection(calendarFailure) { Category = SemanticRejectionCategory.Contract });
+            }
         }
         specification = specification with { ThenQueries = queries };
         var failures = SemanticExpectationComparer.Compare(specification, new(facts, destinations, plan, actionFacts) { Invocations = invocations }).ToList();

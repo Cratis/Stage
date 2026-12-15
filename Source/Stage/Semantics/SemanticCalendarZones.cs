@@ -6,7 +6,7 @@ using Cratis.Screenplay.Semantics.Execution;
 
 namespace Cratis.Stage.Semantics;
 
-/// <summary>Supplies host-owned calendar zones to semantic commands.</summary>
+/// <summary>Supplies host-owned calendar zones to semantic commands and queries.</summary>
 /// <param name="ContextTimeZone">The zone for the built-in timeZone context member.</param>
 /// <param name="ContextTimeZones">The zones for named application context members.</param>
 public sealed record SemanticCalendarZones(string? ContextTimeZone, ImmutableDictionary<string, string> ContextTimeZones)

@@ -61,6 +61,11 @@ internal static partial class SemanticSpecificationAdmission
 
     static void ValidateSpecification(SemanticApplicationContext context, SemanticSpecification specification, ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
+        if (QueryCalendarRejection(context, specification) is { } calendarRejection)
+        {
+            diagnostics.Add(new("STAGE-ESM-016", ArtifactRenderDiagnosticSeverity.Error, calendarRejection, specification.Id));
+            return;
+        }
         if (TryRefuseUnboundEventMetadata(context, specification, diagnostics)) return;
         if (TryValidateProjectedFacts(context, specification, diagnostics)) return;
         if (TryRefuseAppend(context, specification, diagnostics)) return;

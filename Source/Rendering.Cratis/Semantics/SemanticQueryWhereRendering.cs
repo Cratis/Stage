@@ -15,7 +15,7 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </remarks>
 internal static class SemanticQueryWhereRendering
 {
-    internal static bool UsesClock(SemanticKeyedQuery query) => query.Where is { } where && SemanticQueryToneRendering.UsesClock(where);
+    internal static bool UsesClock(SemanticKeyedQuery query) => SemanticQueryCalendarSupport.UsesClock(query.Where);
 
     internal static string MatchName(string methodName) => $"Matches{methodName}";
 
@@ -32,7 +32,7 @@ internal static class SemanticQueryWhereRendering
             return $"Query '{query.Name}' declares a fixed row filter, which Stage renders only for a snapshot collection query that the generated read model answers (delivery {query.Delivery}, cardinality {query.Cardinality}, performed by a specification: {context.PerformedQueries.Contains(query.Id)}).";
         }
 
-        if (UsesClock(query) && !SemanticCommandClockSupport.FixedCalendar(context.Application))
+        if (UsesClock(query) && query.Calendar is null && !SemanticCommandClockSupport.FixedCalendar(context.Application))
         {
             return $"Query '{query.Name}' declares a clock row filter, which Stage renders only for a fixed or default time zone.";
         }

@@ -14,15 +14,29 @@ namespace Cratis.Stage.Specifications.Comparison;
 /// </summary>
 internal static class SemanticRunQueryTones
 {
-    internal static SemanticRunProjections.Projected[] Decorate(
+    internal static string? CalendarFailure(SemanticApplication application, SemanticKeyedQuery query, SemanticSpecification specification) =>
+        query.Calendar is null || !SemanticQueryCalendarSupport.UsesClock(query)
+            ? null
+            : SemanticQueryCalendarSupport.ScenarioZone(application, query, specification.GivenTimeZone).Failure;
+
+    internal static SemanticRunProjections.Projected[] Apply(
         SemanticExecutionPlan plan,
         SemanticKeyedQuery query,
         SemanticSpecification? specification,
         SemanticRunProjections.Projected[] rows)
     {
+        var clock = SemanticQueryCalendarSupport.UsesClock(query) ? ClockOf(plan.Model.Application, query, specification) : null;
+        return Decorate(plan, query, clock, Retain(plan, query, clock, rows));
+    }
+
+    static SemanticRunProjections.Projected[] Decorate(
+        SemanticExecutionPlan plan,
+        SemanticKeyedQuery query,
+        SemanticCommandClock? clock,
+        SemanticRunProjections.Projected[] rows)
+    {
         if (query.Tones is not { } tone) return rows;
 
-        var clock = tone.Cases.Any(@case => UsesClock(@case.Condition)) ? ClockOf(plan.Model.Application, specification) : null;
         var dates = DateMembers(plan, query.ReadModel);
         var words = SemanticQueryTone.ResultFieldId(query.Id, tone.Field);
         var severity = SemanticQueryTone.ResultFieldId(query.Id, tone.ToneField);
@@ -40,35 +54,29 @@ internal static class SemanticRunQueryTones
         })];
     }
 
-    internal static SemanticRunProjections.Projected[] Retain(
+    static SemanticRunProjections.Projected[] Retain(
         SemanticExecutionPlan plan,
         SemanticKeyedQuery query,
-        SemanticSpecification? specification,
+        SemanticCommandClock? clock,
         SemanticRunProjections.Projected[] rows)
     {
         if (query.Where is not { } where) return rows;
 
-        var clock = UsesClock(where) ? ClockOf(plan.Model.Application, specification) : null;
         var dates = DateMembers(plan, query.ReadModel);
         return [.. rows.Where(row => Matches(where, row.Values.ToDictionary(value => value.TargetProperty, value => value.Value), dates, clock))];
     }
 
-    static SemanticCommandClock ClockOf(SemanticApplication application, SemanticSpecification? specification)
+    static SemanticCommandClock ClockOf(SemanticApplication application, SemanticKeyedQuery query, SemanticSpecification? specification)
     {
-        if (specification is null || !SemanticSpecificationClock.TryGetQueryClock(specification, out var instant))
+        if (specification is null || (!SemanticSpecificationClock.TryGetQueryClock(specification, out var instant) &&
+            (query.Calendar is null || !SemanticSpecificationClock.TryGetOccurrence(specification, out instant))))
         {
             throw new InvalidSemanticContract("A query with a clock-based tone needs the execution instant.");
         }
 
-        return new(instant, specification.GivenTimeZone ?? application.TimeZone?.Id ?? "UTC");
+        var (zone, failure) = SemanticQueryCalendarSupport.ScenarioZone(application, query, specification.GivenTimeZone);
+        return failure is null ? new(instant, zone!) : throw new InvalidSemanticContract(failure);
     }
-
-    static bool UsesClock(SemanticCondition condition) => condition switch
-    {
-        SemanticLogicalCondition logical => UsesClock(logical.Left) || UsesClock(logical.Right),
-        SemanticComparison comparison => comparison.Right.Clock is not null,
-        _ => false
-    };
 
     static Dictionary<SemanticId, SemanticPrimitiveType> DateMembers(SemanticExecutionPlan plan, SemanticId model) =>
         plan.ReadModels[model].Properties

@@ -241,9 +241,9 @@ internal static partial class SemanticRunProjections
         }
     }
 
-    // Keep legacy clock-only scenarios intact. An explicit action identity never belongs to given history.
+    // Clocked history retains its synthetic actor independently of the action's identity.
     static Identity? HistoryAuditIdentity(SemanticSpecification fixture) =>
-        fixture.GivenIdentity is null && SemanticRunContext.OccurrenceOf(fixture) is not null ? new("specification", "specification", "specification") : null;
+        SemanticRunContext.OccurrenceOf(fixture) is not null ? new("specification", "specification", "specification") : null;
 
     static Identity AuditIdentity(SemanticRunContext context, int index, Identity? historyIdentity) =>
         context.AuditIdentities[index] ?? (index < context.WorldFixture.GivenEvents.Length ? historyIdentity : null) ?? new(string.Empty, string.Empty, string.Empty);

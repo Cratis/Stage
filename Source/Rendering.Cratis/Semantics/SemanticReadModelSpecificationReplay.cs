@@ -82,7 +82,7 @@ internal static class SemanticReadModelSpecificationReplay
             var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
             if (specification.GivenIdentity is { } identity)
             {
-                SemanticSpecificationIdentityRendering.RenderReplay(scope, identity, new(eventSource, route, @event, payload, sequence++));
+                builder.Line(SemanticSpecificationIdentityRendering.Replay(context, types, "_scenario", identity, new(eventSource, route, @event, payload, sequence++)));
             }
             else
             {

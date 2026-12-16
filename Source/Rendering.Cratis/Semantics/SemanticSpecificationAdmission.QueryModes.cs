@@ -156,9 +156,12 @@ internal static partial class SemanticSpecificationAdmission
             }
             var routedReplay = specification.GivenEvents.Any(given => given.Route is not null) ||
                 SemanticSpecificationRouteRendering.RoutesCommand(specification, context);
-            if (routedReplay && !HasReadablePinnedKey(context, query.ReadModel))
+            var identityReplay = SemanticSpecificationIdentityRendering.HasCommandReplayIdentity(specification);
+            if ((routedReplay || identityReplay) && !HasReadablePinnedKey(context, query.ReadModel))
             {
-                return "A protected live collection with routed replay pins rows that need a readable Key, Subject or Id; Arc 22.87 cannot observe unkeyed pinned read models.";
+                return routedReplay
+                    ? "A protected live collection with routed replay pins rows that need a readable Key, Subject or Id; Arc 22.87 cannot observe unkeyed pinned read models."
+                    : "A protected live collection with audit identity replay pins rows that need a readable Key, Subject or Id; the Arc scenario cannot observe unkeyed pinned read models.";
             }
         }
 

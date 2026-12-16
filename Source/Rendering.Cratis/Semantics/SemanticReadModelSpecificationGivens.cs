@@ -41,7 +41,7 @@ internal static class SemanticReadModelSpecificationGivens
             var payload = $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})";
             if (appendIdentity is not null && index == givenEvents.Count - 1)
             {
-                SemanticSpecificationIdentityRendering.RenderReplay(scope, appendIdentity, new(source, given.Route, givenEvent, payload, index));
+                builder.Line(SemanticSpecificationIdentityRendering.Replay(context, types, "_scenario", appendIdentity, new(source, given.Route, givenEvent, payload, index)));
             }
             else
             {

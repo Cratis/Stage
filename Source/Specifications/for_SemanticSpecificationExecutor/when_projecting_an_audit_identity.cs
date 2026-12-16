@@ -33,6 +33,22 @@ public class when_projecting_an_audit_identity
                 then readmodel Entry
                   id = "entry"
                   actor = "audit-subject:Audit Clerk:"
+              specification RegistersWithClockedHistory
+                given clock "2026-03-28T23:30:00Z"
+                given identity
+                  subject "audit-subject"
+                  name "Audit Clerk"
+                given Registered
+                  for "previous-entry"
+                when Register id = "new-entry"
+                then Registered
+                  for "new-entry"
+                then readmodel Entry
+                  id = "previous-entry"
+                  actor = "specification:specification:specification"
+                then readmodel Entry
+                  id = "new-entry"
+                  actor = "audit-subject:Audit Clerk:"
             slice StateView Entries
               readmodel Entry
                 id String key
@@ -45,7 +61,7 @@ public class when_projecting_an_audit_identity
         """;
 
     [Fact]
-    public async Task should_project_the_authored_audit_identity_instead_of_the_caller()
+    public async Task should_project_the_authored_action_identity_without_changing_the_clocked_history_actor()
     {
         var syntax = new ScreenplayCompiler().Parse(Source);
         Assert.True(syntax.Success, string.Join(';', syntax.Diagnostics));
@@ -54,7 +70,8 @@ public class when_projecting_an_audit_identity
         var bound = new SemanticModelBinder().Bind("Registry", syntax.Value!, SemanticDocumentSet.Create([document], catalog));
         Assert.True(bound.Success, string.Join(';', bound.Diagnostics));
         var plan = SemanticExecutionPlan.Compile(bound.Value!.Model).Plan!;
-        var result = Assert.Single((await new SemanticSpecificationExecutor().Run(plan, new([]), new())).Results);
-        Assert.True(result.Outcome == SemanticSpecificationOutcome.Passed, string.Join(';', result.Failures));
+        var results = (await new SemanticSpecificationExecutor().Run(plan, new([]), new())).Results;
+        Assert.Equal(2, results.Count);
+        Assert.All(results, result => Assert.True(result.Outcome == SemanticSpecificationOutcome.Passed, string.Join(';', result.Failures)));
     }
 }

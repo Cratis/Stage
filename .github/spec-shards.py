@@ -149,16 +149,10 @@ def weights(sharding, groups):
     return {prefix: measured.get(prefix, count) for prefix, count in groups.items()}
 
 
-# Measured moves out of the heaviest shard (Stage #1098): three recent green runs put rendering-4 at 385-528s
-# of class wall share against 160-245s for rendering-2 and -7, because these classes cost more than the
-# timings weight them. A move names the shard the greedy packing placed the prefix in and the shard it goes to,
-# and leaves every other prefix where the packing put it. Retire a move when a timings refresh reflects it.
-PREFIX_MOVES = {
-    RENDERING_SHARDING.name: {
-        PLANNER + ".when_executing_primitive_invoice_specifications.with_a_produced_scoped_join.": (4, 2),
-        PLANNER + ".when_executing_unobservable_event_source_specifications.": (4, 7),
-    },
-}
+# Measured moves out of a shard the greedy packing overloads. A move names the shard the packing placed the prefix in
+# and the shard it goes to, and leaves every other prefix where the packing put it. Retire a move when a timings
+# refresh reflects it: the refresh of Stage #1088 weighs the classes #1098 moved by their measured cost, so none remain.
+PREFIX_MOVES = {}
 
 
 def base_partitions(sharding):

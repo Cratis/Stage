@@ -47,6 +47,11 @@ trap cleanup EXIT
 
 could_not_run() {
     echo "could not run: $1"
+    # A run that never started leaves no other trace of why: show where the kernel got to.
+    if [ -s "$cidfile" ]; then
+        echo "--- last 40 lines of the kernel log ---"
+        docker logs --tail 40 "$(cat "$cidfile")" 2>&1 || true
+    fi
     exit 2
 }
 

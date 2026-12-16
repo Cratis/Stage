@@ -3476,10 +3476,7 @@
       "loader": { "outcome": "supported" },
       "executor": { "outcome": "supported" },
       "host": { "outcome": "supported" },
-      "renderer": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-ESM-016", "artifact": "sem1:7f5550667e75036e79558c88dc435da25f7084207195f47a9c45eb97e0babbf4", "issue": 1361 },
-        { "code": "STAGE-ESM-016", "artifact": "sem1:93ead9ec81f48186e8d685c327da84e23c077b8858062eede78247c528ffb0f0", "issue": 1362 },
-        { "code": "STAGE-ESM-024", "artifact": "sem1:93ead9ec81f48186e8d685c327da84e23c077b8858062eede78247c528ffb0f0", "issue": 1362 } ] }
+      "renderer": { "outcome": "supported" }
     },
     "QueryFiltersCorpus.V14": {
       "loader": { "outcome": "supported" },

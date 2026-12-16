@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
 
@@ -114,15 +115,18 @@ internal static partial class SemanticSpecificationAdmission
         !expected.Values.Any(value => value.TargetProperty == identifier) ||
             Equals(key, expected.Values.Single(value => value.TargetProperty == identifier).Value);
 
-    static bool QueryMatches(SemanticApplicationContext context, SemanticSpecificationQueryResult expected) =>
+    static bool QueryMatches(SemanticApplicationContext context, SemanticSpecificationQueryResult expected, bool liveCalendar = false) =>
         context.Queries.TryGetValue(expected.Query, out var query) &&
         context.ReadModels.TryGetValue(query.ReadModel, out var readModel) && (query.Argument is null || query.Argument.Source is not null || IsScalar(expected.Key)) &&
         !CannotCompareScopedPresence(context, query.ReadModel, expected.Exactly, []) &&
-        expected.Results.Length > 0 && expected.Results.All(result => result.ReadModel == query.ReadModel &&
+        expected.Results.Length > 0 && QueryRowsMatch(context, expected, query, SemanticQueryToneRendering.SpecificationResultProperties(readModel, query, liveCalendar));
+
+    static bool QueryRowsMatch(SemanticApplicationContext context, SemanticSpecificationQueryResult expected, SemanticKeyedQuery query, ImmutableArray<SemanticProperty> properties) =>
+        expected.Results.All(result => result.ReadModel == query.ReadModel &&
             !CannotCompareScopedPresence(context, query.ReadModel, result.Exactly, result.Values) &&
             (query.Cardinality == SemanticQueryCardinality.Many || query.Argument?.Source is not null || Equals(result.Key, expected.Key)) &&
-            ValuesMatch(result.Values, readModel.Properties, result.Exactly || expected.Exactly) &&
-            CanCompareQueryResult(result.Values, readModel.Properties) &&
+            ValuesMatch(result.Values, properties, result.Exactly || expected.Exactly) &&
+            CanCompareQueryResult(result.Values, properties) &&
             IsScalar(result.Key));
 
     static bool HasExpectedProjectionEvents(SemanticApplicationContext context, SemanticSpecification specification, SemanticSpecificationQueryResult expected)

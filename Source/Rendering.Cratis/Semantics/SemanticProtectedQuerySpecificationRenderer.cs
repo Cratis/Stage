@@ -189,10 +189,12 @@ internal static class SemanticProtectedQuerySpecificationRenderer
             ];
         }
 
-        var readModel = context.ReadModels[context.Queries[expected.Query].ReadModel];
-        if (context.Queries[expected.Query].Cardinality == SemanticQueryCardinality.Many)
+        var query = context.Queries[expected.Query];
+        var readModel = context.ReadModels[query.ReadModel];
+        if (query.Cardinality == SemanticQueryCardinality.Many)
         {
-            var assertions = CollectionAssertions(expected, readModel, readModelName, context, types);
+            var properties = SemanticQueryToneRendering.SpecificationResultProperties(readModel, query, liveCalendar);
+            var assertions = CollectionAssertions(expected, properties, readModelName, context, types);
             return liveCalendar
                 ? assertions.Prepend("[global::Xunit.FactAttribute] void should_execute_successfully() => _result.IsSuccess.ShouldBeTrue();")
                 : assertions;
@@ -210,19 +212,19 @@ internal static class SemanticProtectedQuerySpecificationRenderer
         ];
     }
 
-    static IEnumerable<string> CollectionAssertions(SemanticSpecificationQueryResult expected, SemanticReadModel readModel, string readModelName, SemanticApplicationContext context, SemanticTypeSystem types)
+    static IEnumerable<string> CollectionAssertions(SemanticSpecificationQueryResult expected, IReadOnlyList<SemanticProperty> properties, string readModelName, SemanticApplicationContext context, SemanticTypeSystem types)
     {
         yield return "[global::Xunit.FactAttribute] void should_be_authorized() => _result.IsAuthorized.ShouldBeTrue();";
         var models = $"global::System.Linq.Enumerable.Cast<{readModelName}>((global::System.Collections.Generic.IEnumerable<object>)_result.Data!)";
         yield return $"[global::Xunit.FactAttribute] void should_return_the_expected_count() => global::System.Linq.Enumerable.Count({models}).ShouldEqual({expected.Results.Length});";
-        var key = readModel.Properties.Single(property => property.IsIdentifier);
+        var key = properties.Single(property => property.IsIdentifier);
         foreach (var (result, index) in expected.Results.Select((result, index) => (result, index)))
         {
             var selection = $"global::System.Linq.Enumerable.Single({models}, model => model.{context.MemberNames.Property(key)} == {types.Value(result.Key, key.Type)})";
             yield return $"[global::Xunit.FactAttribute] void should_return_result_{index + 1}() => ({selection} is not null).ShouldBeTrue();";
             foreach (var value in result.Values.OrderBy(value => value.TargetProperty.ToString(), StringComparer.Ordinal))
             {
-                var property = readModel.Properties.Single(property => property.Id == value.TargetProperty);
+                var property = properties.Single(candidate => candidate.Id == value.TargetProperty);
                 yield return $"[global::Xunit.FactAttribute] void should_return_result_{index + 1}_with_{Identifiers.ToSnakeCase(property.Name)}() => {selection}.{context.MemberNames.Property(property)}.ShouldEqual({types.Value(value.Value, property.Type)});";
             }
         }

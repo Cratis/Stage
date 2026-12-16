@@ -51,6 +51,11 @@ public class when_a_live_query_reaches_its_calendar_boundary
               query Stale => observable TaskView[]
                 calendar from $context.readerZone
                 filter activity <= now - 1 day
+              query Classify => observable TaskView[]
+                calendar "Europe/Oslo"
+                tone dueState
+                  danger "Overdue" when dueOn < today
+                  otherwise success "Not due"
               specification AcrossMidnight
                 given clock "2026-01-01T23:00:00Z"
                 given time zone "Europe/Oslo"
@@ -81,6 +86,18 @@ public class when_a_live_query_reaches_its_calendar_boundary
                 when query Overdue
                 then result
                   name = "seeded"
+              specification LiteralCalendarWins
+                given clock "2026-01-01T23:00:00Z"
+                given time zone "UTC"
+                given readmodel TaskView
+                  name = "seeded"
+                  dueOn = "2026-01-01"
+                  activity = null
+                when query Classify
+                then result
+                  name = "seeded"
+                  dueState = "Overdue"
+                  dueStateTone = "danger"
         """;
 
     static readonly DateTimeOffset _start = new(2026, 1, 1, 22, 0, 0, TimeSpan.Zero);
@@ -152,6 +169,8 @@ public class when_a_live_query_reaches_its_calendar_boundary_in_generated_specif
         Assert.Contains(outcomes, result => result.Matches(className: "when_across_midnight_is_queried"));
         Assert.Contains(outcomes, result => result.Matches(className: "when_before_midnight_is_queried"));
         Assert.Contains(outcomes, result => result.Matches(className: "when_from_seeded_row_is_queried"));
+        Assert.Contains(outcomes, result => result.Matches(className: "when_literal_calendar_wins_is_queried", methodName: "should_return_result_1_with_due_state"));
+        Assert.Contains(outcomes, result => result.Matches(className: "when_literal_calendar_wins_is_queried", methodName: "should_return_result_1_with_due_state_tone"));
     }
 }
 #endif

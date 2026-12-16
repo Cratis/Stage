@@ -17,10 +17,10 @@ internal static class SemanticQueryCalendarSupport
     internal static bool UsesClock(SemanticKeyedQuery query) => UsesClock(query.Where) ||
         (query.Tones is { } tone && tone.Cases.Any(@case => UsesClock(@case.Condition)));
 
-    internal static bool UsesClock(SemanticCondition? condition) => condition switch
+    internal static bool UsesClock(SemanticCondition? condition, SemanticClockKind? kind = null) => condition switch
     {
-        SemanticLogicalCondition logical => UsesClock(logical.Left) || UsesClock(logical.Right),
-        SemanticComparison comparison => comparison.Right.Clock is not null,
+        SemanticLogicalCondition logical => UsesClock(logical.Left, kind) || UsesClock(logical.Right, kind),
+        SemanticComparison { Right.Clock: { } clock } => kind is null || clock.Kind == kind,
         _ => false
     };
 

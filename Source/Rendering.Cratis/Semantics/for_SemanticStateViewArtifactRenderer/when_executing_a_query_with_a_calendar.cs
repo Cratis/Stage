@@ -22,6 +22,10 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticStateViewArtifactR
 public class when_executing_a_query_with_a_calendar
 {
     const string Source = """
+        time zone "America/Los_Angeles"
+        context
+          readerZone time zone
+
         module Work
           feature Tasks
             slice StateView List
@@ -36,6 +40,8 @@ public class when_executing_a_query_with_a_calendar
                 calendar from $context.timeZone
                 filter dueOn < today
                 filter lastActivityAt <= now - 1 day
+              query ApplicationOverdue => TaskView[]
+                filter dueOn < today
         """;
 
     static readonly DateTimeOffset _boundary = new(2026, 1, 2, 0, 30, 0, TimeSpan.Zero);
@@ -73,6 +79,15 @@ public class when_executing_a_query_with_a_calendar
     public async Task should_filter_by_the_same_readings_instant_and_local_date(string zone, int ticksFromBoundary, int count) =>
         Assert.Equal(count, (await Run("Stale", zone, _boundary.AddTicks(ticksFromBoundary))).Count);
 
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, 2)]
+    public async Task should_use_the_application_date_when_the_query_has_no_calendar(int ticksFromMidnight, int count)
+    {
+        var losAngelesMidnight = new DateTimeOffset(2026, 1, 2, 8, 0, 0, TimeSpan.Zero);
+        Assert.Equal(count, (await Run("ApplicationOverdue", "Asia/Tokyo", losAngelesMidnight.AddTicks(ticksFromMidnight))).Count);
+    }
+
     static Task<IList> Run(string method, string? zone, DateTimeOffset instant)
     {
         var model = _application.Value.GetTypes().Single(type => type.Name == "TaskView");
@@ -102,9 +117,11 @@ public class when_executing_a_query_with_a_calendar
             .Returns(call => new ClockReading(call.Arg<DateTimeOffset>(), call.Arg<TimeZoneInfo?>() ?? TimeZoneInfo.Utc));
         var time = Substitute.For<TimeProvider>();
         time.GetUtcNow().Returns(instant);
-        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Calendar:Context:timeZone"] = zone }).Build();
+        var settings = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Calendar:Context:timeZone"] = zone, ["Calendar:Context:readerZone"] = zone }).Build();
         var zones = Activator.CreateInstance(_application.Value.GetTypes().Single(type => type.Name == "CommandCalendarZones"), settings);
-        var result = (Task<IEnumerable<T>>)typeof(T).GetMethod(method)!.Invoke(null, [readModels, calendar, Substitute.For<ITenantIdAccessor>(), time, zones])!;
+        var tenants = Substitute.For<ITenantIdAccessor>();
+        object?[] arguments = method == "ApplicationOverdue" ? [readModels, calendar, tenants, time] : [readModels, calendar, tenants, time, zones];
+        var result = (Task<IEnumerable<T>>)typeof(T).GetMethod(method)!.Invoke(null, arguments)!;
         return (await result).ToArray();
     }
 }

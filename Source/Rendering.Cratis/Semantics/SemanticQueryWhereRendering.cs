@@ -35,7 +35,8 @@ internal static class SemanticQueryWhereRendering
             return $"Query '{query.Name}' declares a fixed row filter, which Stage renders only for a snapshot collection query that the generated read model answers (delivery {query.Delivery}, cardinality {query.Cardinality}, performed by a specification: {context.PerformedQueries.Contains(query.Id)}).";
         }
 
-        if (UsesClock(query) && query.Calendar is null && !SemanticCommandClockSupport.FixedCalendar(context.Application))
+        // Without a query calendar, the declared request context does not affect the application zone.
+        if (UsesClock(query) && query.Calendar is null && !SemanticCommandClockSupport.RenderableCalendar(context.Application))
         {
             return $"Query '{query.Name}' declares a clock row filter, which Stage renders only for a fixed or default time zone.";
         }

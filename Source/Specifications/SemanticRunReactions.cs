@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Globalization;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
@@ -222,7 +223,7 @@ internal sealed class SemanticRunReactions(
             {
                 if (ContextGuard(reaction, item, cause.Occurred) is { } guard) return guard;
                 var (fact, destination) = Build(reaction, item, cause, refusal);
-                if (await Append(fact, destination, cause.Occurred, cancellationToken) is { } failure) return failure;
+                if (await Append(fact, destination, (cause.Occurred, item.Tags), cancellationToken) is { } failure) return failure;
             }
 
             return null;
@@ -230,26 +231,27 @@ internal sealed class SemanticRunReactions(
 
         // Atomic: build every candidate, then validate the whole batch, and only then append. Nothing is appended before the last check passes.
         if (produced.Length == 0) return null;
-        var candidates = new List<(SemanticSpecificationEvent Fact, SemanticValue Destination)>();
+        var candidates = new List<(SemanticSpecificationEvent Fact, SemanticValue Destination, ImmutableArray<string> Tags)>();
         foreach (var item in produced)
         {
             if (ContextGuard(reaction, item, cause.Occurred) is { } guard) return guard;
-            candidates.Add(Build(reaction, item, cause, refusal));
+            var (fact, destination) = Build(reaction, item, cause, refusal);
+            candidates.Add((fact, destination, item.Tags));
         }
         if (context.Facts.Count - _historyCount + candidates.Count > MaximumFacts) return FactLimit();
         var claims = new SemanticReactionBatchClaims(plan, [.. context.Facts.Select((item, index) => new SemanticConstraintEvaluator.Fact(item.EventContract, context.Destinations[index], item.Values))]);
-        foreach (var (fact, destination) in candidates)
+        foreach (var (fact, destination, _) in candidates)
         {
             if (claims.Validate(new(fact.EventContract, destination, fact.Values)) is { } violation)
             {
                 return SemanticRunReactionFailure.Reject(SemanticConstraintEvaluator.Message(violation), violation.Name);
             }
         }
-        foreach (var (fact, _) in candidates)
+        foreach (var (fact, _, _) in candidates)
         {
             if (SemanticRunAdmission.CheckProjectionFact(plan, fact, SemanticRunRoutes.Format(plan, fact.Route)) is { } blocker) return SemanticRunReactionFailure.Refused(blocker);
         }
-        foreach (var fact in candidates.Select(candidate => context.Prepare(candidate.Fact, candidate.Destination, cause.Occurred)).ToArray())
+        foreach (var fact in candidates.Select(candidate => context.Prepare(candidate.Fact, candidate.Destination, cause.Occurred, candidate.Tags)).ToArray())
         {
             await context.Append(fact, cancellationToken);
         }
@@ -278,7 +280,7 @@ internal sealed class SemanticRunReactions(
         }, destination);
     }
 
-    async Task<SemanticRunReactionFailure?> Append(SemanticSpecificationEvent fact, SemanticValue destination, DateTimeOffset? occurred, CancellationToken cancellationToken)
+    async Task<SemanticRunReactionFailure?> Append(SemanticSpecificationEvent fact, SemanticValue destination, (DateTimeOffset? Occurred, ImmutableArray<string> Tags) metadata, CancellationToken cancellationToken)
     {
         if (context.Facts.Count - _historyCount >= MaximumFacts) return FactLimit();
         var history = context.Facts.Select((item, index) => new SemanticConstraintEvaluator.Fact(item.EventContract, context.Destinations[index], item.Values)).ToArray();
@@ -290,7 +292,7 @@ internal sealed class SemanticRunReactions(
         {
             return SemanticRunReactionFailure.Refused(blocker);
         }
-        await context.Append(fact, destination, occurred, cancellationToken);
+        await context.Append(fact, destination, metadata, cancellationToken);
 
         return await _publication.PublishPending(cancellationToken);
     }

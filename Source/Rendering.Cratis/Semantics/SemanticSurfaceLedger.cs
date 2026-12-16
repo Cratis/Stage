@@ -458,9 +458,8 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticSpecificationEvent", rendered, "EventContract EventSource Values");
         Add(entries, "SemanticSpecificationEvent", rendered, "Route Unrouted");
 
-        // ESM v55 lets a specification state the tags an event carries. A specification that states them is refused (STAGE-ESM-016) until direct and
-        // generated specifications enforce them (Cratis/Stage#944), rather than passing without checking what it says.
-        Add(entries, "SemanticSpecificationEvent", rejected("STAGE-ESM-016"), "ExpectedTags");
+        // The direct executor checks tags. CratisEsmRangeAdmission refuses generated specs, which cannot observe the exact sequence (Cratis/Stage#944).
+        Add(entries, "SemanticSpecificationEvent", rejected(SemanticVersionFeatures.ExpectedEventTags), "ExpectedTags");
         Add(entries, "SemanticFixtureRoute", rendered, "Source Stream StreamId StreamIdParts");
         Add(entries, "SemanticFixtureRoutePart", rendered, "Part Value");
         Add(entries, "SemanticSpecificationReadModel", rendered, "Key ReadModel Values");

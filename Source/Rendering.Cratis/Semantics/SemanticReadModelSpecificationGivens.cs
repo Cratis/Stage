@@ -16,12 +16,13 @@ internal static class SemanticReadModelSpecificationGivens
     /// </summary>
     /// <param name="scope">The shared source-rendering state.</param>
     /// <param name="givenEvents">The selected given events.</param>
+    /// <param name="appendIdentity">An explicit identity for the final fact when it represents the append under test.</param>
     /// <returns>Whether the rendered values require the Common namespace.</returns>
-    internal static bool Render(SemanticReadModelSpecificationScope scope, IReadOnlyList<SemanticSpecificationEvent> givenEvents)
+    internal static bool Render(SemanticReadModelSpecificationScope scope, IReadOnlyList<SemanticSpecificationEvent> givenEvents, SemanticSpecificationIdentity? appendIdentity = null)
     {
         var (builder, types, context, located) = scope;
         var givenNeedsCommon = false;
-        foreach (var given in givenEvents)
+        foreach (var (given, index) in givenEvents.Select((fact, index) => (fact, index)))
         {
             var givenEvent = context.Events[given.EventContract];
             var givenNamespace = SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(given.EventContract).Path);
@@ -36,7 +37,16 @@ internal static class SemanticReadModelSpecificationGivens
             givenNeedsCommon |= (givenSource is not null && SemanticTypeSystem.ValueNeedsCommon(givenSource.Value, givenSource.Type)) ||
                 givenEvent.Properties.Any(property => SemanticTypeSystem.ValueNeedsCommon(
                     given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            builder.Line($"await _scenario.Given.ForEventSource({SemanticSpecificationEventSources.Expression(context, types, given)}){SemanticSpecificationRouteRendering.Seed(given.Route, context, types)}.Events(new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)}));");
+            var source = SemanticSpecificationEventSources.Expression(context, types, given);
+            var payload = $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})";
+            if (appendIdentity is not null && index == givenEvents.Count - 1)
+            {
+                builder.Line(SemanticSpecificationIdentityRendering.Replay(context, types, "_scenario", appendIdentity, new(source, given.Route, givenEvent, payload, index)));
+            }
+            else
+            {
+                builder.Line($"await _scenario.Given.ForEventSource({source}){SemanticSpecificationRouteRendering.Seed(given.Route, context, types)}.Events({payload});");
+            }
         }
 
         return givenNeedsCommon;

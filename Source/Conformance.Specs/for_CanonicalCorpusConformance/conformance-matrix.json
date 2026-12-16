@@ -1,5 +1,5 @@
 {
-  "corpusVersion": "7.33.1",
+  "corpusVersion": "7.36.0",
   "minimumVectorCount": 140,
   "excludedTypes": {
     "ClockScheduleVectors": "Raw schedule bytes only; the package carries no model for it.",
@@ -3143,6 +3143,16 @@
       "host": { "outcome": "supported" },
       "renderer": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-094", "artifact": "sem1:6c34a515b27112436ebb43df8f1048036b34241884e2d9f31a3b92ee236e9989", "issue": 1406 } ] }
+    },
+    "EsmGoldenVectors.V85": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "refused", "refusals": [
+        { "code": "capability:IdentityAllocation[an-accepted-command-requires-an]", "artifact": "sem1:e2bf7f54f2c1cdbac45746e04dcaf75dae9345b7a4d67422c0fd5b7fd3f621cd", "issue": 629 } ] },
+      "host": { "outcome": "refused", "refusals": [
+        { "code": "capability:IdentityAllocation[a-produced-fact-requires-an]", "kind": "command", "artifact": "sem1:e2bf7f54f2c1cdbac45746e04dcaf75dae9345b7a4d67422c0fd5b7fd3f621cd", "issue": 629 },
+        { "code": "capability:IdentityAllocation[an-accepted-command-requires-an]", "kind": "specification", "artifact": "sem1:755e99e3ed5c77265d0305a3031d8c90a8bcaf91ce643223113315c310dbe3a9", "issue": 629 } ] },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-053", "artifact": "sem1:e2bf7f54f2c1cdbac45746e04dcaf75dae9345b7a4d67422c0fd5b7fd3f621cd", "issue": 629 } ] }
     },
     "EsmGoldenVectors.V9": {
       "loader": { "outcome": "supported" },

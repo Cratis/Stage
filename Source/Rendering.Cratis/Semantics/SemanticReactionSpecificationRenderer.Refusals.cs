@@ -73,9 +73,9 @@ internal static partial class SemanticReactionSpecificationRenderer
         var appendSource = types.EventSourceExpression(types.Value(append.EventSource!.Value, append.EventSource.Type), append.EventSource.Type);
         var reactor = ReactorType(prelude, context);
         builder.Line($"var reactor = new {reactor}();")
-            .Line($"var @event = new {types.EventType(appended)}({string.Join(", ", appendArguments)});")
-            .Line($"(await _scenario.EventLog.Append({appendSource}, @event)).IsSuccess.ShouldBeTrue();")
-            .Line("var before = await _scenario.EventLog.GetFromSequenceNumber(global::Cratis.Chronicle.Events.EventSequenceNumber.First);")
+            .Line($"var @event = new {types.EventType(appended)}({string.Join(", ", appendArguments)});");
+        SemanticSpecificationIdentityRendering.RenderAction(builder, specification.GivenIdentity, $"(await _scenario.EventLog.Append({appendSource}, @event)).IsSuccess.ShouldBeTrue();");
+        builder.Line("var before = await _scenario.EventLog.GetFromSequenceNumber(global::Cratis.Chronicle.Events.EventSequenceNumber.First);")
             .Line("var initial = before.Count;")
             .Line("var eventContext = before.Last().Context;")
             .Line($"var effects = reactor.{Identifiers.ToPascalCase(appended.Name)}(@event, eventContext);");

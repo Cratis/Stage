@@ -33,8 +33,8 @@ internal static partial class SemanticSpecificationAdmission
     }
 
     static bool HasRenderableQueryExpectations(SemanticApplicationContext context, SemanticSpecification specification) =>
-        QueryCalendarRejection(context, specification) is null && OpaquePolicyRejectionReason(context, specification) is null &&
-        ProtectedCollectionRejectionReason(context, specification) is null && QueryArgumentsHaveCompleteValues(context, specification);
+        QueryCalendarRejection(context, specification) is null && AuthorizationRejectionReason(context, specification) is null &&
+        QueryArgumentsHaveCompleteValues(context, specification);
 
     static string? QueryCalendarRejection(SemanticApplicationContext context, SemanticSpecification specification) =>
         CanRenderLiveCalendarQuery(specification, context)
@@ -138,7 +138,21 @@ internal static partial class SemanticSpecificationAdmission
         query is { Cardinality: SemanticQueryCardinality.ZeroOrOne, Delivery: SemanticQueryDelivery.Snapshot };
 
     static string? AuthorizationRejectionReason(SemanticApplicationContext context, SemanticSpecification specification) =>
-        OpaquePolicyRejectionReason(context, specification) ?? ProtectedCollectionRejectionReason(context, specification);
+        OpaquePolicyRejectionReason(context, specification) ?? ProtectedCollectionRejectionReason(context, specification) ??
+        ProtectedLiveLookupRejectionReason(context, specification);
+
+    static string? ProtectedLiveLookupRejectionReason(SemanticApplicationContext context, SemanticSpecification specification) =>
+        !specification.ThenDenied && SemanticSpecificationIdentityRendering.HasCommandReplayIdentity(specification) &&
+        specification.ThenQueries.Any(expected => !expected.Results.IsEmpty &&
+            context.Queries.TryGetValue(expected.Query, out var query) &&
+            query is { Cardinality: SemanticQueryCardinality.ZeroOrOne or SemanticQueryCardinality.One, Delivery: SemanticQueryDelivery.Live } &&
+            IsProtected(context, query) && !LookupUsesReadableId(context, query))
+            ? "A protected live lookup with audit identity replay pins a row that needs the read model's Id as its query key; the Arc scenario cannot observe unkeyed pinned read models."
+            : null;
+
+    static bool LookupUsesReadableId(SemanticApplicationContext context, SemanticKeyedQuery query) =>
+        context.ReadModels.TryGetValue(query.ReadModel, out var model) && model.Properties.Any(property =>
+            property.Id == query.KeyProperty && string.Equals(Identifiers.ToPascalCase(property.Name), "Id", StringComparison.Ordinal));
 
     static string? ProtectedCollectionRejectionReason(SemanticApplicationContext context, SemanticSpecification specification)
     {
@@ -156,9 +170,12 @@ internal static partial class SemanticSpecificationAdmission
             }
             var routedReplay = specification.GivenEvents.Any(given => given.Route is not null) ||
                 SemanticSpecificationRouteRendering.RoutesCommand(specification, context);
-            if (routedReplay && !HasReadablePinnedKey(context, query.ReadModel))
+            var identityReplay = SemanticSpecificationIdentityRendering.HasCommandReplayIdentity(specification);
+            if ((routedReplay || identityReplay) && !HasReadablePinnedKey(context, query.ReadModel))
             {
-                return "A protected live collection with routed replay pins rows that need a readable Key, Subject or Id; Arc 22.87 cannot observe unkeyed pinned read models.";
+                return routedReplay
+                    ? "A protected live collection with routed replay pins rows that need a readable Key, Subject or Id; Arc 22.87 cannot observe unkeyed pinned read models."
+                    : "A protected live collection with audit identity replay pins rows that need a readable Key, Subject or Id; the Arc scenario cannot observe unkeyed pinned read models.";
             }
         }
 

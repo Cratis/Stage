@@ -87,14 +87,9 @@ internal static class SemanticQuerySpecificationRenderer
             builder.Line(SeedEvent(query, SemanticSpecificationEventSources.Expression(context, types, given), $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})", given.Route, context, types));
         }
 
-        foreach (var (produced, expectedEvent) in replay)
-        {
-            var @event = context.Events[produced.EventContract];
-            var source = SemanticDestinations.ForSpecification(specification, command!, produced);
-            var arguments = @event.Properties.Select(property =>
-                types.Value(expectedEvent.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            builder.Line(SeedEvent(query, types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type), $"new {types.EventType(@event)}({string.Join(", ", arguments)})", SemanticSpecificationRouteRendering.ForCommand(specification, context, produced), context, types));
-        }
+        // Live queries read the real scenario log; apply the identity only while appending action facts.
+        var appendIdentity = IsLive(query) && replay.Count > 0 ? specification.GivenIdentity : null;
+        SemanticSpecificationIdentityRendering.RenderAction(builder, appendIdentity, ReplayEvents(specification, query, context, types, replay));
 
         if (query.Cardinality == SemanticQueryCardinality.Many)
         {
@@ -242,6 +237,31 @@ internal static class SemanticQuerySpecificationRenderer
             }
         }
         builder.Line("public void Dispose() => _scenario.Dispose();").EndBlock();
+    }
+
+    static IEnumerable<string> ReplayEvents(
+        SemanticSpecification specification,
+        SemanticKeyedQuery query,
+        SemanticApplicationContext context,
+        SemanticTypeSystem types,
+        IReadOnlyList<(SemanticProducedEvent Produced, SemanticSpecificationEvent Expected)> replay)
+    {
+        if (specification.When is not { } action) yield break;
+        var command = context.Commands[action.Command];
+        var sequence = specification.GivenEvents.Length;
+        foreach (var (produced, expectedEvent) in replay)
+        {
+            var @event = context.Events[produced.EventContract];
+            var source = SemanticDestinations.ForSpecification(specification, command, produced);
+            var eventSource = types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type);
+            var route = SemanticSpecificationRouteRendering.ForCommand(specification, context, produced);
+            var arguments = @event.Properties.Select(property =>
+                types.Value(expectedEvent.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
+            var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+            yield return !IsLive(query) && specification.GivenIdentity is { } identity
+                ? SemanticSpecificationIdentityRendering.Replay(context, types, "_scenario", identity, new(eventSource, route, @event, payload, sequence++))
+                : SeedEvent(query, eventSource, payload, route, context, types);
+        }
     }
 
     static bool IsLive(SemanticKeyedQuery query) => query.Delivery == SemanticQueryDelivery.Live;

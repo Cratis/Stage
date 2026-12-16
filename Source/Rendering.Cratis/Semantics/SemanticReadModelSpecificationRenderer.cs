@@ -58,7 +58,7 @@ internal static class SemanticReadModelSpecificationRenderer
             replay = absentIndex is not null || !specification.GivenReadModels.IsEmpty ? SemanticReadModelSpecificationReplay.ForAbsence(context, specification, command)
                 : SemanticReadModelSpecificationReplay.For(context.Application, specification, expected, new(projection, reducer, command));
         }
-        var givenEvents = reducer is null ? SemanticProjectionSpecificationSeeds.Given(specification, projection!) : SemanticReducerSpecificationEvents.Given(specification, expected, reducer);
+        var (givenEvents, appendIdentity) = SpecificationFacts(specification, expected, projection, reducer);
         var located = context.DeclaringSlice(specification.Id);
         var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, specification) };
         var thenIndex = absentIndex is null ? specification.ThenReadModels.IndexOf(expected) : -1;
@@ -75,8 +75,8 @@ internal static class SemanticReadModelSpecificationRenderer
             .BlankLine()
             .OpenBlock(givenEvents.Count == 0 && replay.Count == 0 && seeds.Length == 0 ? "void Establish()" : "async global::System.Threading.Tasks.Task Establish()");
         if (seeds.Length > 0) SemanticProjectionSpecificationSeeds.Render(builder, specification, readModel, types);
-        SemanticReadModelSpecificationGivens.Render(scope, givenEvents);
-        SemanticReadModelSpecificationReplay.Render(scope, specification, command, replay);
+        SemanticReadModelSpecificationGivens.Render(scope, givenEvents, appendIdentity);
+        SemanticReadModelSpecificationReplay.Render(scope, specification, command, new(replay, givenEvents.Count));
 
         builder.EndBlock()
             .BlankLine();
@@ -86,6 +86,19 @@ internal static class SemanticReadModelSpecificationRenderer
         var path = Path.Combine([.. SliceNaming.FolderPath(located.Path), $"{behavior}.cs"]);
 
         return new(path, types.SpecificationContent(builder));
+    }
+
+    static (IReadOnlyList<SemanticSpecificationEvent> Facts, SemanticSpecificationIdentity? AppendIdentity) SpecificationFacts(
+        SemanticSpecification specification, SemanticSpecificationReadModel expected, SemanticProjection? projection, SemanticReducer? reducer)
+    {
+        var appendIdentity = specification.WhenAppended is not null ? specification.GivenIdentity : null;
+        if (reducer is null) return (SemanticProjectionSpecificationSeeds.Given(specification, projection!), appendIdentity);
+
+        var givens = SemanticReducerSpecificationEvents.Given(specification, expected, reducer);
+        if (appendIdentity is null) return (givens, null);
+
+        var includingAppend = SemanticReducerSpecificationEvents.Given(SemanticProjectionFactSpecification.WithAppendedFact(specification), expected, reducer);
+        return (includingAppend, includingAppend.Count > givens.Count ? appendIdentity : null);
     }
 
     static CSharpCodeBuilder Builder(

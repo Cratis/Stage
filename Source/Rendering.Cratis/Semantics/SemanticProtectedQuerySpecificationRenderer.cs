@@ -28,9 +28,10 @@ internal static class SemanticProtectedQuerySpecificationRenderer
             .Using("Cratis.Specifications")
             .Using("Microsoft.Extensions.DependencyInjection");
 
-        var routedReplay = specification.GivenEvents.Any(given => given.Route is not null) ||
-            SemanticSpecificationRouteRendering.RoutesCommand(specification, context);
-        if (routedReplay)
+        var foldReplay = specification.GivenEvents.Any(given => given.Route is not null) ||
+            SemanticSpecificationRouteRendering.RoutesCommand(specification, context) ||
+            SemanticSpecificationIdentityRendering.HasCommandReplayIdentity(specification);
+        if (foldReplay)
         {
             builder.Using("Cratis.Chronicle.Testing.ReadModels");
         }
@@ -43,20 +44,20 @@ internal static class SemanticProtectedQuerySpecificationRenderer
             builder.Line("readonly global::Cratis.Arc.Authorization.CurrentPrincipalAccessor _principalAccessor = new(new global::Cratis.Arc.Http.HttpRequestContextAccessor());");
         }
         builder.Line("global::Cratis.Arc.Queries.QueryResult _result = null!;");
-        if (routedReplay)
+        if (foldReplay)
         {
             builder.Line($"readonly global::Cratis.Chronicle.Testing.ReadModels.ReadModelScenario<{readModelName}> _readModelScenario = new();");
         }
-        builder.BlankLine().OpenBlock(routedReplay ? "async global::System.Threading.Tasks.Task Establish()" : "void Establish()");
+        builder.BlankLine().OpenBlock(foldReplay ? "async global::System.Threading.Tasks.Task Establish()" : "void Establish()");
         RenderFixtureServices(builder, specification, query, context, liveCalendar);
-        Write(builder, Seeds(specification, expected, routedReplay, context, types, liveCalendar));
+        Write(builder, Seeds(specification, expected, foldReplay, context, types, liveCalendar));
         builder.EndBlock().BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Because()");
         if (!liveCalendar) RenderPrincipal(builder, specification, query);
         builder.Line($"_result = await _scenario.Perform(nameof({readModelName}.{context.MemberNames.Query(query)}), new global::Cratis.Arc.Queries.QueryArguments {{ {Arguments(expected, context, types)} }});")
             .EndBlock().BlankLine();
 
         Write(builder, Assertions(specification, expected, readModelName, context, types, liveCalendar));
-        RenderDispose(builder, routedReplay);
+        RenderDispose(builder, foldReplay);
         builder.EndBlock();
         return new(Path.Combine([.. SliceNaming.FolderPath(located.Path), $"{name}.cs"]), types.SpecificationContent(builder));
     }
@@ -109,14 +110,13 @@ internal static class SemanticProtectedQuerySpecificationRenderer
             ? SemanticProjectionSpecificationEvents.Replay(context.Application, specification, context.Projections.Values.Single(projection => projection.ReadModel == readModel.Id), context.Commands[when.Command])
             : [];
 
-    static IEnumerable<string> Seeds(SemanticSpecification specification, SemanticSpecificationQueryResult expected, bool routedReplay, SemanticApplicationContext context, SemanticTypeSystem types, bool liveCalendar)
+    static IEnumerable<string> Seeds(SemanticSpecification specification, SemanticSpecificationQueryResult expected, bool foldReplay, SemanticApplicationContext context, SemanticTypeSystem types, bool liveCalendar)
     {
         var query = context.Queries[expected.Query];
         var key = query.Argument is { Source: { } callerSource } argument
             ? types.Value(SemanticValue.Text((callerSource == SemanticQueryArgumentSource.IdentityId ? specification.GivenCaller?.Id : specification.GivenCaller?.UserName) ?? string.Empty), argument.Type)
             : Key(expected, context, types);
-        var replay = Replay(specification, context.ReadModels[context.Queries[expected.Query].ReadModel], context);
-        var seed = routedReplay ? "await _readModelScenario" : "_scenario";
+        var seed = foldReplay ? "await _readModelScenario" : "_scenario";
         foreach (var given in specification.GivenReadModels)
         {
             yield return Pin(given, query, context, types, liveCalendar);
@@ -130,21 +130,12 @@ internal static class SemanticProtectedQuerySpecificationRenderer
             yield return $"{seed}.Given.ForEventSource({SemanticSpecificationEventSources.Expression(context, types, given)}){SemanticSpecificationRouteRendering.Seed(given.Route, context, types)}.Events(new {types.EventType(@event)}({string.Join(", ", arguments)}));";
         }
 
-        if (specification.When is { } action)
+        foreach (var statement in ReplayEvents(specification, query, context, types, seed))
         {
-            var command = context.Commands[action.Command];
-            foreach (var (produced, eventExpectation) in replay)
-            {
-                var @event = context.Events[produced.EventContract];
-                var source = SemanticDestinations.ForSpecification(specification, command, produced);
-                var route = SemanticSpecificationRouteRendering.Seed(SemanticSpecificationRouteRendering.ForCommand(specification, context, produced), context, types);
-                var arguments = @event.Properties.Select(property =>
-                    types.Value(eventExpectation.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
-                yield return $"{seed}.Given.ForEventSource({types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type)}){route}.Events(new {types.EventType(@event)}({string.Join(", ", arguments)}));";
-            }
+            yield return statement;
         }
 
-        if (routedReplay)
+        if (foldReplay)
         {
             if (context.Queries[expected.Query].Cardinality == SemanticQueryCardinality.Many)
             {
@@ -157,6 +148,27 @@ internal static class SemanticProtectedQuerySpecificationRenderer
             {
                 yield return $"_scenario.Given.ForEventSource((global::Cratis.Chronicle.Events.EventSourceId){key}).ReadModel(_readModelScenario.InstanceForEventSourceId((global::Cratis.Chronicle.Events.EventSourceId){key})!);";
             }
+        }
+    }
+
+    static IEnumerable<string> ReplayEvents(SemanticSpecification specification, SemanticKeyedQuery query, SemanticApplicationContext context, SemanticTypeSystem types, string seed)
+    {
+        if (specification.When is not { } action) yield break;
+
+        var command = context.Commands[action.Command];
+        var sequence = specification.GivenEvents.Length;
+        foreach (var (produced, eventExpectation) in Replay(specification, context.ReadModels[query.ReadModel], context))
+        {
+            var @event = context.Events[produced.EventContract];
+            var source = SemanticDestinations.ForSpecification(specification, command, produced);
+            var eventSource = types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type);
+            var route = SemanticSpecificationRouteRendering.ForCommand(specification, context, produced);
+            var arguments = @event.Properties.Select(property =>
+                types.Value(eventExpectation.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
+            var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+            yield return specification.GivenIdentity is { } identity
+                ? SemanticSpecificationIdentityRendering.Replay(context, types, "_readModelScenario", identity, new(eventSource, route, @event, payload, sequence++))
+                : $"{seed}.Given.ForEventSource({eventSource}){SemanticSpecificationRouteRendering.Seed(route, context, types)}.Events({payload});";
         }
     }
 
@@ -238,9 +250,9 @@ internal static class SemanticProtectedQuerySpecificationRenderer
         }
     }
 
-    static void RenderDispose(CSharpCodeBuilder builder, bool routedReplay)
+    static void RenderDispose(CSharpCodeBuilder builder, bool foldReplay)
     {
-        if (routedReplay)
+        if (foldReplay)
         {
             builder.OpenBlock("public void Dispose()").Line("_readModelScenario.Dispose();").Line("_scenario.Dispose();").EndBlock();
             return;

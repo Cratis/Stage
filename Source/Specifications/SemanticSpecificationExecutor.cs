@@ -10,6 +10,7 @@ using Cratis.Arc.Http;
 using Cratis.Arc.Testing.Commands;
 using Cratis.Arc.Validation;
 using Cratis.Chronicle.EventSequences;
+using Cratis.Chronicle.Identities;
 using Cratis.Chronicle.Testing;
 using Cratis.Chronicle.Testing.EventSequences;
 using Cratis.Screenplay.Semantics;
@@ -159,14 +160,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
 
         // A new Chronicle-backed event log and scenario are created for each specification.
         await AppendGivens(context, cancellationToken);
-        if (specification.WhenAppended is { } appended)
-        {
-            if (await AppendFact(plan, context, appended, cancellationToken) is { } appendFailure) return appendFailure.ToRecord(slice, specification);
-        }
-        else if (command is not null)
-        {
-            if ((await ExecuteCommand(new(context, instance!, slice, specification, plan), cancellationToken)).Failure is { } outcome) return outcome;
-        }
+        if (await ExecuteAction(context, instance, slice, cancellationToken) is { } actionFailure) return actionFailure;
 
         var actionFacts = context.Facts.Count - specification.GivenEvents.Length;
         var reactions = new SemanticRunReactions(plan, context, specification.GivenEvents.Length, async (fixture, collectRefusalDetails) =>
@@ -189,6 +183,35 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         if (reactionFailure is { } failure) return failure.ToRecord(slice, specification);
 
         return await Accepted(slice, specification, context, eventScenario, runtimeTypes, defaults, actionFacts, reactions.Invocations);
+    }
+
+    static async Task<SemanticSpecificationRunRecord?> ExecuteAction(SemanticRunContext context, DynamicCommand? instance, SemanticSlice slice, CancellationToken cancellationToken)
+    {
+        var specification = context.Specification;
+        var plan = context.Plan;
+        Cratis.Chronicle.Identities.IIdentityProvider? provider = null;
+        Identity? previous = null;
+        if (specification.GivenIdentity is { } identity)
+        {
+            provider = new BaseIdentityProvider();
+            previous = provider.GetCurrent();
+            context.CurrentActionIdentity = new(identity.Subject, identity.Name, identity.UserName);
+            provider.SetCurrentIdentity(context.CurrentActionIdentity);
+        }
+        try
+        {
+            if (specification.WhenAppended is { } appended)
+            {
+                return (await AppendFact(plan, context, appended, cancellationToken))?.ToRecord(slice, specification);
+            }
+
+            return instance is null ? null : (await ExecuteCommand(new(context, instance, slice, specification, plan), cancellationToken)).Failure;
+        }
+        finally
+        {
+            context.CurrentActionIdentity = null;
+            if (previous is not null) provider!.SetCurrentIdentity(previous);
+        }
     }
 
     static async Task AppendGivens(SemanticRunContext context, CancellationToken cancellationToken)

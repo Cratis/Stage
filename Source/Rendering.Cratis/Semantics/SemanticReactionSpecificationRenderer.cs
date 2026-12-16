@@ -16,7 +16,10 @@ internal static partial class SemanticReactionSpecificationRenderer
     internal static RenderedFile Render(SemanticSpecification specification, SemanticApplicationContext context)
     {
         var selected = SemanticSpecificationAdmission.SelectReaction(context, specification);
-        var prelude = new SemanticReactionSpecificationPrelude(selected, SemanticReactionSpecification.Input(specification), specification.WhenRedelivered is null ? null : specification);
+        var prelude = new SemanticReactionSpecificationPrelude(selected, SemanticReactionSpecification.Input(specification), specification.WhenRedelivered is null ? null : specification)
+        {
+            AppendIdentity = specification.GivenIdentity
+        };
         if (SemanticSpecificationAdmission.UsesRefusalScenario(specification, selected))
         {
             return RenderRefusals(specification, context, prelude, false);
@@ -127,8 +130,18 @@ internal static partial class SemanticReactionSpecificationRenderer
         {
             builder.Line("// The model has no append source; this reaction never uses the trigger destination.");
         }
-        builder.Line("// Given facts establish history; reactions only observe the append.")
-            .Line($"await _reactor.Given.ForEventSource({source}){SemanticSpecificationRouteRendering.Seed(append.Route, context, types)}.Events(new {types.EventType(@event)}({string.Join(", ", arguments)}));");
+        var input = $"_reactor.Given.ForEventSource({source}){SemanticSpecificationRouteRendering.Seed(append.Route, context, types)}";
+        var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+        builder.Line("// Given facts establish history; reactions only observe the append.");
+        if (prelude.AppendIdentity is not { } auditIdentity)
+        {
+            builder.Line($"await {input}.Events({payload});");
+        }
+        else
+        {
+            builder.Line($"var appendedOccurrence = await {input}.History({payload});")
+                .Line($"await _reactor.Redeliver(appendedOccurrence with {{ Context = appendedOccurrence.Context with {{ CausedBy = {SemanticSpecificationIdentityRendering.Identity(auditIdentity)} }} }});");
+        }
     }
 
     static void RenderRedelivery(CSharpCodeBuilder builder, SemanticSpecification specification, SemanticApplicationContext context, SemanticTypeSystem types)
@@ -201,4 +214,6 @@ internal sealed record SemanticReactionSpecificationPrelude(SemanticReactionSpec
     /// Gets a value indicating whether the invoked command belongs to another slice, so it is decided but its facts are not asserted.
     /// </summary>
     public bool DecidedOnly { get; init; }
+
+    internal SemanticSpecificationIdentity? AppendIdentity { get; init; }
 }

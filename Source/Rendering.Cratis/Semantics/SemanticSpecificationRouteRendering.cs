@@ -37,6 +37,13 @@ internal static class SemanticSpecificationRouteRendering
         return $"eventSourceType: {CSharpCodeBuilder.StringLiteral(source.SourceKind)}, eventStreamType: {SemanticEventSourceArtifactRenderer.StreamReference(source, stream, context)}, eventStreamId: {StreamId(route, context, types)}";
     }
 
+    internal static string ContextMembers(SemanticFixtureRoute route, SemanticApplicationContext context, SemanticTypeSystem types)
+    {
+        var source = context.Application.EventSources.Single(source => source.Id == route.Source);
+        var stream = source.Streams.Single(stream => stream.Id == route.Stream);
+        return $", EventSourceType = {CSharpCodeBuilder.StringLiteral(source.SourceKind)}, EventStreamType = {SemanticEventSourceArtifactRenderer.StreamReference(source, stream, context)}, EventStreamId = {StreamId(route, context, types)}";
+    }
+
     internal static string Seed(SemanticFixtureRoute? route, SemanticApplicationContext context, SemanticTypeSystem? types = null) =>
         route is null ? string.Empty : $".OnStream({Arguments(route, context, types)})";
 

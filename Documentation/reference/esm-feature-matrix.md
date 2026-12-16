@@ -35,11 +35,13 @@ With ESM v72, a query can declare `calendar "Europe/Oslo"` or
 both application and scenario zones. A context calendar requires the named trusted request value: Stage rejects a
 missing or invalid value instead of falling back. Without a query calendar, the application calendar rules are unchanged.
 The Stage runtime and specification executor apply the query clock to tones (v63) and fixed row filters (v71).
-Generated queries apply it to clock-based tones and snapshot `today` and `now` filters. The renderer still
-refuses `now` comparisons in tones, observable fixed row filters, and seeded live-query specifications. The v72
-corpus records those observable query and specification limits, including that generated query specifications
-cannot pin the scenario clock. It also records the existing application-calendar filter refusal when a context member is declared and the
-query has no calendar of its own. These cases run in the semantic executor.
+Generated queries apply it to clock-based tones and to snapshot and observable collection filters using
+`today` or `now`. Observable filters on Chronicle-backed read models re-evaluate on row changes and at the
+next clock boundary even if Chronicle emits nothing. Generated specifications for projected observable
+collections with a fixed filter can pin the clock and supply a context zone, using either seeded rows or
+projected event history. The renderer still refuses `now` comparisons in tones, seeded specifications for
+tone-only live queries, and application-calendar filters when a context member is declared but the query
+has no calendar of its own. These cases run in the semantic executor.
 
 With [ESM v79](schemas/esm-v79.schema.json), performed and graph queries carry stable operation IDs.
 An agent allowlist can reference either query by ID. A graph query and an ordinary query in the same

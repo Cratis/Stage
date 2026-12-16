@@ -24,24 +24,81 @@ internal static partial class SemanticSpecificationAdmission
         (specification.GivenCaller is null or { Authenticated: true } or { Roles.IsEmpty: true, Claims.IsEmpty: true }) &&
         specification.GivenCaller?.Claims.Any(claim => SemanticCratisAdmission.IsRoleClaim(claim.Type)) != true;
 
+    internal static bool CanRenderLiveCalendarQuery(SemanticSpecification specification, SemanticApplicationContext context)
+    {
+        if (!HasOnlyQuerySteps(specification) || specification.ThenQueries is not [var expected]) return false;
+        if (!context.Queries.TryGetValue(expected.Query, out var query) || !HasObservableProjection(context, query)) return false;
+        return HasLiveCalendarGivens(specification, query) && HasObservableSeeds(context, specification, expected, query.ReadModel) &&
+            HasLiveQueryExpectation(context, specification, expected);
+    }
+
     static bool HasRenderableQueryExpectations(SemanticApplicationContext context, SemanticSpecification specification) =>
         QueryCalendarRejection(context, specification) is null && OpaquePolicyRejectionReason(context, specification) is null &&
         ProtectedCollectionRejectionReason(context, specification) is null && QueryArgumentsHaveCompleteValues(context, specification);
 
-    static string? QueryCalendarRejection(SemanticApplicationContext context, SemanticSpecification specification)
+    static string? QueryCalendarRejection(SemanticApplicationContext context, SemanticSpecification specification) =>
+        CanRenderLiveCalendarQuery(specification, context)
+            ? null
+            : specification.ThenQueries.Select(expected => UnsupportedCalendar(context.Queries.GetValueOrDefault(expected.Query), specification))
+                .FirstOrDefault(reason => reason is not null);
+
+    static string? UnsupportedCalendar(SemanticKeyedQuery? query, SemanticSpecification specification) => query switch
     {
-        foreach (var expected in specification.ThenQueries)
-        {
-            if (!context.Queries.TryGetValue(expected.Query, out var query) || query.Calendar is null) continue;
-            if (query is { Delivery: SemanticQueryDelivery.Live, Where: not null })
-                return SemanticQueryCalendarRendering.Describe(query, "Stage does not render a fixed row filter on a live query.");
-            if (query.Delivery == SemanticQueryDelivery.Live && !specification.GivenReadModels.IsEmpty)
-                return SemanticQueryCalendarRendering.Describe(query, "Stage does not generate a seeded live query specification.");
-            if (SemanticQueryCalendarSupport.ContextMember(query) is not null)
-                return SemanticQueryCalendarRendering.Describe(query, "Stage does not supply a context calendar member in generated query specifications.");
-        }
-        return null;
+        not { Calendar: not null } => null,
+        { Delivery: SemanticQueryDelivery.Live, Where: not null } => SemanticQueryCalendarRendering.Describe(query, "Stage does not render a fixed row filter on a live query."),
+        { Delivery: SemanticQueryDelivery.Live } when !specification.GivenReadModels.IsEmpty => SemanticQueryCalendarRendering.Describe(query, "Stage does not generate a seeded live query specification."),
+        _ when SemanticQueryCalendarSupport.ContextMember(query) is not null => SemanticQueryCalendarRendering.Describe(query, "Stage does not supply a context calendar member in generated query specifications."),
+        _ => null
+    };
+
+    static bool HasOnlyQuerySteps(SemanticSpecification specification) => specification is
+    {
+        When: null, WhenAppended: null, WhenCapture: null, WhenTrigger: null, WhenClock: null, WhenRedelivered: null, GivenCaller: null,
+        GivenCaptures.IsDefaultOrEmpty: true, ThenEvents.IsEmpty: true, ThenReadModels.IsEmpty: true, ThenAbsentReadModels.IsEmpty: true,
+        ThenErrors.IsEmpty: true, ThenDenied: false, ThenNoEvents: false, ThenReturns: null
+    };
+
+    static bool HasObservableProjection(SemanticApplicationContext context, SemanticKeyedQuery query) =>
+        query is { Cardinality: SemanticQueryCardinality.Many, Delivery: SemanticQueryDelivery.Live, Where: not null } &&
+        !IsProtected(context, query) && !context.PerformedQueries.Contains(query.Id) &&
+        context.Projections.Values.Any(projection => projection.ReadModel == query.ReadModel);
+
+    static bool HasLiveCalendarGivens(SemanticSpecification specification, SemanticKeyedQuery query)
+    {
+        if (SemanticQueryCalendarSupport.UsesClock(query) && !SemanticSpecificationClock.TryGetQueryClock(specification, out _)) return false;
+        return SemanticQueryCalendarSupport.ContextMember(query) is null
+            ? specification.GivenTimeZone is null
+            : SemanticCommandClockSupport.Iana(specification.GivenTimeZone);
     }
+
+    static bool HasLiveQueryExpectation(SemanticApplicationContext context, SemanticSpecification specification, SemanticSpecificationQueryResult expected) =>
+        QueryArgumentsHaveCompleteValues(context, specification) && (expected.Results.IsEmpty || QueryMatches(context, expected));
+
+    static bool HasObservableSeeds(SemanticApplicationContext context, SemanticSpecification specification, SemanticSpecificationQueryResult expected, SemanticId readModel)
+    {
+        if (!context.ReadModels.TryGetValue(readModel, out var model) ||
+            model.Properties.Where(property => property.IsIdentifier).ToArray() is not [var identifier])
+        {
+            return false;
+        }
+
+        return specification.GivenReadModels.IsEmpty
+            ? HasObservableEvents(context, specification, expected)
+            : HasObservablePins(context, specification, model, identifier);
+    }
+
+    static bool HasObservableEvents(SemanticApplicationContext context, SemanticSpecification specification, SemanticSpecificationQueryResult expected) =>
+        !specification.GivenEvents.IsEmpty && HasRenderableOrderedGivenEvents(context, specification) &&
+        !GivenEventsViolateConstraints(context, specification) && HasExpectedProjectionEvents(context, specification, expected);
+
+    static bool HasObservablePins(SemanticApplicationContext context, SemanticSpecification specification, SemanticReadModel model, SemanticProperty identifier) =>
+        specification.GivenEvents.IsEmpty && HasObservablePinKey(context, model, identifier) &&
+        specification.GivenReadModels.All(given => given.ReadModel == model.Id && ValuesMatch(given.Values, model.Properties) &&
+            IsScalar(given.Key) && given.Values.Any(value => value.TargetProperty == identifier.Id && Equals(value.Value, given.Key)));
+
+    static bool HasObservablePinKey(SemanticApplicationContext context, SemanticReadModel model, SemanticProperty identifier) =>
+        HasReadablePinnedKey(context, model.Id) || (!new SemanticTypeSystem(context).IsEventSourceIdentifier(identifier.Type) &&
+            context.Projections.Values.Any(projection => projection.ReadModel == model.Id && projection.Scope is not null));
 
     static bool QueryArgumentsHaveCompleteValues(SemanticApplicationContext context, SemanticSpecification specification) =>
         specification.ThenQueries.All(expected => !context.Queries.TryGetValue(expected.Query, out var query) ||
@@ -67,7 +124,7 @@ internal static partial class SemanticSpecificationAdmission
 
     static bool CanRenderQueryOnly(SemanticApplicationContext context, SemanticSpecification specification) =>
         specification.ThenAbsentReadModels.IsEmpty &&
-        (CanEmptyQueryOnly(specification, context) || CanDenyQueryOnly(specification, context) ||
+        (CanRenderLiveCalendarQuery(specification, context) || CanEmptyQueryOnly(specification, context) || CanDenyQueryOnly(specification, context) ||
             (CanSeedQueryOnly(specification, context) && QueryMatches(context, specification.ThenQueries[0])) ||
             (CanProjectQueryOnly(specification, context) && QueryMatches(context, specification.ThenQueries[0])));
 

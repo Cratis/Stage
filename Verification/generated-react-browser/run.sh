@@ -43,7 +43,8 @@ cleanup() {
     fi
     rm -rf "$work"
 }
-trap cleanup EXIT
+# A failing cleanup must not replace the run's own exit status (2 = could not run, 1 = found defects).
+trap 'cleanup || :' EXIT
 
 could_not_run() {
     echo "could not run: $1"

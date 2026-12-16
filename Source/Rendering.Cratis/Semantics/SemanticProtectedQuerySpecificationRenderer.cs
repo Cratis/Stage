@@ -13,7 +13,7 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </summary>
 internal static class SemanticProtectedQuerySpecificationRenderer
 {
-    internal static RenderedFile Render(SemanticSpecification specification, SemanticSpecificationQueryResult expected, SemanticApplicationContext context)
+    internal static RenderedFile Render(SemanticSpecification specification, SemanticSpecificationQueryResult expected, SemanticApplicationContext context, bool liveCalendar = false)
     {
         var query = context.Queries[expected.Query];
         var readModel = context.ReadModels[query.ReadModel];
@@ -37,33 +37,55 @@ internal static class SemanticProtectedQuerySpecificationRenderer
         context.Docs(specification.Id).Render(builder, $"Specifies {Identifiers.ToWords(specification.Name)}.")
             .OpenBlock($"public class {name} : global::Cratis.Specifications.Specification, global::System.IDisposable")
             .Line($"readonly global::Cratis.Arc.Testing.Queries.QueryScenario<{readModelName}> _scenario = new();")
-            .Line(SemanticSpecificationValuesRenderer.Declarations)
-            .Line("readonly global::Cratis.Arc.Authorization.CurrentPrincipalAccessor _principalAccessor = new(new global::Cratis.Arc.Http.HttpRequestContextAccessor());")
-            .Line("global::Cratis.Arc.Queries.QueryResult _result = null!;");
+            .Line(SemanticSpecificationValuesRenderer.Declarations);
+        if (!liveCalendar)
+        {
+            builder.Line("readonly global::Cratis.Arc.Authorization.CurrentPrincipalAccessor _principalAccessor = new(new global::Cratis.Arc.Http.HttpRequestContextAccessor());");
+        }
+        builder.Line("global::Cratis.Arc.Queries.QueryResult _result = null!;");
         if (routedReplay)
         {
             builder.Line($"readonly global::Cratis.Chronicle.Testing.ReadModels.ReadModelScenario<{readModelName}> _readModelScenario = new();");
         }
-        builder.BlankLine()
-            .OpenBlock(routedReplay ? "async global::System.Threading.Tasks.Task Establish()" : "void Establish()")
-            .Line($"global::{context.RootNamespace}.GeneratedPolicies.Registration.Register(_scenario.Services);")
-            .Line("_scenario.Services.AddSingleton<global::Cratis.Arc.Authorization.ICurrentPrincipalAccessor>(_principalAccessor);");
-        Write(builder, Seeds(specification, expected, routedReplay, context, types));
-
-        var caller = specification.GivenCaller;
-        var claims = caller is null ? [] : Policies.SemanticStatePolicyRendering.CallerClaims(caller, query.Argument?.Source is not null);
-        var authentication = caller?.Authenticated == true ? "\"Screenplay\"" : "null";
-        builder.EndBlock().BlankLine()
-            .OpenBlock("async global::System.Threading.Tasks.Task Because()")
-            .Line($"var principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}));")
-            .Line("using var scope = _principalAccessor.BeginScope(principal);")
-            .Line($"_result = await _scenario.Perform(nameof({readModelName}.{context.MemberNames.Query(query)}), new global::Cratis.Arc.Queries.QueryArguments {{ {Arguments(expected, context, types)} }});")
+        builder.BlankLine().OpenBlock(routedReplay ? "async global::System.Threading.Tasks.Task Establish()" : "void Establish()");
+        RenderFixtureServices(builder, specification, query, context, liveCalendar);
+        Write(builder, Seeds(specification, expected, routedReplay, context, types, liveCalendar));
+        builder.EndBlock().BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Because()");
+        if (!liveCalendar) RenderPrincipal(builder, specification, query);
+        builder.Line($"_result = await _scenario.Perform(nameof({readModelName}.{context.MemberNames.Query(query)}), new global::Cratis.Arc.Queries.QueryArguments {{ {Arguments(expected, context, types)} }});")
             .EndBlock().BlankLine();
 
-        Write(builder, Assertions(specification, expected, readModelName, context, types));
+        Write(builder, Assertions(specification, expected, readModelName, context, types, liveCalendar));
         RenderDispose(builder, routedReplay);
         builder.EndBlock();
         return new(Path.Combine([.. SliceNaming.FolderPath(located.Path), $"{name}.cs"]), types.SpecificationContent(builder));
+    }
+
+    static void RenderPrincipal(CSharpCodeBuilder builder, SemanticSpecification specification, SemanticKeyedQuery query)
+    {
+        var caller = specification.GivenCaller;
+        var claims = caller is null ? [] : Policies.SemanticStatePolicyRendering.CallerClaims(caller, query.Argument?.Source is not null);
+        var authentication = caller?.Authenticated == true ? "\"Screenplay\"" : "null";
+        builder.Line($"var principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}));")
+            .Line("using var scope = _principalAccessor.BeginScope(principal);");
+    }
+
+    static void RenderFixtureServices(CSharpCodeBuilder builder, SemanticSpecification specification, SemanticKeyedQuery query, SemanticApplicationContext context, bool liveCalendar)
+    {
+        if (!liveCalendar)
+        {
+            builder.Line($"global::{context.RootNamespace}.GeneratedPolicies.Registration.Register(_scenario.Services);")
+                .Line("_scenario.Services.AddSingleton<global::Cratis.Arc.Authorization.ICurrentPrincipalAccessor>(_principalAccessor);");
+            return;
+        }
+        if (SemanticSpecificationClock.TryGetQueryClock(specification, out var instant))
+        {
+            builder.Line($"_scenario.Services.AddSingleton<global::System.TimeProvider>(new global::Cratis.Chronicle.Testing.ScenarioTime(new global::System.DateTimeOffset({instant.Ticks}L, global::System.TimeSpan.Zero)));");
+        }
+        if (SemanticQueryCalendarSupport.ContextMember(query) is { } member)
+        {
+            builder.Line($"global::{context.RootNamespace}.GeneratedCommands.CommandCalendar.RegisterSpecification(_scenario.Services, {CSharpCodeBuilder.StringLiteral(member)}, {CSharpCodeBuilder.StringLiteral(specification.GivenTimeZone!)});");
+        }
     }
 
     static string Key(SemanticSpecificationQueryResult expected, SemanticApplicationContext context, SemanticTypeSystem types)
@@ -87,7 +109,7 @@ internal static class SemanticProtectedQuerySpecificationRenderer
             ? SemanticProjectionSpecificationEvents.Replay(context.Application, specification, context.Projections.Values.Single(projection => projection.ReadModel == readModel.Id), context.Commands[when.Command])
             : [];
 
-    static IEnumerable<string> Seeds(SemanticSpecification specification, SemanticSpecificationQueryResult expected, bool routedReplay, SemanticApplicationContext context, SemanticTypeSystem types)
+    static IEnumerable<string> Seeds(SemanticSpecification specification, SemanticSpecificationQueryResult expected, bool routedReplay, SemanticApplicationContext context, SemanticTypeSystem types, bool liveCalendar)
     {
         var query = context.Queries[expected.Query];
         var key = query.Argument is { Source: { } callerSource } argument
@@ -97,10 +119,7 @@ internal static class SemanticProtectedQuerySpecificationRenderer
         var seed = routedReplay ? "await _readModelScenario" : "_scenario";
         foreach (var given in specification.GivenReadModels)
         {
-            var model = context.ReadModels[given.ReadModel];
-            var type = types.SliceType(model.Id, model.Name);
-            var arguments = model.Properties.Select(property => types.Value(given.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
-            yield return $"_scenario.Given.ForEventSource((global::Cratis.Chronicle.Events.EventSourceId){types.Value(given.Key, query.Argument!.Type)}).ReadModel(new {type}({string.Join(", ", arguments)}));";
+            yield return Pin(given, query, context, types, liveCalendar);
         }
 
         foreach (var given in specification.GivenEvents)
@@ -141,7 +160,25 @@ internal static class SemanticProtectedQuerySpecificationRenderer
         }
     }
 
-    static IEnumerable<string> Assertions(SemanticSpecification specification, SemanticSpecificationQueryResult expected, string readModelName, SemanticApplicationContext context, SemanticTypeSystem types)
+    static string Pin(SemanticSpecificationReadModel given, SemanticKeyedQuery query, SemanticApplicationContext context, SemanticTypeSystem types, bool liveCalendar)
+    {
+        var model = context.ReadModels[given.ReadModel];
+        var type = types.SliceType(model.Id, model.Name);
+        IEnumerable<SemanticProperty> properties = liveCalendar ? SemanticStateViewArtifactRenderer.OrderedProperties(model.Properties) : model.Properties;
+        var arguments = properties.Select(property => types.Value(given.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
+        var eventSource = liveCalendar
+            ? PinEventSource(given, model, types)
+            : $"(global::Cratis.Chronicle.Events.EventSourceId){types.Value(given.Key, query.Argument!.Type)}";
+        return $"_scenario.Given.ForEventSource({eventSource}).ReadModel(new {type}({string.Join(", ", arguments)}));";
+    }
+
+    static string PinEventSource(SemanticSpecificationReadModel given, SemanticReadModel model, SemanticTypeSystem types)
+    {
+        var keyType = model.Properties.Single(property => property.IsIdentifier).Type;
+        return types.EventSourceExpression(types.Value(given.Key, keyType), keyType);
+    }
+
+    static IEnumerable<string> Assertions(SemanticSpecification specification, SemanticSpecificationQueryResult expected, string readModelName, SemanticApplicationContext context, SemanticTypeSystem types, bool liveCalendar)
     {
         if (specification.ThenDenied)
         {
@@ -155,7 +192,10 @@ internal static class SemanticProtectedQuerySpecificationRenderer
         var readModel = context.ReadModels[context.Queries[expected.Query].ReadModel];
         if (context.Queries[expected.Query].Cardinality == SemanticQueryCardinality.Many)
         {
-            return CollectionAssertions(expected, readModel, readModelName, context, types);
+            var assertions = CollectionAssertions(expected, readModel, readModelName, context, types);
+            return liveCalendar
+                ? assertions.Prepend("[global::Xunit.FactAttribute] void should_execute_successfully() => _result.IsSuccess.ShouldBeTrue();")
+                : assertions;
         }
         var comparisons = expected.Results.Single().Values.OrderBy(value => value.TargetProperty.ToString(), StringComparer.Ordinal).Select(value =>
         {

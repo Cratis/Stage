@@ -43,7 +43,7 @@ internal static class SemanticVersionFeatureAdmission
                 .Concat(SemanticVersionFeatures.ReactionBatchesInSlice(context.Application, slice))
                 .Concat(slice.Commands.SelectMany(command => SemanticVersionFeatures.InCommand(command).Except(SemanticVersionFeatures.RoutesInCommand(command))
                     .Concat(SemanticVersionFeatures.UnsupportedGenerated(command, context.Application.Concepts))))
-                .Concat(slice.Kind == SemanticSliceKind.Translate ? [] : slice.Specifications.SelectMany(specification => SemanticVersionFeatures.InSpecification(specification).Except(SemanticVersionFeatures.RoutesInSpecification(specification)))));
+                .Concat(slice.Kind == SemanticSliceKind.Translate ? [] : slice.Specifications.SelectMany(specification => SpecificationFeatures(specification, context))));
 
         // A scoped render also emits sibling constraints that govern its produced events.
         features = features.Concat(SemanticVersionFeatures.EventReferences(
@@ -88,6 +88,14 @@ internal static class SemanticVersionFeatureAdmission
         var screenSlices = wholeScene ? context.AllSlices : userInterface ?? slices;
         return SemanticVersionFeatures.ScreenDialogsInSlices(context.Application, screenSlices.Select(located => located.Slice))
             .Select(feature => Diagnostic(feature, context));
+    }
+
+    static IEnumerable<SemanticVersionFeature> SpecificationFeatures(SemanticSpecification specification, SemanticApplicationContext context)
+    {
+        var features = SemanticVersionFeatures.InSpecification(specification).Except(SemanticVersionFeatures.RoutesInSpecification(specification));
+        return SemanticSpecificationAdmission.CanRenderLiveCalendarQuery(specification, context)
+            ? features.Where(feature => feature.Code != SemanticVersionFeatures.Automation)
+            : features;
     }
 
     // Maps each event to the selected slices that declare or reference it, so an event diagnostic can be attributed.

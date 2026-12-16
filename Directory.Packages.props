@@ -2,7 +2,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageVersionOverrideEnabled>false</CentralPackageVersionOverrideEnabled>
-    <CratisScreenplayVersion Condition="'$(CratisScreenplayVersion)' == ''">7.33.0</CratisScreenplayVersion>
+    <CratisScreenplayVersion Condition="'$(CratisScreenplayVersion)' == ''">7.33.1</CratisScreenplayVersion>
     <PureTransitionReferencePackVersion>10.0.12</PureTransitionReferencePackVersion>
     <PureTransitionReferencePackVersion11>11.0.0</PureTransitionReferencePackVersion11>
     <TelemetryAbstractionsVersionNet10>10.11.1</TelemetryAbstractionsVersionNet10>
@@ -54,6 +54,7 @@
         Remove it once Cratis.Chronicle.Testing declares the dependency itself.
     -->
     <PackageVersion Include="Microsoft.Extensions.Telemetry.Abstractions" Version="$(TelemetryAbstractionsVersion)" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
     <!-- Temporary: Cratis.Arc.Chronicle.Testing needs Orleans.Streaming without declaring it (Cratis/Arc#4017); remove when Arc declares or drops it. -->
     <PackageVersion Include="Microsoft.Orleans.Streaming" Version="10.4.2" />
     <PackageVersion Include="MongoDB.Driver" Version="3.14.1" />
@@ -66,12 +67,12 @@
     <PackageVersion Include="Cratis.Scene.Engine" Version="6.7.0" />
     <PackageVersion Include="Cratis.Scene.Model" Version="6.7.0" />
     <PackageVersion Include="Cratis.Scene.Screenplay" Version="6.7.0" />
-    <PackageVersion Include="Cratis.Screenplay" Version="7.33.0" />
-    <PackageVersion Include="Cratis.Screenplay.Contexts" Version="7.33.0" />
+    <PackageVersion Include="Cratis.Screenplay" Version="7.33.1" />
+    <PackageVersion Include="Cratis.Screenplay.Contexts" Version="7.33.1" />
     <PackageVersion Include="Cratis.Screenplay.Matching" Version="$(CratisScreenplayVersion)" />
     <!-- Spec-only: the released conformance corpus consumed by the Cratis renderer's planner fixtures, at the Screenplay version the renderer compiles with. -->
-    <PackageVersion Include="Cratis.Screenplay.CanonicalCorpus" Version="7.33.0" />
-    <PackageVersion Include="Cratis.Screenplay.Conformance" Version="7.33.0-preview" />
+    <PackageVersion Include="Cratis.Screenplay.CanonicalCorpus" Version="7.33.1" />
+    <PackageVersion Include="Cratis.Screenplay.Conformance" Version="7.33.1-preview" />
     <PackageVersion Include="Cratis.Templates" Version="1.9.4" />
     <PackageVersion Include="Scriban" Version="[7.5.3]" />
     <!-- Microsoft -->

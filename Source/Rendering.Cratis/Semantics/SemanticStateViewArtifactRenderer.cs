@@ -440,12 +440,17 @@ internal static class SemanticStateViewArtifactRenderer
         var readModelName = Identifiers.ToPascalCase(readModel.Name);
         var methodName = context.MemberNames.Query(query);
         var whereClock = SemanticQueryWhereRendering.UsesClock(query);
+        if (observable && query.Where is not null)
+        {
+            RenderLiveWhereQuery(builder, query, readModel, methodName, parameters, FilterExpression(predicates), filters, context);
+            return;
+        }
         if (query.Where is not null)
         {
-            predicates = [.. predicates, $"instance.{SemanticQueryWhereRendering.MatchName(methodName)}({(whereClock ? "reading.Today" : string.Empty)})"];
+            predicates = [.. predicates, $"instance.{SemanticQueryWhereRendering.MatchName(methodName)}({SemanticQueryWhereRendering.MatchArguments(query)})"];
         }
 
-        var filterExpression = predicates.Length == 0 ? string.Empty : $"instance => {string.Join(" && ", predicates)}";
+        var filterExpression = FilterExpression(predicates);
 
         if (query.Tones is null && query.Where is not null)
         {
@@ -470,6 +475,53 @@ internal static class SemanticStateViewArtifactRenderer
             builder,
             $"public static {returnType} {methodName}({string.Join(", ", parameters)})",
             GuardRequiredFilters(expression, filters, readModelName, methodName));
+    }
+
+    static string FilterExpression(string[] predicates) => predicates.Length == 0 ? string.Empty : $"instance => {string.Join(" && ", predicates)}";
+
+    static void RenderLiveWhereQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, SemanticReadModel readModel, string methodName, IEnumerable<string> parameters, string filterExpression, RenderedQueryFilter[] filters, SemanticApplicationContext context)
+    {
+        var readModelName = Identifiers.ToPascalCase(readModel.Name);
+        var clock = SemanticQueryCalendarSupport.UsesClock(query);
+        if (clock)
+        {
+            IEnumerable<string> services = ["global::Cratis.Arc.Calendar.IClockBoundaries boundaries", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants"];
+            if (SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } zones) services = services.Append(zones);
+
+            // Service parameters must precede any optional query filters.
+            parameters = parameters.Take(1).Concat(services).Concat(parameters.Skip(1));
+        }
+
+        var items = $"global::System.Collections.Generic.IEnumerable<{readModelName}>";
+        var kept = $"global::System.Linq.Enumerable.Where(rows, row => row.{SemanticQueryWhereRendering.MatchName(methodName)}({SemanticQueryWhereRendering.MatchArguments(query)}))";
+        if (query.Tones is { } tone)
+        {
+            var apply = SemanticQueryToneRendering.ApplyName(methodName);
+            kept = $"global::System.Linq.Enumerable.Select({kept}, row => row.{apply}({(SemanticQueryToneRendering.UsesClock(tone) ? "reading.Today" : string.Empty)}))";
+        }
+        var result = $"global::System.Linq.Enumerable.ToArray({kept})";
+
+        builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", parameters)})");
+        new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
+        if (clock) SemanticQueryCalendarRendering.BindZone(builder, query, context);
+        builder.Line($"var instances = readModels.Observe<{readModelName}>({filterExpression});");
+        if (clock)
+        {
+            var zone = SemanticQueryCalendarRendering.Zone(query, context);
+            var next = SemanticQueryWhereRendering.NextBoundary(query, methodName);
+            builder.Line("var tenant = tenants.Current;")
+                .Line($"var calendar = global::System.Reactive.Linq.Observable.Defer(() => global::System.Reactive.Threading.Tasks.TaskObservableExtensions.ToObservable(boundaries.Begin(tenant, {zone}, global::System.Threading.CancellationToken.None).AsTask()));")
+                .Line($"var results = global::System.Reactive.Linq.Observable.SelectMany(calendar, boundary => global::Cratis.Arc.Calendar.ClockBoundarySubjectExtensions.ReevaluateAtBoundaries(instances, boundary, (rows, reading) => new global::Cratis.Arc.Calendar.ClockEvaluation<{items}>({result}, {next})));");
+        }
+        else
+        {
+            builder.Line($"var results = global::System.Reactive.Linq.Observable.Select(instances, rows => ({items}){result});");
+        }
+
+        var subject = $"global::System.Reactive.Subjects.Subject.Create<{items}>(instances, results)";
+        builder.Line($"return {GuardRequiredFilters(subject, filters, readModelName, methodName)};");
+        SemanticQueryWhereRendering.RenderBoundaries(builder, query, readModel, methodName, context);
+        builder.EndBlock();
     }
 
     static void RenderToneQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, SemanticReadModel readModel, string[] parameters, string filterExpression, RenderedQueryFilter[] filters, SemanticApplicationContext context)
@@ -530,7 +582,6 @@ internal static class SemanticStateViewArtifactRenderer
             .EndBlock();
     }
 
-    // A fixed row filter on a snapshot collection: the generated member reads Arc's local date only when the filter compares with today.
     static void RenderWhereQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, string readModelName, string methodName, string[] parameters, string filterExpression, RenderedQueryFilter[] filters, bool clock, SemanticApplicationContext context)
     {
         var searchable = filters.Length > 0 && query.Filters.Any(filter => filter.Match is not null);

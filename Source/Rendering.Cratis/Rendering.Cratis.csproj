@@ -58,6 +58,7 @@
         -->
         <PackageReference Include="Microsoft.Identity.Web" ExcludeAssets="analyzers" />
         <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+        <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" PrivateAssets="all" />
         <!--
             The frozen RegisterProject conformance corpus - the planner fixture loads its source and identity
             catalog through the real serializers instead of copying strings or repository-relative files.

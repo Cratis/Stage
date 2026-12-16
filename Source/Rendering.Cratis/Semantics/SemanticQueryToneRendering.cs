@@ -76,10 +76,10 @@ internal static class SemanticQueryToneRendering
         ? $"global::System.TimeZoneInfo.FindSystemTimeZoneById({CSharpCodeBuilder.StringLiteral(zone.Id)})"
         : "null";
 
-    internal static bool CanRender(SemanticCondition condition, SemanticReadModel readModel, SemanticApplicationContext context) => condition switch
+    internal static bool CanRender(SemanticCondition condition, SemanticReadModel readModel, SemanticApplicationContext context, bool allowNow = false) => condition switch
     {
-        SemanticLogicalCondition logical => Enum.IsDefined(logical.Operator) && CanRender(logical.Left, readModel, context) && CanRender(logical.Right, readModel, context),
-        SemanticComparison comparison => Enum.IsDefined(comparison.Operator) && CanRenderComparison(comparison, readModel),
+        SemanticLogicalCondition logical => Enum.IsDefined(logical.Operator) && CanRender(logical.Left, readModel, context, allowNow) && CanRender(logical.Right, readModel, context, allowNow),
+        SemanticComparison comparison => Enum.IsDefined(comparison.Operator) && CanRenderComparison(comparison, readModel, allowNow),
         _ => false
     };
 
@@ -92,7 +92,7 @@ internal static class SemanticQueryToneRendering
 
     static string Literal(string value) => CSharpCodeBuilder.StringLiteral(value);
 
-    static bool CanRenderComparison(SemanticComparison comparison, SemanticReadModel readModel)
+    static bool CanRenderComparison(SemanticComparison comparison, SemanticReadModel readModel, bool allowNow)
     {
         var left = comparison.Left;
         if (!comparison.Left.Arithmetic.IsDefaultOrEmpty || !comparison.Right.Arithmetic.IsDefaultOrEmpty) return false;
@@ -100,7 +100,12 @@ internal static class SemanticQueryToneRendering
         if (Primitive(left, readModel) is not { } primitive) return false;
         if (comparison.Right.Clock is { } clock)
         {
-            return primitive == SemanticPrimitiveType.Date && clock is { Kind: SemanticClockKind.Today, Unit: SemanticClockUnit.Day, DateOf: false } && !comparison.Right.Property.IsSet;
+            return !comparison.Right.Property.IsSet && (primitive, clock) switch
+            {
+                (SemanticPrimitiveType.Date, { Kind: SemanticClockKind.Today, Unit: SemanticClockUnit.Day, DateOf: false }) => true,
+                (SemanticPrimitiveType.DateTime, { Kind: SemanticClockKind.Now, Unit: SemanticClockUnit.Minute or SemanticClockUnit.Hour or SemanticClockUnit.Day, DateOf: false, AmountFrom: null }) => allowNow,
+                _ => false
+            };
         }
 
         if (comparison.Right.Property.IsSet) return false;
@@ -132,8 +137,11 @@ internal static class SemanticQueryToneRendering
         var guard = optional ? $"{member} is not null && " : string.Empty;
         if (comparison.Right.Clock is { } clock)
         {
-            var date = optional ? $"{member}.Value" : member;
-            return $"({guard}{date}.CompareTo(today.AddDays({clock.Amount.ToString(CultureInfo.InvariantCulture)})) {symbol} 0)";
+            var value = optional ? $"{member}.Value" : member;
+            var boundary = clock.Kind == SemanticClockKind.Now
+                ? SemanticCommandClockRendering.Operand(clock, "now")
+                : $"today.AddDays({clock.Amount.ToString(CultureInfo.InvariantCulture)})";
+            return $"({guard}{value}.CompareTo({boundary}) {symbol} 0)";
         }
 
         var literal = comparison.Right.Value switch

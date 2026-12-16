@@ -631,7 +631,7 @@ class ReducerMongoMatrixTests(unittest.TestCase):
         self.assertIn("-${{ matrix.probe }}", job.split("REDUCER_MONGO_CONTAINER:", 1)[1].splitlines()[0])
         artifacts = re.findall(r"^          name: (reducer-mongo-.+)$", job, re.MULTILINE)
         self.assertEqual(3, len(artifacts))
-        self.assertTrue(all(name.endswith("-${{ matrix.probe }}") for name in artifacts))
+        self.assertTrue(all(re.search(r"-\$\{\{ matrix\.probe \}\}(-attempt-\$\{\{ github\.run_attempt \}\})?$", name) for name in artifacts), artifacts)
         self.assertIn("reducer-mongo", JOBS["routed-checks"].splitlines()[0])
         self.assertIn("NEEDS_JSON: ${{ toJson(needs) }}", JOBS["routed-checks"])
         self.assertEqual((CI["RENDERING_PROJECT"], CI["HOST_PROJECT"]), CI["LANE_BUILD_ROOTS"]["reducer-mongo"])

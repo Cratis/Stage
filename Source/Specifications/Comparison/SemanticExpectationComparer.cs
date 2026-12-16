@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Semantics;
@@ -128,8 +129,11 @@ internal static class SemanticExpectationComparer
         [.. expected.Fields.Where(field => !actual.Fields.Any(value => value.Name == field.Name && AreEqual(value.Value, field.Value)))
             .Select(field => $"Response field '{field.Name}' does not match the expected value.")];
 
-    static IReadOnlyList<SemanticSpecificationEvent> Following(SemanticSpecification expected, SemanticActualRun run) =>
-        expected.WhenAppended is not null && run.Plan!.Model.SemanticVersion.IsAtLeast(SemanticVersion.V6) ? [.. run.Facts.Skip(run.ActionFacts ?? 1)] : run.Facts;
+    static (SemanticSpecificationEvent Fact, ImmutableArray<string> Tags)[] Following(SemanticSpecification expected, SemanticActualRun run)
+    {
+        var skipped = expected.WhenAppended is not null && run.Plan!.Model.SemanticVersion.IsAtLeast(SemanticVersion.V6) ? run.ActionFacts ?? 1 : 0;
+        return [.. Enumerable.Range(0, run.Facts.Count).Skip(skipped).Select(index => (run.Facts[index], run.FactTags[index]))];
+    }
 
     static IReadOnlyList<SemanticValue> ActionDestinations(SemanticActualRun run) =>
         run.ActionFacts is { } count ? [.. run.Destinations.Take(count)] : run.Destinations;
@@ -144,31 +148,37 @@ internal static class SemanticExpectationComparer
         }
     }
 
-    static void CompareFacts(SemanticSpecification expected, IReadOnlyList<SemanticSpecificationEvent> actual, List<string> failures, SemanticExecutionPlan plan)
+    static void CompareFacts(SemanticSpecification expected, (SemanticSpecificationEvent Fact, ImmutableArray<string> Tags)[] actual, List<string> failures, SemanticExecutionPlan plan)
     {
-        if (expected.ThenEvents.Length != actual.Count)
+        if (expected.ThenEvents.Length != actual.Length)
         {
-            failures.Add($"Expected {expected.ThenEvents.Length} fact(s), got {actual.Count}.");
+            failures.Add($"Expected {expected.ThenEvents.Length} fact(s), got {actual.Length}.");
             return;
         }
 
-        bool Matches(SemanticSpecificationEvent assertion, SemanticSpecificationEvent fact) => MatchesRoute(assertion, fact, plan);
+        bool Matches(SemanticSpecificationEvent assertion, (SemanticSpecificationEvent Fact, ImmutableArray<string> Tags) actualFact) =>
+            (assertion.ExpectedTags is not { IsDefault: false } tags || tags.SequenceEqual(actualFact.Tags, StringComparer.Ordinal)) &&
+            MatchesRoute(assertion, actualFact.Fact, plan);
+
+        string Mismatch(int index) => expected.ThenEvents[index].ExpectedTags is { IsDefault: false }
+            ? $"Fact at index {index} does not match the expected event contract, values and exact tags."
+            : $"Fact at index {index} does not match the expected event contract and values.";
 
         if (expected.ThenEventsInAnyOrder && plan.Model.SemanticVersion.IsAtLeast(SemanticVersion.V8))
         {
             // Match Screenplay v4.114.0: augmenting paths reassign earlier wildcard matches.
-            var assignments = Enumerable.Repeat(-1, actual.Count).ToArray();
+            var assignments = Enumerable.Repeat(-1, actual.Length).ToArray();
             for (var index = 0; index < expected.ThenEvents.Length; index++)
             {
-                if (!Assign(index, new bool[actual.Count]))
+                if (!Assign(index, new bool[actual.Length]))
                 {
-                    failures.Add($"Fact at index {index} does not match the expected event contract and values.");
+                    failures.Add(Mismatch(index));
                 }
             }
 
             bool Assign(int expectation, bool[] visited)
             {
-                for (var fact = 0; fact < actual.Count; fact++)
+                for (var fact = 0; fact < actual.Length; fact++)
                 {
                     if (visited[fact] || !Matches(expected.ThenEvents[expectation], actual[fact])) continue;
                     visited[fact] = true;
@@ -192,7 +202,7 @@ internal static class SemanticExpectationComparer
                 var match = expected.ThenEventsInAnyOrder ? remaining.FindIndex(candidate => Matches(assertion, candidate)) : index;
                 if (match < 0 || !Matches(assertion, expected.ThenEventsInAnyOrder ? remaining[match] : actual[index]))
                 {
-                    failures.Add($"Fact at index {index} does not match the expected event contract and values.");
+                    failures.Add(Mismatch(index));
                 }
 
                 if (expected.ThenEventsInAnyOrder && match >= 0) remaining.RemoveAt(match);

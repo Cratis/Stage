@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Globalization;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
@@ -41,6 +42,19 @@ internal static class SemanticQueryToneRendering
         return tone.Cases.All(@case => CanRender(@case.Condition, readModel, context))
             ? null
             : $"Query '{query.Name}' declares a tone condition Stage cannot render: it compares a Date property with today, or a text, boolean or missing value.";
+    }
+
+    internal static bool UsesLiteralClockTone(SemanticKeyedQuery query) =>
+        query is { Calendar.TimeZone: not null, Tones: { } tone } && UsesClock(tone);
+
+    internal static ImmutableArray<SemanticProperty> SpecificationResultProperties(SemanticReadModel readModel, SemanticKeyedQuery query, bool liveCalendar)
+    {
+        if (!liveCalendar || !UsesLiteralClockTone(query)) return readModel.Properties;
+        var tone = query.Tones!;
+        var type = SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.Text, isOptional: tone.Otherwise is null);
+        return [.. readModel.Properties,
+            new(SemanticQueryTone.ResultFieldId(query.Id, tone.Field), tone.Field, type, false),
+            new(SemanticQueryTone.ResultFieldId(query.Id, tone.ToneField), tone.ToneField, type, false)];
     }
 
     internal static IEnumerable<(string Name, string Summary)> Members(IEnumerable<SemanticKeyedQuery> queries) =>

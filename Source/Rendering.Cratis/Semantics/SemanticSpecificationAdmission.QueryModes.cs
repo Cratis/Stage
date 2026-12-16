@@ -59,20 +59,21 @@ internal static partial class SemanticSpecificationAdmission
     };
 
     static bool HasObservableProjection(SemanticApplicationContext context, SemanticKeyedQuery query) =>
-        query is { Cardinality: SemanticQueryCardinality.Many, Delivery: SemanticQueryDelivery.Live, Where: not null } &&
+        query is { Cardinality: SemanticQueryCardinality.Many, Delivery: SemanticQueryDelivery.Live } &&
+        (query.Where is not null || SemanticQueryToneRendering.UsesLiteralClockTone(query)) &&
         !IsProtected(context, query) && !context.PerformedQueries.Contains(query.Id) &&
         context.Projections.Values.Any(projection => projection.ReadModel == query.ReadModel);
 
     static bool HasLiveCalendarGivens(SemanticSpecification specification, SemanticKeyedQuery query)
     {
         if (SemanticQueryCalendarSupport.UsesClock(query) && !SemanticSpecificationClock.TryGetQueryClock(specification, out _)) return false;
-        return SemanticQueryCalendarSupport.ContextMember(query) is null
-            ? specification.GivenTimeZone is null
-            : SemanticCommandClockSupport.Iana(specification.GivenTimeZone);
+        if (SemanticQueryCalendarSupport.ContextMember(query) is not null) return SemanticCommandClockSupport.Iana(specification.GivenTimeZone);
+        return specification.GivenTimeZone is null ||
+            (SemanticQueryToneRendering.UsesLiteralClockTone(query) && SemanticCommandClockSupport.Iana(specification.GivenTimeZone));
     }
 
     static bool HasLiveQueryExpectation(SemanticApplicationContext context, SemanticSpecification specification, SemanticSpecificationQueryResult expected) =>
-        QueryArgumentsHaveCompleteValues(context, specification) && (expected.Results.IsEmpty || QueryMatches(context, expected));
+        QueryArgumentsHaveCompleteValues(context, specification) && (expected.Results.IsEmpty || QueryMatches(context, expected, liveCalendar: true));
 
     static bool HasObservableSeeds(SemanticApplicationContext context, SemanticSpecification specification, SemanticSpecificationQueryResult expected, SemanticId readModel)
     {

@@ -29,14 +29,17 @@ describe('when placing a mount extension component', () => {
 
     it('delivers a trigger the screen sends to the component through its context', async () => {
         const handler = vi.fn();
+        let subscribed = false;
         const importer = async () => ({
             Chart: mountComponent((_host, _properties, context) => {
                 context.on('refresh', handler);
+                subscribed = true;
                 return { update: () => undefined, unmount: () => undefined };
             })
         });
         const view = aPlacedComponent(placement({ kind: 'mount' }), { fetcher: aHost().fetcher, importer });
-        await waitFor(() => expect(view.queryByRole('region')).toBeNull());
+        // The region is absent before the component has loaded too, so wait for the mount that registers the handler.
+        await waitFor(() => expect(subscribed).toBe(true));
         const host = view.container.querySelector('[data-stage-extension-host]')!;
         host.dispatchEvent(new CustomEvent('stage-extension-trigger', { detail: { name: 'refresh', values: { force: true } } }));
         expect(handler).toHaveBeenCalledWith({ force: true });

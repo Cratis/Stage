@@ -450,6 +450,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
 
         var facts = context.Facts.Skip(specification.GivenEvents.Length).ToArray();
         var destinations = context.Destinations.Skip(specification.GivenEvents.Length).ToArray();
+        var factTags = context.FactTags.Skip(specification.GivenEvents.Length).ToArray();
         var queries = specification.ThenQueries;
         for (var index = 0; index < queries.Length; index++)
         {
@@ -480,7 +481,11 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
             }
         }
         specification = specification with { ThenQueries = queries };
-        var failures = SemanticExpectationComparer.Compare(specification, new(facts, destinations, plan, actionFacts) { Invocations = invocations }).ToList();
+        var failures = SemanticExpectationComparer.Compare(specification, new(facts, destinations, plan, actionFacts)
+        {
+            FactTags = factTags,
+            Invocations = invocations
+        }).ToList();
         var (projected, projectionBlocker, projectionFailures) = ProjectWorld(specification, context, runtimeTypes, defaults);
         if (projectionBlocker is not null) return Unsupported(slice, specification, projectionBlocker);
         failures.AddRange(projectionFailures);

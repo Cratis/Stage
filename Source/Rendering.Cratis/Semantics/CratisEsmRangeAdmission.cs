@@ -19,7 +19,8 @@ internal static class CratisEsmRangeAdmission
         var excluded = context.AllSlices.Select(located => located.Slice.Id).Where(id => !selected.Contains(id)).ToImmutableHashSet();
         var scope = EsmRangeSurface.Scope(owners, excluded);
         var standing = EsmSupportStanding.Evaluate(CratisEsmSupport.Descriptor, request.Model, EsmRangeSurface.Known, scope);
-        return FromFindings(request, SemanticIntervalUnitAdmission.Known(SemanticQueryToneAdmission.Known(SemanticCommandClockAdmission.Known(standing, request.Model), request.Model)));
+        var verdict = FromFindings(request, SemanticIntervalUnitAdmission.Known(SemanticQueryToneAdmission.Known(SemanticCommandClockAdmission.Known(standing, request.Model), request.Model)));
+        return verdict with { Diagnostics = verdict.Diagnostics.AddRange(RefuseExactEventTags(slices)) };
     }
 
     internal static CratisEsmRangeVerdict FromFindings(ArtifactRenderRequest request, EsmSupportStanding standing)
@@ -57,6 +58,15 @@ internal static class CratisEsmRangeAdmission
         }
         return new(standing, diagnostics.ToImmutable(), evidence.ToImmutable());
     }
+
+    static IEnumerable<ArtifactRenderDiagnostic> RefuseExactEventTags(IReadOnlyList<LocatedSemanticSlice> slices) => slices
+        .SelectMany(located => located.Slice.Specifications)
+        .Where(specification => specification.ThenEvents.Any(expected => expected.ExpectedTags is { IsDefault: false }))
+        .Select(specification => new ArtifactRenderDiagnostic(
+            SemanticVersionFeatures.ExpectedEventTags,
+            ArtifactRenderDiagnosticSeverity.Error,
+            "Generated specifications cannot prove exact event tags: the pinned Arc capture omits string tags, and Chronicle de-duplicates them before persistence.",
+            specification.Id));
 
     static ArtifactRenderDiagnostic Finding(SemanticUnknownMember member) => new(
         member.SecurityRelevant ? "STAGE-ESM-016" : ArtifactRenderDegradationCodes.UnknownOwnerMember,

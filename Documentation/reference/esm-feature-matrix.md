@@ -22,13 +22,12 @@ Stage admits a model whose language and semantic versions are the same audited p
 | 40, 41 | Audited |
 | 43 to 49 | Audited |
 | 51 | Accepted for specifications only; live execution and rendering are refused |
-| 53, 54 | Audited |
-| 56 to 84 | Audited |
+| 53 to 84 | Audited |
 | 32.x minor versions (for example 32.1) | Admitted with a warning that Stage has not audited the pair |
-| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52, 55 and 85 or later | Refused |
+| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52 and 85 or later | Refused |
 | Language and semantic versions that differ | Refused |
 
-ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. Stage checks each populated member of 37, 38, 40, 41, 43 to 49, 53, 54 and 56 to 67 against its audit ledger. Matching query filters (ESM 61) remain gated with `STAGE-ESM-016` even though their version pair is audited. Query tones (ESM 63) render in the generated backend: a snapshot or live collection query returns each row with `{Field}` (the words) and `{Field}Tone` (success, warning or danger), both null when no case matches, from the first matching case. A fixed `time zone` becomes Arc's operation zone for the clock cases and overrides a tenant's calendar; without one Arc's application zone applies. Stage refuses (`STAGE-ESM-016`) a tone it cannot render: a configurable zone, a Date compared with anything but `today`, or member names that collide with the read model. The Stage table binds the tone: a table over such a query shows the words with a status icon and tints the row from the tone field. Generated query tone specifications do not supply a scenario calendar.
+ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. Stage checks each populated member of 37, 38, 40, 41, 43 to 49 and 53 to 67 against its audit ledger. Matching query filters (ESM 61) remain gated with `STAGE-ESM-016` even though their version pair is audited. Query tones (ESM 63) render in the generated backend: a snapshot or live collection query returns each row with `{Field}` (the words) and `{Field}Tone` (success, warning or danger), both null when no case matches, from the first matching case. A fixed `time zone` becomes Arc's operation zone for the clock cases and overrides a tenant's calendar; without one Arc's application zone applies. Stage refuses (`STAGE-ESM-016`) a tone it cannot render: a configurable zone, a Date compared with anything but `today`, or member names that collide with the read model. The Stage table binds the tone: a table over such a query shows the words with a status icon and tints the row from the tone field. Generated live query tone specifications with a literal calendar can pin the clock; a scenario time zone does not override the literal calendar.
 
 With ESM v72, a query can declare `calendar "Europe/Oslo"` or
 `calendar from $context.timeZone` (or another declared time-zone context member). A literal calendar overrides
@@ -37,11 +36,13 @@ missing or invalid value instead of falling back. Without a query calendar, the 
 The Stage runtime and specification executor apply the query clock to tones (v63) and fixed row filters (v71).
 Generated queries apply it to clock-based tones and to snapshot and observable collection filters using
 `today` or `now`. Observable filters on Chronicle-backed read models re-evaluate on row changes and at the
-next clock boundary even if Chronicle emits nothing. Generated specifications for projected observable
-collections with a fixed filter can pin the clock and supply a context zone, using either seeded rows or
-projected event history. The renderer still refuses `now` comparisons in tones, seeded specifications for
-tone-only live queries, and application-calendar filters when a context member is declared but the query
-has no calendar of its own. These cases run in the semantic executor.
+next clock boundary even if Chronicle emits nothing. Declaring a context zone does not change the
+application calendar for a fixed filter without its own query calendar. Generated specifications for projected
+observable collections with a fixed filter can pin the clock and supply a context zone, using either seeded
+rows or projected event history. Projected observable collections with a literal-calendar clock tone also
+support seeded specifications that assert the derived words and tone. The renderer still refuses `now`
+comparisons in tones and seeded specifications for context-calendar tone-only live queries. These cases
+run in the semantic executor.
 
 With [ESM v79](schemas/esm-v79.schema.json), performed and graph queries carry stable operation IDs.
 An agent allowlist can reference either query by ID. A graph query and an ordinary query in the same
@@ -100,7 +101,7 @@ the single command, trigger, reaction or specification that needs it, and the re
 | Screen `available` (ESM 53) | Publishes screen part keys; backend availability registration is required | Publishes exact-name marker parts and a client navigation/route guard; server enforcement stays on commands and queries | — |
 | Free screens and their adoptions (ESM 56) | Rendered as Scene screens bound to the query the adopting slice provides; an unprovided need is refused | Rendered by the slice that adopts the screen; refused with the same reason when a need is unprovided | `STAGE-SCENE-*` finding, Screenplay `PLAY1155` |
 | Reaction ability invocations (ESM 51) | Specifications use given answers and check `then invokes`; live execution is refused until durable invocation and answer recovery are available | Refused | `STAGE-ESM-016` (live runtime and renderer) |
-| Specification event tag expectations (ESM 55) | The specification is refused | The specification is refused | `STAGE-ESM-016` |
+| Specification event tag expectations (ESM 55) | Direct specs compare tags in order, keeping duplicates. `no tags` requires an empty list; omission leaves tags unchecked. Unordered event matching includes the tag assertion. | Refused: pinned Arc capture omits string tags, and Chronicle de-duplicates them before persistence. | `STAGE-ESM-095` (generated specs; part of [#944](https://github.com/Cratis/Stage/issues/944)) |
 | Form field `choose from query` | Picker in the semantic sandbox; plain input in the legacy `eventmodel` sandbox | Picker | `STAGE-SCENE-REFERENCE-002` for an unusable choice; `STAGE-SCENE-FORM-004` in the legacy sandbox |
 | Authored protected-read refusal messages (ESM 64) | A missing instance refuses the command with the authored message; without one, the default is `<View> does not exist.` | Rendered as a validation error; `$strings` keys resolve through the app's strings catalog | `STAGE-ESM-018` if the key is absent from the default locale |
 | Screen title bindings (ESM 65) | The heading and current breadcrumb show the loaded item’s value; the authored title is used until a value is available and in navigation menus | Same as the hosted app; no extra query | No backend behavior |

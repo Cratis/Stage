@@ -30,6 +30,7 @@ namespace Cratis.Stage.Specifications.Commands;
 internal sealed class SemanticRunContext(Type commandType, SemanticCommand command, SemanticSpecification specification, SemanticSpecificationRunOptions options, SemanticRuntimeTypes runtimeTypes, IEventLog eventLog, SemanticExecutionPlan plan, SemanticRunContext? parent = null) : IAsyncDisposable
 {
     readonly List<SemanticSpecificationEvent> _facts = parent?._facts ?? [];
+    readonly List<ImmutableArray<string>> _factTags = parent?._factTags ?? [];
     readonly List<SemanticValue> _destinations = parent?._destinations ?? [];
     readonly List<DateTimeOffset?> _occurrences = parent?._occurrences ?? [];
     readonly Dictionary<SemanticCommandRoute, SemanticFixtureRoute> _routes = [with(comparer: ReferenceEqualityComparer.Instance)];
@@ -53,6 +54,7 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     internal bool IsInvocation => parent is not null;
     internal SemanticExecutionPlan Plan => plan;
     internal IReadOnlyList<SemanticSpecificationEvent> Facts => _facts;
+    internal IReadOnlyList<ImmutableArray<string>> FactTags => _factTags;
     internal IReadOnlyList<SemanticValue> Destinations => _destinations;
     internal IReadOnlyList<DateTimeOffset?> Occurrences => _occurrences;
     internal DateTimeOffset Occurred => AuthoredOccurrence ?? _fallbackOccurrence.Value;
@@ -127,12 +129,15 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     internal Task Append(SemanticSpecificationEvent fact, SemanticValue destination, CancellationToken cancellationToken) =>
         Append(fact, destination, AuthoredOccurrence, cancellationToken);
 
-    internal async Task Append(SemanticSpecificationEvent fact, SemanticValue destination, DateTimeOffset? occurred, CancellationToken cancellationToken)
+    internal Task Append(SemanticSpecificationEvent fact, SemanticValue destination, DateTimeOffset? occurred, CancellationToken cancellationToken) =>
+        Append(fact, destination, (occurred, []), cancellationToken);
+
+    internal async Task Append(SemanticSpecificationEvent fact, SemanticValue destination, (DateTimeOffset? Occurred, ImmutableArray<string> Tags) metadata, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            await Append(Prepare(fact, destination, occurred), cancellationToken);
+            await Append(Prepare(fact, destination, metadata.Occurred, metadata.Tags), cancellationToken);
         }
         catch (SemanticProjectionLoweringRefused exception)
         {
@@ -141,11 +146,14 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
         }
     }
 
-    internal SemanticPreparedFact Prepare(SemanticSpecificationEvent fact, SemanticValue destination, DateTimeOffset? occurred)
+    internal SemanticPreparedFact Prepare(SemanticSpecificationEvent fact, SemanticValue destination, DateTimeOffset? occurred, ImmutableArray<string> productionTags = default)
     {
         var instance = runtimeTypes.Materialize(fact);
         var source = StorageKey(destination);
         var route = SemanticRunRoutes.Format(plan, fact.Route);
+        var tags = plan.Events[fact.EventContract].Tags;
+        if (tags.IsDefault) tags = [];
+        if (!productionTags.IsDefaultOrEmpty) tags = tags.AddRange(productionTags);
 
         return new(
             fact,
@@ -155,7 +163,8 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
             route is null ? EventStreamType.All : new EventStreamType(route.StreamKind),
             route?.StreamId is null ? EventStreamId.Default : new EventStreamId(route.StreamId),
             route is null ? EventSourceType.Default : new EventSourceType(route.SourceKind),
-            occurred);
+            occurred,
+            tags);
     }
 
     internal async Task Append(SemanticPreparedFact prepared, CancellationToken cancellationToken)
@@ -174,7 +183,9 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
             throw new SemanticAppendFailed($"The in-memory append for '{fact.EventContract}' failed: {string.Join(", ", result.Errors)}");
         }
 
+        // Track the exact semantic sequence alongside the fact, independently of Chronicle storage.
         _facts.Add(fact);
+        _factTags.Add(prepared.Tags);
         _destinations.Add(prepared.Destination);
         _occurrences.Add(prepared.Occurred);
     }

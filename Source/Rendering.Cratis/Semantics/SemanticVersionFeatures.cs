@@ -30,6 +30,9 @@ internal static class SemanticVersionFeatures
     /// <summary>The code for screen-dialog navigation that the pinned Scene renderer cannot lower.</summary>
     internal const string ScreenDialogNavigation = "STAGE-ESM-094";
 
+    /// <summary>The code for exact specification event tags that generated specs cannot observe.</summary>
+    internal const string ExpectedEventTags = "STAGE-ESM-095";
+
     /// <summary>The code for passive projections that cannot replay only the requested event-source stream.</summary>
     internal const string PassiveReadModelReplay = "STAGE-ESM-061";
 

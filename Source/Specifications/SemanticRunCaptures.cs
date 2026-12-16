@@ -176,7 +176,7 @@ internal sealed partial class SemanticRunCaptures(SemanticExecutionPlan plan, Se
             }
             if (SemanticRunAdmission.CheckProjectionFact(plan, produced, SemanticRunRoutes.Format(plan, produced.Route)) is { } blocker) return SemanticRunReactionFailure.Refused(blocker);
             if (context.Facts.Count - _historyCount >= SemanticRunReactions.MaximumFacts) return SemanticRunReactions.FactLimit();
-            await context.Append(produced, key, context.Occurrences[index], cancellationToken);
+            await context.Append(produced, key, (context.Occurrences[index], append.Tags), cancellationToken);
             if (await settle(cancellationToken) is { } failure) return failure;
         }
         return null;

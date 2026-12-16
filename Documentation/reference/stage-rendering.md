@@ -1108,8 +1108,7 @@ A screen declared outside a slice (at the application, in a module or in a featu
 - An adopted screen with a need nobody provides is refused by Screenplay's executable screen admission with a reason naming the screen and the shape; Stage renders
   nothing for it. A free screen no slice adopts is design-only: it never reaches the model Stage renders and is not part of the Scene.
 - The backend target renders no part of a free screen, and an adoption changes no command, query or event, so the audit ledger classifies the new members as
-  ignored. A specification that states event tags (`ExpectedTags`, ESM v55) is still refused with `STAGE-ESM-016` until direct and generated specifications enforce
-  them ([Cratis/Stage#944](https://github.com/Cratis/Stage/issues/944)).
+  ignored.
 
 ### Default labels and values
 

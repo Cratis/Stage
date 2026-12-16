@@ -448,11 +448,7 @@ internal static class SemanticSurfaceLedger
         // fixtures or replay outside the admitted projection scenario retain specification-level STAGE-ESM-011.
         Add(entries, "SemanticSpecification", rendered, "ThenAbsentReadModels");
         Add(entries, "SemanticSpecificationAbsentReadModel", rendered, "Key ReadModel");
-        Add(entries, "SemanticSpecification", rendered, "WhenAppended ThenNoEvents");
-
-        // Redelivery admits one named trigger with portable history; cascades and refusal branches fail STAGE-ESM-011.
-        Add(entries, "SemanticSpecification", rendered, "WhenRedelivered");
-        Add(entries, "SemanticSpecificationRedelivery", rendered, "Reaction Given");
+        AddSpecificationOccurrenceMembers(entries, rendered);
         Add(entries, "SemanticSpecificationCommand", rendered, "Command Values EventSource");
         Add(entries, "SemanticSpecificationAppend", rendered, "EventContract EventSource Values Route");
         Add(entries, "SemanticSpecificationEvent", rendered, "EventContract EventSource Values");
@@ -775,6 +771,16 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticLifecycleExpectationKind", verifiedByTheReferenceEvaluator, "Invokes");
 
         return entries;
+    }
+
+    static void AddSpecificationOccurrenceMembers(Dictionary<string, SemanticSurfaceDisposition> entries, SemanticSurfaceDisposition rendered)
+    {
+        Add(entries, "SemanticSpecification", rendered, "WhenAppended ThenNoEvents GivenIdentity");
+        Add(entries, "SemanticSpecificationIdentity", rendered, "Subject Name UserName");
+
+        // Redelivery admits one named trigger with portable history; cascades and refusal branches fail STAGE-ESM-011.
+        Add(entries, "SemanticSpecification", rendered, "WhenRedelivered");
+        Add(entries, "SemanticSpecificationRedelivery", rendered, "Reaction Given");
     }
 
     static void AddScreenNavigation(Dictionary<string, SemanticSurfaceDisposition> entries)

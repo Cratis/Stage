@@ -171,7 +171,7 @@ internal static class SemanticDependencyReferences
         SemanticContextOperand:Value
         """,
         [SemanticDependencyKind.Specification] = """
-        SemanticSpecification:GivenEvents GivenReadModels ThenEvents ThenReadModels ThenQueries When ThenAbsentReadModels WhenAppended WhenRedelivered GivenCaptures WhenCapture WhenTrigger GivenGenerated ThenReturns ThenInvocations GivenAbilityAnswers
+        SemanticSpecification:GivenEvents GivenReadModels ThenEvents ThenReadModels ThenQueries When ThenAbsentReadModels WhenAppended WhenRedelivered GivenCaptures WhenCapture WhenTrigger GivenGenerated ThenReturns ThenInvocations GivenAbilityAnswers GivenIdentity
         SemanticAbilityAnswer:System Values
         SemanticAbilityFieldValue:Value
         SemanticSpecificationAbsentReadModel:Key ReadModel

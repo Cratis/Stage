@@ -40,8 +40,8 @@ internal static class SemanticAppendRefusalRenderer
         var appended = context.Events[append.EventContract];
         var appendArguments = appended.Properties.Select(property => types.Value(append.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
         var appendSource = types.EventSourceExpression(types.Value(append.EventSource!.Value, append.EventSource.Type), append.EventSource.Type);
-        builder.Line($"_result = await _scenario.EventLog.Append({appendSource}, new {types.EventType(appended)}({string.Join(", ", appendArguments)}));")
-            .EndBlock().BlankLine()
+        SemanticSpecificationIdentityRendering.RenderAction(builder, specification.GivenIdentity, $"_result = await _scenario.EventLog.Append({appendSource}, new {types.EventType(appended)}({string.Join(", ", appendArguments)}));");
+        builder.EndBlock().BlankLine()
             .Line("[global::Xunit.FactAttribute] void should_not_succeed() => _result.IsSuccess.ShouldBeFalse();")
             .Line($"[global::Xunit.FactAttribute] void should_report_the_constraint_violation() => _result.ConstraintViolations.Any(violation => violation.ConstraintName == {CSharpCodeBuilder.StringLiteral(constraint.Name)}).ShouldBeTrue();");
         if (specification.ThenErrors[0].Message is { } message)

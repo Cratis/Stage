@@ -163,7 +163,7 @@ internal static partial class SemanticRunProjections
         where TReadModel : class
     {
         var readsActor = projection.Scope is { } projectionScope && SemanticProjectionTemplates.ReadsActor(projectionScope);
-        var hasClock = readsActor && SemanticRunContext.OccurrenceOf(context.WorldFixture) is not null;
+        var historyIdentity = HistoryAuditIdentity(context.WorldFixture);
         for (var index = 0; index < context.Facts.Count; index++)
         {
             var fact = context.Facts[index];
@@ -230,10 +230,7 @@ internal static partial class SemanticRunProjections
                     SequenceNumber = new((ulong)index),
                     Occurred = context.Occurrences[index] ?? context.Occurred,
 
-                    // Screenplay attaches this identity to given facts that have an authored clock.
-                    CausedBy = hasClock && index < context.WorldFixture.GivenEvents.Length
-                        ? new Identity("specification", "specification", "specification")
-                        : new Identity(string.Empty, string.Empty, string.Empty)
+                    CausedBy = AuditIdentity(context, index, historyIdentity)
                 };
                 _ = scenario.ProcessAppendedEvents([new(metadata, payload)]);
             }
@@ -243,6 +240,13 @@ internal static partial class SemanticRunProjections
             }
         }
     }
+
+    // Keep legacy clock-only scenarios intact. An explicit action identity never belongs to given history.
+    static Identity? HistoryAuditIdentity(SemanticSpecification fixture) =>
+        fixture.GivenIdentity is null && SemanticRunContext.OccurrenceOf(fixture) is not null ? new("specification", "specification", "specification") : null;
+
+    static Identity AuditIdentity(SemanticRunContext context, int index, Identity? historyIdentity) =>
+        context.AuditIdentities[index] ?? (index < context.WorldFixture.GivenEvents.Length ? historyIdentity : null) ?? new(string.Empty, string.Empty, string.Empty);
 
     // Direct child from/remove is the only operation an orphan drop may cover; everything else on the event must stay.
     static bool HasOperationsBesidesDirectChildren(SemanticProjection projection, SemanticProjectionScope scope, SemanticId contract) =>

@@ -51,7 +51,7 @@ internal static class SemanticProjectionFactSpecification
         }
 
         lowered = specification with { WhenAppended = appended };
-        if (specification.GivenReadModels.IsEmpty) lowered = WithAppendedFact(lowered);
+        if (specification is { GivenReadModels.IsEmpty: true, GivenIdentity: null }) lowered = WithAppendedFact(lowered);
         return true;
     }
 

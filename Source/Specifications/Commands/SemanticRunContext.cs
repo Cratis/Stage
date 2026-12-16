@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text.Json;
 using Cratis.Chronicle.Events;
 using Cratis.Chronicle.EventSequences;
+using Cratis.Chronicle.Identities;
 using Cratis.Chronicle.Testing;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
@@ -33,6 +34,7 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     readonly List<ImmutableArray<string>> _factTags = parent?._factTags ?? [];
     readonly List<SemanticValue> _destinations = parent?._destinations ?? [];
     readonly List<DateTimeOffset?> _occurrences = parent?._occurrences ?? [];
+    readonly List<Identity?> _auditIdentities = parent?._auditIdentities ?? [];
     readonly Dictionary<SemanticCommandRoute, SemanticFixtureRoute> _routes = [with(comparer: ReferenceEqualityComparer.Instance)];
     readonly SemanticBodyRuleSession? _bodyRules = parent is null && options.BodyExecution is { } execution ? new(plan.Model.Application, execution) : null;
     readonly Lazy<DateTimeOffset> _fallbackOccurrence = new(options.Clock.GetUtcNow);
@@ -50,6 +52,8 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     internal SemanticSpecification Specification => specification;
     internal SemanticSpecification WorldFixture { get; } = parent?.WorldFixture ?? specification;
 
+    internal Identity? CurrentActionIdentity { get; set; }
+
     // Whether a reaction invoked this command, rather than the specification's own action.
     internal bool IsInvocation => parent is not null;
     internal SemanticExecutionPlan Plan => plan;
@@ -57,6 +61,7 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     internal IReadOnlyList<ImmutableArray<string>> FactTags => _factTags;
     internal IReadOnlyList<SemanticValue> Destinations => _destinations;
     internal IReadOnlyList<DateTimeOffset?> Occurrences => _occurrences;
+    internal IReadOnlyList<Identity?> AuditIdentities => _auditIdentities;
     internal DateTimeOffset Occurred => AuthoredOccurrence ?? _fallbackOccurrence.Value;
     internal DateTimeOffset? AuthoredOccurrence => OccurrenceOf(specification);
     internal string Tenant => options.Tenant;
@@ -188,6 +193,7 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
         _factTags.Add(prepared.Tags);
         _destinations.Add(prepared.Destination);
         _occurrences.Add(prepared.Occurred);
+        _auditIdentities.Add(CurrentActionIdentity);
     }
 
     // Screenplay 4.206.0 SemanticCommandExecution.ResolveRoutes: every production override and the command route resolve

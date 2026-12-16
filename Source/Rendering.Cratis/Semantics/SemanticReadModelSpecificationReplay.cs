@@ -51,17 +51,18 @@ internal static class SemanticReadModelSpecificationReplay
     /// <param name="scope">The shared source-rendering state.</param>
     /// <param name="specification">The semantic specification.</param>
     /// <param name="command">The observed command.</param>
-    /// <param name="replay">The selected produced and expected event pairs.</param>
+    /// <param name="replay">The events and their starting sequence after the scenario's history.</param>
     /// <returns>Whether the rendered values require the Common namespace.</returns>
     internal static bool Render(
         SemanticReadModelSpecificationScope scope,
         SemanticSpecification specification,
         SemanticCommand? command,
-        IReadOnlyList<(SemanticProducedEvent Produced, SemanticSpecificationEvent Expected)> replay)
+        Replay replay)
     {
         var (builder, types, context, located) = scope;
         var needsCommon = false;
-        foreach (var (produced, expectedEvent) in replay)
+        var sequence = replay.FirstSequence;
+        foreach (var (produced, expectedEvent) in replay.Events)
         {
             var @event = context.Events[produced.EventContract];
             var eventNamespace = SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(@event.Id).Path);
@@ -76,11 +77,23 @@ internal static class SemanticReadModelSpecificationReplay
                     expectedEvent.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
             var arguments = @event.Properties.Select(property =>
                 types.Value(expectedEvent.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            builder.Line($"await _scenario.Given.ForEventSource({types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type)}){SemanticSpecificationRouteRendering.Seed(SemanticSpecificationRouteRendering.ForCommand(specification, context, produced), context, types)}.Events(new {types.EventType(@event)}({string.Join(", ", arguments)}));");
+            var eventSource = types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type);
+            var route = SemanticSpecificationRouteRendering.ForCommand(specification, context, produced);
+            var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+            if (specification.GivenIdentity is { } identity)
+            {
+                SemanticSpecificationIdentityRendering.RenderReplay(scope, identity, new(eventSource, route, @event, payload, sequence++));
+            }
+            else
+            {
+                builder.Line($"await _scenario.Given.ForEventSource({eventSource}){SemanticSpecificationRouteRendering.Seed(route, context, types)}.Events({payload});");
+            }
         }
 
         return needsCommon;
     }
+
+    internal sealed record Replay(IReadOnlyList<(SemanticProducedEvent Produced, SemanticSpecificationEvent Expected)> Events, int FirstSequence);
 
     /// <summary>
     /// Groups the resolved projection or reducer and the observed command.

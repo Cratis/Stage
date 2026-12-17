@@ -42,12 +42,7 @@ internal static class SemanticProductionSelection
     }
 
     // A condition over a protected read is refused by admission, which reports it; selection must not fail before that.
-    internal static bool ReadsView(SemanticCondition condition) => condition switch
-    {
-        SemanticLogicalCondition logical => ReadsView(logical.Left) || ReadsView(logical.Right),
-        SemanticComparison comparison => SemanticConditionArithmetic.Operands(comparison).Any(operand => operand.Read is not null),
-        _ => false
-    };
+    internal static bool ReadsView(SemanticCondition condition) => SemanticSourcelessGivens.ConditionReadsView(condition);
 
     internal static IEnumerable<SemanticId> Properties(SemanticCondition condition) => condition switch
     {

@@ -5,7 +5,7 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
-using Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_requires_source;
+using Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_projected_identity;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationAdmission;
@@ -54,13 +54,22 @@ public class when_checking_sourceless_event_consumers
     [InlineData("mapping")]
     [InlineData("every")]
     [InlineData("all")]
+    void should_refuse_a_given_whose_identity_a_projection_needs(string observer)
+    {
+        var diagnostics = Validate(slice => Observe(slice, observer));
+        var refusal = Assert.Single(diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-051");
+        Assert.Contains("needs its event source identity", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("#960", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("reducer")]
     [InlineData("constraint")]
     [InlineData("release")]
-    void should_refuse_each_source_observer(string observer)
+    void should_admit_a_constraint_or_reducer_observed_sourceless_given(string observer)
     {
         var diagnostics = Validate(slice => Observe(slice, observer));
-        Assert.Contains(diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-051");
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-051");
     }
 
     [Fact]
@@ -78,7 +87,7 @@ public class when_checking_sourceless_event_consumers
     }
 
     [Fact]
-    void should_refuse_a_reaction_trigger()
+    void should_admit_a_reaction_trigger()
     {
         var model = invoice_model.Compile(Source + "\n" + """
             slice Automation Notify
@@ -90,7 +99,7 @@ public class when_checking_sourceless_event_consumers
                     for invoiceId
                     invoiceId = invoiceId
         """);
-        Assert.Contains(invoice_model.Plan(model).Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-051");
+        Assert.DoesNotContain(invoice_model.Plan(model).Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-051");
     }
 
     [Fact]

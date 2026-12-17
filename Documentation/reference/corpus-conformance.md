@@ -10,15 +10,12 @@ columns. The renderer column includes a Debug C# compilation of the anonymous ou
 and its specification sources; it does not substitute for a generated application or
 kernel run.
 
-`SourcelessGivensCorpus.V2` is `refused` by the executor, host and renderer.
-All three surfaces refuse its five source-observing specifications with `STAGE-ESM-051`.
-Admission checks the given's source observability directly, even when the projection
-would otherwise be supported. The executor and renderer share the same definition,
-including constraints, reducers, reactions, routes and projections.
-These refusals name Cratis/Stage#960, which owns the vector's matrix records.
-A guessed event-source id would change the reference runner's null identity, so the
-surfaces do not synthesize one for an observable source. Explicitly sourced givens
-and source-unobserved givens retain their existing admission.
+`SourcelessGivensCorpus.V2` places each sourceless given on the stream of the specification's
+action (Screenplay decision 0101), in the executor and the renderer alike. Only a given that a
+projection needs the identity of (key, mapping, `every`, `all`) is refused with `STAGE-ESM-051`;
+constraints, reducers, reactions and transition projections are admitted. A guessed identity
+would change the reference runner's null identity, so the surfaces do not synthesize one for a
+projection that needs it. The matrix records are regenerated separately.
 
 `ClockOperandsCorpus.V37` and `EsmGoldenVectors.V37` pass executor and host conformance. The specification executor supplies context calendar zones from `given time zone`; host conformance checks admission, not whether the sandbox has a zone configured at startup. The renderer supports context calendars, but these vectors remain refused because they also declare a configurable application time zone. See the [ESM feature matrix](esm-feature-matrix.md) for the supported command subset and its limits.
 

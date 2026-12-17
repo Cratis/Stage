@@ -28,56 +28,99 @@ internal static partial class SemanticSpecificationAdmission
         return matches.Length == 1 ? matches[0] : null;
     }
 
-    static bool GivenEventsViolateConstraints(SemanticApplicationContext context, SemanticSpecification specification)
+    static bool GivenEventsViolateConstraints(
+        SemanticApplicationContext context, SemanticSpecification specification, IEnumerable<SemanticSpecificationEvent>? facts = null)
     {
-        foreach (var constraint in context.Constraints.Select(_ => _.Constraint))
+        var givenEvents = facts ?? specification.GivenEvents;
+        var sourcelessSource = new Lazy<string?>(() => GivenPlacementKey(context, specification));
+        return context.Constraints.Any(selected => GivenEventsViolateConstraint(selected.Constraint, givenEvents, SourceOf));
+
+        string? SourceOf(SemanticSpecificationEvent given) => given.EventSource is { } identity
+            ? SemanticSpecificationEventSources.StorageKey(context, identity) : sourcelessSource.Value;
+    }
+
+    static bool GivenEventsViolateConstraint(
+        SemanticConstraint constraint, IEnumerable<SemanticSpecificationEvent> givenEvents, Func<SemanticSpecificationEvent, string?> sourceOf)
+    {
+        var claims = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var given in givenEvents)
         {
-            var claims = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var given in specification.GivenEvents)
+            var target = constraint.Targets.FirstOrDefault(candidate => candidate.EventContract == given.EventContract);
+            if (target is null && !constraint.ReleasedBy.Contains(given.EventContract)) continue;
+
+            var source = sourceOf(given);
+            if (source is null) return true; // An ambiguous placement cannot be seeded faithfully.
+
+            var value = target is null ? null : GivenClaim(constraint, given, target.Properties.FirstOrDefault(), source);
+            if (value is not null && (constraint.Kind == SemanticConstraintKind.UniqueEventOccurrence
+                ? claims.ContainsKey(source)
+                : constraint.Kind == SemanticConstraintKind.UniquePropertyValue && claims.Any(claim => claim.Key != source && claim.Value == value)))
             {
-                if (given.EventSource?.Value is not SemanticTextValue source)
-                {
-                    continue;
-                }
-
-                var target = constraint.Targets.FirstOrDefault(candidate => candidate.EventContract == given.EventContract);
-                if (target is null && !constraint.ReleasedBy.Contains(given.EventContract))
-                {
-                    continue;
-                }
-
-                if (target is not null && constraint.Kind == SemanticConstraintKind.UniqueEventOccurrence && claims.ContainsKey(source.Value))
-                {
-                    return true;
-                }
-
-                string? value = null;
-                if (target is not null)
-                {
-                    if (constraint.Kind == SemanticConstraintKind.UniqueEventOccurrence)
-                    {
-                        value = source.Value;
-                    }
-                    else if (given.Values.FirstOrDefault(property => property.TargetProperty == target.Properties.FirstOrDefault())?.Value is SemanticTextValue text)
-                    {
-                        value = constraint.IgnoreCasing ? text.Value.ToLowerInvariant() : text.Value;
-                    }
-                }
-                if (value is not null && constraint.Kind == SemanticConstraintKind.UniquePropertyValue &&
-                    claims.Any(claim => claim.Key != source.Value && claim.Value == value))
-                {
-                    return true;
-                }
-
-                claims.Remove(source.Value);
-                if (value is not null)
-                {
-                    claims.Add(source.Value, value);
-                }
+                return true;
             }
+
+            claims.Remove(source);
+            if (value is not null) claims.Add(source, value);
         }
 
         return false;
+    }
+
+    static string? GivenClaim(SemanticConstraint constraint, SemanticSpecificationEvent given, SemanticId property, string source)
+    {
+        if (constraint.Kind == SemanticConstraintKind.UniqueEventOccurrence) return source;
+        if (given.Values.FirstOrDefault(value => value.TargetProperty == property)?.Value is not SemanticTextValue text) return null;
+        return constraint.IgnoreCasing ? text.Value.ToLowerInvariant() : text.Value;
+    }
+
+    static string? GivenPlacementKey(SemanticApplicationContext context, SemanticSpecification specification)
+    {
+        try
+        {
+            var action = SemanticSpecificationEventSources.ActionSource(context.Application, specification, InvokedCommand(context, specification));
+            return action is null ? SemanticSourcelessGivens.NoActionSource(specification) : SemanticSpecificationEventSources.StorageKey(context, action);
+        }
+        catch (Exception exception) when (exception is UnsupportedSemanticRendering or InvalidSemanticContract)
+        {
+            return null;
+        }
+    }
+
+    static bool ConstraintHistoryCanDiverge(SemanticApplicationContext context, SemanticSpecification specification, SemanticCommand command)
+    {
+        var sourceless = specification.GivenEvents.Where(given => given.EventSource is null).Select(given => given.EventContract).ToHashSet();
+        if (sourceless.Count == 0 || command.Produces.Length < 2) return false;
+
+        var targets = context.Constraints.Select(selected => selected.Constraint)
+            .Where(constraint => constraint.Targets.Any(target => sourceless.Contains(target.EventContract)) || constraint.ReleasedBy.Any(sourceless.Contains))
+            .SelectMany(constraint => constraint.Targets.Select(target => target.EventContract)).ToHashSet();
+        if (!command.Produces.Skip(1).Any(produced => targets.Contains(produced.EventContract))) return false;
+
+        try
+        {
+            var taken = SemanticProductionSelection.Taken(context.Application, command, specification);
+            if (!taken.Skip(1).Any(produced => targets.Contains(produced.EventContract))) return false;
+
+            // The reference attributes sourceless history to each constrained candidate; the scenario replays it only on the first stream.
+            var sources = SemanticSourcelessGivens.DestinationSources(specification.When!, command, taken);
+            if (sources is null || sources[0] is not { } first || SemanticSpecificationEventSources.StorageKey(context, first) is not { } stream) return true;
+
+            for (var index = 1; index < taken.Length; index++)
+            {
+                if (targets.Contains(taken[index].EventContract) &&
+                    (sources[index] is not { } source || !Equals(first.Value, source.Value) ||
+                        !string.Equals(stream, SemanticSpecificationEventSources.StorageKey(context, source), StringComparison.Ordinal)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch (Exception exception) when (exception is UnsupportedSemanticRendering or InvalidSemanticContract)
+        {
+            return true;
+        }
     }
 
     static bool HasRenderableErrors(SemanticApplicationContext context, SemanticSpecification specification, SemanticCommand? command) =>

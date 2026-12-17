@@ -62,7 +62,7 @@ internal static partial class SemanticReactionSpecificationRenderer
         {
             var contract = context.Events[given.EventContract];
             var arguments = contract.Properties.Select(property => types.Value(given.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
-            var source = SemanticSpecificationEventSources.Expression(context, types, given);
+            var source = SemanticSpecificationEventSources.Expression(context, types, given, specification);
             builder.Line(decision
                 ? $"_scenario.Given.ForEventSource({source}).Events(new {types.EventType(contract)}({string.Join(", ", arguments)}));"
                 : $"(await _scenario.EventLog.Append({source}, new {types.EventType(contract)}({string.Join(", ", arguments)}))).IsSuccess.ShouldBeTrue();");

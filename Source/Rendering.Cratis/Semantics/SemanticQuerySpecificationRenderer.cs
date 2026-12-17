@@ -84,7 +84,7 @@ internal static class SemanticQuerySpecificationRenderer
             var givenEvent = context.Events[given.EventContract];
             var givenArguments = givenEvent.Properties.Select(property =>
                 types.Value(given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            builder.Line(SeedEvent(query, SemanticSpecificationEventSources.Expression(context, types, given), $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})", given.Route, context, types));
+            builder.Line(SeedEvent(query, SemanticSpecificationEventSources.Expression(context, types, given, specification), $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})", given.Route, context, types));
         }
 
         // Live queries read the real scenario log; apply the identity only while appending action facts.

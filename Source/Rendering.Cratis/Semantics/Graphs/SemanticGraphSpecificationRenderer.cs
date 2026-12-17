@@ -42,9 +42,10 @@ internal static class SemanticGraphSpecificationRenderer
 
         RenderSeeds(builder, specification, graphs, types);
         builder.BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Because()");
+        var graphFallback = SemanticSourcelessGivens.NoActionSource(specification.Given.Concat(specification.WhenAppended is null ? [] : [specification.WhenAppended]).Select(fact => fact.EventSource));
         foreach (var fact in specification.Given.Concat(specification.WhenAppended is null ? [] : [specification.WhenAppended]))
         {
-            builder.Line($"await _scenario.Append({SemanticSpecificationEventSources.Expression(context, types, fact)}, {NewEvent(fact, context, types)});");
+            builder.Line($"await _scenario.Append({SemanticSpecificationEventSources.Expression(context, types, fact, specification.WhenAppended?.EventSource, graphFallback)}, {NewEvent(fact, context, types)});");
         }
 
         for (var index = 0; index < elements.Length; index++)

@@ -7,7 +7,7 @@ using Cratis.Screenplay.Semantics.Serialization;
 using Cratis.Specifications;
 using Xunit;
 
-namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_requires_source;
+namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_projected_identity;
 
 public class with_a_composite_part_from_the_event_source : a_source_observability_check
 {

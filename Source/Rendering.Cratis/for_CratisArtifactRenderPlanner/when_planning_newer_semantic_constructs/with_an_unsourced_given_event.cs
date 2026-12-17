@@ -15,5 +15,5 @@ public class with_an_unsourced_given_event : an_invoice_model
         StringComparison.Ordinal));
 
     [Fact] void should_admit_the_unobserved_destination() => ErrorCodes.ShouldBeEmpty();
-    [Fact] void should_emit_the_specification() => Artifact("when_issuing_first_invoice.cs").ShouldContain("ForEventSource(\"when-append\")");
+    [Fact] void should_place_the_given_on_the_event_source_of_the_command_under_test() => Artifact("when_issuing_first_invoice.cs").ShouldContain("_scenario.Given.ForEventSource(_streamReference).Events(new InvoiceIssued(\"Prior payload\"));");
 }

@@ -52,10 +52,10 @@ public class with_possible_events : a_handler_application
             }
 
             [Theory]
-            [InlineData(1, true, false)]
-            [InlineData(1000, false, false)]
-            [InlineData(1, false, true)]
-            public async Task should_fail_without_appending_even_a_valid_prefix(int count, bool outsideCollection, bool protectionOff)
+            [InlineData(1, true, false, "not in the command collection")]
+            [InlineData(1000, false, false, "maximum of 1000 events")]
+            [InlineData(1, false, true, "requires effective read protection On")]
+            public async Task should_fail_without_appending_even_a_valid_prefix(int count, bool outsideCollection, bool protectionOff, string reason)
             {
                 using var scenario = new CommandScenario<PlaceOrder>();
                 if (protectionOff)
@@ -67,6 +67,7 @@ public class with_possible_events : a_handler_application
                 var result = await scenario.Execute(new PlaceOrder(Order, Enumerable.Repeat(outsideCollection ? Guid.Empty : Line, count).ToArray()));
                 Assert.False(result.IsSuccess);
                 Assert.True(result.HasExceptions);
+                Assert.Contains(result.ExceptionMessages, message => message.Contains(reason, StringComparison.Ordinal));
                 Assert.Empty(scenario.AppendedEvents);
                 Assert.Empty(await scenario.EventLog.GetFromSequenceNumber(EventSequenceNumber.First));
             }

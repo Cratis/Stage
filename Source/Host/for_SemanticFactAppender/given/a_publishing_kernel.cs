@@ -36,6 +36,7 @@ public class a_publishing_kernel : a_translating_application
     protected bool _rejectReadsOfPublishedIntents;
     protected SemanticCommandOccurrence _occurrence = null!;
     protected Func<CancellationToken, Task> _chunkDelay = _ => Task.CompletedTask;
+    protected Func<AppendManyForEventSourcesRequest, AppendManyResponse?> _rejectPublication = _ => null;
 
     internal SemanticFactAppender Appender => new(_client, new StageEventStoreName("Compliance"), _plan);
 
@@ -85,15 +86,20 @@ public class a_publishing_kernel : a_translating_application
         {
             var request = call.Arg<AppendManyForEventSourcesRequest>();
             _kernelCalls.Add($"append:{request.EventSequenceId}");
-            if (request.EventSequenceId == EventSequenceId.Outbox && _failNextPublication)
-            {
-                _failNextPublication = false;
-                _failedPublication = request;
-                throw new IOException("The outbox append was interrupted before it committed.");
-            }
-
-            return Append(request);
+            return request.EventSequenceId == EventSequenceId.Outbox ? Publish(request) : Append(request);
         });
+    }
+
+    AppendResult Publish(AppendManyForEventSourcesRequest request)
+    {
+        if (_failNextPublication)
+        {
+            _failNextPublication = false;
+            _failedPublication = request;
+            throw new IOException("The outbox append was interrupted before it committed.");
+        }
+
+        return _rejectPublication(request) is { } rejection ? AppendResult.Success(Guid.Empty, rejection) : Append(request);
     }
 
     Task DelayChunk(string effectKey, CallContext context) => effectKey.StartsWith("publication-chunk:", StringComparison.Ordinal)

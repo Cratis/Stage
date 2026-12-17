@@ -61,6 +61,15 @@ internal sealed record PublishedOptions(
 
     internal bool UsesInMemoryGrains => string.Equals(OrleansStorage, nameof(GrainStorageMode.InMemory), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Gets whether grain state falls back to memory because no storage mode is set and there is no MongoDB target for the silo.
+    /// </summary>
+    /// <remarks>
+    /// Kept for compatibility with hosts that started before durable grain storage was required; the host logs a warning.
+    /// Setting the storage mode to MongoDB explicitly without a connection is still refused.
+    /// </remarks>
+    internal bool FallsBackToInMemoryGrains => OrleansStorage is null && string.IsNullOrWhiteSpace(GrainStorageConnectionString);
+
     internal string? GrainStorageConnectionString => ResolveGrainStorageConnectionString();
 
     /// <summary>
@@ -139,14 +148,14 @@ internal sealed record PublishedOptions(
     internal string EventStoreFor(string publishedName) => EventStore is { Length: > 0 } configured ? configured : EventStorePrefix + publishedName;
 
     /// <summary>
-    /// Resolves the MongoDB target for the Stage silo, unless memory storage was explicitly selected.
+    /// Resolves the MongoDB target for the Stage silo, unless memory storage was selected or there is no MongoDB target to fall back from.
     /// </summary>
     /// <param name="eventStore">The application's resolved Chronicle event store name.</param>
     /// <returns>The durable target, or <see langword="null"/> for in-memory grains.</returns>
     /// <exception cref="PublishedModeRefused">The durable target is missing or its database name is invalid.</exception>
     internal PublishedGrainStorage? GrainStorageFor(string eventStore)
     {
-        if (UsesInMemoryGrains)
+        if (UsesInMemoryGrains || FallsBackToInMemoryGrains)
         {
             return null;
         }
@@ -275,7 +284,7 @@ internal sealed record PublishedOptions(
             yield return InvalidGrainDatabase;
         }
 
-        if (!missingPersistentStorage && string.IsNullOrWhiteSpace(GrainStorageConnectionString))
+        if (!missingPersistentStorage && !FallsBackToInMemoryGrains && string.IsNullOrWhiteSpace(GrainStorageConnectionString))
         {
             yield return MissingGrainStorage;
         }

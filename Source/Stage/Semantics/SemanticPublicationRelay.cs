@@ -9,6 +9,7 @@ using Cratis.Chronicle.Contracts.Commands;
 using Cratis.Chronicle.Contracts.Queries;
 using Cratis.Chronicle.Contracts.Sequences;
 using Cratis.Chronicle.EventSequences;
+using Microsoft.Extensions.Logging;
 
 namespace Cratis.Stage.Semantics;
 
@@ -16,7 +17,7 @@ internal static class SemanticPublicationRelay
 {
     const int OutboxPageSize = 100;
 
-    internal static async Task Replay(IChronicleConnection connection, string store, IReadOnlyList<AppendedEventResponse> history)
+    internal static async Task Replay(IChronicleConnection connection, string store, IReadOnlyList<AppendedEventResponse> history, ILogger logger)
     {
         var intents = CommittedIntents(history);
         if (intents.Count == 0)
@@ -34,7 +35,10 @@ internal static class SemanticPublicationRelay
                 throw new SemanticPublicationIntentUnavailable();
             }
 
-            await Publish(accessor, store, occurrenceId, causedBy);
+            var request = await ReadPublication(accessor, store, occurrenceId, causedBy);
+
+            // The receipt on the outbox append also covers another host publishing after the scan.
+            await SemanticFactAppender.Publish(accessor.Services.Sequences, request, SemanticAppendDeadline.SystemClock, logger);
         }
     }
 
@@ -91,7 +95,7 @@ internal static class SemanticPublicationRelay
         return intents;
     }
 
-    static async Task Publish(IChronicleServicesAccessor accessor, string store, string occurrenceId, Identity causedBy)
+    static async Task<AppendManyForEventSourcesRequest> ReadPublication(IChronicleServicesAccessor accessor, string store, string occurrenceId, Identity causedBy)
     {
         var receipt = (await accessor.Services.Occurrences.GetEffectReceipt(new()
         {
@@ -102,10 +106,7 @@ internal static class SemanticPublicationRelay
         })).EnsureSuccess();
         var receipts = new SemanticPublicationIntentReceipts(() => accessor.Services.Occurrences, store, occurrenceId);
         var intent = await receipts.Read(receipt?.Response ?? throw new SemanticPublicationIntentUnavailable());
-
-        // The receipt on the outbox append also covers another host publishing after the scan.
-        var result = (await accessor.Services.Sequences.AppendManyForEventSources(intent.OutboxRequest(store, occurrenceId, causedBy))).EnsureSuccess();
-        SemanticFactAppender.ThrowIfRejected(result);
+        return intent.OutboxRequest(store, occurrenceId, causedBy);
     }
 }
 

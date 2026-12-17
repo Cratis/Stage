@@ -24,6 +24,9 @@ public class a_stored_typed_event : Specification
 
     readonly Dictionary<string, SemanticStoredSchema> _storedSchemas = [];
 
+    /// <summary>Gets the stored schemas of the prepared events, by stored event name.</summary>
+    internal IReadOnlyDictionary<string, SemanticStoredSchema> StoredSchemas => _storedSchemas;
+
     /// <summary>Gets the storage evidence the prepared event type's stored schema gives.</summary>
     internal SemanticStorageEvidence Evidence => new(_exactDecimals) { StoredSchemas = _storedSchemas };
 

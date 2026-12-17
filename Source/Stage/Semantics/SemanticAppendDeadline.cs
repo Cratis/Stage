@@ -11,9 +11,19 @@ internal sealed class SemanticAppendDeadline(TimeProvider clock)
 
     internal static SemanticAppendDeadline SystemClock { get; } = new(TimeProvider.System);
 
+    internal TimeProvider Clock => clock;
+
+    internal TimeSpan Remaining(long started) => _timeout - clock.GetElapsedTime(started);
+
     internal Task WaitFor(Task operation) => operation.WaitAsync(_timeout, clock);
 
     internal Task<TResult> WaitFor<TResult>(Task<TResult> operation) => operation.WaitAsync(_timeout, clock);
+
+    internal Task<TResult> WaitFor<TResult>(Task<TResult> operation, long started)
+    {
+        var remaining = Remaining(started);
+        return operation.WaitAsync(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero, clock);
+    }
 
     internal async Task<TResult> Call<TResult>(Func<CallContext, Task<TResult>> rpc)
     {

@@ -129,7 +129,7 @@ export function StageCommandForm({ element, cancellable }: StageCommandFormProps
                 exceptionDisplayComponent={AnnouncedException}
                 onBeforeExecute={command => withHostedBasePath(command, arc.apiBasePath)}
                 onFieldValidate={(_command, fieldName, _oldValue, newValue) => requiredMessage(fields, schema, fieldName, newValue)}
-                onValidationFailure={validation => setMessages(unboundValidationMessages(fields, validation))}
+                onValidationFailure={validation => setMessages(unboundValidationMessages(askedFields, validation))}
                 onException={exceptionMessages => { if (exceptionMessages.length > 0) setMessages(exceptionMessages); }}
                 // The reason is among the messages onFailed shows below the form; handling the outcome here keeps Arc from announcing it a second time.
                 onUnauthorized={() => undefined}

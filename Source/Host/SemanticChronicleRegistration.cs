@@ -106,7 +106,7 @@ internal static class SemanticChronicleRegistration
 
         // Never trust what was sent: exactness is decided from the schema the kernel now holds.
         var storedSchemas = await SemanticStoredSchemas.Read(accessor, name, plan);
-        var evidence = new SemanticStorageEvidence(SemanticStoredSchemas.ExactDecimals(storedSchemas), seeds) { StoredSchemas = storedSchemas };
+        var evidence = SemanticStorageEvidence.FromStoredSchemas(storedSchemas, seeds);
         var tail = await Tail();
         if (!seeds.IsEmpty)
         {

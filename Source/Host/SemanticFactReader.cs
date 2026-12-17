@@ -38,7 +38,8 @@ internal sealed class SemanticFactReader(IChronicleClient client, StageEventStor
             throw new SemanticWorldRebuildRefused($"The event log cannot be read completely from {from} through {through}.");
         }
 
-        var evidence = SemanticStorageEvidence.None with { StoredSchemas = await SemanticStoredSchemas.Read(accessor, eventStore.Value, plan) };
+        // A suffix read lacks the full history needed to match outside seed events to model seeds by ordinal.
+        var evidence = SemanticStorageEvidence.FromStoredSchemas(await SemanticStoredSchemas.Read(accessor, eventStore.Value, plan));
         return [.. events.Select(@event => SemanticWorldRebuilder.Fact(plan, @event, evidence: evidence))];
     }
 }

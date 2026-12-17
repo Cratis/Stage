@@ -14,13 +14,13 @@ internal static partial class SemanticWorldRebuilder
     {
         if (seedMustMatch && !evidence.Matches(contract.Id, context.EventSourceId, values))
         {
-            throw new SemanticWorldRebuildRefused($"Event {context.SequenceNumber} is a seed whose decimal values Chronicle storage did not keep exactly (its stored schema has no decimal format) and that does not equal the model's seed.");
+            throw new SemanticWorldRebuildRefused($"Event {context.SequenceNumber} ('{contract.Name}' generation {context.EventType.Generation}) is a seed whose decimal values Chronicle storage did not keep exactly (its stored schema has no decimal format) and that does not equal the model's seed.");
         }
     }
 
     // DateTime text requires a lossless stored schema, including seeds. Legacy seed decimals may still be matched to the model.
     // Returns whether such a seed decimal must be matched against the model.
-    static bool EnsureExactStorageTypes(SemanticEventContract contract, SemanticApplication application, SemanticStorageEvidence evidence, bool isSeed)
+    static bool EnsureExactStorageTypes(SemanticEventContract contract, SemanticApplication application, SemanticStorageEvidence evidence, Chronicle.Contracts.Sequences.EventContext context)
     {
         foreach (var path in evidence.LossyDateTimes(contract, application))
         {
@@ -28,6 +28,7 @@ internal static partial class SemanticWorldRebuilder
         }
 
         var decimalsExact = evidence.HasExactDecimals(SemanticStoredEventNames.Of(contract));
+        var isSeed = IsSeed(context);
         var seedMustMatch = false;
         foreach (var (path, primitive) in contract.Properties.SelectMany(property => StoragePrimitives(property.Name, property.Type, application)))
         {
@@ -38,7 +39,7 @@ internal static partial class SemanticWorldRebuilder
             }
             else if (lossyDecimal)
             {
-                throw new SemanticWorldRebuildRefused($"Event property '{path}' uses {primitive}, which Chronicle storage cannot round-trip exactly.");
+                throw new SemanticWorldRebuildRefused($"Event '{contract.Name}' generation {context.EventType.Generation} property '{path}' uses {primitive}, but its stored schema does not keep decimals exactly. Use a new event type to get exact decimals.");
             }
         }
 

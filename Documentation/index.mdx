@@ -157,9 +157,18 @@ for current semantic capabilities.
 ### Runtime host
 
 The `cratis/stage` container starts Arc, an in-memory Chronicle kernel, OpenAPI/Scalar, and the admitted model API.
-The semantic engine is the default. It evaluates supported behavior and refuses unsupported constructs rather
-than silently dropping them. See [semantic execution](docker/index.md#opt-in-to-semantic-execution) for admission
-and operational limits. The legacy `eventmodel` engine is deprecated and scheduled for removal in Stage v6.
+The semantic engine is the default. It evaluates modeled validation, requirements and authorization before
+accepting an admitted command, evaluates modeled authorization for admitted queries, and refuses unsupported
+constructs rather than silently dropping them. See [semantic execution](docker/index.md#opt-in-to-semantic-execution)
+for admission and operational limits. The legacy `eventmodel` engine is deprecated and scheduled for removal in
+Stage v6; it checks only a subset of command validation and does not enforce modeled command or query authorization.
+
+Modeled authorization is evaluated against the caller the sandbox is given; it is not production authentication.
+The Docker sandbox makes every API caller act as one server-selected persona, without login
+([sandbox identity](docker/index.md#sandbox-identity)). For models declaring authentication, Stage instead trusts
+the unsigned identity headers forwarded by the CLI's AuthProxy, which is safe only when every request arrives
+through it. [Read-model diagnostics](docker/index.md#browse-read-models-in-a-semantic-session) expose the whole
+session regardless of modeled query authorization. Keep the session private on loopback.
 
 ### Specification runner
 

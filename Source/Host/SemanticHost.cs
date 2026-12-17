@@ -160,6 +160,11 @@ internal static class SemanticHost
         }
 
         var app = builder.Build();
+        if (authentication is { FallsBackToInMemoryGrains: true })
+        {
+            StageLog.SiloGrainStorageFellBackToMemory(app.Logger);
+        }
+
         if (mode == StageHostMode.Published)
         {
             // Before anything can serve or authenticate: tooling paths answer 404.

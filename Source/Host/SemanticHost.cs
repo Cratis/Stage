@@ -56,7 +56,7 @@ internal static class SemanticHost
         var notes = new List<SemanticModelLoadDiagnostic>();
 
         var eventStore = published is null ? ContainerEventStoreName.Resolve() : published.EventStoreFor(package!.Manifest.PublishedName);
-        SemanticWorld? world = null;
+        SemanticRebuiltWorld? rebuilt = null;
         var builder = WebApplication.CreateBuilder(StageHostModeSelection.ConfigurationArguments(args));
         builder.Configuration.AddJsonFile(
             Environment.GetEnvironmentVariable("STAGE_CONFIG") is { Length: > 0 } configuredPath
@@ -110,7 +110,7 @@ internal static class SemanticHost
         if (surface is not null)
         {
             builder.Services.AddSingleton(SemanticCalendarOptions.FromConfiguration(builder.Configuration));
-            SemanticRuntimeHosting.Add(builder.Services, loaded!.Plan, WorldProvider(() => world), bodies);
+            SemanticRuntimeHosting.Add(builder.Services, loaded!.Plan, RebuiltWorldProvider(() => rebuilt), bodies);
             builder.Services.AddSingleton(bodySettings);
             builder.Services.AddSingleton<ISemanticFactReader, SemanticFactReader>();
             builder.Services.AddSingleton<DynamicTypeFactory>();
@@ -234,17 +234,17 @@ internal static class SemanticHost
 
         LifecycleDriver? lifecycles = null;
         var modelName = loaded!.Model.Application.Modules.FirstOrDefault()?.Name ?? "EventModel";
-        MapStatus(app, () => RegistrationStatus(world, issues, app.Services, modelName, modelPath), notes, refusals);
+        MapStatus(app, () => RegistrationStatus(rebuilt?.World, issues, app.Services, modelName, modelPath), notes, refusals);
         if (mode == StageHostMode.Sandbox)
         {
             SemanticSpecificationRuns.Map(app, loaded.Plan, modelPath, loaded);
             var journeyRoutes = scene is null ? null : new StageRoutesSource(new StageSceneRoutes(scene, app.Services, app.Logger), loaded.Model);
-            StageJourneyReplay.Map(app, () => journeyRoutes?.Build(), () => RegistrationStatus(world, issues, app.Services, modelName, modelPath));
+            StageJourneyReplay.Map(app, () => journeyRoutes?.Build(), () => RegistrationStatus(rebuilt?.World, issues, app.Services, modelName, modelPath));
             StageLifecycleEndpoints.Map(app, loaded.Plan, () => lifecycles);
             InvocationEndpoints.Map(app);
             if (app.Services.GetService<IInboundDeliveries>() is not null) InboundDeliveryEndpoints.Map(app);
-            SemanticReadModelBrowser.Map(app, new(app.Services.GetRequiredService<ISemanticRuntime>(), () => world is not null, context => issues.Count > 0 ? RefusedResponse(context, issues) : null, admission));
-            SemanticGraphBrowser.Map(app, app.Services.GetRequiredService<ISemanticRuntime>(), () => world is not null, context => issues.Count > 0 ? RefusedResponse(context, issues) : null);
+            SemanticReadModelBrowser.Map(app, new(app.Services.GetRequiredService<ISemanticRuntime>(), () => rebuilt is not null, context => issues.Count > 0 ? RefusedResponse(context, issues) : null, admission));
+            SemanticGraphBrowser.Map(app, app.Services.GetRequiredService<ISemanticRuntime>(), () => rebuilt is not null, context => issues.Count > 0 ? RefusedResponse(context, issues) : null);
             if (sandboxNotes is { Enabled: true })
             {
                 ModelReferencesEndpoint.Map(app, sandboxNotes.Document(builder.Configuration, loaded.Model, scene));
@@ -255,7 +255,7 @@ internal static class SemanticHost
             ModelReferencesEndpoint.Map(app, package!.Manifest, PublishedHostExtensions.NotesEnabled(published, package.Manifest));
         }
 
-        UseReadinessGate(app, () => world, issues);
+        UseReadinessGate(app, () => rebuilt?.World, issues);
         app.Use((context, next) => SemanticUnsupportedResponses.Rewrite(context, () => next(context)));
         app.UseWebSockets();
         app.MapControllers();
@@ -298,7 +298,7 @@ internal static class SemanticHost
 
                 notes.AddRange(seeds.Diagnostics);
                 var seedLogger = app.Services.GetRequiredService<ILogger<SemanticFactAppender>>();
-                world = await SemanticChronicleRegistration.Register(app.Services.GetRequiredService<IChronicleClient>(), eventStore, new SemanticReplayPlan(loaded.Plan, bodies), seeds, loaded.Realization.Sinks.Graphs, notes, seedLogger);
+                rebuilt = await SemanticChronicleRegistration.RegisterAndRebuild(app.Services.GetRequiredService<IChronicleClient>(), eventStore, new SemanticReplayPlan(loaded.Plan, bodies), seeds, loaded.Realization.Sinks.Graphs, notes, seedLogger);
                 await SemanticInbox.Start(app.Services.GetRequiredService<IChronicleClient>(), eventStore, loaded.Plan, (ISemanticForeignFacts)app.Services.GetRequiredService<ISemanticRuntime>());
                 lifecycles = await StageLifecycleHosting.Start(app.Services, loaded.Plan);
             }
@@ -384,6 +384,9 @@ internal static class SemanticHost
 
     internal static Func<SemanticWorld> WorldProvider(Func<SemanticWorld?> world) =>
         () => world() ?? throw new SemanticWorldRebuildRefused("The semantic world has not been reconstructed yet.");
+
+    internal static Func<SemanticRebuiltWorld> RebuiltWorldProvider(Func<SemanticRebuiltWorld?> rebuilt) =>
+        () => rebuilt() ?? throw new SemanticWorldRebuildRefused("The semantic world has not been reconstructed yet.");
 
     /// <summary>
     /// Describes the specifications left out of the running model, with the diagnostics that refused each, for the admission report.

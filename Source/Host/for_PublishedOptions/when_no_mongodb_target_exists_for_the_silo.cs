@@ -14,6 +14,8 @@ public class when_no_mongodb_target_exists_for_the_silo : a_published_configurat
 
     void Establish() => _values["Stage:Published:Storage:Type"] = "PostgreSql";
 
+    static string MissingFile() => Path.Combine(Path.GetTempPath(), $"stage-missing-{Guid.NewGuid():N}", "connection-string");
+
     void Destroy()
     {
         if (_file is not null)
@@ -67,6 +69,30 @@ public class when_no_mongodb_target_exists_for_the_silo : a_published_configurat
         refusal.Message.ShouldContain("Stage:Orleans:ConnectionString");
         refusal.Message.ShouldContain("Stage:Orleans:Storage=InMemory");
         Assert.DoesNotContain(_values["Stage:Published:Storage:ConnectionString"]!, refusal.Message);
+    }
+
+    [Fact]
+    void should_refuse_to_start_when_the_silo_connection_string_file_is_missing()
+    {
+        _values["Stage:Orleans:ConnectionStringFile"] = MissingFile();
+        var options = Options();
+        options.FallsBackToInMemoryGrains.ShouldBeFalse();
+        Assert.Throws<PublishedModeRefused>(options.EnsureComplete).Message.ShouldContain("Stage:Orleans:ConnectionString");
+        Assert.Throws<PublishedModeRefused>(() => options.GrainStorageFor("app-shop"));
+    }
+
+    [Fact]
+    void should_refuse_to_start_when_the_mongodb_storage_connection_string_file_is_missing()
+    {
+        _file = Path.GetTempFileName();
+        File.WriteAllText(_file, ExternalConnection);
+        _environment[SandboxRuntimeConventions.ConnectionStringFile] = _file;
+        _values.Remove("Stage:Published:Storage:Type");
+        _values.Remove("Stage:Published:Storage:ConnectionString");
+        _values["Stage:Published:Storage:ConnectionStringFile"] = MissingFile();
+        var options = Options();
+        options.FallsBackToInMemoryGrains.ShouldBeFalse();
+        Assert.Throws<PublishedModeRefused>(options.EnsureComplete).Message.ShouldContain("Stage:Orleans:ConnectionString");
     }
 
     [Fact]

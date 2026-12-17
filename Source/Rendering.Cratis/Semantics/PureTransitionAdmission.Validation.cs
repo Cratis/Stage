@@ -63,6 +63,7 @@ internal static partial class PureTransitionAdmission
 
         bool ValidationConversion(IConversionOperation conversion)
         {
+            if (IsTenantStringConversion(conversion.OperatorMethod, analysis.RootNamespace)) return true;
             if (ValidationValueRead(conversion.Operand) is { } read)
                 return PureValidationAdmission.ValueTarget(read.Type!, conversion.Type, concept: IsConceptValue);
             return conversion.IsImplicit && conversion.Operand.Type?.SpecialType == SpecialType.System_String &&

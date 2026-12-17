@@ -14,6 +14,8 @@ using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Realization;
 using Cratis.Stage.Rendering.Cratis.Renderers;
 using Cratis.Stage.Rendering.Cratis.Scaffolding;
+using Cratis.Stage.Rendering.Cratis.Semantics;
+using Cratis.Stage.Rendering.Cratis.Semantics.Validation;
 using Cratis.Stage.Rendering.Cratis.Specifications;
 using InvalidEventModel = Cratis.Stage.Contracts.InvalidEventModel;
 
@@ -221,6 +223,12 @@ public class CratisRenderer : IRenderer
         }
     }
 
+    static void TrackRuleContextReads(RenderedFile file, HashSet<string> runtimeArtifacts)
+    {
+        if (file.Content.Contains("RuleContextValues.Tenant(validation)", StringComparison.Ordinal)) runtimeArtifacts.Add("rule tenant");
+        if (file.Content.Contains("RuleContextValues.CausedBy(validation)", StringComparison.Ordinal)) runtimeArtifacts.Add("rule caused by");
+    }
+
     async Task RenderApplications(IReadOnlyList<ApplicationSyntax> applications, DirectoryInfo targetDirectory, TextWriter output, TextWriter error)
     {
         var failures = new List<Exception>();
@@ -273,6 +281,7 @@ public class CratisRenderer : IRenderer
             await RenderSlice(slice, applicationSet, rootNamespace, targetDirectory, output, error, failures, runtimeArtifacts);
         }
 
+        await RenderRuleContextRuntime(rootNamespace, targetDirectory, output, error, failures, runtimeArtifacts);
         await RenderRuntimeConfiguration(applicationSet, targetDirectory, output, error, failures);
         await ReportUnrenderableReferences(applicationSet, error);
         await ReportUnrenderedDeclarations(applicationSet, error);
@@ -314,6 +323,7 @@ public class CratisRenderer : IRenderer
             await RenderSlice(slice, context, rootNamespace, targetDirectory, output, error, failures, runtimeArtifacts);
         }
 
+        await RenderRuleContextRuntime(rootNamespace, targetDirectory, output, error, failures, runtimeArtifacts);
         await Complete(targetDirectory, output, error, failures);
     }
 
@@ -355,6 +365,8 @@ public class CratisRenderer : IRenderer
             await WriteFile(TenantTranslationSource.Render(rootNamespace), targetDirectory, output, error, failures);
         }
 
+        TrackRuleContextReads(file, runtimeArtifacts);
+
         if (file.Content.Contains("CommandReceiptTime.OccurredAtReceipt(", StringComparison.Ordinal) &&
             runtimeArtifacts.Add("command receipt time"))
         {
@@ -363,6 +375,27 @@ public class CratisRenderer : IRenderer
 
         await WriteFile(file, targetDirectory, output, error, failures);
         await RenderSpecifications(slice, applicationSet, rootNamespace, targetDirectory, output, error, failures);
+    }
+
+    async Task RenderRuleContextRuntime(
+        string rootNamespace,
+        DirectoryInfo targetDirectory,
+        TextWriter output,
+        TextWriter error,
+        List<Exception> failures,
+        HashSet<string> runtimeArtifacts)
+    {
+        var reads = (Tenant: runtimeArtifacts.Contains("rule tenant"), CausedBy: runtimeArtifacts.Contains("rule caused by"));
+        if (reads is (false, false)) return;
+        if (reads.Tenant)
+        {
+            await WriteFile(SemanticReducerContextRuntime.RenderTenant(rootNamespace), targetDirectory, output, error, failures);
+            if (runtimeArtifacts.Add("tenant translation"))
+            {
+                await WriteFile(TenantTranslationSource.Render(rootNamespace), targetDirectory, output, error, failures);
+            }
+        }
+        await WriteFile(SemanticRuleContextRuntime.Render(rootNamespace, reads), targetDirectory, output, error, failures);
     }
 
     /// <summary>

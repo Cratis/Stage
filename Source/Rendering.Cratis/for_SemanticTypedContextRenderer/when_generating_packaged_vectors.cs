@@ -14,6 +14,7 @@ using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.for_CratisRenderer;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Semantics;
+using Cratis.Stage.Rendering.Cratis.Semantics.Validation;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_SemanticTypedContextRenderer;
@@ -122,7 +123,10 @@ public class when_generating_packaged_vectors
     {
         var compilation = Bind(Source);
         var context = Context(compilation.Value.Model);
-        var wrappers = compilation.TypedContextDescriptors.Select(descriptor => SemanticTypedContextRenderer.Render(descriptor, context));
+        RenderedFile[] wrappers;
+
+        // This synthetic compilation renders the full descriptor, including operation members omitted by normal plans.
+        using (QualifiedSpelling.Begin()) wrappers = [.. compilation.TypedContextDescriptors.Select(descriptor => SemanticTypedContextRenderer.Render(descriptor, context))];
         var declarations = new RenderedFile("Model.cs", """
             namespace Projects.Common { public record Code(string Value); }
             namespace Projects.Billing.Accounts.Commands { public record Deposit; }
@@ -133,7 +137,12 @@ public class when_generating_packaged_vectors
                 public record Withdrawn;
             }
             """);
-        var errors = RenderedOutput.Errors([declarations, SemanticReducerContextRuntime.Render(context), TenantTranslationSource.Render(context.RootNamespace), .. wrappers]);
+        var errors = RenderedOutput.Errors([
+            declarations,
+            SemanticReducerContextRuntime.Render(context),
+            SemanticRuleContextRuntime.Render(context.RootNamespace, (Tenant: false, CausedBy: true)),
+            TenantTranslationSource.Render(context.RootNamespace),
+            .. wrappers]);
         Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
     }
 
@@ -359,6 +368,7 @@ public class when_generating_packaged_vectors
 
     static string ExpectedType(JsonElement type, SemanticTypedContextDescriptor descriptor, SemanticApplicationContext context)
     {
+        var ruleContext = descriptor.Role is SemanticImplementationRole.RulePredicate or SemanticImplementationRole.CommandValidation or SemanticImplementationRole.ConceptValidation;
         switch (type.GetProperty("kind").GetString())
         {
             case SemanticContextTypeKinds.Runtime:
@@ -368,11 +378,11 @@ public class when_generating_packaged_vectors
                     "WholeNumber" => "long",
                     "Boolean" => "bool",
                     "DateTime" => "DateTimeOffset",
-                    "TenantId" => descriptor.Role == SemanticImplementationRole.ReducerTransition
+                    "TenantId" => ruleContext || descriptor.Role == SemanticImplementationRole.ReducerTransition
                         ? $"global::{context.RootNamespace}.TypedContexts.TenantId"
                         : "global::Cratis.Screenplay.Contexts.TenantId",
                     "Identity" => "global::Cratis.Screenplay.Contexts.Identity",
-                    "CausedBy" => "global::Cratis.Screenplay.Contexts.CausedBy",
+                    "CausedBy" => ruleContext ? $"global::{context.RootNamespace}.TypedContexts.CausedBy" : "global::Cratis.Screenplay.Contexts.CausedBy",
                     "Causation" => "global::Cratis.Screenplay.Contexts.Causation",
                     _ => throw new InvalidOperationException("Vector introduced a new token")
                 };

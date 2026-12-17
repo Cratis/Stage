@@ -35,6 +35,7 @@ internal static partial class SemanticSpecificationAdmission
         RejectProtectedQuerySources(context, specification);
 
     static string? RejectFixtures(SemanticApplicationContext context, SemanticSpecification specification) =>
+        SemanticOpaqueBodyDependencies.OperationRejection(context, specification) ??
         RejectGivenReadModels(specification) ??
         RejectSourcelessGivenEvents(context, specification) ??
         RejectConstraintViolatingGivenEvents(context, specification) ??

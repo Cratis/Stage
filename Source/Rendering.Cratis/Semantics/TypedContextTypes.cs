@@ -21,7 +21,9 @@ internal static class TypedContextTypes
         "PolicyTenantUnavailable",
         "PolicyContext",
         "PolicyBodies",
-        "ValidationBodies"
+        "ValidationBodies",
+        "CausedBy",
+        "RuleContextValues"
     ];
 
     /// <summary>

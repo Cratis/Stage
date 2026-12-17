@@ -608,6 +608,7 @@ class ReducerMongoMatrixTests(unittest.TestCase):
             "|FullyQualifiedName~when_redelivering_a_settlement_against_the_pinned_kernel.should_recognize_the_committed_delivery_without_appending_facts_when_configured"
             "|FullyQualifiedName~when_publishing_against_a_running_chronicle.should_hold_the_private_event_in_the_log_and_the_public_event_in_the_outbox_when_configured"
             "|FullyQualifiedName~when_a_foreign_event_arrives_through_an_inbox.should_capture_the_foreign_event_into_the_consumer_event_log_when_configured"
+            "|FullyQualifiedName~when_restarting_a_published_host_against_the_pinned_kernel.should_keep_chronicle_facts_and_the_invocation_ledger_when_configured"
         ),
     }
 
@@ -667,7 +668,7 @@ class ReducerMongoMatrixTests(unittest.TestCase):
         rendering = self.expected_names("rendering-probes")
         reconnect = self.expected_names("reconnect")
         self.assertEqual(11, len(rendering))
-        self.assertEqual(5, len(reconnect))
+        self.assertEqual(6, len(reconnect))
         self.assertFalse(rendering & reconnect)
         for probe, names in (("rendering-probes", rendering), ("reconnect", reconnect)):
             with self.subTest(probe=probe):

@@ -187,6 +187,7 @@ internal static class SemanticGraphAdmission
 
                 CheckSeeds(label, specification.GivenGraphs);
                 foreach (var step in specification.ThenGraphs) CheckStep(label, step);
+                CheckGraphIdentity(label, specification);
                 if (context.AllSlices.All(located => !string.Equals(located.Slice.Name, specification.Owner, StringComparison.Ordinal)))
                 {
                     Diagnostic(Specification, $"{label} belongs to a slice the application does not declare.");
@@ -255,6 +256,38 @@ internal static class SemanticGraphAdmission
                 }
             }
         }
+
+        void CheckGraphIdentity(string label, SemanticGraphSpecification specification)
+        {
+            if (_graphs.Count < 2) return;
+
+            var given = specification.GivenGraphs.IsDefaultOrEmpty ? [] : specification.GivenGraphs;
+            var then = specification.ThenGraphs.IsDefaultOrEmpty ? [] : specification.ThenGraphs;
+            var elements = given.Concat(then)
+                .Where(step => _graphs.ContainsKey(step.Graph))
+                .SelectMany(step => step.Elements.Select(element => (step.Graph, element.IsNode, element.Name)))
+                .Distinct();
+
+            foreach (var (graph, isNode, name) in elements)
+            {
+                var others = OtherDeclaringGraphs(graph, isNode, name);
+                if (others.Length == 0) continue;
+
+                var (kind, elementKind) = isNode ? ("node", "node label") : ("edge", "edge type");
+                Diagnostic(Specification, $"{label} names {kind} '{name}' of graph '{graph}', which graph(s) '{string.Join("', '", others)}' also declare. Chronicle's GraphScenario (Cratis.Chronicle.Testing {Scaffolding.ScaffoldPackageVersions.Chronicle}) finds a {elementKind} in the first graph that declares it, so the generated specification could seed or read the wrong graph.");
+            }
+        }
+
+        string[] OtherDeclaringGraphs(string graph, bool isNode, string name) =>
+        [
+            .. context.Application.Graphs
+                .Where(other => !string.Equals(other.Name, graph, StringComparison.Ordinal))
+                .Where(other => isNode
+                    ? other.Nodes.Any(node => string.Equals(node.Label, name, StringComparison.Ordinal))
+                    : other.Edges.Any(edge => string.Equals(edge.Type, name, StringComparison.Ordinal)))
+                .Select(other => other.Name)
+                .Order(StringComparer.Ordinal)
+        ];
 
         void CheckProperties(SemanticGraph graph, string element, ImmutableArray<SemanticGraphProperty> properties)
         {

@@ -7,7 +7,7 @@ A play session serves everything a caller needs on **one port**: the model's own
 the Chronicle Workbench, all on `9090`. Everything below assumes it was published as itself:
 
 ```bash
-docker run --rm -p 9090:9090 -v "$PWD":/eventmodel cratis/stage:latest
+docker run --rm -p 127.0.0.1:9090:9090 -v "$PWD":/eventmodel cratis/stage:latest
 ```
 
 The semantic engine is the default. Its admitted API surface and in-process read-model browser are described

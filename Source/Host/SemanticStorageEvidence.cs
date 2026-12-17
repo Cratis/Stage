@@ -27,6 +27,17 @@ internal sealed record SemanticStorageEvidence(IReadOnlySet<string> ExactDecimal
     /// <summary>Gets the evidence that nothing is known to be stored exactly.</summary>
     internal static SemanticStorageEvidence None { get; } = new(new HashSet<string>());
 
+    /// <summary>
+    /// Builds storage evidence, deciding exactness only from the kernel-held schema of the event type's generation.
+    /// </summary>
+    /// <param name="storedSchemas">The stored schemas by event name.</param>
+    /// <param name="seeds">The model seeds used for matching when reading a complete history, if available.</param>
+    /// <returns>The storage evidence.</returns>
+    internal static SemanticStorageEvidence FromStoredSchemas(IReadOnlyDictionary<string, SemanticStoredSchema> storedSchemas, SemanticSeedPlan? seeds = null)
+    {
+        return new(SemanticStoredSchemas.ExactDecimals(storedSchemas), seeds) { StoredSchemas = storedSchemas };
+    }
+
     /// <summary>Names DateTime properties whose original text cannot be recovered from storage.</summary>
     /// <param name="contract">The event contract.</param>
     /// <param name="application">The application that holds the contract.</param>

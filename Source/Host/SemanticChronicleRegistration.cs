@@ -56,7 +56,7 @@ internal static class SemanticChronicleRegistration
     /// <param name="graphSinks">The named sink each graph that chooses one stores to, by graph name; omitted, every graph stores to the kernel's default graph sink.</param>
     /// <returns>The world the log holds, seeds included.</returns>
     /// <param name="notes">Where the warnings about event types a restart will refuse are added; omitted, they are dropped.</param>
-    /// <param name="seedLogger">The logger for the startup seed appender.</param>
+    /// <param name="seedLogger">The logger for the startup seed appender and publication relay.</param>
     internal static async Task<SemanticWorld> Register(IChronicleClient client, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, IReadOnlyDictionary<string, string>? graphSinks = null, List<SemanticModelLoadDiagnostic>? notes = null, ILogger<SemanticFactAppender>? seedLogger = null)
     {
         var plan = replay.Plan;
@@ -106,11 +106,12 @@ internal static class SemanticChronicleRegistration
 
         // Never trust what was sent: exactness is decided from the schema the kernel now holds.
         var storedSchemas = await SemanticStoredSchemas.Read(accessor, name, plan);
-        var evidence = new SemanticStorageEvidence(SemanticStoredSchemas.ExactDecimals(storedSchemas), seeds) { StoredSchemas = storedSchemas };
+        var evidence = SemanticStorageEvidence.FromStoredSchemas(storedSchemas, seeds);
         var tail = await Tail();
+        var publicationLogger = seedLogger ?? NullLogger<SemanticFactAppender>.Instance;
         if (!seeds.IsEmpty)
         {
-            var appender = new SemanticFactAppender(client, new StageEventStoreName(store.Name), plan, seedLogger ?? NullLogger<SemanticFactAppender>.Instance);
+            var appender = new SemanticFactAppender(client, new StageEventStoreName(store.Name), plan, publicationLogger);
             var (seeded, lostRace) = await Seed(appender, store.Connection, store.Name, replay, seeds, (tail, evidence));
             if (seeded.Count > 0 && IsEmpty(tail) && !lostRace)
             {
@@ -130,7 +131,7 @@ internal static class SemanticChronicleRegistration
         }
 
         var history = await ReadHistory(accessor, store.Name, tail);
-        await SemanticPublicationRelay.Replay(store.Connection, store.Name, history);
+        await SemanticPublicationRelay.Replay(store.Connection, store.Name, history, publicationLogger);
         return SemanticWorldRebuilder.Create(replay, history, tail, evidence: evidence);
 
         async Task<ulong> Tail() => (await accessor.Services.Sequences.TailSequenceNumber(new ChronicleSequences.TailSequenceNumberRequest

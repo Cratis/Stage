@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Scene;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 
 namespace Cratis.Stage.Rendering.Cratis.Scene;
@@ -20,40 +21,24 @@ namespace Cratis.Stage.Rendering.Cratis.Scene;
 /// </remarks>
 internal sealed class SceneCommandKeys
 {
-    readonly Dictionary<string, Located[]> _shared;
-    readonly HashSet<string> _allocated;
+    readonly CommandSceneKeys _keys;
 
-    SceneCommandKeys(SemanticApplicationContext context)
-    {
-        var located = context.AllSlices
-            .SelectMany(slice => slice.Slice.Commands.Select(command => (Command: command, Segments: Segments(slice))))
-            .ToArray();
-        _shared = located.GroupBy(_ => _.Command.Name, StringComparer.Ordinal)
-            .Where(group => group.Count() > 1)
-            .ToDictionary(group => group.Key, group => group.Select(_ => new Located(_.Command, _.Segments, Qualified(_.Segments, _.Command))).ToArray(), StringComparer.Ordinal);
-        Keys = located.ToDictionary(
-            _ => _.Command.Id,
-            _ => _shared.ContainsKey(_.Command.Name) ? Qualified(_.Segments, _.Command) : _.Command.Name);
-        _allocated = Keys.Values.ToHashSet(StringComparer.Ordinal);
-        Collisions = [.. located.GroupBy(_ => Keys[_.Command.Id], StringComparer.Ordinal)
-            .Where(group => group.Count() > 1)
-            .Select(group => (group.Key, (IReadOnlyList<SemanticCommand>)[.. group.Select(_ => _.Command)]))];
-    }
+    SceneCommandKeys(SemanticApplicationContext context) => _keys = CommandSceneKeys.Allocate(context.Application);
 
     /// <summary>
     /// Gets the key of each command, by command identity.
     /// </summary>
-    public IReadOnlyDictionary<SemanticId, string> Keys { get; }
+    public IReadOnlyDictionary<SemanticId, string> Keys => _keys.Keys;
 
     /// <summary>
-    /// Gets every key allocated to more than one command, with the commands sharing it.
+    /// Gets the keys several commands would share, with those commands.
     /// </summary>
-    public IReadOnlyList<(string Key, IReadOnlyList<SemanticCommand> Commands)> Collisions { get; }
+    public IReadOnlyList<(string Key, IReadOnlyList<SemanticCommand> Commands)> Collisions => _keys.Collisions;
 
     /// <summary>
-    /// Gets a value indicating whether any command name is shared, so that some command is keyed by its qualified path.
+    /// Gets a value indicating whether any command name is shared.
     /// </summary>
-    public bool HasSharedNames => _shared.Count > 0;
+    public bool HasSharedNames => _keys.HasSharedNames;
 
     /// <summary>
     /// Allocates the keys of every command in the application.
@@ -70,70 +55,19 @@ internal sealed class SceneCommandKeys
     public static IReadOnlyDictionary<SemanticId, string> For(SemanticApplicationContext context) => Allocate(context).Keys;
 
     /// <summary>
-    /// Gets the module, feature and slice names of a slice, outermost first.
+    /// Gets the scope a screen's command references resolve within.
     /// </summary>
-    /// <param name="slice">The located slice.</param>
-    /// <returns>The segments the Scene qualifies the slice by.</returns>
-    public static string[] Segments(LocatedSemanticSlice slice) =>
-        [slice.Module.Name, .. slice.FeaturePath.Select(feature => feature.Name), slice.Slice.Name];
+    /// <param name="name">The screen name.</param>
+    /// <param name="path">The modules and features the screen was declared in, outermost first.</param>
+    /// <param name="owner">The qualified path of the slice owning the screen in the Scene, if any.</param>
+    /// <returns>The module, feature and slice names of the scope, outermost first.</returns>
+    public string[] ScopeOf(string? name, IReadOnlyList<string> path, string? owner) => _keys.ScopeOf(name, path, owner);
 
     /// <summary>
-    /// Resolves an authored command reference to the key of the command it names.
+    /// Resolves a command reference to the key of the command it names.
     /// </summary>
-    /// <param name="reference">The authored reference: a command name, or a name qualified by its trailing slice path.</param>
-    /// <param name="scope">The module, feature and slice names the reference was authored in, outermost first; empty when unknown.</param>
-    /// <returns>
-    /// The key when the reference names a command whose key differs from the reference, nothing when the reference is already a key or
-    /// names no shared command, and the candidate keys when the reference is ambiguous.
-    /// </returns>
-    public Resolution Resolve(string reference, IReadOnlyList<string> scope)
-    {
-        if (_allocated.Contains(reference) && !_shared.ContainsKey(reference)) return Resolution.Unchanged;
-
-        if (_shared.TryGetValue(reference, out var candidates))
-        {
-            // The nearest enclosing scope that declares the name decides: the referencing slice, then its features, then its module.
-            for (var depth = scope.Count; depth > 0; depth--)
-            {
-                var within = candidates.Where(candidate => candidate.Segments.Length >= depth && candidate.Segments.Take(depth).SequenceEqual(scope.Take(depth), StringComparer.Ordinal)).ToArray();
-                if (within.Length == 1) return new(within[0].Key, []);
-                if (within.Length > 1) return new(null, [.. within.Select(_ => _.Key)]);
-            }
-
-            return new(null, [.. candidates.Select(_ => _.Key)]);
-        }
-
-        var separator = reference.LastIndexOf('.');
-        if (separator < 0 || !_shared.TryGetValue(reference[(separator + 1)..], out var named)) return Resolution.Unchanged;
-
-        var matches = named.Where(candidate => candidate.Key.EndsWith($".{reference}", StringComparison.Ordinal)).ToArray();
-        return matches.Length switch
-        {
-            0 => Resolution.Unchanged,
-            1 => matches[0].Key == reference ? Resolution.Unchanged : new(matches[0].Key, []),
-            _ => new(null, [.. matches.Select(_ => _.Key)])
-        };
-    }
-
-    static string Qualified(string[] segments, SemanticCommand command) => string.Join('.', [.. segments, command.Name]);
-
-    /// <summary>
-    /// The outcome of resolving an authored command reference.
-    /// </summary>
-    /// <param name="Key">The key to refer to the command by, when it differs from the reference.</param>
-    /// <param name="Candidates">The keys of the commands an ambiguous reference could name; empty otherwise.</param>
-    internal sealed record Resolution(string? Key, IReadOnlyList<string> Candidates)
-    {
-        /// <summary>
-        /// Gets the resolution of a reference that is kept as authored.
-        /// </summary>
-        public static Resolution Unchanged { get; } = new(null, []);
-
-        /// <summary>
-        /// Gets a value indicating whether the reference names several commands.
-        /// </summary>
-        public bool IsAmbiguous => Candidates.Count > 0;
-    }
-
-    sealed record Located(SemanticCommand Command, string[] Segments, string Key);
+    /// <param name="reference">The authored reference.</param>
+    /// <param name="scope">The module, feature and slice names the reference is made from, outermost first.</param>
+    /// <returns>The resolution.</returns>
+    public CommandSceneResolution Resolve(string reference, IReadOnlyList<string> scope) => _keys.Resolve(reference, scope);
 }

@@ -702,8 +702,10 @@ blocks as the oracle and execute the rendered validators, including named-rule r
 snapshot: the resolved tenant (membership checked when configured) and the causing identity captured
 for the operation. `CausedBy.NotSet` represents an anonymous caller; the trusted system actor keeps its
 identity. These values are never read from command fields or request headers by the validator. A read
-outside an Arc operation throws `OperationSnapshotUnavailable`; a tenant membership denial fails the
-operation closed rather than returning an ordinary validation failure. Generated command specifications
+outside an Arc operation throws `OperationSnapshotUnavailable`. A tenant membership denial fails the
+operation closed when membership is strict or the snapshot's own read was denied; otherwise the command
+is rejected because the validator failed. Delegated calls map to the acting identity. Standalone
+`cratis run` still refuses these reads with `STAGE-ESM-015`. Generated command specifications
 that reach `Tenant` are omitted with `STAGE-ESM-011` because there is no given-tenant fixture. To run a
 specification that reaches `CausedBy`, supply an authenticated `given caller` with a `claim "sub" = "…"`
 entry. `given identity` sets Chronicle's audit identity, not Arc's caller principal.

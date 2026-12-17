@@ -16,7 +16,7 @@ Stage admits a model whose language and semantic versions are the same audited p
 | ESM version | Standing |
 | --- | --- |
 | 1 to 34 | Audited |
-| 35 | Refused |
+| 35 | Audited |
 | 36, 37, 38 | Audited |
 | 39 | Refused |
 | 40, 41 | Audited |
@@ -26,6 +26,8 @@ Stage admits a model whose language and semantic versions are the same audited p
 | 32.x minor versions (for example 32.1) | Admitted with a warning that Stage has not audited the pair |
 | Other unaudited pairs, including 33.x, 34.x, 42, 50, 52 and 86 or later | Refused |
 | Language and semantic versions that differ | Refused |
+
+The Cratis renderer supports ESM v35 C# handlers with result contract v2 (`may produce`). The semantic runtime still refuses them per command with `STAGE-IMPL-002`.
 
 ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. Stage checks each populated member of 37, 38, 40, 41, 43 to 49 and 53 to 67 against its audit ledger. Matching query filters (ESM 61) remain gated with `STAGE-ESM-016` even though their version pair is audited. Query tones (ESM 63) render in the generated backend: a snapshot or live collection query returns each row with `{Field}` (the words) and `{Field}Tone` (success, warning or danger), both null when no case matches, from the first matching case. A fixed `time zone` becomes Arc's operation zone for the clock cases and overrides a tenant's calendar; without one Arc's application zone applies. Stage refuses (`STAGE-ESM-016`) a tone it cannot render: a configurable zone, a Date compared with anything but `today`, or member names that collide with the read model. The Stage table binds the tone: a table over such a query shows the words with a status icon and tints the row from the tone field. Generated live query tone specifications with a literal calendar can pin the clock; a scenario time zone does not override the literal calendar.
 

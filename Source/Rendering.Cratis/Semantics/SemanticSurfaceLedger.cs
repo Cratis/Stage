@@ -291,7 +291,7 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticCommand", rendered, "Id Name Properties Validations Produces Destination Requirements Authorization");
         Add(entries, "SemanticCommand", rendered, "Route");
         Add(entries, "SemanticCommand", rejected(SemanticVersionFeatures.PendingCommandHandler), "Handler");
-        Add(entries, "SemanticCommandHandler", rejected(SemanticVersionFeatures.PendingCommandHandler), "RequirementId ResultVersion PossibleEvents");
+        Add(entries, "SemanticCommandHandler", rendered, "RequirementId ResultVersion PossibleEvents");
         Add(entries, "SemanticCommand", rendered, "CodeValidations");
         Add(entries, "SemanticCodeValidation", rendered, "RequirementId");
         Add(entries, "SemanticCommandRoute", rendered, "Source Stream StreamId StreamIdParts");
@@ -328,9 +328,9 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticStateChangeDestination", rendered, "Type Value");
         Add(entries, "SemanticResolvedExpression", rendered, "Root Source Target");
         Add(entries, "SemanticExpression", rendered, "Kind");
-        Add(entries, "SemanticExpressionKind", rendered, "Resolved Refusal");
+        Add(entries, "SemanticExpressionKind", rendered, "Resolved Refusal OneOf");
         Add(entries, "SemanticRefusalExpression", rendered, "Member Type");
-        Add(entries, "SemanticExpressionKind", rejected("STAGE-ESM-006"), "Unknown Value EventContext OneOf");
+        Add(entries, "SemanticExpressionKind", rejected("STAGE-ESM-006"), "Unknown Value EventContext");
         Add(entries, "SemanticExpressionRootKind", rendered, "Command Event");
         Add(entries, "SemanticExpressionRootKind", rejected("STAGE-ESM-006"), "Unknown");
         Add(entries, "SemanticExpressionSourceKind", rendered, "Property");
@@ -726,7 +726,7 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticConditionOperand", reads, "Read");
         Add(entries, "SemanticExpressionKind", reads, "ReadPath");
         Add(entries, "SemanticReadPathExpression", reads, "Read PropertyId");
-        Add(entries, "SemanticOneOfExpression", rejected("STAGE-ESM-006"), "CollectionProperty");
+        Add(entries, "SemanticOneOfExpression", rendered, "CollectionProperty");
 
         // ESM v75 stream-scoped, reducer-built and per-stream protected command reads are not rendered yet, so a model that uses them is
         // refused per owner instead of rendering a read that ignores its stream or reducer.

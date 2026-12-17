@@ -286,10 +286,11 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         var failure = CommandOutcome(run, result, allowed, priorFacts);
         if (failure is null && context.HandlerBodyReached && command.Handler is { } handler)
         {
+            var resultContract = handler.ResultVersion == 2 ? " Result contract v2 (may produce) is not executed at runtime yet." : string.Empty;
             failure = Unsupported(run.Slice, run.Expected, new(
                 StageExecutionCapability.ImplementationBody,
                 command.Id.ToString(),
-                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}".ReplaceLineEndings(" ")));
+                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}{resultContract}".ReplaceLineEndings(" ")));
         }
         var refusal = collectRefusalDetails && !allowed && !result.HasExceptions && !result.IsAuthorized && context.Facts.Count == priorFacts
             ? new SemanticInvocationRefusalOutcome("authorization", [], SemanticRejection.Unauthorized.Message) : null;

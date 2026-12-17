@@ -20,7 +20,7 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
 
     internal bool HasChecks => _checkedParts.Count > 0;
 
-    internal bool HasOverrides => command.Produces.Any(produced => produced.Route is not null);
+    internal bool HasOverrides => SemanticCommandEventEntries.For(command).Any(produced => produced.Route is not null);
 
     string Helper => $"global::{context.RootNamespace}.GeneratedEventSources.StreamIds";
 
@@ -66,7 +66,7 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
     /// </remarks>
     internal void Collect()
     {
-        foreach (var (produced, index) in command.Produces.Select((produced, index) => (produced, index)))
+        foreach (var (produced, index) in SemanticCommandEventEntries.For(command).Select((produced, index) => (produced, index)))
         {
             _ = Override(produced, index).ToArray();
         }

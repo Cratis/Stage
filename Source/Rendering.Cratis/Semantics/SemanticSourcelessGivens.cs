@@ -31,7 +31,7 @@ internal static class SemanticSourcelessGivens
         constraint.Targets.Any(target => target.EventContract == contract) || constraint.ReleasedBy.Contains(contract);
 
     static bool CommandObservesRoute(SemanticCommand command, SemanticId contract) =>
-        command.Produces.Any(produced => produced.EventContract == contract &&
+        SemanticCommandEventEntries.For(command).Any(produced => produced.EventContract == contract &&
             (command.Route is not null || produced.Route is not null));
 
     static bool ObservesSource(SemanticProjectionScope scope, SemanticId contract, bool child) =>

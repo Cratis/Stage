@@ -24,7 +24,7 @@ internal sealed partial class SemanticInlineNames
                 .Select(member => new SemanticInlineNameReservation(scope, member)));
 
             // Generated members must not shadow the model types visible to the authored body.
-            var namespaces = command.Produces.Select(produced => SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(produced.EventContract).Path))
+            var namespaces = SemanticCommandEventEntries.For(command).Select(produced => SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(produced.EventContract).Path))
                 .Append(context.CommonNamespace)
                 .Append(SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(command.Id).Path))
                 .ToHashSet(StringComparer.Ordinal);

@@ -74,7 +74,7 @@ internal static partial class SemanticCratisAdmission
         slices.SelectMany(slice => slice.Commands).SelectMany(CommandDestinations);
 
     static IEnumerable<(SemanticTypeReference Type, string Use)> CommandDestinations(SemanticCommand command) =>
-        command.Produces.Select(produced => SemanticDestinations.Of(command, produced)).OfType<SemanticResolvedExpression>()
+        SemanticCommandEventEntries.For(command).Select(produced => SemanticDestinations.Of(command, produced)).OfType<SemanticResolvedExpression>()
             .Select(destination => command.Properties.SingleOrDefault(property => property.Id == destination.Target))
             .OfType<SemanticProperty>()
             .Select(property => (property.Type, $"command destination '{command.Name}.{property.Name}'"));

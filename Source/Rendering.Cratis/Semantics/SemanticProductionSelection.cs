@@ -18,6 +18,7 @@ internal static class SemanticProductionSelection
 
     internal static ImmutableArray<SemanticProducedEvent> Taken(SemanticApplication application, SemanticCommand command, IEnumerable<SemanticPropertyValue> values, DateTimeOffset? clock = null)
     {
+        if (SemanticCommandEventEntries.IsResultV2(command)) return SemanticCommandEventEntries.For(command);
         if (IsUnconditional(command) || HasReadCondition(command)) return command.Produces;
 
         // Selection precedes admission. Keep every clock branch until an authored instant and supported shape are available.

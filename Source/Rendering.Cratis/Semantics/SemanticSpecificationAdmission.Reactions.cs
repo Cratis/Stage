@@ -175,7 +175,7 @@ internal static partial class SemanticSpecificationAdmission
 
         // The commands the reaction invokes run through the real command pipeline, which enforces the constraints their events are targets of.
         // What a refusal branch appends does not: the reactor executor appends it straight to the log.
-        var products = SemanticReactionProductions.For(trigger).Concat(commands.SelectMany(command => command.Produces)).ToArray();
+        var products = SemanticReactionProductions.For(trigger).Concat(commands.SelectMany(command => SemanticCommandEventEntries.For(command))).ToArray();
         if (SemanticReactionProductions.For(trigger).Any(produced => IsReactionConstraintTarget(context, produced.EventContract)))
         {
             return "Refusal scenarios do not yet reproduce constraint-target branch outputs.";
@@ -183,7 +183,7 @@ internal static partial class SemanticSpecificationAdmission
 
         // A command another slice owns is decided without its facts being kept, so its events set off nothing (Screenplay decision 0115).
         var kept = SemanticReactionProductions.For(trigger)
-            .Concat(commands.Where(command => AdoptsInvocation(context, specification, command.Id)).SelectMany(command => command.Produces));
+            .Concat(commands.Where(command => AdoptsInvocation(context, specification, command.Id)).SelectMany(command => SemanticCommandEventEntries.For(command)));
         if (EventReactionTriggers(context, specification).Any(next => kept.Any(produced => produced.EventContract == next.Source)))
         {
             return "Generated refusal scenarios do not settle deeper reaction cascades.";

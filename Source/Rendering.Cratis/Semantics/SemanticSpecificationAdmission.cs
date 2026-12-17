@@ -53,7 +53,8 @@ internal static partial class SemanticSpecificationAdmission
 
     static IEnumerable<SemanticSpecification> AdmissibleSpecifications(SemanticApplicationContext context, SemanticSlice slice, ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
-        var withoutCascades = WithoutReactionCascades(context, slice, diagnostics);
+        var withoutV2 = SemanticCommandBodyAdmission.WithoutResultV2Specifications(slice.Specifications, context, diagnostics);
+        var withoutCascades = WithoutReactionCascades(context, withoutV2, diagnostics);
         var withoutBodies = SemanticCommandBodyAdmission.WithoutBodySpecifications(withoutCascades, context, diagnostics);
         var withoutClocks = SemanticOpaqueBodyDependencies.WithoutUncontrolledClockSpecifications(withoutBodies, context, diagnostics);
         return WithoutDivergentRootJoins(withoutClocks, context, diagnostics);
@@ -155,9 +156,9 @@ internal static partial class SemanticSpecificationAdmission
         ProtectedQuerySourcesMatch(context, specification, command) &&
         HasComparableResponse(context, specification, command);
 
-    static IEnumerable<SemanticSpecification> WithoutReactionCascades(SemanticApplicationContext context, SemanticSlice slice, ICollection<ArtifactRenderDiagnostic> diagnostics)
+    static IEnumerable<SemanticSpecification> WithoutReactionCascades(SemanticApplicationContext context, IEnumerable<SemanticSpecification> specifications, ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
-        foreach (var specification in WithRenderableGeneratedValues(context, slice.Specifications.Select(specification => specification.WithPinnedActionValues()), diagnostics))
+        foreach (var specification in WithRenderableGeneratedValues(context, specifications.Select(specification => specification.WithPinnedActionValues()), diagnostics))
         {
             if (TryRefuseDeniedOperation(context, specification, diagnostics))
             {

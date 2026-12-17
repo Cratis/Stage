@@ -346,7 +346,7 @@ internal static class SemanticScopedProjectionSupport
     static bool EventSourceIsProducedAs(SemanticEventContract @event, SemanticTypeReference target, SemanticApplicationContext context)
     {
         var destinations = context.Commands.Values
-            .SelectMany(command => command.Produces.Where(produced => produced.EventContract == @event.Id).Select(produced => (command, produced)))
+            .SelectMany(command => SemanticCommandEventEntries.For(command).Where(produced => produced.EventContract == @event.Id).Select(produced => (command, produced)))
             .Select(production => SemanticDestinations.Of(production.command, production.produced) is SemanticResolvedExpression { Source: SemanticExpressionSourceKind.Property, Root: SemanticExpressionRootKind.Command } resolved
                 ? production.command.Properties.SingleOrDefault(property => property.Id == resolved.Target)?.Type
                 : null)

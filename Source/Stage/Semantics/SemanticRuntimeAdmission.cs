@@ -157,9 +157,11 @@ internal sealed class SemanticRuntimeAdmission
             // The command clock refuses only the commands that use it.
             return (new(command.Id.ToString(), "command", "unsupported", clockRefusal.Capability.ToString(), clockRefusal.Details), false);
         }
+
+        var resultContract = command.Handler is { ResultVersion: 2 } ? " Result contract v2 (may produce) is not executed at runtime yet." : string.Empty;
         if (SemanticPlanAdmission.Check(plan, command.Id) is { } planRefusal)
         {
-            return (new(command.Id.ToString(), "command", "unsupported", planRefusal.Capability.ToString(), command.Handler is null ? planRefusal.Details : $"{planRefusal.Details} {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}"), false);
+            return (new(command.Id.ToString(), "command", "unsupported", planRefusal.Capability.ToString(), command.Handler is null ? planRefusal.Details : $"{planRefusal.Details} {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}{resultContract}"), false);
         }
         if (SemanticRunAdmission.RuntimeCommandFeatures(plan, command, ruleName, bodies).FirstOrDefault() is { } feature)
         {
@@ -173,7 +175,7 @@ internal sealed class SemanticRuntimeAdmission
                 "command",
                 "unsupported",
                 nameof(SemanticExecutionCapability.ImplementationBody),
-                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}".ReplaceLineEndings(" ")), false);
+                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}{resultContract}".ReplaceLineEndings(" ")), false);
         }
 
         return (CommandDestinationEntry(command), false);

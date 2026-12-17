@@ -205,14 +205,20 @@ public class when_auditing_the_executable_model : given.the_executable_surface
 
     [Theory]
     [InlineData("SemanticCommand.Handler")]
-    [InlineData("SemanticCommandHandler.RequirementId")]
-    [InlineData("SemanticCommandHandler.ResultVersion")]
     [InlineData("SemanticImplementationRequirement.Hints")]
     [InlineData("SemanticImplementationRequirement.IsProvisional")]
     [InlineData("SemanticImplementationRequirement.IsAmbiguous")]
     [InlineData("SemanticAttachmentResolution.Pending")]
     [InlineData("SemanticExecutionCapability.ImplementationBody")]
     public void should_keep_described_implementation_members_refused(string member) => _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-IMPL-002"));
+
+    [Theory]
+    [InlineData("SemanticCommandHandler.RequirementId")]
+    [InlineData("SemanticCommandHandler.ResultVersion")]
+    [InlineData("SemanticCommandHandler.PossibleEvents")]
+    [InlineData("SemanticExpressionKind.OneOf")]
+    [InlineData("SemanticOneOfExpression.CollectionProperty")]
+    public void should_render_the_result_v2_members(string member) => _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rendered));
 
     [Theory]
     [InlineData("SemanticApplication.ReactionProductionMode")]

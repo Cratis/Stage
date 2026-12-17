@@ -616,6 +616,15 @@ Mixed version pairs and pairs that are neither audited nor inside the declared r
 
 `STAGE-IMPL-LANGUAGE` means a member has implementation bodies but none in `csharp` for the Cratis target. It is an Error in both Refuse and Stub modes, with strict mode on or off: no foreign-language fallback or stub is emitted. This applies to command handlers, query performers, reaction effects, reducer transitions, value generation, code validations, rule predicates and policy predicates. The diagnostic names the member, requirement and authored language. Add a `csharp` body to render the member with the Cratis target. Missing or malformed attachments retain their existing diagnostics.
 
+For a `may produce` handler (ESM v35, result contract v2), a C# body reads the same immutable
+`context.Command` snapshot but calls the typed `result.Add(@event)` instead of returning a payload.
+An event uses its declared scalar destination or the command destination by default. A `for one of`
+entry uses `result.Add(destination, @event)` and checks that the destination belongs to the snapshot
+collection. The app accepts zero through 1,000 items and appends them in one batch in body order,
+including across event sources. A contract violation appends nothing. The app also refuses the
+command without appending if Arc's effective read protection is not `On`, including when the host's
+`Cratis:Arc:ReadProtection:MaximumMode` lowers it. The semantic runtime does not execute these handlers.
+
 Several same-event production triggers in one atomic reaction stay refused with `STAGE-ESM-043` until Chronicle can return ordered per-trigger append batches from one reactor handler ([Chronicle#5248](https://github.com/Cratis/Chronicle/issues/5248)). A reactor appends what it returns as one batch, so rendering the triggers into one handler would merge their batch boundaries.
 
 The semantic Host and specification executor admit models containing described command handlers. Authorization,

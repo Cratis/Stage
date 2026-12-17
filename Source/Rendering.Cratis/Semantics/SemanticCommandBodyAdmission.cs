@@ -51,7 +51,13 @@ internal static class SemanticCommandBodyAdmission
 
     internal static RenderedFile RenderDescriptor(SemanticTypedContextDescriptor descriptor, SemanticApplicationContext context)
     {
-        if (!IsCommandDescriptorProbe(descriptor, context)) return SemanticTypedContextRenderer.Render(descriptor, context);
+        if (!IsCommandDescriptorProbe(descriptor, context))
+        {
+            // This probe checks every validation member; only members the body reads enter the emitted type catalog.
+            using var spelling = SemanticValidationContextRuntime.IsValidationRole(descriptor.Role) ? QualifiedSpelling.Begin() : null;
+            return SemanticTypedContextRenderer.Render(descriptor, context);
+        }
+
         var command = context.Commands[descriptor.OperationId!.Value];
         var name = $"HandlerContextProbe_{SemanticCommandHandlerRendering.Suffix(command)}";
         var builder = context.CodeBuilder().Namespace(context.TypedContextsNamespace).OpenBlock($"internal static class {name}");

@@ -141,7 +141,7 @@ internal static partial class SemanticCratisAdmission
             slices,
             SemanticPolicyContextRuntime.GeneratedTypes(context, slices).Concat(ValidationTypes(context, slices))
                 .Concat(SemanticReducerTypedContexts.Declarations(context, slices)),
-            SemanticValidationContextRuntime.UsesCommandReceiptTime(context, slices));
+            (SemanticValidationContextRuntime.UsesCommandReceiptTime(context, slices), SemanticValidationContextRuntime.OperationReads(context, slices)));
 
     /// <summary>
     /// Enumerates the declarations whose names must be reserved before the typed-context wrappers are allocated. It
@@ -152,7 +152,7 @@ internal static partial class SemanticCratisAdmission
     /// <param name="slices">The selected slices.</param>
     /// <returns>The reserved declarations.</returns>
     internal static IEnumerable<GeneratedTypeDeclaration> NamingReservations(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices) =>
-        StructuralDeclarations(context, slices, null, true);
+        StructuralDeclarations(context, slices, null, (true, default));
 
     internal static IEnumerable<GeneratedTypeDeclaration> GeneratedResponseDeclarations(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices) =>
         slices.SelectMany(located => located.Slice.Commands
@@ -422,7 +422,7 @@ internal static partial class SemanticCratisAdmission
     static ArtifactRenderDiagnostic Warning(string code, string message, SemanticId artifact) =>
         new(code, ArtifactRenderDiagnosticSeverity.Warning, message, artifact);
 
-    static IEnumerable<GeneratedTypeDeclaration> StructuralDeclarations(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices, IEnumerable<(string Namespace, string Name)>? typedContexts, bool commandReceiptTime) =>
+    static IEnumerable<GeneratedTypeDeclaration> StructuralDeclarations(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices, IEnumerable<(string Namespace, string Name)>? typedContexts, (bool ReceiptTime, (bool Tenant, bool CausedBy) RuleContextReads) validation) =>
         GeneratedTypeNames.Declarations(
             context.Application,
             slices.Select(located => ((IEnumerable<string>)located.Path, located.Slice)),
@@ -436,7 +436,8 @@ internal static partial class SemanticCratisAdmission
             policiesNamespace: string.Join('.', context.Domain.Append("GeneratedPolicies")),
             selfReduces: context.SelfReduces,
             policyClassName: operation => SemanticPolicyNames.For(context)[operation].ClassName,
-            commandReceiptTime: commandReceiptTime)
+            commandReceiptTime: validation.ReceiptTime,
+            ruleContextReads: validation.RuleContextReads)
             .Concat(SemanticTranslationAdmission.Declarations(context, slices))
             .Concat(SemanticOccurrenceAdmission.Declarations(context, slices));
 }

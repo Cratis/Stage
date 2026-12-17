@@ -56,8 +56,8 @@ internal static partial class SemanticSpecificationAdmission
         var withoutV2 = SemanticCommandBodyAdmission.WithoutResultV2Specifications(slice.Specifications, context, diagnostics);
         var withoutCascades = WithoutReactionCascades(context, withoutV2, diagnostics);
         var withoutBodies = SemanticCommandBodyAdmission.WithoutBodySpecifications(withoutCascades, context, diagnostics);
-        var withoutClocks = SemanticOpaqueBodyDependencies.WithoutUncontrolledClockSpecifications(withoutBodies, context, diagnostics);
-        return WithoutDivergentRootJoins(withoutClocks, context, diagnostics);
+        var withoutUncontrolledContext = SemanticOpaqueBodyDependencies.WithoutUncontrolledContextSpecifications(withoutBodies, context, diagnostics);
+        return WithoutDivergentRootJoins(withoutUncontrolledContext, context, diagnostics);
     }
 
     static void ValidateSpecification(SemanticApplicationContext context, SemanticSpecification specification, ICollection<ArtifactRenderDiagnostic> diagnostics)
@@ -131,6 +131,7 @@ internal static partial class SemanticSpecificationAdmission
     static bool HasRenderableFixtures(SemanticApplicationContext context, SemanticSpecification specification, SemanticCommand command) =>
         HasRenderableOrderedGivenEvents(context, specification) && GivenKeysMatchProjectedProperties(context, specification) &&
         !AssertsUncontrolledOccurrence(context.Application, specification, command) &&
+        SemanticOpaqueBodyDependencies.OperationRejection(context, specification) is null &&
         !GivenEventsViolateConstraints(context, specification) && CanSeedProjectedAbsence(context, specification) &&
         CommandValuesMatch(context, specification, command);
 

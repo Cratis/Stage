@@ -40,12 +40,12 @@ public class with_an_unsafe_iterator : Specification
     [Theory]
     [InlineData("Tenant")]
     [InlineData("CausedBy")]
-    void should_refuse_unsupplied_metadata_by_member_name(string member)
+    void should_refuse_implicit_formatting_of_operation_values(string member)
     {
         var plan = opaque_policy_model.Plan(validation_body_model.Load(validation_body_model.IteratorCommand($"yield return $\"{{context.{member}}}\";")));
         Assert.False(plan.Success);
         Assert.Empty(plan.Artifacts);
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-015" && diagnostic.Message.Contains(member, StringComparison.Ordinal));
+        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-022");
     }
 }
 #endif

@@ -445,6 +445,11 @@ new event-type identities or an isolation boundary. Domains must still avoid dup
 event-type ids; identity evolution is tracked by
 [Screenplay #71](https://github.com/Cratis/Screenplay/issues/71).
 
+### Agents allowlist suggestion
+
+Set `SuggestAgents` to `true` to receive an advisory diagnostic with a starting `agents`
+block. This does not apply the block or change the plan. See [Agents allowlist suggestion](agents-allowlist-suggestion.md).
+
 ## Scaffold-only mode
 
 `PlanScaffold(options)` needs no sources. It emits the backend and frontend scaffold
@@ -741,6 +746,7 @@ carries `Code`, `Message`, `Source` (root-relative path, line and column) and `S
 | `STAGE-PLAN-029` | Invalid `PlanRepository` options. |
 | `STAGE-PLAN-030` | Invalid application, project, or namespace options. |
 | `STAGE-PLAN-031` | Information: a scaffold profile carries Scene input; Scene artifacts are produced only by application-scope plans. |
+| `STAGE-AGENTS-001` | Information: with `SuggestAgents`, a model without an `agents` block gets a suggested read-only block. See [Agents allowlist suggestion](agents-allowlist-suggestion.md). |
 
 Existing renderer `STAGE-CRATIS`, `STAGE-ESM`, and authorization diagnostics pass through
 unchanged. See [How the Stage renders a model](stage-rendering.md) for renderer admission.

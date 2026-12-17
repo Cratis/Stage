@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Semantics;
+using Cratis.Stage.Rendering.Cratis.Agents;
 using Cratis.Stage.Rendering.Cratis.Scaffolding;
 using Cratis.Stage.Rendering.Cratis.Scene;
 using Cratis.Stage.Rendering.Cratis.Semantics;
@@ -169,6 +170,7 @@ public static partial class CratisRendering
                 [.. sourceDiagnostics.Select(diagnostic => new ArtifactRenderDiagnostic(diagnostic.Code, diagnostic.Severity, diagnostic.Source is null ? diagnostic.Message : $"{diagnostic.Source}: {diagnostic.Message}", diagnostic.Artifact))]);
         }
 
+        diagnostics = AgentsSuggestion.AppendIfRequested(diagnostics, options.SuggestAgents, plan, loaded.Model.Application);
         return CratisPlanResult.Create(plan.ApplicationName, plan.Artifacts, diagnostics, plan.SemanticRevision, plan);
     }
 

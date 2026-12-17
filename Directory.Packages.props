@@ -40,6 +40,7 @@
     <PackageVersion Include="Grpc.AspNetCore" Version="2.85.0" />
     <PackageVersion Include="Cratis.Choreography" Version="2.13.1" />
     <PackageVersion Include="Cratis.Choreography.Chronicle" Version="2.13.1" />
+    <PackageVersion Include="Cratis.Choreography.Storage.MongoDB" Version="2.13.1" />
     <PackageVersion Include="Cratis.Chronicle" Version="19.239.0" />
     <!-- Only the multi-service repository scaffold emits this pin (Stage references no Aspire package). It matches the Aspire version of Chronicle and Studio. -->
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="13.6.5" />

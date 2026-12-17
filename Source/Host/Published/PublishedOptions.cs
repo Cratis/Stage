@@ -1,6 +1,9 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Buffers;
+using System.Text;
+using Cratis.Choreography.Hosting;
 using Cratis.Chronicle.Sinks;
 
 namespace Cratis.Stage.Host.Published;
@@ -43,9 +46,38 @@ internal sealed record PublishedOptions(
     /// </summary>
     internal static readonly IReadOnlyList<string> StorageTypes = [MongoDBStorage, PostgreSqlStorage, MsSqlStorage];
 
+    const string OrleansSection = "Stage:Orleans";
+    const string MissingGrainStorage = $"No durable grain storage is configured. Set {OrleansSection}:ConnectionString (or {OrleansSection}:ConnectionStringFile to a mounted secret), or set {OrleansSection}:Storage=InMemory to opt out.";
+    const string InvalidGrainDatabase = $"The grain storage database name is not valid for MongoDB. Set {OrleansSection}:DatabaseName to a valid database name.";
+
+    static readonly SearchValues<char> _invalidGrainDatabaseCharacters = SearchValues.Create("/\\. \"$*<>:|?\0");
+
     internal bool UsesOidc => string.Equals(AuthenticationMode, OidcMode, StringComparison.OrdinalIgnoreCase);
     internal bool UsesTrustedProxy => string.Equals(AuthenticationMode, TrustedProxyMode, StringComparison.OrdinalIgnoreCase);
     internal OidcPublishedOptions? Oidc { get; init; }
+    internal string? OrleansStorage { get; init; }
+    internal string? OrleansConnectionString { get; init; }
+    internal bool OrleansConnectionConfigured { get; init; }
+    internal bool StorageConnectionConfigured { get; init; }
+    internal string? OrleansDatabaseName { get; init; }
+
+    internal bool UsesInMemoryGrains => string.Equals(OrleansStorage, nameof(GrainStorageMode.InMemory), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Gets whether grain state falls back to memory because no storage mode is set and no MongoDB target is configured for the silo.
+    /// </summary>
+    /// <remarks>
+    /// Kept for compatibility with hosts that started before durable grain storage was required; the host logs a warning.
+    /// Setting the storage mode to MongoDB explicitly without a connection is still refused, and so is a configured
+    /// connection string file that cannot be read: a secret that is not mounted never turns into memory-only grains.
+    /// </remarks>
+    internal bool FallsBackToInMemoryGrains =>
+        OrleansStorage is null &&
+        !OrleansConnectionConfigured &&
+        !(CanonicalStorageType == MongoDBStorage && StorageConnectionConfigured) &&
+        string.IsNullOrWhiteSpace(GrainStorageConnectionString);
+
+    internal string? GrainStorageConnectionString => ResolveGrainStorageConnectionString();
 
     /// <summary>
     /// Gets the configured storage type, as given, or <see langword="null"/> for the default (<c language="shell">MongoDB</c>).
@@ -80,6 +112,9 @@ internal sealed record PublishedOptions(
     /// </summary>
     internal bool HasChronicleCredentials => ChronicleClientId is { Length: > 0 } && ChronicleClientSecret is { Length: > 0 };
 
+    /// <inheritdoc/>
+    public override string ToString() => nameof(PublishedOptions);
+
     /// <summary>
     /// Reads the options. Secrets can be given directly or as the path of a mounted secret file.
     /// </summary>
@@ -89,6 +124,7 @@ internal sealed record PublishedOptions(
     internal static PublishedOptions From(IConfiguration configuration, Func<string, string?>? environment = null)
     {
         var published = configuration.GetSection(Section);
+        var orleans = configuration.GetSection(OrleansSection);
         var proxies = published.GetSection("TrustedProxies").Get<string[]>() ?? [];
         return new PublishedOptions(
             published["PackagePath"] is { Length: > 0 } path ? path : DefaultPackagePath,
@@ -103,6 +139,11 @@ internal sealed record PublishedOptions(
         {
             Oidc = new OidcPublishedOptions(configuration),
             StorageType = published["Storage:Type"],
+            OrleansStorage = orleans["Storage"],
+            OrleansConnectionString = Secret(orleans, "ConnectionString"),
+            OrleansConnectionConfigured = SecretConfigured(orleans, "ConnectionString"),
+            StorageConnectionConfigured = SecretConfigured(published, "Storage:ConnectionString"),
+            OrleansDatabaseName = orleans["DatabaseName"]?.Trim(),
             UsesExternalKernel = SandboxRuntimeConventions.HasMountedConnectionString(environment ?? Environment.GetEnvironmentVariable)
         };
     }
@@ -116,6 +157,34 @@ internal sealed record PublishedOptions(
     internal string EventStoreFor(string publishedName) => EventStore is { Length: > 0 } configured ? configured : EventStorePrefix + publishedName;
 
     /// <summary>
+    /// Resolves the MongoDB target for the Stage silo, unless memory storage was selected or there is no MongoDB target to fall back from.
+    /// </summary>
+    /// <param name="eventStore">The application's resolved Chronicle event store name.</param>
+    /// <returns>The durable target, or <see langword="null"/> for in-memory grains.</returns>
+    /// <exception cref="PublishedModeRefused">The durable target is missing or its database name is invalid.</exception>
+    internal PublishedGrainStorage? GrainStorageFor(string eventStore)
+    {
+        if (UsesInMemoryGrains || FallsBackToInMemoryGrains)
+        {
+            return null;
+        }
+
+        var databaseName = OrleansDatabaseName ?? $"{eventStore}+silo";
+        if (!IsValidGrainDatabaseName(databaseName))
+        {
+            throw new PublishedModeRefused([InvalidGrainDatabase]);
+        }
+
+        var connectionString = GrainStorageConnectionString;
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            throw new PublishedModeRefused([MissingGrainStorage]);
+        }
+
+        return new PublishedGrainStorage(connectionString, databaseName);
+    }
+
+    /// <summary>
     /// Lists everything that stops this configuration from running a published application.
     /// </summary>
     /// <returns>The problems, empty when the configuration is complete.</returns>
@@ -127,10 +196,13 @@ internal sealed record PublishedOptions(
             problems.Add($"Storage type '{StorageType}' is not supported. Set {Section}:Storage:Type to one of {string.Join(", ", StorageTypes)}.");
         }
 
-        if (!UsesExternalKernel && string.IsNullOrWhiteSpace(StorageConnectionString))
+        var missingPersistentStorage = !UsesExternalKernel && string.IsNullOrWhiteSpace(StorageConnectionString);
+        if (missingPersistentStorage)
         {
             problems.Add($"No persistent storage is configured. Set {Section}:Storage:ConnectionString (or {Section}:Storage:ConnectionStringFile to a mounted secret) to a connection string for the {Section}:Storage:Type database ({CanonicalStorageType ?? MongoDBStorage} by default), or mount the connection of an external Chronicle kernel with {SandboxRuntimeConventions.ConnectionStringFile}.");
         }
+
+        problems.AddRange(GrainStorageProblems(missingPersistentStorage));
 
         if (string.IsNullOrWhiteSpace(AuthenticationMode))
         {
@@ -188,6 +260,47 @@ internal sealed record PublishedOptions(
     /// <returns>The networks.</returns>
     internal IReadOnlyList<TrustedProxyNetwork> Networks() =>
         [.. TrustedProxies.Select(proxy => TrustedProxyNetwork.TryParse(proxy, out var network) ? network : null).OfType<TrustedProxyNetwork>()];
+
+    static bool IsValidGrainDatabaseName(string databaseName) =>
+        databaseName.Length > 0 &&
+        Encoding.UTF8.GetByteCount(databaseName) <= 63 &&
+        databaseName.AsSpan().IndexOfAny(_invalidGrainDatabaseCharacters) < 0;
+
+    string? ResolveGrainStorageConnectionString()
+    {
+        if (!string.IsNullOrWhiteSpace(OrleansConnectionString))
+        {
+            return OrleansConnectionString;
+        }
+
+        return CanonicalStorageType == MongoDBStorage ? StorageConnectionString : null;
+    }
+
+    IEnumerable<string> GrainStorageProblems(bool missingPersistentStorage)
+    {
+        if (UsesInMemoryGrains)
+        {
+            yield break;
+        }
+
+        if (OrleansStorage is not null && !string.Equals(OrleansStorage, nameof(GrainStorageMode.MongoDB), StringComparison.OrdinalIgnoreCase))
+        {
+            yield return $"Set {OrleansSection}:Storage to MongoDB or InMemory.";
+        }
+
+        if (OrleansDatabaseName is not null && !IsValidGrainDatabaseName(OrleansDatabaseName))
+        {
+            yield return InvalidGrainDatabase;
+        }
+
+        if (!missingPersistentStorage && !FallsBackToInMemoryGrains && string.IsNullOrWhiteSpace(GrainStorageConnectionString))
+        {
+            yield return MissingGrainStorage;
+        }
+    }
+
+    static bool SecretConfigured(IConfigurationSection section, string key) =>
+        !string.IsNullOrWhiteSpace(section[key]) || !string.IsNullOrWhiteSpace(section[$"{key}File"]);
 
     static string? Secret(IConfigurationSection section, string key)
     {

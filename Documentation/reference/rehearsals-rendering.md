@@ -124,6 +124,25 @@ public static partial class Registration
 
 The namespace is the root namespace of the rendered application followed by `GeneratedRehearsals`.
 
+## Restricting a rehearsal in the Configure hook
+
+Outside Development, Arc refuses to select a rehearsal that has neither an availability gate nor an authorization policy. A rehearsal declared without `available` or `authorize` therefore works only in Development. Declare `available` or `authorize` in the model (see [Who may use a rehearsal](#who-may-use-a-rehearsal)). When that is not possible yet, the same `Configure` hook can restrict the rehearsal:
+
+```csharp
+static partial void Configure(string name, RehearsalBuilder rehearsal)
+{
+    if (name == "Staging")
+    {
+        rehearsal.Authorize("RehearsalUsers");
+    }
+}
+```
+
+`Configure` runs after the generated calls, so:
+
+- `Authorize` replaces the policy the model declared, because a rehearsal has one policy. The application must register the policy with ASP.NET Core authorization.
+- `Available` adds a gate. Every gate must hold, including the ones the model declared.
+
 ## What Stage refuses
 
 The rehearsals travel in their own hashed render profile input, `cratis-realization:rehearsals`. A model without rehearsals adds no input, so its render input hash is the one it always had. Source-backed planning adds the input itself; a programmatic caller uses `CratisRendering.WithRealization(profile, compilation)`, or `CratisRendering.WithRehearsals(profile, rehearsals)` with a `RealizedRehearsals`. Stage refuses to render a profile, with `STAGE-CRATIS-001` and no artifacts, when that input:

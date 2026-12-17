@@ -252,8 +252,10 @@ guarantees depends on that storage:
 
 | `Stage:Orleans:Storage` | Ledger survives a process restart |
 | --- | --- |
-| `InMemory` (the default) | No |
+| `InMemory` (the sandbox default) | No |
 | `MongoDB` (with `Stage:Orleans:ConnectionString` and `Stage:Orleans:DatabaseName`) | Yes |
+
+[Published mode](published-applications.md#stage-silo) uses MongoDB unless you explicitly set `Stage:Orleans:Storage=InMemory`.
 
 The guard that stops a `once` effect from repeating is a record that an attempt began, so it protects against a restart only when the record
 survives it. Stage therefore **refuses a `once` ability when the ledger is in memory**: the request to invoke it is not admitted, with a reason that

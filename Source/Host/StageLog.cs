@@ -17,6 +17,9 @@ internal static partial class StageLog
     [LoggerMessage(LogLevel.Information, "Synthesized {ScreenCount} screen(s) for a model that declares none")]
     internal static partial void SynthesizedScreens(ILogger logger, int screenCount);
 
+    [LoggerMessage(LogLevel.Warning, "No MongoDB storage is configured for the Stage silo, so grain state is kept in memory: the ability-invocation ledger, inbound deliveries, workflow runs and jobs do not survive a restart, and 'once' abilities are refused. Set Stage:Orleans:ConnectionString (or Stage:Orleans:ConnectionStringFile) to keep it durable, or set Stage:Orleans:Storage=InMemory to choose memory and silence this warning. A later major release will refuse to start without one of them.")]
+    internal static partial void SiloGrainStorageFellBackToMemory(ILogger logger);
+
     [LoggerMessage(LogLevel.Warning, "Scene element '{ElementId}' has no route: {Diagnostic}")]
     internal static partial void RouteNotResolved(ILogger logger, string elementId, string diagnostic);
 

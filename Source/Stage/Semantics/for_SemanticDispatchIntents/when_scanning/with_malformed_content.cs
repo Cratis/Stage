@@ -19,6 +19,8 @@ public class with_malformed_content : given.stored_intents
     [InlineData("""{"causeOccurrenceId":"\uD800","slot":{"fact":0,"trigger":1,"invocation":2},"dispatchRef":"dispatch-ref-secret-1"}""")]
     [InlineData("""{"causeOccurrenceId":"cause-secret-1","slot":{"fact":0,"trigger":1,"invocation":2},"dispatchRef":"dispatch-ref-secret-1","\uD800":0}""")]
     [InlineData("""{"causeOccurrenceId":"cause-secret-1","slot":{"fact":0,"trigger":1,"invocation":2,"\uD800":0},"dispatchRef":"dispatch-ref-secret-1"}""")]
+    [InlineData("""{"\uD800":0,"causeOccurrenceId":"cause-secret-1","slot":{"fact":0,"trigger":1,"invocation":2},"dispatchRef":"dispatch-ref-secret-1"}""")]
+    [InlineData("""{"causeOccurrenceId":"cause-secret-1","note":"\uDC00","slot":{"fact":0,"trigger":1,"invocation":2},"dispatchRef":"dispatch-ref-secret-1"}""")]
     void should_exclude_the_record_without_echoing_values(string content)
     {
         var inventory = SemanticDispatchIntents.Scan([Stored(0, content)]);

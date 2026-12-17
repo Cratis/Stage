@@ -52,7 +52,7 @@ internal static class SemanticDispatchIntents
         {
             using var document = JsonDocument.Parse(stored.Content);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
+            if (root.ValueKind != JsonValueKind.Object || !Readable(root))
             {
                 return Malformed(sequence, "content");
             }
@@ -160,11 +160,6 @@ internal static class SemanticDispatchIntents
     {
         var exponentAt = raw.IndexOfAny(['e', 'E']);
         var mantissa = exponentAt < 0 ? raw : raw[..exponentAt];
-        if (!long.TryParse(exponentAt < 0 ? "0" : raw[(exponentAt + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var exponent))
-        {
-            return null;
-        }
-
         var negative = mantissa.StartsWith('-');
         var unsigned = negative ? mantissa[1..] : mantissa;
         var point = unsigned.IndexOf('.');
@@ -173,6 +168,11 @@ internal static class SemanticDispatchIntents
         if (digits.Length == 0)
         {
             return 0;
+        }
+
+        if (!long.TryParse(exponentAt < 0 ? "0" : raw[(exponentAt + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var exponent))
+        {
+            return null;
         }
 
         var significant = digits.TrimEnd('0');
@@ -185,6 +185,15 @@ internal static class SemanticDispatchIntents
         var number = long.Parse(significant + new string('0', (int)scale), CultureInfo.InvariantCulture);
         return number <= int.MaxValue ? (int)number : null;
     }
+
+    // Every property name and string must be readable text; JsonDocument decodes names lazily and only on a matching lookup.
+    static bool Readable(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.Object => element.EnumerateObject().All(property => property.Name is not null && Readable(property.Value)),
+        JsonValueKind.Array => element.EnumerateArray().All(Readable),
+        JsonValueKind.String => element.GetString() is not null,
+        _ => true
+    };
 
     static SemanticModelLoadDiagnostic Warning(string message) => new(Unreadable, message) { Severity = DiagnosticSeverity.Warning };
 }

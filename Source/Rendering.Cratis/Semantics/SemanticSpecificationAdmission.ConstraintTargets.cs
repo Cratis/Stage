@@ -29,7 +29,7 @@ internal static partial class SemanticSpecificationAdmission
 
         // The log refuses the trigger when it conflicts with a given occurrence; the scenario states it as accepted, so a conflicting pair cannot be rendered.
         var occurrences = specification.GivenEvents.Add(new(append.EventContract, append.Values) { EventSource = append.EventSource });
-        return GivenEventsViolateConstraints(context, specification with { GivenEvents = occurrences })
+        return GivenEventsViolateConstraints(context, specification, occurrences)
             ? "The given events and the appended event violate an append-time constraint, which the event log would refuse." : null;
     }
 }

@@ -39,6 +39,7 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     readonly SemanticBodyRuleSession? _bodyRules = parent is null && options.BodyExecution is { } execution ? new(plan.Model.Application, execution) : null;
     readonly Lazy<DateTimeOffset> _fallbackOccurrence = new(options.Clock.GetUtcNow);
     readonly Lazy<SemanticCommandClock?> _commandClock = new(() => SemanticCommandClock.For(plan.Model.Application, command, specification));
+    string? _sourcelessKey;
 
     internal SemanticCommandClock? CommandClock => _commandClock.Value;
 
@@ -240,6 +241,9 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
             .Any(clock => !SemanticCommandClockSupport.OffsetFits(clock.Operand, instant.ToUniversalTime(), zone));
     }
 
+    // Chronicle needs a stream, but the log key never becomes the fact's modeled destination or typed context.
+    internal string StorageKey(SemanticValue destination) => destination is SemanticNullValue ? ResolveSourcelessKey() : ExplicitStorageKey(destination);
+
     static string CanonicalArray(SemanticArrayValue array, SemanticTypeReference type, SemanticApplicationContext context) =>
         $"[{string.Join(',', array.Values.Select(element => Canonical(element, type with { IsCollection = false, IsOptional = false }, context)))}]";
 
@@ -250,16 +254,43 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
         return $"{{{string.Join(',', composite.Properties.Select(member => $"{JsonSerializer.Serialize(properties[member.TargetProperty].Name)}:{Canonical(member.Value, properties[member.TargetProperty].Type, context)}"))}}}";
     }
 
-    static string StorageKey(SemanticValue destination) => destination switch
+    static string ExplicitStorageKey(SemanticValue destination) => destination switch
     {
-        // Chronicle requires a storage key even when the semantic direct append has no identity.
-        // This private log key never becomes the fact's modeled destination or typed context.
-        SemanticNullValue => "stage:semantic-null",
         SemanticTextValue text => text.Value,
         SemanticNumberValue number => number.Value.ToString(CultureInfo.InvariantCulture),
         SemanticBooleanValue boolean => boolean.Value.ToString(CultureInfo.InvariantCulture),
         _ => throw new UnsupportedSemanticMapping()
     };
+
+    // This selection only places fixtures. Authorization and command preflight own any rejection.
+    ImmutableArray<SemanticProducedEvent> TakenForPlacement()
+    {
+        try
+        {
+            if (SemanticDateComparisons.CheckInputs(Plan.Model.Application, command, specification.When!.Values) is not null) return [];
+            return [.. command.Produces.Where(Holds)];
+        }
+        catch (Exception exception) when (exception is InvalidSemanticContract ||
+            (exception is UnsupportedSemanticMapping && exception.Message == SemanticCommandClockSupport.OffsetOutsideRange))
+        {
+            return [];
+        }
+    }
+
+    // An invoked command uses the same Chronicle stream as its sourceless cause.
+    string ResolveSourcelessKey() => _sourcelessKey ??= parent?.ResolveSourcelessKey() ?? ActionStorageKey();
+
+    string ActionStorageKey()
+    {
+        var (source, ambiguous) = SemanticSourcelessGivens.ActionSource(specification, command, () => TakenForPlacement());
+
+        // The action's stream cannot be chosen before the facts its conditions read exist.
+        if (ambiguous) throw new UnsupportedSemanticMapping();
+
+        return source?.Value is { } value and not SemanticNullValue
+            ? ExplicitStorageKey(value)
+            : SemanticSourcelessGivens.NoActionSource(specification);
+    }
 
     SemanticValue MappingValue(SemanticExpression source, Dictionary<SemanticId, SemanticValue> inputs) => source switch
     {

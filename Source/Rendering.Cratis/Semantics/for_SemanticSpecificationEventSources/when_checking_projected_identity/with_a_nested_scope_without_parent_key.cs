@@ -5,7 +5,7 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Specifications;
 using Xunit;
 
-namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_requires_source;
+namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_projected_identity;
 
 public class with_a_nested_scope_without_parent_key : a_source_observability_check
 {

@@ -90,7 +90,7 @@ internal static partial class SemanticSpecificationAdmission
         ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
         if (!SemanticProjectionFactSpecification.TryLower(context, specification, out var facts)) return false;
-        if (!CanRenderProjectedFacts(context, facts))
+        if (!CanRenderProjectedFacts(context, specification))
         {
             diagnostics.Add(RefusalDiagnostic(context, specification, ProjectedFactsRejection(context, facts)));
         }
@@ -131,7 +131,7 @@ internal static partial class SemanticSpecificationAdmission
         HasRenderableOrderedGivenEvents(context, specification) && GivenKeysMatchProjectedProperties(context, specification) &&
         !AssertsUncontrolledOccurrence(context.Application, specification, command) &&
         !GivenEventsViolateConstraints(context, specification) && CanSeedProjectedAbsence(context, specification) &&
-        CommandValuesMatch(context, specification, command);
+        CommandValuesMatch(context, specification, command) && !ConstraintHistoryCanDiverge(context, specification, command);
 
     static bool HasRenderableProductions(SemanticApplicationContext context, SemanticSpecification specification, SemanticCommand command, bool foreignInvocationExpectations) =>
         HasSupportedCounts(specification) &&

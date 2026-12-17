@@ -167,7 +167,7 @@ internal static partial class SemanticCommandSpecificationRenderer
 
         var eventArguments = @event.Properties.Select(property =>
             types.Value(given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-        var eventSource = SemanticSpecificationEventSources.Expression(context, types, given);
+        var eventSource = SemanticSpecificationEventSources.Expression(context, types, given, scope.Specification);
         var eventValue = $"new {types.EventType(@event)}({string.Join(", ", eventArguments)})";
         if (given.Route is { } route)
         {

@@ -5,7 +5,7 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Specifications;
 using Xunit;
 
-namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_requires_source;
+namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_projected_identity;
 
 public class with_a_reaction_in_another_slice : a_source_observability_check
 {
@@ -22,5 +22,5 @@ public class with_a_reaction_in_another_slice : a_source_observability_check
         Reactions = [new(SemanticId.Create(SemanticKind.Reaction, "notifying-reaction"), "Notify", [new(SemanticReactionTriggerKind.Event) { Source = _slice.Events.Single().Id }])]
     });
 
-    [Fact] void should_require_a_source_for_the_registered_reactor() => _requiresSource.ShouldBeTrue();
+    [Fact] void should_place_the_given_on_the_action_source_for_the_registered_reactor() => _requiresSource.ShouldBeFalse();
 }

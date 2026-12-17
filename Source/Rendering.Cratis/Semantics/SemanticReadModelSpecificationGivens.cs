@@ -15,10 +15,11 @@ internal static class SemanticReadModelSpecificationGivens
     /// Renders given facts in their selected order.
     /// </summary>
     /// <param name="scope">The shared source-rendering state.</param>
+    /// <param name="specification">The specification, whose action fixes the event source of a sourceless given.</param>
     /// <param name="givenEvents">The selected given events.</param>
     /// <param name="appendIdentity">An explicit identity for the final fact when it represents the append under test.</param>
     /// <returns>Whether the rendered values require the Common namespace.</returns>
-    internal static bool Render(SemanticReadModelSpecificationScope scope, IReadOnlyList<SemanticSpecificationEvent> givenEvents, SemanticSpecificationIdentity? appendIdentity = null)
+    internal static bool Render(SemanticReadModelSpecificationScope scope, SemanticSpecification specification, IReadOnlyList<SemanticSpecificationEvent> givenEvents, SemanticSpecificationIdentity? appendIdentity = null)
     {
         var (builder, types, context, located) = scope;
         var givenNeedsCommon = false;
@@ -37,7 +38,7 @@ internal static class SemanticReadModelSpecificationGivens
             givenNeedsCommon |= (givenSource is not null && SemanticTypeSystem.ValueNeedsCommon(givenSource.Value, givenSource.Type)) ||
                 givenEvent.Properties.Any(property => SemanticTypeSystem.ValueNeedsCommon(
                     given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            var source = SemanticSpecificationEventSources.Expression(context, types, given);
+            var source = SemanticSpecificationEventSources.Expression(context, types, given, specification);
             var payload = $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})";
             if (appendIdentity is not null && index == givenEvents.Count - 1)
             {

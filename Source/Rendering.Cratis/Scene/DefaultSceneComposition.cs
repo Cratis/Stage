@@ -59,7 +59,7 @@ internal static class DefaultSceneComposition
         ArgumentNullException.ThrowIfNull(slices);
 
         var commands = slices.SelectMany(slice => slice.Slice.Commands)
-            .DistinctBy(_ => _.Name, StringComparer.Ordinal)
+            .DistinctBy(_ => _.Id)
             .OrderBy(_ => _.Name, StringComparer.Ordinal)
             .ToArray();
         var queries = slices.SelectMany(slice => slice.Slice.Queries).Select(query => context.Queries[query.Id])

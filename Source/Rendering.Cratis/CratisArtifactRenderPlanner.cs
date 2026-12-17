@@ -476,6 +476,20 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             return [];
         }
 
+        // Every aggregate refers to a command by its key; authored references are resolved to it, and a reference or key
+        // that cannot name exactly one command refuses the shared UI rather than bind it to another slice's command.
+        var keys = SceneCommandKeys.Allocate(context);
+        var refusals = SceneCommandReferences.Collisions(keys, context).ToList();
+        if (refusals.Count == 0)
+        {
+            documentJson = SceneCommandReferences.Resolve(documentJson, keys, context, refusals);
+        }
+
+        if (refusals.Count > 0)
+        {
+            return [.. refusals];
+        }
+
         // Keep profile and partition identity compact; indent only the published documents without reordering their members.
         using var document = JsonDocument.Parse(documentJson);
         artifacts.Add(PlannedArtifact.CreateText(SceneCompositionInput.RelativePath, JsonSerializer.Serialize(document.RootElement, _indentedSceneJson), [context.Application.Id]));

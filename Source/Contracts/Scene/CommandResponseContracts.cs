@@ -36,19 +36,25 @@ public sealed class CommandResponseContracts(SemanticApplication application, bo
         FromScreens(scene["screens"] as JsonArray ?? [], responseMember, commandMember);
 
     /// <summary>
+    /// Builds the response contracts used by the native form runtime, keying each command as its Scene refers to it.
+    /// </summary>
+    /// <param name="scene">The translated screens whose data queries declare navigation inputs.</param>
+    /// <param name="responseMember">The emitted name of a named response field.</param>
+    /// <param name="commandMember">The emitted command property name.</param>
+    /// <param name="commandKey">The key the Scene refers to a command by; commands sharing a key are described once.</param>
+    /// <returns>The serializable Scene response and destination contracts.</returns>
+    public JsonObject From(JsonObject scene, Func<string, string> responseMember, Func<SemanticProperty, string> commandMember, Func<SemanticCommand, string> commandKey) =>
+        FromScreens(scene["screens"] as JsonArray ?? [], responseMember, commandMember, commandKey);
+
+    /// <summary>
     /// Builds the response contracts used by the native form runtime from the serialized screens alone.
     /// </summary>
     /// <param name="screens">The serialized translated screens whose data queries declare navigation inputs.</param>
     /// <param name="responseMember">The emitted name of a named response field.</param>
     /// <param name="commandMember">The emitted command property name.</param>
     /// <returns>The serializable Scene response and destination contracts.</returns>
-    public JsonObject FromScreens(JsonArray screens, Func<string, string> responseMember, Func<SemanticProperty, string> commandMember)
-    {
-        var slices = application.Modules.SelectMany(module => Slices(module.Features)).ToArray();
-        var (responses, inputs) = Commands(slices, responseMember, commandMember);
-        var queries = slices.SelectMany(slice => slice.Queries).GroupBy(query => query.Name, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
-        return new() { ["commands"] = responses, ["commandInputs"] = inputs, ["screenInputs"] = Screens(screens, queries) };
-    }
+    public JsonObject FromScreens(JsonArray screens, Func<string, string> responseMember, Func<SemanticProperty, string> commandMember) =>
+        FromScreens(screens, responseMember, commandMember, command => command.Name);
 
     static JsonObject Wrap(SemanticTypeReference reference, string kind)
     {
@@ -83,15 +89,23 @@ public sealed class CommandResponseContracts(SemanticApplication application, bo
 
     static string? Text(JsonObject node, string name) => node[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
-    (JsonObject Responses, JsonObject Inputs) Commands(IEnumerable<SemanticSlice> slices, Func<string, string> responseMember, Func<SemanticProperty, string> commandMember)
+    JsonObject FromScreens(JsonArray screens, Func<string, string> responseMember, Func<SemanticProperty, string> commandMember, Func<SemanticCommand, string> commandKey)
     {
-        var commands = slices.SelectMany(slice => slice.Commands).GroupBy(command => command.Name, StringComparer.Ordinal).Select(group => group.First()).ToArray();
+        var slices = application.Modules.SelectMany(module => Slices(module.Features)).ToArray();
+        var (responses, inputs) = Commands(slices, responseMember, commandMember, commandKey);
+        var queries = slices.SelectMany(slice => slice.Queries).GroupBy(query => query.Name, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        return new() { ["commands"] = responses, ["commandInputs"] = inputs, ["screenInputs"] = Screens(screens, queries) };
+    }
+
+    (JsonObject Responses, JsonObject Inputs) Commands(IEnumerable<SemanticSlice> slices, Func<string, string> responseMember, Func<SemanticProperty, string> commandMember, Func<SemanticCommand, string> commandKey)
+    {
+        var commands = slices.SelectMany(slice => slice.Commands).GroupBy(commandKey, StringComparer.Ordinal).Select(group => (group.Key, Command: group.First())).ToArray();
         var responses = new JsonObject();
         var inputs = new JsonObject();
-        foreach (var command in commands)
+        foreach (var (key, command) in commands)
         {
-            responses[command.Name] = Response(command.Response, responseMember);
-            inputs[command.Name] = Properties(command.Properties.Where(property => !property.IsGenerated), commandMember);
+            responses[key] = Response(command.Response, responseMember);
+            inputs[key] = Properties(command.Properties.Where(property => !property.IsGenerated), commandMember);
         }
         return (responses, inputs);
     }

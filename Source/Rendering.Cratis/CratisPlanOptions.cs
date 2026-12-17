@@ -67,6 +67,12 @@ public sealed record CratisPlanOptions(string ApplicationName, string ProjectNam
     public bool SignedForwardedIdentity { get; init; }
 
     /// <summary>
+    /// Gets whether to opt in to an agents allowlist suggestion. This adds at most one Information diagnostic
+    /// (<c>STAGE-AGENTS-001</c>) without changing any artifact, the underlying plan, or its digest. The default is false.
+    /// </summary>
+    public bool SuggestAgents { get; init; }
+
+    /// <summary>
     /// Gets the modules, features or slices, beyond the plan's own selection, whose generated code - and with it their
     /// Arc proxies - is already present in the application, or null, the default, for a plan without shared UI.
     /// When set, a scoped plan also emits the application's shared UI (scene.json, src/bindings.ts, src/stage-scene.json

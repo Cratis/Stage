@@ -288,7 +288,7 @@ Set `Stage:Orleans:Storage` to `MongoDB`, with `Stage:Orleans:ConnectionString` 
 restarts. The ledger of [ability invocations](../reference/ability-invocations.md#durability-of-the-ledger) lives in grain storage, and Stage refuses
 abilities that happen at most once while it is in memory.
 
-In [published mode](../reference/published-applications.md#stage-silo), the silo keeps grain state in MongoDB by default. It can use the published MongoDB storage connection or a separate MongoDB connection. `Stage:Orleans:Storage=InMemory` explicitly opts out of durable grain storage.
+In [published mode](../reference/published-applications.md#stage-silo), the silo keeps grain state in MongoDB by default. It can use the published MongoDB storage connection or a separate MongoDB connection. `Stage:Orleans:Storage=InMemory` explicitly opts out of durable grain storage. Without any MongoDB connection, the published host falls back to in-memory grain storage and logs a warning.
 
 The kernel is itself an Orleans silo in the same container and binds the Orleans default ports, so the Stage silo
 listens on its own (`21111` silo, `31000` gateway) and joins a distinct cluster (`cratis-stage`). Override the ports

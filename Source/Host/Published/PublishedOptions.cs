@@ -57,9 +57,25 @@ internal sealed record PublishedOptions(
     internal OidcPublishedOptions? Oidc { get; init; }
     internal string? OrleansStorage { get; init; }
     internal string? OrleansConnectionString { get; init; }
+    internal bool OrleansConnectionConfigured { get; init; }
+    internal bool StorageConnectionConfigured { get; init; }
     internal string? OrleansDatabaseName { get; init; }
 
     internal bool UsesInMemoryGrains => string.Equals(OrleansStorage, nameof(GrainStorageMode.InMemory), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Gets whether grain state falls back to memory because no storage mode is set and no MongoDB target is configured for the silo.
+    /// </summary>
+    /// <remarks>
+    /// Kept for compatibility with hosts that started before durable grain storage was required; the host logs a warning.
+    /// Setting the storage mode to MongoDB explicitly without a connection is still refused, and so is a configured
+    /// connection string file that cannot be read: a secret that is not mounted never turns into memory-only grains.
+    /// </remarks>
+    internal bool FallsBackToInMemoryGrains =>
+        OrleansStorage is null &&
+        !OrleansConnectionConfigured &&
+        !(CanonicalStorageType == MongoDBStorage && StorageConnectionConfigured) &&
+        string.IsNullOrWhiteSpace(GrainStorageConnectionString);
 
     internal string? GrainStorageConnectionString => ResolveGrainStorageConnectionString();
 
@@ -125,6 +141,8 @@ internal sealed record PublishedOptions(
             StorageType = published["Storage:Type"],
             OrleansStorage = orleans["Storage"],
             OrleansConnectionString = Secret(orleans, "ConnectionString"),
+            OrleansConnectionConfigured = SecretConfigured(orleans, "ConnectionString"),
+            StorageConnectionConfigured = SecretConfigured(published, "Storage:ConnectionString"),
             OrleansDatabaseName = orleans["DatabaseName"]?.Trim(),
             UsesExternalKernel = SandboxRuntimeConventions.HasMountedConnectionString(environment ?? Environment.GetEnvironmentVariable)
         };
@@ -139,14 +157,14 @@ internal sealed record PublishedOptions(
     internal string EventStoreFor(string publishedName) => EventStore is { Length: > 0 } configured ? configured : EventStorePrefix + publishedName;
 
     /// <summary>
-    /// Resolves the MongoDB target for the Stage silo, unless memory storage was explicitly selected.
+    /// Resolves the MongoDB target for the Stage silo, unless memory storage was selected or there is no MongoDB target to fall back from.
     /// </summary>
     /// <param name="eventStore">The application's resolved Chronicle event store name.</param>
     /// <returns>The durable target, or <see langword="null"/> for in-memory grains.</returns>
     /// <exception cref="PublishedModeRefused">The durable target is missing or its database name is invalid.</exception>
     internal PublishedGrainStorage? GrainStorageFor(string eventStore)
     {
-        if (UsesInMemoryGrains)
+        if (UsesInMemoryGrains || FallsBackToInMemoryGrains)
         {
             return null;
         }
@@ -275,11 +293,14 @@ internal sealed record PublishedOptions(
             yield return InvalidGrainDatabase;
         }
 
-        if (!missingPersistentStorage && string.IsNullOrWhiteSpace(GrainStorageConnectionString))
+        if (!missingPersistentStorage && !FallsBackToInMemoryGrains && string.IsNullOrWhiteSpace(GrainStorageConnectionString))
         {
             yield return MissingGrainStorage;
         }
     }
+
+    static bool SecretConfigured(IConfigurationSection section, string key) =>
+        !string.IsNullOrWhiteSpace(section[key]) || !string.IsNullOrWhiteSpace(section[$"{key}File"]);
 
     static string? Secret(IConfigurationSection section, string key)
     {

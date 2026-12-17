@@ -207,9 +207,11 @@ has events is left alone, so a restart never doubles the data. The seeded events
 model cannot hold (an event it does not declare, a property the event lacks, a value that is not a literal, a required value left out) is not
 appended, and `/stage/status` reports it as a `STAGE-SEED-nnn` note instead of refusing the application.
 
-The projection registration and unenforced authorization described in the next three paragraphs belong to the
-deprecated `eventmodel` engine. For the default semantic engine's admission, command execution, and in-process
-read models, see [semantic execution](Documentation/docker/index.md#opt-in-to-semantic-execution).
+The default semantic engine evaluates modeled validation, requirements and authorization before accepting an
+admitted command, evaluates modeled authorization for admitted queries, and refuses unsupported constructs. See
+[semantic execution](Documentation/docker/index.md#opt-in-to-semantic-execution) for admission, command execution,
+and in-process read models. The projection registration and unenforced authorization described in the next three
+paragraphs belong only to the deprecated `eventmodel` engine (`Stage__Runtime__Engine=eventmodel`).
 
 Legacy runtime projection definitions follow Chronicle's `ProjectionDefinitionSyntaxVisitor`. `nested` becomes a scalar
 nested definition, including `nested` inside `nested`; `all` subscribes the projection to all events; `every` inside a
@@ -227,10 +229,18 @@ of declarative validation: `not empty`, numeric bounds and comparisons, exact te
 expressions. See [Legacy-engine command validation](Documentation/docker/index.md#legacy-engine-command-validation)
 for rule behavior and exclusions. Modeled command authorization is not enforced by this legacy path.
 
-Stage does not yet evaluate modeled query authorization. The disposable sandbox permits queries against its own
-in-memory Chronicle data; this is not production authorization. Keep the sandbox behind an authenticated host or
-bind its published ports to loopback, as in the examples below. Generated applications use the renderer's admitted
-Arc authorization contracts instead. Query-pipeline rejections still prevent reading or returning data.
+The legacy engine does not evaluate modeled query authorization: it answers queries from the session's own
+in-memory Chronicle data. Query-pipeline rejections still prevent reading or returning data. Generated
+applications use the renderer's admitted Arc authorization contracts instead.
+
+With either engine, modeled policy evaluation is only as meaningful as the caller it is given, and the sandbox
+is not production authentication. The Docker sandbox enables
+[sandbox identity](Documentation/docker/index.md#sandbox-identity): every `/api/**` caller acts as one
+server-selected persona, without login. Models declaring authentication run behind the CLI's AuthProxy, where
+Stage trusts the unsigned identity headers AuthProxy forwards instead of playing a persona; that is safe only
+when every request arrives through AuthProxy. [Read-model diagnostics](Documentation/docker/index.md#browse-read-models-in-a-semantic-session)
+expose the whole session regardless of modeled query authorization. Keep the sandbox behind an authenticated
+host or bind its published ports to loopback, as in the examples below; loopback binding is not authentication.
 
 The host serves a browser bundle at `/`. It obtains `/stage/scene` and renders modeled screen content through
 `@cratis/scene.react`. The semantic host combines syntax-authored presentation with its admitted semantic model. Screen

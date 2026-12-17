@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text.Json;
 using Cratis.Chronicle.Contracts.Sequences;
 using Cratis.Screenplay.Diagnostics;
@@ -85,8 +86,9 @@ internal static class SemanticDispatchIntents
                 ? (new SemanticDispatchIntent(sequence, cause, new(fact, trigger, invocation), dispatchRef), null)
                 : Malformed(sequence, "dispatchRef");
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
         {
+            // Unpaired UTF-16 surrogates in the content or in an escaped property name surface as ArgumentException or InvalidOperationException.
             return Malformed(sequence, "content");
         }
     }
@@ -150,14 +152,38 @@ internal static class SemanticDispatchIntents
         }
     }
 
-    static int? Index(JsonElement element, string name)
+    static int? Index(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? Integer(value.GetRawText()) : null;
+
+    // Reads a JSON number exactly: decimal parsing rounds tiny fractions such as 1e-29 to zero, so the digits and exponent are compared instead.
+    static int? Integer(string raw)
     {
-        if (!element.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out var number))
+        var exponentAt = raw.IndexOfAny(['e', 'E']);
+        var mantissa = exponentAt < 0 ? raw : raw[..exponentAt];
+        if (!long.TryParse(exponentAt < 0 ? "0" : raw[(exponentAt + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var exponent))
         {
             return null;
         }
 
-        return number >= 0 && number <= int.MaxValue && number == decimal.Truncate(number) ? (int)number : null;
+        var negative = mantissa.StartsWith('-');
+        var unsigned = negative ? mantissa[1..] : mantissa;
+        var point = unsigned.IndexOf('.');
+        var fractionLength = point < 0 ? 0 : unsigned.Length - point - 1;
+        var digits = unsigned.Replace(".", string.Empty, StringComparison.Ordinal).TrimStart('0');
+        if (digits.Length == 0)
+        {
+            return 0;
+        }
+
+        var significant = digits.TrimEnd('0');
+        var scale = exponent - fractionLength + (digits.Length - significant.Length);
+        if (negative || scale < 0 || significant.Length + scale > 10)
+        {
+            return null;
+        }
+
+        var number = long.Parse(significant + new string('0', (int)scale), CultureInfo.InvariantCulture);
+        return number <= int.MaxValue ? (int)number : null;
     }
 
     static SemanticModelLoadDiagnostic Warning(string message) => new(Unreadable, message) { Severity = DiagnosticSeverity.Warning };

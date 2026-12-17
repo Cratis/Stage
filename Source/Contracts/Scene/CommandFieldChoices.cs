@@ -20,7 +20,10 @@ internal static class CommandFieldChoices
     internal static SceneApplication Attach(SceneApplication scene, ApplicationSyntax application)
     {
         var commands = new Dictionary<string, IReadOnlyDictionary<string, (string Query, string Show)>>(StringComparer.Ordinal);
-        foreach (var form in application.Modules.SelectMany(module => module.Forms ?? []).DistinctBy(form => form.For.Split('.')[^1], StringComparer.Ordinal))
+        var declared = application.Modules.SelectMany(module => module.Features.SelectMany(feature => Declared(feature, [module.Name])))
+            .ToLookup(command => command[^1], StringComparer.Ordinal);
+        var forms = application.Modules.SelectMany(module => (module.Forms ?? []).Select(form => (Form: form, Key: Key(form.For, module.Name, declared))));
+        foreach (var (form, key) in forms.DistinctBy(entry => entry.Key, StringComparer.Ordinal))
         {
             var fields = new Dictionary<string, (string Query, string Show)>(StringComparer.Ordinal);
             foreach (var field in form.Fields)
@@ -31,7 +34,7 @@ internal static class CommandFieldChoices
                 }
             }
 
-            if (fields.Count > 0) commands.Add(form.For.Split('.')[^1], fields);
+            if (fields.Count > 0) commands.Add(key, fields);
         }
 
         return commands.Count == 0 ? scene : new SceneWithFieldChoices(scene, commands);
@@ -70,6 +73,29 @@ internal static class CommandFieldChoices
         }
 
         return commands;
+    }
+
+    // A form's choices are keyed by the command it submits. A command name declared once keys them by that name. A name several
+    // slices declare keys them by the qualified path - module, features, slice and command, joined by a full stop - of the one
+    // command the form names: the command its qualification ends with, or the only one its module declares. A form naming
+    // several keeps its reference as written, which the renderer refuses as ambiguous rather than attach the choices to a guess.
+    static string Key(string reference, string module, ILookup<string, string[]> declared)
+    {
+        var name = reference.Split('.')[^1];
+        string[][] commands = [.. declared[name]];
+        if (commands.Length <= 1) return name;
+
+        string[][] named = reference.Contains('.')
+            ? [.. commands.Where(command => string.Join('.', command).EndsWith($".{reference}", StringComparison.Ordinal))]
+            : [.. commands.Where(command => command[0] == module)];
+        return named.Length == 1 ? string.Join('.', named[0]) : reference;
+    }
+
+    static IEnumerable<string[]> Declared(FeatureSyntax feature, string[] parent)
+    {
+        string[] path = [.. parent, feature.Name];
+        return feature.Slices.SelectMany(slice => slice.Commands.Select(command => (string[])[.. path, slice.Name, command.Name]))
+            .Concat(feature.Features.SelectMany(child => Declared(child, path)));
     }
 
     static Dictionary<string, (string Query, string Show)> ReadFields(JsonObject fields)

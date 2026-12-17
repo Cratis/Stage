@@ -60,9 +60,10 @@ internal static class StageSceneDocument
         document.Remove(CommandFieldChoices.PropertyName);
         var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
         var creation = new SemanticListCreation(context.Application);
+        var keys = SceneCommandKeys.For(context);
         var schemas = context.Commands.Values
             .Where(command => !context.OmittedOwners.Contains(command.Id))
-            .GroupBy(command => command.Name, StringComparer.Ordinal)
+            .GroupBy(command => keys[command.Id], StringComparer.Ordinal)
             .Select(group =>
             {
                 var properties = group.First().Properties.Where(property => !property.IsGenerated).ToArray();
@@ -96,7 +97,7 @@ internal static class StageSceneDocument
         EnrichColumns(document, context);
         GeneratedScreenDataFilters.Apply(document, context.Application);
 
-        EnrichToolbarSchemas(document, context, diagnostics, commands);
+        EnrichToolbarSchemas(document, context, diagnostics, commands, keys);
 
         if (document["screens"] is JsonArray screens)
         {
@@ -114,20 +115,21 @@ internal static class StageSceneDocument
         document["responseContracts"] = new CommandResponseContracts(context.Application, numericEnumerations: true).From(
             document,
             name => JsonNamingPolicy.CamelCase.ConvertName(GeneratedPascalCase.From(name)),
-            context.MemberNames.WireProperty);
+            context.MemberNames.WireProperty,
+            command => keys.GetValueOrDefault(command.Id, command.Name));
         ResponseMemberNames.Apply(document, name => JsonNamingPolicy.CamelCase.ConvertName(GeneratedPascalCase.From(name)));
         GeneratedSceneMemberNames.Arguments(document, commands.ToDictionary(pair => pair.Key, pair => pair.Value.Names, StringComparer.Ordinal));
         return CanonicalSceneJson.Write(document);
     }
 
     // Toolbar dialogs use the runtime command schemas. Leave documents without a toolbar command schema unchanged.
-    static void EnrichToolbarSchemas(JsonObject document, SemanticApplicationContext context, global::Cratis.Scene.Screenplay.ConversionDiagnostics diagnostics, IReadOnlyDictionary<string, Command> commands)
+    static void EnrichToolbarSchemas(JsonObject document, SemanticApplicationContext context, global::Cratis.Scene.Screenplay.ConversionDiagnostics diagnostics, IReadOnlyDictionary<string, Command> commands, IReadOnlyDictionary<SemanticId, string> keys)
     {
         var toolbarActions = ToolbarChoiceSchemas.ItemActions(document).ToArray();
         if (!CanonicalSceneJson.NamesSlices(document) && toolbarActions.Length == 0) return;
 
         var runtimeSchemas = commands.ToDictionary(command => command.Key, command => command.Value.Schema, StringComparer.Ordinal);
-        var modeled = context.Commands.Values.ToLookup(command => command.Name, StringComparer.Ordinal);
+        var modeled = context.Commands.Values.ToLookup(command => keys[command.Id], StringComparer.Ordinal);
         foreach (var (action, command) in toolbarActions)
         {
             if (modeled[command].FirstOrDefault() is not { } model) continue;

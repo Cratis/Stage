@@ -16,7 +16,8 @@ namespace Cratis.Stage.Rendering.Cratis.Scene;
 /// <para>
 /// Scene resolves the <c language="json">command</c> and <c language="json">query</c> properties on an element through its own binding
 /// registry, by name. This module is the other half of that: it imports the proxies the Arc proxy generator
-/// emits for this application and registers them under the semantic names the Scene payload refers to.
+/// emits for this application and registers them under the names the Scene payload refers to; a command is
+/// registered under its <see cref="SceneCommandKeys">key</see>.
 /// </para>
 /// <para>
 /// No HTTP route appears here, or anywhere else in an emitted TypeScript file. A route is a runtime fact owned
@@ -55,7 +56,8 @@ internal static class SceneBindingsRenderer
     /// </remarks>
     public static string Render(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices)
     {
-        var commands = slices.SelectMany(slice => slice.Slice.Commands.Select(command => (command.Name, Export: GeneratedPascalCase.From(command.Name), Module: Module(slice))))
+        var keys = SceneCommandKeys.For(context);
+        var commands = slices.SelectMany(slice => slice.Slice.Commands.Select(command => (Name: keys[command.Id], Export: GeneratedPascalCase.From(command.Name), Module: Module(slice))))
             .DistinctBy(_ => _.Name, StringComparer.Ordinal)
             .OrderBy(_ => _.Name, StringComparer.Ordinal)
             .Select((command, index) => (command.Name, command.Export, command.Module, Alias: $"__sceneCommand{index}"))

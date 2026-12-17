@@ -280,13 +280,15 @@ Orleans clustering on `11111` and `30000`, and the Stage's own Orleans silo on `
 ### The Stage silo
 
 The Stage hosts its own Orleans silo through [Cratis.Choreography](https://github.com/Cratis/Choreography), next to the
-Chronicle kernel, so durable state machines and workflows have grains to run on. It uses the local configuration:
+Chronicle kernel, so durable state machines and workflows have grains to run on. A sandbox uses the local configuration:
 localhost clustering and in-memory grain storage, so it starts without MongoDB and nothing it holds survives the
 container. Jobs, Chronicle-backed event-sourced state machines and the workflow engine are registered.
 
 Set `Stage:Orleans:Storage` to `MongoDB`, with `Stage:Orleans:ConnectionString` and `Stage:Orleans:DatabaseName`, to keep grain state across
 restarts. The ledger of [ability invocations](../reference/ability-invocations.md#durability-of-the-ledger) lives in grain storage, and Stage refuses
 abilities that happen at most once while it is in memory.
+
+In [published mode](../reference/published-applications.md#stage-silo), the silo keeps grain state in MongoDB by default. It can use the published MongoDB storage connection or a separate MongoDB connection. `Stage:Orleans:Storage=InMemory` explicitly opts out of durable grain storage.
 
 The kernel is itself an Orleans silo in the same container and binds the Orleans default ports, so the Stage silo
 listens on its own (`21111` silo, `31000` gateway) and joins a distinct cluster (`cratis-stage`). Override the ports

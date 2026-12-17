@@ -45,6 +45,7 @@ public class when_choosing_the_storage_type : a_published_configuration
     void should_accept_a_sql_engine()
     {
         _values["Stage:Published:Storage:Type"] = "MsSql";
+        _values["Stage:Orleans:ConnectionString"] = "mongodb://silo.invalid";
         Options().Problems().ShouldBeEmpty();
     }
 }

@@ -781,7 +781,7 @@ jobs:
         run: |
           image=$(python3 -c 'import pathlib, runpy; policy = runpy.run_path("Verification/verify-runtime-compatibility.py"); print(policy["host_base"](pathlib.Path("Source/Host/Dockerfile").read_text()).group(1))')
           docker run --detach --name "$REDUCER_MONGO_CONTAINER" \
-            --publish 127.0.0.1:35000:35000 "$image"
+            --publish 127.0.0.1:35000:35000 --publish 127.0.0.1:27017:27017 "$image"
           # Only the local development kernel uses a self-signed certificate.
           curl --insecure --fail --retry 30 --retry-all-errors --retry-delay 2 \
             --connect-timeout 5 --max-time 10 --retry-max-time 120 \
@@ -910,9 +910,10 @@ jobs:
         if: matrix.probe == 'reconnect'
         env:
           STAGE_CHRONICLE_MONGO_CONNECTION: chronicle://localhost:35000
+          STAGE_SILO_MONGO_CONNECTION: mongodb://localhost:27017/?directConnection=true
         run: >-
           dotnet test Source/Host/Host.csproj --configuration Debug --no-build --framework net11.0
-          --filter "FullyQualifiedName~when_reconnecting_against_the_pinned_kernel.should_keep_stage_projections_updating_when_configured|FullyQualifiedName~when_encrypting_against_the_pinned_kernel.should_encrypt_and_release_concepts_when_configured|FullyQualifiedName~when_redelivering_a_settlement_against_the_pinned_kernel.should_recognize_the_committed_delivery_without_appending_facts_when_configured|FullyQualifiedName~when_publishing_against_a_running_chronicle.should_hold_the_private_event_in_the_log_and_the_public_event_in_the_outbox_when_configured|FullyQualifiedName~when_a_foreign_event_arrives_through_an_inbox.should_capture_the_foreign_event_into_the_consumer_event_log_when_configured"
+          --filter "FullyQualifiedName~when_reconnecting_against_the_pinned_kernel.should_keep_stage_projections_updating_when_configured|FullyQualifiedName~when_encrypting_against_the_pinned_kernel.should_encrypt_and_release_concepts_when_configured|FullyQualifiedName~when_redelivering_a_settlement_against_the_pinned_kernel.should_recognize_the_committed_delivery_without_appending_facts_when_configured|FullyQualifiedName~when_publishing_against_a_running_chronicle.should_hold_the_private_event_in_the_log_and_the_public_event_in_the_outbox_when_configured|FullyQualifiedName~when_a_foreign_event_arrives_through_an_inbox.should_capture_the_foreign_event_into_the_consumer_event_log_when_configured|FullyQualifiedName~when_restarting_a_published_host_against_the_pinned_kernel.should_keep_chronicle_facts_and_the_invocation_ledger_when_configured"
           --logger "trx;LogFileName=stage-reconnect.trx" --results-directory ./TestResults/reducer-mongo
 
       # A zero exit from dotnet test can mean that nothing ran. Require every named probe to
@@ -953,6 +954,7 @@ jobs:
               "Cratis.Stage.Host.for_SemanticFactAppender.when_redelivering_a_settlement_against_the_pinned_kernel.should_recognize_the_committed_delivery_without_appending_facts_when_configured",
               "Cratis.Stage.Host.for_SemanticFactAppender.when_publishing_against_a_running_chronicle.should_hold_the_private_event_in_the_log_and_the_public_event_in_the_outbox_when_configured",
               "Cratis.Stage.Host.for_SemanticInbox.when_a_foreign_event_arrives_through_an_inbox.should_capture_the_foreign_event_into_the_consumer_event_log_when_configured",
+              "Cratis.Stage.Host.for_StageOrleansConfiguration.when_restarting_a_published_host_against_the_pinned_kernel.should_keep_chronicle_facts_and_the_invocation_ledger_when_configured",
           }
           project_prefix = {"rendering-probes": prefix, "reconnect": "Cratis.Stage.Host."}[probe]
           expected = {name for name in expected if name.startswith(project_prefix)}

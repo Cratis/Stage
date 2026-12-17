@@ -26,10 +26,8 @@ public class when_suggesting_agents : given.a_model_with_queries_and_commands
     void should_use_read_scope_and_personal_tokens() =>
         (Message.Split('\n').Contains("  tokens personal") && Message.Split('\n').Count(line => line == "    scope read") == QueryLines(Message).Count()).ShouldBeTrue();
     [Fact] void should_use_the_bare_name_when_unique() => QueryLines(Message).ShouldContain("  query AllBooks");
-    [Fact]
-    void should_qualify_an_ambiguous_name() => Assert.All(
-        new[] { "  query Library.Members.Borrowers.Overview", "  query Library.Members.Readers.Overview" },
-        query => QueryLines(Message).ShouldContain(query));
+    [Fact] void should_qualify_the_first_ambiguous_name() => QueryLines(Message).ShouldContain("  query Library.Members.Borrowers.Overview");
+    [Fact] void should_qualify_the_second_ambiguous_name() => QueryLines(Message).ShouldContain("  query Library.Members.Readers.Overview");
     [Fact]
     void should_order_queries_by_qualified_name() => QueryLines(Message).SequenceEqual([
         "  query AllBooks",

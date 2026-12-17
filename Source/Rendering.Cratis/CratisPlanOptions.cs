@@ -68,7 +68,7 @@ public sealed record CratisPlanOptions(string ApplicationName, string ProjectNam
 
     /// <summary>
     /// Gets whether to opt in to an agents allowlist suggestion. This adds at most one Information diagnostic
-    /// (<c>STAGE-AGENTS-001</c>) without changing any artifact, the underlying plan, or its digest. The default is false.
+    /// (STAGE-AGENTS-001) without changing any artifact, the underlying plan, or its digest. The default is false.
     /// </summary>
     public bool SuggestAgents { get; init; }
 

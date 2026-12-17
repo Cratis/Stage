@@ -63,6 +63,33 @@ describe('validation messages of a command form', () => {
         expect(inline[0].classList.contains('stage-form-error')).toBe(false);
     });
 
+    it('shows each message about a reference the address supplies once, since its picker is hidden', async () => {
+        const referenceSchema = JSON.stringify({ type: 'object', required: ['ownerId', 'name'], properties: {
+            ownerId: { type: 'string', 'x-reference': { query: 'Owners', value: 'ownerId', label: 'name' } },
+            name: { type: 'string' },
+        } });
+        const validationResults = [
+            { severity: 0, message: 'Owner is archived', members: ['ownerId'] },
+            { severity: 0, message: 'Owner is not yours', members: ['ownerId'] },
+        ];
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => commandResult({ isSuccess: false, isValid: false, validationResults }) }));
+
+        render(
+            <PrimeReactProvider>
+                <StageDataProvider routes={{ commands: { AddPet: '/api/pets/add' }, queries: {} }} parameters={{ ownerId: 'o-1' }} locale='en' locales={['en']} screen='Pets'>
+                    <StageCommandForm element={element('add-pet', 'Stage:commandForm', { command: 'AddPet', label: 'Add pet', schema: referenceSchema, generationMode: FormGenerationMode.Auto })} />
+                </StageDataProvider>
+            </PrimeReactProvider>,
+        );
+        expect(screen.queryByLabelText('Owner id')).toBeNull();
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Rex' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add pet' }));
+
+        await waitFor(() => expect(screen.getAllByText('Owner is not yours')).toHaveLength(1));
+        expect(screen.getAllByText('Owner is archived')).toHaveLength(1);
+        expect(screen.queryAllByText('Owner is not yours').filter(node => node.classList.contains('stage-form-error'))).toHaveLength(0);
+    });
+
     it('keeps only the further messages about a rendered field, since Arc lists those about no field', () => {
         const fields = [{ name: 'ownerId' }, { name: 'address', sourceProperty: 'shipTo' }];
 

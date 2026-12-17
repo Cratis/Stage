@@ -1,21 +1,21 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text.Json;
 using Cratis.Chronicle;
 using Cratis.Chronicle.Contracts;
 using Cratis.Chronicle.Contracts.Queries;
 using Cratis.Chronicle.Contracts.Sequences;
 using Cratis.Chronicle.EventSequences;
 using Cratis.Screenplay.Semantics;
-using Cratis.Specifications;
 using Cratis.Stage.Runtime;
 using Cratis.Stage.Semantics;
 using Xunit;
 
 namespace Cratis.Stage.Host.for_SemanticInbox;
 
-// Runs only when STAGE_CHRONICLE_URL names a Chronicle (for example chronicle://chronicle-dev-client:chronicle-dev-secret@localhost:35213); without it the spec has nothing to prove against.
-public class when_a_foreign_event_arrives_through_an_inbox : Specification
+// Skipped unless STAGE_CHRONICLE_MONGO_CONNECTION names a Chronicle kernel.
+public class when_a_foreign_event_arrives_through_an_inbox
 {
     const string Producer = """
         module Shipping
@@ -54,21 +54,13 @@ public class when_a_foreign_event_arrives_through_an_inbox : Specification
                   orderId = $.orderId
         """;
 
-    readonly string _url = Environment.GetEnvironmentVariable("STAGE_CHRONICLE_URL") ?? string.Empty;
-    ulong _consumerLogTail = ulong.MaxValue;
-    bool _ran;
-
-    async Task Because()
+    [for_SemanticFactAppender.given.PinnedKernelFact]
+    public async Task should_capture_the_foreign_event_into_the_consumer_event_log_when_configured()
     {
-        if (_url.Length == 0)
-        {
-            return;
-        }
-
         var suffix = Guid.NewGuid().ToString("N");
         var producerName = "StageProducer" + suffix;
         var consumerName = "StageConsumer" + suffix;
-        using var client = new ChronicleClient(new ChronicleOptions(_url));
+        using var client = new ChronicleClient(new ChronicleOptions(for_SemanticFactAppender.given.PinnedKernelFactAttribute.Connection));
         var producerPlan = for_SemanticRuntime.given.compiled_plan.From(Producer);
         var consumerPlan = for_SemanticRuntime.given.compiled_plan.From(Consumer.Replace("{producer}", producerName));
         await SemanticChronicleRegistration.Register(client, producerName, producerPlan);
@@ -87,15 +79,32 @@ public class when_a_foreign_event_arrives_through_an_inbox : Specification
 
         var store = await client.GetEventStore(consumerName);
         var accessor = (IChronicleServicesAccessor)store.Connection;
-        for (var attempt = 0; attempt < 60 && _consumerLogTail == ulong.MaxValue; attempt++)
+        var tail = ulong.MaxValue;
+
+        // Wait for the inbox reactor to append to the consumer log.
+        for (var attempt = 0; attempt < 60 && tail == ulong.MaxValue; attempt++)
         {
             await Task.Delay(500);
-            var tail = await accessor.Services.Sequences.TailSequenceNumber(new TailSequenceNumberRequest { EventStore = consumerName, Namespace = EventStoreNamespaceName.Default, EventSequenceId = EventSequenceId.Log });
-            _consumerLogTail = tail.Data.SequenceNumber;
+            tail = (await accessor.Services.Sequences.TailSequenceNumber(new TailSequenceNumberRequest { EventStore = consumerName, Namespace = EventStoreNamespaceName.Default, EventSequenceId = EventSequenceId.Log })).EnsureSuccess().SequenceNumber;
         }
 
-        _ran = true;
-    }
+        Assert.Equal(0UL, tail);
+        var events = (await accessor.Services.Sequences.FromSequenceNumber(new FromSequenceNumberRequest
+        {
+            EventStore = consumerName,
+            Namespace = EventStoreNamespaceName.Default,
+            EventSequenceId = EventSequenceId.Log,
+            FromEventSequenceNumber = 0
+        })).EnsureSuccess();
 
-    [Fact] void should_capture_the_foreign_event_into_the_consumer_event_log() => (!_ran || _consumerLogTail == 0).ShouldBeTrue();
+        var stored = Assert.Single(events);
+        var dispatched = consumerPlan.Events.Values.Single(contract => contract.Name == "OrderDispatched");
+        Assert.Equal(SemanticStoredEventNames.Of(dispatched), stored.Context.EventType.Id);
+        Assert.Equal("order-1", stored.Context.EventSourceId);
+
+        using var content = JsonDocument.Parse(stored.Content);
+        var property = Assert.Single(content.RootElement.EnumerateObject());
+        Assert.Equal(dispatched.Properties.Single().Name, property.Name);
+        Assert.Equal("order-1", property.Value.GetString());
+    }
 }

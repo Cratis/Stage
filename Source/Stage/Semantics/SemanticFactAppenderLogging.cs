@@ -12,4 +12,7 @@ internal static partial class SemanticFactAppenderLogging
 
     [LoggerMessage(LogLevel.Warning, "Continuing without crash recovery because Chronicle did not advertise effect receipt support.")]
     internal static partial void EffectReceiptsNotAdvertised(this ILogger logger);
+
+    [LoggerMessage(LogLevel.Warning, "Retrying an outbox append after Chronicle could not settle its effect receipt (attempt {Attempt}).")]
+    internal static partial void RetryingUnsettledPublication(this ILogger logger, int attempt);
 }

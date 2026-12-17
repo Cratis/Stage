@@ -553,7 +553,9 @@ Unknown or revised events, schema mismatches and unverified historical constrain
 Existing event types keep their stored schema: a DateTime property registered with `date-time` refuses replay, including seeds, because its original offset was not stored; `STAGE-ESM-080` names the event and property and asks you to start a new history with a new event type. A decimal property restarts exactly when the
 event type's stored schema carries Chronicle's exact `decimal` format on every number: Stage registers a new event type that way, and reads the stored schema back
 after registration to decide. An event type that was first registered by an earlier Stage, or by another store, keeps its stored shape (the kernel refuses to change it), so a
-restart over such a log refuses the decimal with a clear message, and startup warns with `STAGE-ESM-079`; use a new event type to get exact decimals. Stored seed events whose
+restart over such a log refuses the decimal with a clear message, and startup warns with `STAGE-ESM-079`; use a new event type to get exact decimals.
+Facts appended outside a running session are read exactly when the event type's stored schema keeps decimals exactly;
+otherwise the read refuses and names the event type and generation. During restart, stored seed events whose
 decimal schema is not exact are accepted only when the model's seed still equals them exactly. When two Stage instances register the same new event type at the same time, the
 first registration wins and decides the shape; the kernel offers no atomic registration. The read-model sink narrowing is unchanged. Null optional event values, non-text destination IDs,
 changed `causedBy.name` for the same subject, and duplicate tags can also fail the exact-history check.

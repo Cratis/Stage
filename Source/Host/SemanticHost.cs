@@ -86,7 +86,7 @@ internal static class SemanticHost
             StageLifecycleHosting.Add(builder.Services, loaded!.Plan);
         }
 
-        builder.AddStageOrleans();
+        builder.AddStageOrleans(authentication?.GrainStorageFor(eventStore));
         if (mode == StageHostMode.Sandbox && SandboxUsersOptions.Read(builder.Configuration, development).Enabled)
         {
             builder.Services.Replace(ServiceDescriptor.Singleton(provider => SandboxUsers.Load(modelPath, provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SandboxUsers).FullName!))));

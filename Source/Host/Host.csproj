@@ -37,6 +37,7 @@
         <PackageReference Include="Cratis.Showrunner.Notes" />
         <PackageReference Include="Cratis.Choreography" />
         <PackageReference Include="Cratis.Choreography.Chronicle" />
+        <PackageReference Include="Cratis.Choreography.Storage.MongoDB" />
         <PackageReference Include="Scalar.AspNetCore" />
         <PackageReference Include="Yarp.ReverseProxy" />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

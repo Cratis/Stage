@@ -148,6 +148,9 @@ Optional keys:
 | `Stage:Published:Chronicle:ClientId`, `…ClientSecret` (or `…ClientSecretFile`) | Credentials the host presents to its Chronicle kernel. Both or neither. |
 | `Stage:Published:EventStore`                  | The Chronicle event store name. Defaults to `app-<publishedName>`; see [Event store](#event-store). |
 | `Stage:Published:Notes:Enabled`               | Hosts the Notes backend. Defaults to the manifest's `notesEnabled`.                                      |
+| `Stage:Orleans:Storage` | `MongoDB` (default) or `InMemory` to opt out of durable grain state. See [Stage silo](#stage-silo). |
+| `Stage:Orleans:ConnectionString` (or `…ConnectionStringFile`) | The silo's MongoDB connection string, or the path of a mounted secret holding it. Defaults to the published storage connection when it is for MongoDB. |
+| `Stage:Orleans:DatabaseName` | The MongoDB database for grain state. Defaults to `<eventStore>+silo`. |
 | `Notes:ApplicationName`, `Notes:PublicationId` | Required when Notes is enabled. The name the receiving side sees on every note, and the publication the application runs as. |
 | `Notes:Transport`                             | `SameKernel` (default) or `Http`. With `Http`, also `Notes:CollectorUrl`, `Notes:CollectorTokenFile` (or `Notes:CollectorToken`) and `Notes:CollectorTenantId`. |
 
@@ -261,6 +264,16 @@ kernel uses for each engine are described in [Chronicle storage configuration](/
 Stage__Published__Storage__Type=PostgreSql
 Stage__Published__Storage__ConnectionStringFile=/run/secrets/storage
 ```
+
+#### Stage silo
+
+In published mode, the Stage silo stores grain state in MongoDB so that the ability-invocation ledger, inbound deliveries, and workflow runs survive a restart. By default, it uses the published MongoDB storage connection and the database `<eventStore>+silo`, for example `app-shop+silo` for the event store `app-shop`.
+
+Set `Stage:Orleans:ConnectionString` or mount a secret with `Stage:Orleans:ConnectionStringFile` to use another MongoDB server. A published host with PostgreSQL, SQL Server, or an external Chronicle kernel must supply a silo connection if it has no published MongoDB storage connection. Without a MongoDB connection, Stage exits with code `78` unless you explicitly set `Stage:Orleans:Storage=InMemory`. With that opt-out, grain state is lost on restart and [`once` abilities are refused](ability-invocations.md#durability-of-the-ledger).
+
+Reserve `<eventStore>+silo` for Stage: a Chronicle namespace named `silo` in the same event store collides with that database name. Keep the event store and database name unique to the app on a shared MongoDB server. Setting `Stage:Orleans:DatabaseName` or changing `Stage:Published:EventStore` can point the app at a different database, including another app's data.
+
+Published mode uses one silo with localhost clustering. Keep the silo ports `21111` and `31000` internal to the pod, like the Chronicle kernel port `35000`.
 
 #### External Chronicle kernel
 

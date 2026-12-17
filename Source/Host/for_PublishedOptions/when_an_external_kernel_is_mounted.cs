@@ -16,6 +16,7 @@ public class when_an_external_kernel_is_mounted : a_published_configuration
         _file = Path.GetTempFileName();
         File.WriteAllText(_file, "chronicle://client:secret@chronicle.internal:35000\n");
         _environment[SandboxRuntimeConventions.ConnectionStringFile] = _file;
+        _values["Stage:Orleans:ConnectionString"] = "mongodb://silo.invalid";
         _values.Remove("Stage:Published:Storage:ConnectionString");
     }
 

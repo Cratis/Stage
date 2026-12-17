@@ -35,10 +35,23 @@ internal static partial class SemanticWorldRebuilder
             throw new SemanticWorldRebuildRefused($"The event log cannot be read completely through tail {tail}.");
         }
 
+        // Screenplay's stored-name validation keeps a modeled event from taking the reserved name; refuse rather than silently drop one that did.
+        if (plan.Events.Values.Any(contract => SemanticStoredEventNames.Of(contract) == SemanticDispatchIntents.EventTypeId))
+        {
+            throw new SemanticWorldRebuildRefused($"A modeled event uses the reserved stored name '{SemanticDispatchIntents.EventTypeId}'.");
+        }
+
+        // Dispatch intents are bookkeeping, not facts: skipped by exact id and never decoded, so no intent content can refuse a rebuild.
+        history = [.. history.Where(@event => !SemanticDispatchIntents.IsDispatchIntent(@event.Context.EventType))];
         var ordinals = SeedOrdinals(history);
         evidence ??= SemanticStorageEvidence.None;
         var facts = history.Select(@event => Fact(plan, @event, exact, evidence with { Ordinal = ordinals.GetValueOrDefault(@event.Context.SequenceNumber) })).ToImmutableArray();
         SemanticRebuildConstraints.Check(plan, facts);
+        if (facts.IsEmpty)
+        {
+            return SemanticWorld.Empty;
+        }
+
         try
         {
             return Outcome((bodies is null ? new SemanticEvaluator() : new SemanticEvaluator(bodies, bodies.Bodies)).EstablishWorld(SemanticProjectionAdmission.ForReplay(plan), facts));

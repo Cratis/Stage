@@ -74,13 +74,12 @@ internal static partial class SemanticWorldRebuilder
     {
         var context = stored.Context;
         var storageExact = exact;
-        var isSeed = IsSeed(context);
-        exact = exact && !isSeed;
+        exact = exact && !IsSeed(context);
         EnsureSupportedGeneration(stored);
         var contract = ResolveContract(plan, context);
         var route = Route(plan, context);
         evidence ??= SemanticStorageEvidence.None;
-        var seedMustMatch = storageExact && EnsureExactStorageTypes(contract, plan.Model.Application, evidence, isSeed);
+        var seedMustMatch = storageExact && EnsureExactStorageTypes(contract, plan.Model.Application, evidence, context);
 
         var producers = Productions(plan, contract.Id).ToArray();
         if (exact)
@@ -126,9 +125,10 @@ internal static partial class SemanticWorldRebuilder
 
     static void EnsureSupportedGeneration(AppendedEventResponse stored)
     {
-        if (stored.Context.EventType.Generation != 1 || HasRevisionsOrGenerations(stored))
+        var context = stored.Context;
+        if (context.EventType.Generation != 1 || HasRevisionsOrGenerations(stored))
         {
-            throw new SemanticWorldRebuildRefused($"Event {stored.Context.SequenceNumber} has an unsupported generation or revision.");
+            throw new SemanticWorldRebuildRefused($"Event {context.SequenceNumber} of type '{context.EventType.Id}' has unsupported generation {context.EventType.Generation} or a revision.");
         }
     }
 

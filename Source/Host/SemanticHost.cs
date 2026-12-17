@@ -73,6 +73,7 @@ internal static class SemanticHost
         var (loaded, scene) = packages.Refusals.Count > 0 ? (null, null) : await LoadModel(modelPath, issues, notes, package?.Manifest.ApplicationName, strings);
         var authentication = mode == StageHostMode.Published ? published ?? PublishedOptions.From(builder.Configuration) : null;
         authentication?.EnsureComplete();
+        var grainStorage = authentication?.GrainStorageFor(eventStore);
         var development = SandboxActingUserAccess.Configure(builder, mode);
         var routeOptions = StageHttpRouteOptions.FromConfiguration(builder.Configuration);
         var bodySettings = SemanticBodyWorkerOptions.From(builder.Configuration);
@@ -86,7 +87,7 @@ internal static class SemanticHost
             StageLifecycleHosting.Add(builder.Services, loaded!.Plan);
         }
 
-        builder.AddStageOrleans(authentication?.GrainStorageFor(eventStore));
+        builder.AddStageOrleans(grainStorage);
         if (mode == StageHostMode.Sandbox && SandboxUsersOptions.Read(builder.Configuration, development).Enabled)
         {
             builder.Services.Replace(ServiceDescriptor.Singleton(provider => SandboxUsers.Load(modelPath, provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SandboxUsers).FullName!))));

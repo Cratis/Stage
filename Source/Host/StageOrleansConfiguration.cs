@@ -65,9 +65,10 @@ public static class StageOrleansConfiguration
         var invocations = builder.Configuration.GetSection(StageInvocationOptions.Section).Get<StageInvocationOptions>() ?? new();
         var storage = durable is not null ? GrainStorageMode.MongoDB : builder.Configuration.GetValue("Stage:Orleans:Storage", local.Storage);
         var connectionString = durable?.ConnectionString ?? builder.Configuration.GetValue("Stage:Orleans:ConnectionString", local.ConnectionString);
+        var databaseName = durable?.DatabaseName ?? builder.Configuration.GetValue("Stage:Orleans:DatabaseName", local.DatabaseName);
         if (storage == GrainStorageMode.MongoDB)
         {
-            AddMongoDBJobsStorage(builder.Services, connectionString);
+            AddMongoDBJobsStorage(builder.Services, connectionString, databaseName);
         }
 
         builder.AddCratisChoreography(new CratisChoreographyOptions
@@ -75,7 +76,7 @@ public static class StageOrleansConfiguration
             Clustering = local.Clustering,
             Storage = storage,
             ConnectionString = connectionString,
-            DatabaseName = durable?.DatabaseName ?? builder.Configuration.GetValue("Stage:Orleans:DatabaseName", local.DatabaseName),
+            DatabaseName = databaseName,
             ClusterId = ClusterName,
             ServiceId = ClusterName,
             Workflows = true,
@@ -102,11 +103,12 @@ public static class StageOrleansConfiguration
         return builder;
     }
 
-    static void AddMongoDBJobsStorage(IServiceCollection services, string connectionString)
+    static void AddMongoDBJobsStorage(IServiceCollection services, string connectionString, string databaseName)
     {
         // Mirror AddCratisChoreographyMongoDBJobsStorage without its eager client: construction starts background connections.
         // Choreography's UseMongoDBClient uses TryAdd and its default IMongoClientFactory resolves this same singleton for grain storage.
         services.AddSingleton<IMongoClient>(_ => CreateMongoClient(connectionString));
+        services.Configure<MongoDBJobsStorageOptions>(options => options.DatabaseNameResolver = (_, _) => databaseName);
         services.TryAddSingleton<ICustomSerializers, CustomSerializers>();
         services.TryAddSingleton<JobStateSerializer>();
         services.AddSingleton<IJobsStorage, MongoDBJobsStorage>();

@@ -23,18 +23,25 @@ public class when_configuring_durable_grain_storage
     public void should_keep_jobs_in_mongodb(bool published)
     {
         var builder = WebApplication.CreateBuilder();
-        if (published)
-        {
-            builder.AddStageOrleans(new PublishedGrainStorage("mongodb://localhost:27017", Database));
-        }
-        else
-        {
-            builder.Configuration["Stage:Orleans:Storage"] = "MongoDB";
-            builder.AddStageOrleans();
-        }
+        ConfigureMongoDB(builder, published);
 
         var storage = Assert.Single(builder.Services, descriptor => descriptor.ServiceType == typeof(IJobsStorage));
         Assert.Equal(typeof(MongoDBJobsStorage), storage.ImplementationType);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void should_keep_jobs_in_the_same_database_as_grains(bool published)
+    {
+        var builder = WebApplication.CreateBuilder();
+        ConfigureMongoDB(builder, published);
+        using var app = builder.Build();
+        var grainStorage = app.Services.GetRequiredService<IOptionsMonitor<MongoDBGrainStorageOptions>>();
+        var jobsStorage = app.Services.GetRequiredService<IOptions<MongoDBJobsStorageOptions>>().Value;
+        var resolveDatabase = jobsStorage.DatabaseNameResolver;
+        Assert.NotNull(resolveDatabase);
+        Assert.Equal(grainStorage.Get(WellKnownGrainStorageProviders.Workflows).DatabaseName, resolveDatabase("workflows", "Default"));
     }
 
     [Fact]
@@ -73,6 +80,20 @@ public class when_configuring_durable_grain_storage
         using var app = builder.Build();
         Assert.False(app.Services.GetRequiredService<IOptions<StageInvocationOptions>>().Value.GrainStorageIsDurable);
         Assert.IsType<InMemoryJobsStorage>(app.Services.GetRequiredService<IJobsStorage>());
+    }
+
+    static void ConfigureMongoDB(WebApplicationBuilder builder, bool published)
+    {
+        builder.Configuration["Stage:Orleans:DatabaseName"] = "sandbox-silo";
+        if (published)
+        {
+            builder.AddStageOrleans(new PublishedGrainStorage("mongodb://localhost:27017", Database));
+        }
+        else
+        {
+            builder.Configuration["Stage:Orleans:Storage"] = "MongoDB";
+            builder.AddStageOrleans();
+        }
     }
 
     static WebApplicationBuilder PublishedBuilder() =>

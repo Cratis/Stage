@@ -267,7 +267,7 @@ Stage__Published__Storage__ConnectionStringFile=/run/secrets/storage
 
 #### Stage silo
 
-In published mode, the Stage silo stores grain state in MongoDB so that the ability-invocation ledger, inbound deliveries, and workflow runs survive a restart. By default, it uses the published MongoDB storage connection and the database `<eventStore>+silo`, for example `app-shop+silo` for the event store `app-shop`.
+In published mode, the Stage silo stores grain state in MongoDB so that the ability-invocation ledger, inbound deliveries, and workflow runs survive a restart. By default, it uses the published MongoDB storage connection and the database `<eventStore>+silo`, for example `app-shop+silo` for the event store `app-shop`. Jobs and their steps are stored in the same database as grain state, in separate collections.
 
 Set `Stage:Orleans:ConnectionString` or mount a secret with `Stage:Orleans:ConnectionStringFile` to use another MongoDB server. A published host with PostgreSQL, SQL Server, or an external Chronicle kernel must supply a silo connection if it has no published MongoDB storage connection. Without a MongoDB connection, Stage exits with code `78` unless you explicitly set `Stage:Orleans:Storage=InMemory`. With that opt-out, grain state is lost on restart and [`once` abilities are refused](ability-invocations.md#durability-of-the-ledger).
 

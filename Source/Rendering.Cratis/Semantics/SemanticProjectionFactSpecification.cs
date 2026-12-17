@@ -11,18 +11,17 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// directly, and the read model state that follows. No command runs and no reaction is asked to settle.
 /// </summary>
 /// <remarks>
-/// Without seeds the append is the last history fact. With seeds it stays separate so the generated scenario
-/// replaces the seeded keys' history before folding the append over their fixture state. Neither case needs
-/// the reaction scenarios, which do not materialize read models.
+/// The append is the last projected fact. It stays separate when seeds, audit identity or sourceless history need
+/// the authored action. These cases do not need the reaction scenarios, which do not materialize read models.
 /// </remarks>
 internal static class SemanticProjectionFactSpecification
 {
     /// <summary>
-    /// Lowers a projection-only specification while retaining a seeded append's position after its fixtures.
+    /// Lowers a projection-only specification without discarding a source needed by its fixtures.
     /// </summary>
     /// <param name="context">The indexed semantic application.</param>
     /// <param name="specification">The authored specification.</param>
-    /// <param name="lowered">The specification with the appended event as its last given event and no action.</param>
+    /// <param name="lowered">The specification to render as projected facts.</param>
     /// <returns>True when the specification asserts only projected read-model state over facts.</returns>
     public static bool TryLower(SemanticApplicationContext context, SemanticSpecification specification, [NotNullWhen(true)] out SemanticSpecification? lowered)
     {
@@ -50,8 +49,9 @@ internal static class SemanticProjectionFactSpecification
             return false;
         }
 
-        lowered = specification with { WhenAppended = appended };
-        if (specification is { GivenReadModels.IsEmpty: true, GivenIdentity: null }) lowered = WithAppendedFact(lowered);
+        var needsAppendSource = appended.EventSource is not null && specification.GivenEvents.Any(given => given.EventSource is null);
+        lowered = specification is { GivenReadModels.IsEmpty: true, GivenIdentity: null } && !needsAppendSource
+            ? WithAppendedFact(specification) : specification;
         return true;
     }
 

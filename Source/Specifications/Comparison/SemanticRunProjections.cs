@@ -181,15 +181,9 @@ internal static partial class SemanticRunProjections
             {
                 continue;
             }
-            var key = destination switch
-            {
-                // Match the private log key used for an unsourced semantic append.
-                SemanticNullValue => "stage:semantic-null",
-                SemanticTextValue text => text.Value,
-                SemanticNumberValue number => number.Value.ToString(CultureInfo.InvariantCulture),
-                SemanticBooleanValue boolean => boolean.Value.ToString(CultureInfo.InvariantCulture),
-                _ => throw new UnsupportedSemanticMapping()
-            };
+
+            // Match the log key, which places a sourceless fact on the action's stream.
+            var key = context.StorageKey(destination);
             if (projection.Scope is { } scope && !scope.From.Any(from => from.EventContract == fact.EventContract))
             {
                 var observing = 0;

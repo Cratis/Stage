@@ -25,10 +25,14 @@ public class when_running_sourceless_givens : Specification
     async Task Because() => _report = await new SemanticSpecificationExecutor().Run(_plan, new([.. _plan.Specifications.Keys]), new());
 
     [Fact] void should_report_every_specification() => _report.Results.Count.ShouldEqual(_plan.Specifications.Count);
-    [Fact] void should_refuse_all_five_source_observing_specifications() => Refused().Length.ShouldEqual(5);
+    [Fact] void should_refuse_only_the_projection_identity_specifications() =>
+        Assert.Equal(
+            ["RefusingToInventAnIdentity", "RefusingToProjectAGivenBeforeTheCommand"],
+            Refused().Select(result => result.Name).Order(StringComparer.Ordinal));
     [Fact] void should_name_the_typed_code() => Assert.All(Refused(), result => Assert.StartsWith("STAGE-ESM-051:", result.Unsupported.Details));
-    [Fact] void should_name_the_owning_issue() => Assert.All(Refused(), result => Assert.Contains("Cratis/Stage#960", result.Unsupported.Details));
-    [Fact] void should_keep_the_other_specifications_supported() => Assert.All(_report.Results.Except(Refused()), result => Assert.Equal(SemanticSpecificationOutcome.Passed, result.Outcome));
+    [Fact] void should_report_the_projection_capability() => Assert.All(Refused(), result => result.Unsupported.Capability.ShouldEqual(StageExecutionCapability.Projection));
+    [Fact] void should_no_longer_cite_the_closed_issue() => Assert.All(Refused(), result => Assert.DoesNotContain("#960", result.Unsupported.Details));
+    [Fact] void should_pass_every_other_specification() => Assert.All(_report.Results.Except(Refused()), result => Assert.Equal(SemanticSpecificationOutcome.Passed, result.Outcome));
 
     SemanticSpecificationRunRecord[] Refused() => [.. _report.Results.Where(result => result.Outcome == SemanticSpecificationOutcome.Unsupported)];
 }

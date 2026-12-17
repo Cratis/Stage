@@ -28,6 +28,18 @@ public static class refusal_dispositions
             new("STAGE-ESM-030", null, "sem1:0000000000000000000000000000000000000000000000000000000000002333")
         ]),
 
+        // Decision 0101 leaves projection identity unsupported in these two specification fixtures.
+        (["SourcelessGivensCorpus.V2"], conformance_surface.Host,
+        [
+            new("STAGE-ESM-051", "specification", "sem1:1b08d1d0a5daf55b4f519cac1d4d0953dae08ecde03c4aee8b73035756482fa3"),
+            new("STAGE-ESM-051", "specification", "sem1:3c7c890ec6ca1640d84591e6964b246ed36aba952e7d5b5ad49946bce3cc8d53")
+        ]),
+        (["SourcelessGivensCorpus.V2"], conformance_surface.Renderer,
+        [
+            new("STAGE-ESM-051", null, "sem1:1b08d1d0a5daf55b4f519cac1d4d0953dae08ecde03c4aee8b73035756482fa3"),
+            new("STAGE-ESM-051", null, "sem1:3c7c890ec6ca1640d84591e6964b246ed36aba952e7d5b5ad49946bce3cc8d53")
+        ]),
+
         // Both v68 fixtures declare events in a state-change slice without a command to render.
         (["EsmGoldenVectors.V68"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:764f553313baac364ffe0f9b11cde4f8afe19ac8a161cc5a9d729bd99748d2dd")]),
         (["ProjectionTemplatesCorpus.V68"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:24cd1234aea7987e1c715a7ec4c46217bcdabddd2f80fca08563b52ed13ecf0b")]),

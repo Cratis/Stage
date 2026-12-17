@@ -75,7 +75,7 @@ internal static class SemanticReadModelSpecificationRenderer
             .BlankLine()
             .OpenBlock(givenEvents.Count == 0 && replay.Count == 0 && seeds.Length == 0 ? "void Establish()" : "async global::System.Threading.Tasks.Task Establish()");
         if (seeds.Length > 0) SemanticProjectionSpecificationSeeds.Render(builder, specification, readModel, types);
-        SemanticReadModelSpecificationGivens.Render(scope, givenEvents, appendIdentity);
+        SemanticReadModelSpecificationGivens.Render(scope, specification, givenEvents, appendIdentity);
         SemanticReadModelSpecificationReplay.Render(scope, specification, command, new(replay, givenEvents.Count));
 
         builder.EndBlock()
@@ -93,6 +93,12 @@ internal static class SemanticReadModelSpecificationRenderer
     {
         var appendIdentity = specification.WhenAppended is not null ? specification.GivenIdentity : null;
         if (reducer is null) return (SemanticProjectionSpecificationSeeds.Given(specification, projection!), appendIdentity);
+
+        if (appendIdentity is null && specification.GivenReadModels.IsEmpty)
+        {
+            // Select the final fact for the reducer without removing the action used to place sourceless history.
+            return (SemanticReducerSpecificationEvents.Given(SemanticProjectionFactSpecification.WithAppendedFact(specification), expected, reducer), null);
+        }
 
         var givens = SemanticReducerSpecificationEvents.Given(specification, expected, reducer);
         if (appendIdentity is null) return (givens, null);

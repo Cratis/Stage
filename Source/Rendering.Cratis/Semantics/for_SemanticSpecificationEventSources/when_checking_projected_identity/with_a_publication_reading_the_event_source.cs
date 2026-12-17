@@ -7,7 +7,7 @@ using Cratis.Screenplay.Semantics.Serialization;
 using Cratis.Specifications;
 using Xunit;
 
-namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_requires_source;
+namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_projected_identity;
 
 public class with_a_publication_reading_the_event_source : a_source_observability_check
 {
@@ -45,7 +45,7 @@ public class with_a_publication_reading_the_event_source : a_source_observabilit
         var context = CreateContext(model, slice.Id);
         var fact = new SemanticSpecificationEvent(appended.EventContract, appended.Values);
         var exception = Assert.Throws<InvalidOperationException>(() =>
-            SemanticSpecificationEventSources.Expression(context, new SemanticTypeSystem(context), fact));
+            SemanticSpecificationEventSources.Expression(context, new SemanticTypeSystem(context), fact, slice.Specifications[0]));
         exception.Message.ShouldEqual("An observable event source must be supplied before rendering a specification.");
     }
 }

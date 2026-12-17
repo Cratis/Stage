@@ -38,6 +38,7 @@ internal static partial class SemanticSpecificationAdmission
         RejectGivenReadModels(specification) ??
         RejectSourcelessGivenEvents(context, specification) ??
         RejectConstraintViolatingGivenEvents(context, specification) ??
+        RejectDivergentConstraintHistory(context, specification) ??
         RejectRoleClaimCaller(specification);
 
     static string? RejectSeededQueryErrors(SemanticSpecification specification) =>
@@ -117,6 +118,11 @@ internal static partial class SemanticSpecificationAdmission
     static string? RejectConstraintViolatingGivenEvents(SemanticApplicationContext context, SemanticSpecification specification) =>
         GivenEventsViolateConstraints(context, specification)
             ? "Given events violate a selected append-time constraint and cannot be seeded faithfully into Chronicle's event log."
+            : null;
+
+    static string? RejectDivergentConstraintHistory(SemanticApplicationContext context, SemanticSpecification specification) =>
+        InvokedCommand(context, specification) is { } command && ConstraintHistoryCanDiverge(context, specification, command)
+            ? "A constraint uses sourceless history on another command destination; the scenario can only seed it on the first destination. State `for` on the given."
             : null;
 
     static string? RejectRoleClaimCaller(SemanticSpecification specification) =>

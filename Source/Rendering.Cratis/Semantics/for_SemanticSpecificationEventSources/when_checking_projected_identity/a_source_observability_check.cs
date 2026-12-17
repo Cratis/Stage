@@ -8,7 +8,7 @@ using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 using Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationAdmission;
 
-namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_requires_source;
+namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_projected_identity;
 
 public abstract class a_source_observability_check : Specification
 {
@@ -36,7 +36,7 @@ public abstract class a_source_observability_check : Specification
     }
 
     private protected static bool Check(ExecutableSemanticModel model, SemanticId contract, SemanticId slice) =>
-        SemanticSpecificationEventSources.RequiresSource(CreateContext(model, slice), contract);
+        SemanticSourcelessGivens.NeedsProjectedIdentity(model.Application, new SemanticSpecificationEvent(contract, []));
 
     private protected static SemanticApplicationContext CreateContext(ExecutableSemanticModel model, SemanticId slice)
     {

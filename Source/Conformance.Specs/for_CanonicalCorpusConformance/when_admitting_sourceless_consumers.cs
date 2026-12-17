@@ -16,12 +16,16 @@ namespace Cratis.Stage.Conformance.Specs.for_CanonicalCorpusConformance;
 public class when_admitting_sourceless_consumers : Specification
 {
     [Fact]
-    void should_refuse_a_source_observer_without_an_existing_projection_refusal()
+    void should_admit_a_constraint_observed_sourceless_given() => Assert.Null(Admission(sourced: false, observed: true));
+
+    [Fact]
+    void should_refuse_a_given_whose_identity_a_projection_needs()
     {
-        var refusal = Admission(sourced: false, observed: true);
+        var refusal = Admission(sourced: false, observed: false, projected: true);
         Assert.NotNull(refusal);
         Assert.StartsWith("STAGE-ESM-051:", refusal.Details, StringComparison.Ordinal);
-        Assert.Contains("Cratis/Stage#960", refusal.Details, StringComparison.Ordinal);
+        Assert.Equal(StageExecutionCapability.Projection, refusal.Capability);
+        Assert.DoesNotContain("#960", refusal.Details, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -30,7 +34,7 @@ public class when_admitting_sourceless_consumers : Specification
     [Fact]
     void should_keep_an_unobserved_sourceless_given_admitted() => Assert.Null(Admission(sourced: false, observed: false));
 
-    static SemanticUnsupportedCapability? Admission(bool sourced, bool observed)
+    static SemanticUnsupportedCapability? Admission(bool sourced, bool observed, bool projected = false)
     {
         var model = invoice_model.Compile(when_checking_sourceless_event_consumers.Source);
         var module = model.Application.Modules.Single();
@@ -38,6 +42,11 @@ public class when_admitting_sourceless_consumers : Specification
         var slice = feature.Slices.Single();
         var contract = slice.Events.Single();
         if (observed) slice = slice with { Constraints = [new("UniquePayment", SemanticConstraintKind.UniqueEventOccurrence, SemanticConstraintScope.EventSequence, [new(contract.Id, [])], [], false, null)] };
+        if (projected)
+        {
+            var projection = slice.Projections.Single();
+            slice = slice with { Projections = [projection with { Scope = projection.Scope with { From = [projection.Scope.From.Single() with { Key = SemanticProjectionKey.EventSourceIdentity }] } }] };
+        }
         if (sourced)
         {
             var projection = slice.Projections.Single();

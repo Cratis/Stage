@@ -27,7 +27,7 @@ public class when_comparing_recovery_corpus_specifications : Specification
         plan.Specifications.Values.Select(specification => specification.Name).ShouldContainOnly(["RedeliveryCascade", "FilteredRedelivery", "NothingFollowsAppend"]);
         plan.Specifications.Count.ShouldEqual(corpus.SpecificationExpectations.Length);
 
-        // The reference keeps these null destinations; Stage and the renderer refuse their observable missing sources.
+        // The executor must settle these redeliveries even without explicit source identities.
         string[] sourcelessGivens = ["RedeliveryCascade", "FilteredRedelivery"];
         plan.Specifications.Values.Where(specification => specification.GivenEvents.Any(given => given.EventSource is null))
             .Select(specification => specification.Name).ShouldContainOnly(sourcelessGivens);
@@ -39,21 +39,17 @@ public class when_comparing_recovery_corpus_specifications : Specification
             Assert.True(reference.Passed, $"{specification.Name}: {string.Join(';', reference.Failures)}");
             reference.Execution.Kind.ShouldEqual(expectation.Outcome);
             reference.Execution.World.Facts.Length.ShouldEqual(expectation.WorldFactCount!.Value);
-            var hasObservableSourcelessGiven = sourcelessGivens.Contains(specification.Name);
-            if (hasObservableSourcelessGiven) AssertSourceRefusal(stage);
-            else AssertMatchingExecution((SemanticAccepted)reference.Execution, stage, specification.Name);
+            AssertMatchingExecution(Assert.IsType<SemanticAccepted>(reference.Execution), stage, specification.Name);
 
-            // Every member runs on the reference and has a tested executor outcome and render refusal.
+            // The generated scenario still cannot settle these shapes.
             var selected = a_recovery_plan.WithSpecification(model, specification);
             var rendered = CratisRendering.Plan(selected, SemanticExecutionPlan.Compile(selected).Plan!, new(ArtifactRenderScopeKind.Application, selected.Application.Id), new("Recovery", "Recovery"));
             rendered.Success.ShouldBeTrue();
             rendered.Outcome.ShouldEqual(ArtifactRenderOutcome.Complete);
             rendered.Refusals.Single().Artifact.ShouldEqual(specification.Id);
             rendered.Artifacts.SelectMany(artifact => artifact.Sources).ShouldNotContain(specification.Id);
-            var code = hasObservableSourcelessGiven ? "STAGE-ESM-051" : "STAGE-ESM-011";
-            var refusal = rendered.Diagnostics.Single(diagnostic => diagnostic.Code == code && diagnostic.Artifact == specification.Id);
+            var refusal = rendered.Diagnostics.Single(diagnostic => diagnostic.Code == "STAGE-ESM-011" && diagnostic.Artifact == specification.Id);
             refusal.Severity.ShouldEqual(ArtifactRenderDiagnosticSeverity.Warning);
-            refusal.Message.ShouldContain(hasObservableSourcelessGiven ? "given event 'Approved' has no event source" : "no-observer");
         }
     }
 
@@ -74,16 +70,6 @@ public class when_comparing_recovery_corpus_specifications : Specification
         byte[] expected = [.. corpus.EsmBytes];
         byte[] actual = [.. SemanticModelSerializer.Serialize(compiled.Value.Model)];
         Assert.Equal(expected, actual);
-    }
-
-    static void AssertSourceRefusal(SemanticSpecificationRunRecord stage)
-    {
-        stage.Outcome.ShouldEqual(SemanticSpecificationOutcome.Unsupported);
-        Assert.NotNull(stage.Unsupported);
-        Assert.StartsWith("STAGE-ESM-051:", stage.Unsupported.Details, StringComparison.Ordinal);
-        stage.Unsupported.Details.ShouldContain("Cratis/Stage#960");
-        Assert.Null(stage.Trace);
-        stage.Failures.ShouldBeEmpty();
     }
 
     static void AssertMatchingExecution(SemanticAccepted reference, SemanticSpecificationRunRecord stage, string name)

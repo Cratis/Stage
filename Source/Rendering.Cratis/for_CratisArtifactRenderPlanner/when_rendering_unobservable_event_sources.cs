@@ -16,13 +16,55 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 
 public class when_rendering_unobservable_event_sources
 {
-    [Fact]
-    void should_render_givens_and_the_append_on_one_placeholder()
+    [Theory]
+    [InlineData(null, false, "\"when-append\"")]
+    [InlineData(null, true, "\"when-append:1\"")]
+    [InlineData("INV-1", false, "_invoiceId")]
+    void should_render_givens_and_the_append_on_the_action_or_unclaimed_source(string? appendSource, bool sourceAlreadyStated, string eventSource)
     {
-        var plan = invoice_model.Plan(invoice_model.Compile(when_checking_sourceless_event_consumers.Source));
+        var input = when_checking_sourceless_event_consumers.Source;
+        if (sourceAlreadyStated || appendSource is not null)
+        {
+            const string stateView = "    slice StateView Totals\n      event PaymentReceived\n        invoiceId String\n        amount Int";
+            const string producerAndStateView = """
+                    slice StateChange RecordPayment
+                      command RecordPayment
+                        invoiceId String identifier
+                        amount Int
+                        produces PaymentReceived
+                          for invoiceId
+                          invoiceId = invoiceId
+                          amount = amount
+                      event PaymentReceived
+                        invoiceId String
+                        amount Int
+                    slice StateView Totals
+                """;
+            input = input.Replace(stateView, producerAndStateView, StringComparison.Ordinal);
+        }
+
+        if (sourceAlreadyStated)
+        {
+            const string withStatedSourceAndAppend = """
+                        given PaymentReceived
+                          for "when-append"
+                          invoiceId = "INV-2"
+                          amount = 1
+                        when append PaymentReceived
+                """;
+            input = input.Replace("        when append PaymentReceived", withStatedSourceAndAppend, StringComparison.Ordinal);
+        }
+
+        if (appendSource is not null)
+        {
+            input = input.Replace("        when append PaymentReceived", $"        when append PaymentReceived\n          for \"{appendSource}\"", StringComparison.Ordinal);
+        }
+
+        var plan = invoice_model.Plan(invoice_model.Compile(input));
         Assert.True(plan.Success, string.Join('\n', plan.Diagnostics));
         var source = Encoding.UTF8.GetString(plan.Artifacts.Single(artifact => artifact.RelativePath.EndsWith("when_recreate_is_projected.cs", StringComparison.Ordinal)).Bytes.AsSpan());
-        Assert.Equal(2, source.Split("ForEventSource(\"when-append\")", StringSplitOptions.None).Length - 1);
+        Assert.Equal(2, source.Split($"ForEventSource({eventSource})", StringSplitOptions.None).Length - 1);
+        if (appendSource is not null) Assert.Contains($"{eventSource} = \"{appendSource}\";", source, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -71,9 +71,10 @@ internal static partial class PureValidationAdmission
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
             var model = compilation.GetSemanticModel(tree);
             var method = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single();
-            var rejection = AmbientRejection(method, model) ?? TargetRejection(method, model, descriptor, context.TypedContextTypeNames) ?? ShadowRejection(tree, model) ?? CompilationRejection(compilation, method, body);
+            var rejection = TargetRejection(method, model, descriptor, context.TypedContextTypeNames) ?? ShadowRejection(tree, model) ?? CompilationRejection(compilation, method, body);
             if (rejection is not null) return rejection;
             var verdict = PureTransitionAdmission.Walk(model, method.Body!, descriptor, context);
+            if (verdict.Accepted && UnavailableOperationType(method, model, verdict) is { } unavailable) return unavailable;
             if (!RequiresRenderedVerification(verdict, mode)) return verdict;
             return VerifyRenderedBody(compilation, tree, body) ?? verdict;
         }
@@ -81,13 +82,18 @@ internal static partial class PureValidationAdmission
         bool RequiresRenderedVerification(PureTransitionAdmission.Verdict verdict, AnalysisMode mode) =>
             verdict.Accepted && mode == AnalysisMode.Rendered && SemanticValidationContextRuntime.IsIterator(descriptor);
 
-        PureTransitionAdmission.Verdict? AmbientRejection(MethodDeclarationSyntax method, SemanticModel model)
+        PureTransitionAdmission.Verdict? UnavailableOperationType(MethodDeclarationSyntax method, SemanticModel model, PureTransitionAdmission.Verdict verdict)
         {
-            var ambient = method.Body!.DescendantNodes().OfType<SimpleNameSyntax>()
-                .Select(access => model.GetSymbolInfo(access).Symbol).OfType<IPropertySymbol>()
-                .FirstOrDefault(property => property.ContainingType.Name == SemanticValidationContextRuntime.Wrapper(context, descriptor) &&
-                    SemanticValidationContextRuntime.RefusedMembers.Contains(property.Name, StringComparer.Ordinal));
-            return ambient is null ? null : Reject("STAGE-ESM-015", $"The validation body reads context.{ambient.Name}; dependency-free validators have no constructor-free ambient source for RuleContext.{ambient.Name} (Tenant and CausedBy remain refused).");
+            var types = method.Body!.DescendantNodes().OfType<SimpleNameSyntax>()
+                .Select(name => model.GetSymbolInfo(name).Symbol).OfType<INamedTypeSymbol>()
+                .Where(type => type.ContainingNamespace.ToDisplayString() == $"{context.RootNamespace}.TypedContexts");
+            var missing = types.FirstOrDefault(type => type.Name switch
+            {
+                "TenantId" => !verdict.ContextReads.Contains("Tenant"),
+                "CausedBy" => !verdict.ContextReads.Contains("CausedBy"),
+                _ => false
+            });
+            return missing is null ? null : Reject("STAGE-ESM-019", $"Validation type '{missing.Name}' is only emitted for a body that reads its operation context member.");
         }
 
         PureTransitionAdmission.Verdict? ShadowRejection(SyntaxTree tree, SemanticModel model)

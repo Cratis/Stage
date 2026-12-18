@@ -51,4 +51,9 @@ internal static class SemanticDestinations
         var property = command.Properties.Single(_ => _.Id == destination.Target);
         return new(property.Type, specification.When!.Values.Concat(specification.When.GeneratedValues).Single(_ => _.TargetProperty == destination.Target).Value);
     }
+
+    internal static SemanticProperty Collection(SemanticCommand command, SemanticOneOfExpression destination) =>
+        command.Properties.Single(property => property.Id == destination.CollectionProperty);
+
+    internal static SemanticTypeReference Element(SemanticProperty property) => property.Type with { IsCollection = false, IsOptional = false };
 }

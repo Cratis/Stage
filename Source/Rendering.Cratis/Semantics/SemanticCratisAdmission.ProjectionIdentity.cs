@@ -58,7 +58,7 @@ internal static partial class SemanticCratisAdmission
     static bool EveryProducerUsesProjectionKey(SemanticApplicationContext context, SemanticId contract, SemanticId eventKey)
     {
         var commands = context.Commands.Values.SelectMany(command =>
-            command.Produces.Where(produced => produced.EventContract == contract).Select(produced => (Command: command, Produced: produced))).ToArray();
+            SemanticCommandEventEntries.For(command).Where(produced => produced.EventContract == contract).Select(produced => (Command: command, Produced: produced))).ToArray();
         var reactions = SemanticReactionProductions.In(context.Application)
             .Where(production => production.Produced.EventContract == contract).ToArray();
 

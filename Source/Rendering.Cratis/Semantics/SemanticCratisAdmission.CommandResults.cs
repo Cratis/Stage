@@ -20,5 +20,5 @@ internal static partial class SemanticCratisAdmission
     }
 
     // A command with protected reads may only decide: Arc still validates the reads it declared, and nothing is committed.
-    static bool HasCommandOutcome(SemanticCommand command) => !command.Produces.IsEmpty || command.Response is not null || !command.Reads.IsDefaultOrEmpty;
+    static bool HasCommandOutcome(SemanticCommand command) => !SemanticCommandEventEntries.For(command).IsEmpty || command.Response is not null || !command.Reads.IsDefaultOrEmpty;
 }

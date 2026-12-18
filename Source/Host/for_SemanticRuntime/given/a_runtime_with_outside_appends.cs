@@ -50,6 +50,6 @@ public class a_runtime_with_outside_appends : a_semantic_runtime
     {
         public bool Complete { get; set; } = true;
 
-        public Task<ImmutableArray<SemanticFact>> Read(ulong from, ulong through) => Complete ? log.Read(from, through) : Task.FromResult<ImmutableArray<SemanticFact>>([]);
+        public Task<SemanticLogSuffix> Read(ulong from, ulong through) => Complete ? log.Read(from, through) : Task.FromResult(new SemanticLogSuffix([], 0));
     }
 }

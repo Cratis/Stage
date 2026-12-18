@@ -1,7 +1,6 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Collections.Immutable;
 using Cratis.Chronicle;
 using Cratis.Chronicle.Contracts;
 using Cratis.Chronicle.Contracts.Queries;
@@ -17,7 +16,7 @@ namespace Cratis.Stage.Host;
 [IgnoreConvention]
 internal sealed class SemanticFactReader(IChronicleClient client, StageEventStoreName eventStore, SemanticExecutionPlan plan) : ISemanticFactReader
 {
-    public async Task<ImmutableArray<SemanticFact>> Read(ulong from, ulong through)
+    public async Task<SemanticLogSuffix> Read(ulong from, ulong through)
     {
         var store = await client.GetEventStore(eventStore.Value);
         await store.Connection.Connect();
@@ -32,14 +31,37 @@ internal sealed class SemanticFactReader(IChronicleClient client, StageEventStor
 
         // A concurrent append beyond the captured tail belongs to the next guarded attempt, not this world.
         var events = response.EnsureSuccess().Where(@event => @event.Context.SequenceNumber <= through).ToArray();
-        if ((ulong)events.Length != through - from + 1 ||
+        EnsureComplete(events, from, through);
+
+        // A suffix read lacks the full history needed to match outside seed events to model seeds by ordinal.
+        var evidence = SemanticStorageEvidence.FromStoredSchemas(await SemanticStoredSchemas.Read(accessor, eventStore.Value, plan));
+        return Decode(plan, events, from, through, evidence);
+    }
+
+    /// <summary>
+    /// Reads a complete suffix of records as facts. Dispatch intent records are skipped by exact id without being decoded.
+    /// </summary>
+    /// <param name="plan">The execution plan.</param>
+    /// <param name="events">The stored records, ordered by sequence number.</param>
+    /// <param name="from">The first sequence number of the suffix.</param>
+    /// <param name="through">The last sequence number of the suffix.</param>
+    /// <param name="evidence">What is known about how exactly storage kept decimals.</param>
+    /// <returns>The facts and the number of records the suffix covered.</returns>
+    /// <exception cref="SemanticWorldRebuildRefused">The records are not a complete suffix, or one is not a fact the model can have produced.</exception>
+    internal static SemanticLogSuffix Decode(SemanticExecutionPlan plan, IReadOnlyList<AppendedEventResponse> events, ulong from, ulong through, SemanticStorageEvidence evidence)
+    {
+        EnsureComplete(events, from, through);
+        return new(
+            [.. events.Where(@event => !SemanticDispatchIntents.IsDispatchIntent(@event.Context.EventType)).Select(@event => SemanticWorldRebuilder.Fact(plan, @event, evidence: evidence))],
+            through - from + 1);
+    }
+
+    static void EnsureComplete(IReadOnlyList<AppendedEventResponse> events, ulong from, ulong through)
+    {
+        if ((ulong)events.Count != through - from + 1 ||
             events.Where((@event, index) => @event.Context.SequenceNumber != from + (ulong)index).Any())
         {
             throw new SemanticWorldRebuildRefused($"The event log cannot be read completely from {from} through {through}.");
         }
-
-        // A suffix read lacks the full history needed to match outside seed events to model seeds by ordinal.
-        var evidence = SemanticStorageEvidence.FromStoredSchemas(await SemanticStoredSchemas.Read(accessor, eventStore.Value, plan));
-        return [.. events.Select(@event => SemanticWorldRebuilder.Fact(plan, @event, evidence: evidence))];
     }
 }

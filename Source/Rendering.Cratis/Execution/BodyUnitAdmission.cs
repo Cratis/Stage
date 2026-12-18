@@ -49,7 +49,22 @@ internal static partial class BodyUnitAdmission
         SemanticApplicationContext context, SemanticImplementationRequirement requirement, SemanticTypedContextDescriptor descriptor, string body)
     {
         var verdict = PureValidationAdmission.Analyze(body, context, descriptor, requirement);
-        return verdict.Accepted ? (descriptor, body, null) : (null, null, Refuse(requirement, verdict.Code!, verdict.Reason!, verdict.WorkerDiagnostic));
+        if (!verdict.Accepted) return (null, null, Refuse(requirement, verdict.Code!, verdict.Reason!, verdict.WorkerDiagnostic));
+
+        // The standalone worker is not an Arc operation and must never synthesize either of these values.
+        string? operationMember = null;
+        if (verdict.ContextReads.Contains("Tenant"))
+        {
+            operationMember = "Tenant";
+        }
+        else if (verdict.ContextReads.Contains("CausedBy"))
+        {
+            operationMember = "CausedBy";
+        }
+
+        return operationMember is null
+            ? (descriptor, body, null)
+            : (null, null, Refuse(requirement, "STAGE-ESM-015", $"The validation body reads context.{operationMember}; standalone body execution has no Arc validation operation snapshot."));
     }
 
     static bool ValidBinding(SemanticApplicationContext context, SemanticId owner, SemanticImplementationRequirement requirement) =>

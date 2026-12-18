@@ -157,7 +157,7 @@ internal static class SemanticSharedReferences
             Properties(command.Properties);
             foreach (var read in command.Reads.IsDefaultOrEmpty ? [] : command.Reads) ReadModel(read.ReadModel);
             Reference(command.Destination?.Type);
-            foreach (var produced in command.Produces)
+            foreach (var produced in SemanticCommandEventEntries.For(command))
             {
                 Event(produced.EventContract);
                 Reference(produced.DestinationType);

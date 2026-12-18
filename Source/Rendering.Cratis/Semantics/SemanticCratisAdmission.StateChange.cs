@@ -77,6 +77,14 @@ internal static partial class SemanticCratisAdmission
             return;
         }
 
+        if (SemanticCommandEventEntries.IsResultV2(command))
+        {
+            var previous = diagnostics.Count;
+            ValidateCommandProductions(context, command, diagnostics);
+            if (diagnostics.Count == previous) SemanticCommandBodyAdmission.Verify(command, context, diagnostics);
+            return;
+        }
+
         SemanticCommandBodyAdmission.Verify(command, context, diagnostics);
 
         if (CommandResultError(command) is { } resultError)
@@ -90,7 +98,8 @@ internal static partial class SemanticCratisAdmission
 
     static void ValidateCommandProductions(SemanticApplicationContext context, SemanticCommand command, List<ArtifactRenderDiagnostic> diagnostics)
     {
-        foreach (var produced in command.Produces.Where(produced => HasUnallocatedDestination(context, command, produced)))
+        var entries = SemanticCommandEventEntries.For(command);
+        foreach (var produced in entries.Where(produced => HasUnallocatedDestination(context, command, produced)))
         {
             var eventName = context.Events.TryGetValue(produced.EventContract, out var @event) ? @event.Name : produced.EventContract.ToString();
             diagnostics.Add(Error(UnallocatedDestination, $"Produced event '{eventName}' of command '{command.Name}' has no destination: the model names no event source, and Stage does not yet render event-source identity allocation (Stage#629).", command.Id));
@@ -101,7 +110,7 @@ internal static partial class SemanticCratisAdmission
             diagnostics.Add(Error("STAGE-ESM-006", $"Produced event of command '{command.Name}' uses an unsupported {nameof(SemanticConditionOperand.Arithmetic)} operand shape. Use numeric scalar operands with arithmetic on the left of the comparison.", command.Id));
         }
 
-        if (command.Produces.Any(produced => !HasUnallocatedDestination(context, command, produced) && !HasRenderableProductionShape(produced, command, context) &&
+        if (entries.Any(produced => !HasUnallocatedDestination(context, command, produced) && !HasRenderableProductionShape(produced, command, context) &&
             (!SemanticConditionArithmetic.Uses(produced.When) || HasRenderableProductionCondition(produced, command, context))))
         {
             diagnostics.Add(Error("STAGE-ESM-006", $"Produced event of command '{command.Name}' cannot be rendered without changing its destination or mappings.", command.Id));
@@ -121,7 +130,15 @@ internal static partial class SemanticCratisAdmission
         HasRenderableProductionCondition(produced, command, context) &&
         @event.Tags.Concat(produced.Tags).Distinct(StringComparer.Ordinal).Count() == @event.Tags.Length + produced.Tags.Length &&
         @event.Properties.All(property => TypeExists(context, property.Type, @event.Id) && !property.Type.IsOptional) &&
-        (HandlerOwnsProduction(context, command) || HasRenderableDestinationAndMappings(produced, command, @event, context.Application));
+        (HandlerOwnsProduction(context, command) || (SemanticCommandEventEntries.IsResultV2(command)
+            ? HasRenderableResultDestination(command, produced)
+            : HasRenderableDestinationAndMappings(produced, command, @event, context.Application)));
+
+    static bool HasRenderableResultDestination(SemanticCommand command, SemanticProducedEvent entry) =>
+        SemanticDestinations.Of(command, entry) is SemanticOneOfExpression oneOf
+            ? command.Properties.Any(property => property.Id == oneOf.CollectionProperty && property.Type.IsCollection &&
+                property.Type.Kind is SemanticTypeReferenceKind.Primitive or SemanticTypeReferenceKind.Concept)
+            : IsProperty(SemanticDestinations.Of(command, entry), SemanticExpressionRootKind.Command, EventSourceProperties(command));
 
     static bool HasRenderableDestinationAndMappings(SemanticProducedEvent produced, SemanticCommand command, SemanticEventContract @event, SemanticApplication application) =>
         IsProperty(SemanticDestinations.Of(command, produced), SemanticExpressionRootKind.Command, EventSourceProperties(command)) &&

@@ -88,6 +88,10 @@ Another artifact, vector, surface, code, or kind reports `unauthorized-by-design
 
 When an exempt artifact no longer appears, its record becomes stale and must be removed.
 
+## Executor trace parity
+
+In Debug, `for_ThreeWayConformance.when_comparing_every_canonical_executor_trace` runs every canonical specification through both the Screenplay reference executor and Stage's `SemanticSpecificationExecutor`, on the same partial plan the matrix uses. For each specification pair it compares the verdict (passed or not), the execution kind, and then either the ordered accepted facts (event contract and route) or the rejection details. A pair is skipped when Stage reports it as unsupported, Stage produces no trace, or the reference execution is unsupported. Any difference fails the spec with the vector, specification and field. Skipped pairs are counted, not hidden, and the counts appear in the test output.
+
 ## Invocation expectations
 
 The Cratis specification renderer compares authored `then invokes` expectations against the command objects returned by the reactor scenario. It checks the exact count, ordered command types and only the stated property values; omitted values remain unspecified. Screenplay does not allow `then invokes` alongside a rejection outcome; rejection specifications remain separate from invocation expectations. Existing event and outcome assertions remain separate. A foreign command contributes an invocation decision, not its foreign slice's facts.

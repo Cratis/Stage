@@ -146,14 +146,21 @@ internal sealed partial class SemanticRuntime
             }
 
             var from = _knownTail == ulong.MaxValue ? 0 : _knownTail + 1;
-            var facts = await AppendDeadline.WaitFor(FactReader.Read(from, through));
-            if ((ulong)facts.Length != through - from + 1)
+            var suffix = await AppendDeadline.WaitFor(FactReader.Read(from, through));
+            if (suffix.Records != through - from + 1)
             {
                 Fault("The outside event-log suffix could not be read completely.");
                 return false;
             }
 
-            var extended = _evaluator.ExtendWorld(SemanticProjectionAdmission.ForReplay(Plan), _world, facts);
+            if (suffix.Facts.IsEmpty)
+            {
+                // Records that are not facts moved the log tail without changing the world.
+                _knownTail = through;
+                return true;
+            }
+
+            var extended = _evaluator.ExtendWorld(SemanticProjectionAdmission.ForReplay(Plan), _world, suffix.Facts);
             if (extended is not SemanticAccepted accepted)
             {
                 Fault($"The outside event-log suffix cannot extend the semantic world: {extended}");

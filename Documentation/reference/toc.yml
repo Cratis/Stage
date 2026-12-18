@@ -38,6 +38,8 @@
   href: protected-reads-rendering.md
 - name: Authentication rendering
   href: authentication-rendering.md
+- name: Agents allowlist suggestion
+  href: agents-allowlist-suggestion.md
 - name: Graph rendering
   href: graph-rendering.md
 - name: Named sinks

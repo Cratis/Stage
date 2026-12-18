@@ -33,10 +33,15 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
     {
         get
         {
-            var destination = command.Produces.IsEmpty ? null : SemanticDestinations.Of(command, command.Produces[0]) as SemanticResolvedExpression;
+            var entries = SemanticCommandEventEntries.For(command);
+            var destination = entries.IsEmpty ? null : SemanticDestinations.Of(command, entries[0]) as SemanticResolvedExpression;
+            if (SemanticCommandEventEntries.IsResultV2(command))
+            {
+                destination = entries.Select(entry => SemanticDestinations.Of(command, entry)).OfType<SemanticResolvedExpression>().FirstOrDefault();
+            }
 
             return command.Properties.SingleOrDefault(property => property.Id == destination?.Target) ??
-                (Reads.HasReads && command.Produces.IsEmpty && command.Response is null ? command.Properties.FirstOrDefault(property => property.IsIdentifier && !property.IsGenerated) : null);
+                (Reads.HasReads && entries.IsEmpty && command.Response is null ? command.Properties.FirstOrDefault(property => property.IsIdentifier && !property.IsGenerated) : null);
         }
     }
 
@@ -104,6 +109,15 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         RenderCheckedHandle(builder, HandleResult(wrappedEvent));
     }
 
+    internal void RenderResultV2Handle(CSharpCodeBuilder builder, Func<SemanticProducedEvent, string, string?, string> wrap)
+    {
+        builder.Summary($"Handles the {Identifiers.ToPascalCase(command.Name)} command.");
+        var events = new ResultExpression(SemanticCommandHandlerResultRendering.BatchType, $"{locals.Name("stageHandlerResult")}.Items");
+        var response = Response();
+        var result = response is null ? events : new ResultExpression($"({response.Type}, {events.Type})", $"({response.Value}, {events.Value})");
+        RenderCheckedHandle(builder, result, () => SemanticCommandHandlerResultRendering.Prepare(builder, command, context, locals, wrap));
+    }
+
     internal void RenderResponseType(CSharpCodeBuilder builder)
     {
         if (command.Response is not SemanticRecordCommandResponse response) return;
@@ -155,7 +169,7 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         {
             builder.Line($"var {locals.Name("occurred")} = {Occurrence()};");
         }
-        SemanticCommandHandlerRendering.Prepare(builder, command, context, locals);
+        if (!SemanticCommandEventEntries.IsResultV2(command)) SemanticCommandHandlerRendering.Prepare(builder, command, context, locals);
         renderEvents?.Invoke();
         builder.Line($"return {(checkedResult ? $"{routeResult}.FromT0({result.Value})" : result.Value)};");
         if (valueOffset || arithmetic) builder.EndBlock();
@@ -169,12 +183,13 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
             .Line($"return {result}.FromT1({error}.ToError());")
             .EndBlock();
 
-    // Stage renders generated-value freshness itself (explicit concurrency scopes from ESM v15, unguarded below), so
-    // Arc's own guard, Guarded by default, must not apply as well until the scopes move to it (Arc#3129).
+    // V1 renders explicit concurrency scopes (Arc#3129). V2 returns an ordered wrapper batch, so it
+    // instead lets Arc guard generated identifiers at enrollment, only for items the body returned.
     string Parameters()
     {
+        var freshness = SemanticCommandEventEntries.IsResultV2(command) ? "Guarded" : "Unguarded";
         var generated = command.Properties.Where(property => property.IsGenerated).Select(property =>
-            $"[global::Cratis.Arc.Commands.ModelBound.GeneratedValueAttribute({CSharpCodeBuilder.StringLiteral(property.Name)}, Freshness = global::Cratis.Arc.Commands.GeneratedValueFreshness.Unguarded)] {_types.Type(property.Type)} {Value(property)}");
+            $"[global::Cratis.Arc.Commands.ModelBound.GeneratedValueAttribute({CSharpCodeBuilder.StringLiteral(property.Name)}, Freshness = global::Cratis.Arc.Commands.GeneratedValueFreshness.{freshness})] {_types.Type(property.Type)} {Value(property)}");
 
         return string.Join(", ", Reads.Parameters().Concat(generated)
             .Concat(HasOccurrence ? [$"global::Cratis.Arc.IOperationContextAccessor {locals.Name("operation")}"] : [])

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
+using Cratis.Stage.Rendering.Cratis.Semantics.Validation;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -40,7 +41,10 @@ internal static partial class PureTransitionAdmission
         if (IsSyntheticSource(symbol, type, compilation, rootNamespace))
         {
             entry = "generated";
-            return AllowedGenerated(symbol, type, rootNamespace, analysis.ContextTypes);
+            return SemanticValidationContextRuntime.IsValidationRole(analysis.Descriptor.Role) &&
+                RuleValueMember(symbol, type, rootNamespace) is { } allowed
+                ? allowed
+                : AllowedGenerated(symbol, type, rootNamespace, analysis.ContextTypes);
         }
 
         return SafeValueType(type) ? AllowedValueType(symbol, type, out entry) : AllowedLibrary(symbol, type, out entry);
@@ -107,13 +111,29 @@ internal static partial class PureTransitionAdmission
                     IPropertySymbol or IFieldSymbol { IsConst: true });
     }
 
+    static bool? RuleValueMember(ISymbol symbol, INamedTypeSymbol type, string rootNamespace) => FullName(type) switch
+    {
+        var name when name == $"global::{rootNamespace}.TypedContexts.TenantId" => IsTenantMember(symbol, type, rootNamespace) ||
+            (symbol is IPropertySymbol { IsStatic: false } && NameIs(symbol.Name, "Value")) || IsTenantStringConversion(symbol, rootNamespace),
+        var name when name == $"global::{rootNamespace}.TypedContexts.CausedBy" =>
+            (symbol is IPropertySymbol { IsStatic: false } && NameIs(symbol.Name, "Subject", "Name", "UserName")) ||
+                (symbol is IFieldSymbol { IsStatic: true, IsReadOnly: true } && NameIs(symbol.Name, "NotSet")) || IsGeneratedEquality(symbol),
+        _ => null
+    };
+
+    static bool IsTenantStringConversion(ISymbol? symbol, string rootNamespace) =>
+        symbol is IMethodSymbol { MethodKind: MethodKind.Conversion, Parameters.Length: 1 } method &&
+        NameIs(method.Name, "op_Implicit") &&
+        FullName(method.ContainingType) == $"global::{rootNamespace}.TypedContexts.TenantId" &&
+        (method.Parameters[0].Type.SpecialType == SpecialType.System_String || method.ReturnType.SpecialType == SpecialType.System_String);
+
     static bool IsTenantMember(ISymbol symbol, INamedTypeSymbol type, string rootNamespace) =>
-        FullName(type) == $"global::{rootNamespace}.TypedContexts.TenantId" && (IsTenantField(symbol) || IsTenantOperator(symbol));
+        FullName(type) == $"global::{rootNamespace}.TypedContexts.TenantId" && (IsTenantField(symbol) || IsGeneratedEquality(symbol));
 
     static bool IsTenantField(ISymbol symbol) =>
         symbol is IFieldSymbol { IsStatic: true, IsReadOnly: true } && NameIs(symbol.Name, "Default", "NotSet");
 
-    static bool IsTenantOperator(ISymbol symbol) =>
+    static bool IsGeneratedEquality(ISymbol symbol) =>
         symbol is IMethodSymbol { IsImplicitlyDeclared: true, MethodKind: MethodKind.UserDefinedOperator } && NameIs(symbol.Name, "op_Equality", "op_Inequality");
 
     // Stage's policy Identity mirrors Screenplay's audited lookups: ordinal roles, ordinal-ignore-case claim names.

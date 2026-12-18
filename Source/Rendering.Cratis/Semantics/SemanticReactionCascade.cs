@@ -92,7 +92,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
         // so its rejection messages still count, even when another slice owns it.
         var own = Messages(context, command);
         var triggered = SemanticSpecificationAdmission.EventReactionTriggers(context, specification)
-            .Where(trigger => command.Produces.Any(produced => produced.EventContract == trigger.Source))
+            .Where(trigger => SemanticCommandEventEntries.For(command).Any(produced => produced.EventContract == trigger.Source))
             .SelectMany(trigger => trigger.Invokes)
             .Where(invocation => invocation.Ability is null)
             .Select(invocation => context.Commands[invocation.Command])
@@ -101,7 +101,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
 
         var absences = ReadAbsences(context, command);
         var triggeredAbsences = SemanticSpecificationAdmission.EventReactionTriggers(context, specification)
-            .Where(trigger => command.Produces.Any(produced => produced.EventContract == trigger.Source))
+            .Where(trigger => SemanticCommandEventEntries.For(command).Any(produced => produced.EventContract == trigger.Source))
             .SelectMany(trigger => trigger.Invokes)
             .Where(invocation => invocation.Ability is null)
             .SelectMany(invocation => ReadAbsences(context, context.Commands[invocation.Command]))
@@ -134,7 +134,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
         var key = specification.When!.Values.FirstOrDefault(input => input.TargetProperty == read.Key)?.Value;
         if (key is not SemanticTextValue) return false;
         var laterEvents = triggers.SelectMany(trigger => SemanticReactionProductions.For(trigger)
-            .Concat(trigger.Invokes.Where(invocation => invocation.Ability is null).SelectMany(invocation => context.Commands[invocation.Command].Produces)))
+            .Concat(trigger.Invokes.Where(invocation => invocation.Ability is null).SelectMany(invocation => SemanticCommandEventEntries.For(context.Commands[invocation.Command]))))
             .Select(produced => produced.EventContract).ToHashSet();
         return triggers.All(trigger => trigger.Invokes.Where(invocation => invocation.Ability is null).All(invocation =>
         {
@@ -161,7 +161,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
     static HashSet<SemanticId> CascadeEvents(SemanticApplicationContext context, SemanticSpecification specification, SemanticCommand command)
     {
         var triggers = SemanticSpecificationAdmission.EventReactionTriggers(context, specification).ToArray();
-        var events = command.Produces.Select(produced => produced.EventContract).ToHashSet();
+        var events = SemanticCommandEventEntries.For(command).Select(produced => produced.EventContract).ToHashSet();
         var commands = new HashSet<SemanticId> { command.Id };
         var reacted = new HashSet<int>();
         bool changed;
@@ -178,7 +178,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
                 {
                     foreach (var produced in invocation.OnRefused.SelectMany(refusal => refusal.Produces)) events.Add(produced.EventContract);
                     if (!SemanticSpecificationAdmission.AdoptsInvocation(context, specification, invocation.Command) || !commands.Add(invocation.Command)) continue;
-                    foreach (var produced in context.Commands[invocation.Command].Produces) events.Add(produced.EventContract);
+                    foreach (var produced in SemanticCommandEventEntries.For(context.Commands[invocation.Command])) events.Add(produced.EventContract);
                 }
             }
         }
@@ -251,7 +251,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
     static bool CanReject(SemanticApplicationContext context, SemanticCommand command) =>
         !command.Validations.IsDefaultOrEmpty || !command.Requirements.IsDefaultOrEmpty || !command.Reads.IsDefaultOrEmpty ||
         command.Route is not null || SemanticAnonymousAccess.RequiresCaller(command.Authorization, context.Application.Policies) || command.Properties.Any(property => property.IsGenerated) ||
-        command.Produces.Any(produced => produced.Route is not null || SemanticSpecificationAdmission.IsReactionConstraintTarget(context, produced.EventContract)) ||
+        SemanticCommandEventEntries.For(command).Any(produced => produced.Route is not null || SemanticSpecificationAdmission.IsReactionConstraintTarget(context, produced.EventContract)) ||
         command.Properties.Any(property => CarriesValidation(context, property.Type, []));
 
     static bool CarriesValidation(SemanticApplicationContext context, SemanticTypeReference type, HashSet<SemanticId> visited) => type.Kind switch

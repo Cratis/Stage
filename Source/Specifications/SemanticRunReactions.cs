@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using System.Globalization;
+using Cratis.Chronicle.Events;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Specifications.Semantic;
@@ -16,7 +17,7 @@ internal sealed class SemanticRunReactions(
     SemanticExecutionPlan plan,
     SemanticRunContext context,
     int historyCount,
-    Func<SemanticSpecification, bool, Task<SemanticInvocationOutcome>> invoke)
+    Func<SemanticSpecification, bool, EventSourceId?, Task<SemanticInvocationOutcome>> invoke)
 {
     internal const int MaximumFacts = 1_000;
     readonly int _historyCount = historyCount;
@@ -97,11 +98,10 @@ internal sealed class SemanticRunReactions(
     internal async Task<SemanticRunReactionFailure?> Redeliver(SemanticId reaction, int givenIndex, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var fact = context.Facts[givenIndex];
-        var cause = new SemanticReactionCause(fact, context.Destinations[givenIndex], fact.Values.ToDictionary(value => value.TargetProperty, value => value.Value), context.AuthoredOccurrence);
+        var cause = CauseOf(givenIndex, context.AuthoredOccurrence);
 
         // Redelivery names its reaction explicitly, as the reference does.
-        foreach (var (selected, trigger) in Triggered(plan.Reactions, fact).Where(candidate => candidate.Reaction.Id == reaction))
+        foreach (var (selected, trigger) in Triggered(plan.Reactions, context.Facts[givenIndex]).Where(candidate => candidate.Reaction.Id == reaction))
         {
             if (await Fire(selected, trigger, cause, cancellationToken) is { } failure) return failure;
         }
@@ -124,14 +124,23 @@ internal sealed class SemanticRunReactions(
 
     async Task<SemanticRunReactionFailure?> React(int index, CancellationToken cancellationToken)
     {
-        var fact = context.Facts[index];
-        var cause = new SemanticReactionCause(fact, context.Destinations[index], fact.Values.ToDictionary(value => value.TargetProperty, value => value.Value), context.Occurrences[index]);
-        foreach (var (reaction, trigger) in Triggered(plan.RunningReactions, fact))
+        var cause = CauseOf(index, context.Occurrences[index]);
+        foreach (var (reaction, trigger) in Triggered(plan.RunningReactions, context.Facts[index]))
         {
             if (await Fire(reaction, trigger, cause, cancellationToken) is { } failure) return failure;
         }
 
         return null;
+    }
+
+    SemanticReactionCause CauseOf(int index, DateTimeOffset? occurred)
+    {
+        var fact = context.Facts[index];
+        var destination = context.Destinations[index];
+        return new(fact, destination, fact.Values.ToDictionary(value => value.TargetProperty, value => value.Value), occurred)
+        {
+            SourcelessStorageSource = destination is SemanticNullValue ? context.StorageSources[index] : null
+        };
     }
 
     IEnumerable<(SemanticReaction Reaction, SemanticReactionTrigger Trigger)> Triggered(IEnumerable<SemanticReaction> reactions, SemanticSpecificationEvent fact)
@@ -181,7 +190,7 @@ internal sealed class SemanticRunReactions(
     async Task<(SemanticRunReactionFailure? Failure, bool Stop)> InvokeCommand(SemanticReaction reaction, SemanticInvocation invocation, SemanticReactionCause cause, CancellationToken cancellationToken)
     {
         var invoked = Invocation(reaction, invocation, cause);
-        var outcome = await invoke(invoked, !invocation.OnRefused.IsEmpty);
+        var outcome = await invoke(invoked, !invocation.OnRefused.IsEmpty, cause.SourcelessStorageSource);
         _invocations.Add(new(invocation.Command, invoked.When!.Values, outcome.Failure is null));
         if (outcome.Failure is null) return (await _publication.PublishPending(cancellationToken), false);
 
@@ -320,6 +329,7 @@ internal sealed class SemanticRunReactions(
 internal sealed record SemanticReactionCause(SemanticSpecificationEvent? Fact, SemanticValue Destination, IReadOnlyDictionary<SemanticId, SemanticValue> Values, DateTimeOffset? Occurred)
 {
     internal SemanticAbilityAnswer? AbilityAnswer { get; init; }
+    internal EventSourceId? SourcelessStorageSource { get; init; }
 }
 
 internal sealed record SemanticRunReactionFailure

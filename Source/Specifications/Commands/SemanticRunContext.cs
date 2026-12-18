@@ -28,11 +28,13 @@ namespace Cratis.Stage.Specifications.Commands;
 /// <param name="eventLog">The fresh Chronicle in-memory event log.</param>
 /// <param name="plan">The model's execution plan.</param>
 /// <param name="parent">The scenario state shared by an invoked command.</param>
-internal sealed class SemanticRunContext(Type commandType, SemanticCommand command, SemanticSpecification specification, SemanticSpecificationRunOptions options, SemanticRuntimeTypes runtimeTypes, IEventLog eventLog, SemanticExecutionPlan plan, SemanticRunContext? parent = null) : IAsyncDisposable
+/// <param name="sourcelessCauseSource">The Chronicle source of a sourceless fact that caused this invocation.</param>
+internal sealed class SemanticRunContext(Type commandType, SemanticCommand command, SemanticSpecification specification, SemanticSpecificationRunOptions options, SemanticRuntimeTypes runtimeTypes, IEventLog eventLog, SemanticExecutionPlan plan, SemanticRunContext? parent = null, EventSourceId? sourcelessCauseSource = null) : IAsyncDisposable
 {
     readonly List<SemanticSpecificationEvent> _facts = parent?._facts ?? [];
     readonly List<ImmutableArray<string>> _factTags = parent?._factTags ?? [];
     readonly List<SemanticValue> _destinations = parent?._destinations ?? [];
+    readonly List<EventSourceId> _storageSources = parent?._storageSources ?? [];
     readonly List<DateTimeOffset?> _occurrences = parent?._occurrences ?? [];
     readonly List<Identity?> _auditIdentities = parent?._auditIdentities ?? [];
     readonly Dictionary<SemanticCommandRoute, SemanticFixtureRoute> _routes = [with(comparer: ReferenceEqualityComparer.Instance)];
@@ -61,6 +63,7 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     internal IReadOnlyList<SemanticSpecificationEvent> Facts => _facts;
     internal IReadOnlyList<ImmutableArray<string>> FactTags => _factTags;
     internal IReadOnlyList<SemanticValue> Destinations => _destinations;
+    internal IReadOnlyList<EventSourceId> StorageSources => _storageSources;
     internal IReadOnlyList<DateTimeOffset?> Occurrences => _occurrences;
     internal IReadOnlyList<Identity?> AuditIdentities => _auditIdentities;
     internal DateTimeOffset Occurred => AuthoredOccurrence ?? _fallbackOccurrence.Value;
@@ -130,7 +133,9 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
         return SemanticRunProjections.ForReadModel(plan, readModel, this, runtimeTypes, defaults).Select(projected => new SemanticReadModelInstance(projected.ReadModel, projected.Key, projected.Values));
     }
 
-    internal Task Append(SemanticSpecificationEvent fact, CancellationToken cancellationToken) => Append(fact, fact.EventSource?.Value ?? SemanticValue.Null, cancellationToken);
+    // Only appending given history can resolve the action's storage source.
+    internal Task Append(SemanticSpecificationEvent fact, CancellationToken cancellationToken) =>
+        Append(fact, fact.EventSource?.Value ?? SemanticValue.Null, (AuthoredOccurrence, [], Given: true), cancellationToken);
 
     internal Task Append(SemanticSpecificationEvent fact, SemanticValue destination, CancellationToken cancellationToken) =>
         Append(fact, destination, AuthoredOccurrence, cancellationToken);
@@ -138,40 +143,11 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     internal Task Append(SemanticSpecificationEvent fact, SemanticValue destination, DateTimeOffset? occurred, CancellationToken cancellationToken) =>
         Append(fact, destination, (occurred, []), cancellationToken);
 
-    internal async Task Append(SemanticSpecificationEvent fact, SemanticValue destination, (DateTimeOffset? Occurred, ImmutableArray<string> Tags) metadata, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        try
-        {
-            await Append(Prepare(fact, destination, metadata.Occurred, metadata.Tags), cancellationToken);
-        }
-        catch (SemanticProjectionLoweringRefused exception)
-        {
-            ProjectionLoweringRefusal = exception;
-            throw;
-        }
-    }
+    internal Task Append(SemanticSpecificationEvent fact, SemanticValue destination, (DateTimeOffset? Occurred, ImmutableArray<string> Tags) metadata, CancellationToken cancellationToken) =>
+        Append(fact, destination, (metadata.Occurred, metadata.Tags, Given: false), cancellationToken);
 
-    internal SemanticPreparedFact Prepare(SemanticSpecificationEvent fact, SemanticValue destination, DateTimeOffset? occurred, ImmutableArray<string> productionTags = default)
-    {
-        var instance = runtimeTypes.Materialize(fact);
-        var source = StorageKey(destination);
-        var route = SemanticRunRoutes.Format(plan, fact.Route);
-        var tags = plan.Events[fact.EventContract].Tags;
-        if (tags.IsDefault) tags = [];
-        if (!productionTags.IsDefaultOrEmpty) tags = tags.AddRange(productionTags);
-
-        return new(
-            fact,
-            destination,
-            instance,
-            new EventSourceId(source),
-            route is null ? EventStreamType.All : new EventStreamType(route.StreamKind),
-            route?.StreamId is null ? EventStreamId.Default : new EventStreamId(route.StreamId),
-            route is null ? EventSourceType.Default : new EventSourceType(route.SourceKind),
-            occurred,
-            tags);
-    }
+    internal SemanticPreparedFact Prepare(SemanticSpecificationEvent fact, SemanticValue destination, DateTimeOffset? occurred, ImmutableArray<string> productionTags = default) =>
+        Prepare(fact, destination, (occurred, productionTags, Given: false));
 
     internal async Task Append(SemanticPreparedFact prepared, CancellationToken cancellationToken)
     {
@@ -193,6 +169,7 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
         _facts.Add(fact);
         _factTags.Add(prepared.Tags);
         _destinations.Add(prepared.Destination);
+        _storageSources.Add(prepared.Source);
         _occurrences.Add(prepared.Occurred);
         _auditIdentities.Add(CurrentActionIdentity);
     }
@@ -241,9 +218,6 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
             .Any(clock => !SemanticCommandClockSupport.OffsetFits(clock.Operand, instant.ToUniversalTime(), zone));
     }
 
-    // Chronicle needs a stream, but the log key never becomes the fact's modeled destination or typed context.
-    internal string StorageKey(SemanticValue destination) => destination is SemanticNullValue ? ResolveSourcelessKey() : ExplicitStorageKey(destination);
-
     static string CanonicalArray(SemanticArrayValue array, SemanticTypeReference type, SemanticApplicationContext context) =>
         $"[{string.Join(',', array.Values.Select(element => Canonical(element, type with { IsCollection = false, IsOptional = false }, context)))}]";
 
@@ -262,6 +236,49 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
         _ => throw new UnsupportedSemanticMapping()
     };
 
+    async Task Append(SemanticSpecificationEvent fact, SemanticValue destination, (DateTimeOffset? Occurred, ImmutableArray<string> Tags, bool Given) metadata, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            await Append(Prepare(fact, destination, metadata), cancellationToken);
+        }
+        catch (SemanticProjectionLoweringRefused exception)
+        {
+            ProjectionLoweringRefusal = exception;
+            throw;
+        }
+    }
+
+    SemanticPreparedFact Prepare(SemanticSpecificationEvent fact, SemanticValue destination, (DateTimeOffset? Occurred, ImmutableArray<string> Tags, bool Given) metadata)
+    {
+        var instance = runtimeTypes.Materialize(fact);
+        var source = StorageSource(destination, metadata.Given);
+        var route = SemanticRunRoutes.Format(plan, fact.Route);
+        var tags = plan.Events[fact.EventContract].Tags;
+        if (tags.IsDefault) tags = [];
+        if (!metadata.Tags.IsDefaultOrEmpty) tags = tags.AddRange(metadata.Tags);
+
+        return new(
+            fact,
+            destination,
+            instance,
+            source,
+            route is null ? EventStreamType.All : new EventStreamType(route.StreamKind),
+            route?.StreamId is null ? EventStreamId.Default : new EventStreamId(route.StreamId),
+            route is null ? EventSourceType.Default : new EventSourceType(route.SourceKind),
+            metadata.Occurred,
+            tags);
+    }
+
+    // Chronicle's storage source never becomes the fact's modeled destination or typed context.
+    EventSourceId StorageSource(SemanticValue destination, bool given) => (destination, given) switch
+    {
+        (SemanticNullValue, true) => new(_sourcelessKey ??= ActionStorageKey()),
+        (SemanticNullValue, false) => sourcelessCauseSource ?? new("stage:semantic-null"),
+        _ => new(ExplicitStorageKey(destination))
+    };
+
     // This selection only places fixtures. Authorization and command preflight own any rejection.
     ImmutableArray<SemanticProducedEvent> TakenForPlacement()
     {
@@ -276,9 +293,6 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
             return [];
         }
     }
-
-    // An invoked command uses the same Chronicle stream as its sourceless cause.
-    string ResolveSourcelessKey() => _sourcelessKey ??= parent?.ResolveSourcelessKey() ?? ActionStorageKey();
 
     string ActionStorageKey()
     {

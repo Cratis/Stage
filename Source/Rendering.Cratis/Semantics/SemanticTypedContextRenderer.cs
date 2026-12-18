@@ -6,6 +6,7 @@ using System.Text;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
+using Cratis.Stage.Rendering.Cratis.Semantics.Validation;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
@@ -69,10 +70,13 @@ internal static class SemanticTypedContextRenderer
             Sources = descriptor.OperationId is { } operation ? [operation] : []
         };
 
-        string RuntimeForDescriptor(string? token) => token == SemanticContextRuntimeTokens.TenantId &&
-            descriptor.Role == SemanticImplementationRole.ReducerTransition
-                ? $"global::{context.RootNamespace}.TypedContexts.TenantId"
-                : Runtime(token);
+        string RuntimeForDescriptor(string? token) => token switch
+        {
+            SemanticContextRuntimeTokens.TenantId when descriptor.Role == SemanticImplementationRole.ReducerTransition => $"global::{context.RootNamespace}.TypedContexts.TenantId",
+            SemanticContextRuntimeTokens.TenantId or SemanticContextRuntimeTokens.CausedBy when SemanticValidationContextRuntime.IsValidationRole(descriptor.Role) =>
+                SemanticRuleContextRuntime.RuntimeType(context.RootNamespace, token),
+            _ => Runtime(token)
+        };
 
         string Resolve(SemanticContextType type, string memberName)
         {

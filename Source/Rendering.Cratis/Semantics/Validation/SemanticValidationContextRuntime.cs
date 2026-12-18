@@ -12,12 +12,13 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics.Validation;
 /// </summary>
 internal static class SemanticValidationContextRuntime
 {
-    internal static readonly string[] RefusedMembers = ["Tenant", "CausedBy"];
-
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SemanticApplicationContext, Dictionary<string, IReadOnlySet<string>>> _contextReads = [];
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SemanticApplicationContext, ILookup<SemanticId, SemanticTypedContextDescriptor>> _ownerDescriptors = [];
 
     internal static bool IsBody(SemanticValidationRule rule) => rule.Kind is SemanticValidationRuleKind.RulePredicate or SemanticValidationRuleKind.CodeValidation;
+
+    internal static bool IsValidationRole(SemanticImplementationRole role) => role is
+        SemanticImplementationRole.RulePredicate or SemanticImplementationRole.CommandValidation or SemanticImplementationRole.ConceptValidation;
 
     internal static bool IsIterator(SemanticTypedContextDescriptor descriptor) => descriptor.Role is SemanticImplementationRole.CommandValidation or SemanticImplementationRole.ConceptValidation;
 
@@ -25,7 +26,7 @@ internal static class SemanticValidationContextRuntime
     {
         var owners = slices.SelectMany(slice => slice.Slice.Commands).Select(command => command.Id)
             .Concat(context.Application.Concepts.Select(concept => concept.Id)).ToHashSet();
-        return context.Request.TypedContextDescriptors.Where(descriptor => (descriptor.Role == SemanticImplementationRole.RulePredicate || IsIterator(descriptor)) &&
+        return context.Request.TypedContextDescriptors.Where(descriptor => IsValidationRole(descriptor.Role) &&
             descriptor.OperationId is { } owner && owners.Contains(owner));
     }
 
@@ -37,8 +38,7 @@ internal static class SemanticValidationContextRuntime
     {
         var supplied = descriptor with
         {
-            Members = [.. descriptor.Members.Where(member => !RefusedMembers.Contains(member.Name, StringComparer.Ordinal) &&
-                (member.Name != "Occurred" || analysis || ReadsOccurred(context, descriptor)))
+            Members = [.. descriptor.Members.Where(member => analysis || NeedsMember(context, descriptor, member.Name))
                 .Select(member => PrimitiveConceptMember(context, member))]
         };
         RenderedFile file;
@@ -53,14 +53,12 @@ internal static class SemanticValidationContextRuntime
             var closing = file.Content.LastIndexOf('}');
             file = file with { Content = file.Content.Insert(closing, accessor) };
         }
-        if (!analysis) return file;
-        var marker = $"public record {Wrapper(context, descriptor)}(";
-        return file with { Content = file.Content.Replace(marker, marker + "string Tenant, string CausedBy, ", StringComparison.Ordinal) };
+        return file;
     }
 
     internal static SemanticTypedContextMember? UnsupportedAnalysisMember(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor) =>
         descriptor.Members
-            .Where(member => !member.IsDerived && !RefusedMembers.Contains(member.Name, StringComparer.Ordinal))
+            .Where(member => !member.IsDerived)
             .Select(member => PrimitiveConceptMember(context, member))
             .FirstOrDefault(member => member.Type.ModelType is null &&
             member.Type.Shape is null &&
@@ -153,7 +151,7 @@ internal static class SemanticValidationContextRuntime
             : $"public enum {Identifiers.ToPascalCase(concept.Name)} {{ {string.Join(", ", SemanticEnumMembers.Declarations(concept))} }}")
             .Concat(SemanticBodyDeclarations.CompositeTypes(context));
         var code = $"namespace {context.CommonNamespace} {{ {string.Join('\n', declarations)} }}\n";
-        return code + SemanticBodyDeclarations.Commands(context);
+        return code + SemanticBodyDeclarations.Commands(context) + "\n" + SemanticRuleContextRuntime.AnalysisDeclarations(context.RootNamespace);
     }
 
     internal static void RenderIterator(CSharpCodeBuilder builder, SemanticApplicationContext context, string requirementId, SemanticId owner, SemanticProperty? property = null)
@@ -166,7 +164,7 @@ internal static class SemanticValidationContextRuntime
         var artifact = ConceptValue(context, owner, "validation.InstanceToValidate");
         var value = ConceptValue(context, owner, "value");
         builder.OpenBlock($"{ruleFor}(_ => {selector}).Custom((value, validation) =>")
-            .OpenBlock($"foreach (var message in global::{RulesType(context, owner)}.{Method(context, descriptor)}(new global::{context.TypedContextsNamespace}.{Wrapper(context, descriptor)}({artifact}, {value}, {path}{OccurredArgument(context, descriptor)})))")
+            .OpenBlock($"foreach (var message in global::{RulesType(context, owner)}.{Method(context, descriptor)}(new global::{context.TypedContextsNamespace}.{Wrapper(context, descriptor)}({artifact}, {value}, {path}{ContextArguments(context, descriptor)})))")
             .Line("validation.AddFailure(message);")
             .EndBlock().EndBlock().Line(");");
     }
@@ -184,14 +182,14 @@ internal static class SemanticValidationContextRuntime
         var artifact = property is null ? ConceptValue(context, owner, "value") : "artifact";
         var value = ConceptValue(context, owner, "value");
         var path = CSharpCodeBuilder.StringLiteral(PropertyPath(context, property));
-        var call = $"global::{RulesType(context, owner)}.{Method(context, descriptor)}(new global::{context.TypedContextsNamespace}.{Wrapper(context, descriptor)}({artifact}, {value}, {path}{OccurredArgument(context, descriptor)}))";
+        var call = $"global::{RulesType(context, owner)}.{Method(context, descriptor)}(new global::{context.TypedContextsNamespace}.{Wrapper(context, descriptor)}({artifact}, {value}, {path}{ContextArguments(context, descriptor)}))";
         var message = rule.Message ?? $"A value does not satisfy the '{rule.Kind}' rule.";
         var renderedMessage = message.StartsWith("$strings.", StringComparison.Ordinal)
             ? SemanticValidationRendering.LocalizedMessage($"global::{context.RootNamespace}.GeneratedStrings", message)
             : $".WithMessage({CSharpCodeBuilder.StringLiteral(message)})";
         var severity = rule.Severity == SemanticValidationSeverity.Error ? string.Empty : $".WithSeverity(global::Cratis.Arc.Validation.ValidationResultSeverity.{rule.Severity})";
-        var predicate = property is null ? $"value => {call}" : $"(artifact, value) => {call}";
-        builder.Line($"RuleFor<{type}>(_ => {selector}).Must({predicate}){renderedMessage}{severity};");
+        var parameters = RuleParameters(property is not null, ReadsTenant(context, descriptor) || ReadsCausedBy(context, descriptor));
+        builder.Line($"RuleFor<{type}>(_ => {selector}).Must({parameters} => {call}){renderedMessage}{severity};");
     }
 
     internal static bool UsesCommandReceiptTime(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices) =>
@@ -201,6 +199,16 @@ internal static class SemanticValidationContextRuntime
 
     internal static bool CommandReadsOccurred(SemanticApplicationContext context, SemanticCommand command) =>
         SemanticOpaqueBodyDependencies.ForCommand(context, command).Any(dependency => ReadsOccurred(context, dependency.Descriptor));
+
+    internal static (bool Tenant, bool CausedBy) OperationReads(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices)
+    {
+        var descriptors = Selected(context, slices).Where(descriptor => descriptor.OperationId is { } owner && !context.OmittedOwners.Contains(owner)).ToArray();
+        return (descriptors.Any(descriptor => ReadsTenant(context, descriptor)), descriptors.Any(descriptor => ReadsCausedBy(context, descriptor)));
+    }
+
+    internal static bool ReadsTenant(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor) => ContextReads(context, descriptor).Contains("Tenant");
+
+    internal static bool ReadsCausedBy(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor) => ContextReads(context, descriptor).Contains("CausedBy");
 
     internal static bool ReadsOccurred(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor) => ContextReads(context, descriptor).Contains("Occurred");
 
@@ -217,8 +225,28 @@ internal static class SemanticValidationContextRuntime
         return reads;
     }
 
-    static string OccurredArgument(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor) => ReadsOccurred(context, descriptor)
-        ? $", global::{context.RootNamespace}.GeneratedCommands.CommandReceiptTime.OccurredAtReceipt(new global::Cratis.Arc.OperationContextAccessor())" : string.Empty;
+    static bool NeedsMember(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor, string member) =>
+        member is not ("Tenant" or "CausedBy" or "Occurred") || ContextReads(context, descriptor).Contains(member);
+
+    static string RuleParameters(bool property, bool operation) => (property, operation) switch
+    {
+        (false, false) => "value",
+        (true, false) => "(artifact, value)",
+        (false, true) => "(_, value, validation)",
+        _ => "(artifact, value, validation)"
+    };
+
+    static string ContextArguments(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor)
+    {
+        var runtime = $"global::{context.RootNamespace}.TypedContexts.RuleContextValues";
+
+        // These reads must happen before entering the body exception boundary so Arc can fail the operation closed.
+        var tenant = ReadsTenant(context, descriptor) ? $", {runtime}.Tenant(validation)" : string.Empty;
+        var causedBy = ReadsCausedBy(context, descriptor) ? $", {runtime}.CausedBy(validation)" : string.Empty;
+        var occurred = ReadsOccurred(context, descriptor)
+            ? $", global::{context.RootNamespace}.GeneratedCommands.CommandReceiptTime.OccurredAtReceipt(new global::Cratis.Arc.OperationContextAccessor())" : string.Empty;
+        return tenant + causedBy + occurred;
+    }
 
     static string AnalysisParameter(SemanticApplicationContext context, SemanticTypeSystem types, SemanticTypedContextMember member)
     {
@@ -236,6 +264,7 @@ internal static class SemanticValidationContextRuntime
             SemanticContextRuntimeTokens.Text => "string",
             SemanticContextRuntimeTokens.DateTime => "global::System.DateTimeOffset",
             SemanticContextRuntimeTokens.Boolean => "bool",
+            SemanticContextRuntimeTokens.TenantId or SemanticContextRuntimeTokens.CausedBy => SemanticRuleContextRuntime.RuntimeType(context.RootNamespace, member.Type.RuntimeToken),
             _ => throw new InvalidOperationException($"Unsupported validation context member '{member.Name}'.")
         };
     }
@@ -243,7 +272,9 @@ internal static class SemanticValidationContextRuntime
     static bool IsAnalysisRuntimeToken(string? token) =>
         token == SemanticContextRuntimeTokens.Text ||
         token == SemanticContextRuntimeTokens.DateTime ||
-        token == SemanticContextRuntimeTokens.Boolean;
+        token == SemanticContextRuntimeTokens.Boolean ||
+        token == SemanticContextRuntimeTokens.TenantId ||
+        token == SemanticContextRuntimeTokens.CausedBy;
 
     static string AnalysisShapeType(SemanticApplicationContext context, SemanticId binding)
     {

@@ -182,8 +182,7 @@ internal static partial class SemanticRunProjections
                 continue;
             }
 
-            // Match the log key, which places a sourceless fact on the action's stream.
-            var key = context.StorageKey(destination);
+            var source = context.StorageSources[index];
             if (projection.Scope is { } scope && !scope.From.Any(from => from.EventContract == fact.EventContract))
             {
                 var observing = 0;
@@ -218,7 +217,7 @@ internal static partial class SemanticRunProjections
             var payload = types.Materialize(fact);
             if (readsActor)
             {
-                var metadata = EventContext.EmptyWithEventSourceId(key) with
+                var metadata = EventContext.EmptyWithEventSourceId(source) with
                 {
                     EventType = context.Plan.Events[fact.EventContract].ContractId.ToString(),
                     SequenceNumber = new((ulong)index),
@@ -230,7 +229,7 @@ internal static partial class SemanticRunProjections
             }
             else
             {
-                scenario.CollectEventsFor(new EventSourceId(key), [payload]);
+                scenario.CollectEventsFor(source, [payload]);
             }
         }
     }

@@ -163,11 +163,11 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         if (await ExecuteAction(context, instance, slice, cancellationToken) is { } actionFailure) return actionFailure;
 
         var actionFacts = context.Facts.Count - specification.GivenEvents.Length;
-        var reactions = new SemanticRunReactions(plan, context, specification.GivenEvents.Length, async (fixture, collectRefusalDetails) =>
+        var reactions = new SemanticRunReactions(plan, context, specification.GivenEvents.Length, async (fixture, collectRefusalDetails, sourcelessCauseSource) =>
         {
             var invoked = plan.Commands[fixture.When!.Command];
             var invokedType = runtimeTypes.ForCommand(invoked);
-            var invokedContext = new SemanticRunContext(invokedType, invoked, fixture, options, runtimeTypes, eventScenario.EventLog, plan, context);
+            var invokedContext = new SemanticRunContext(invokedType, invoked, fixture, options, runtimeTypes, eventScenario.EventLog, plan, context, sourcelessCauseSource);
             var invokedInstance = Materialize(invokedType, invoked, fixture.When, plan);
             var principal = fixture.GivenCaller is null ? new ClaimsPrincipal() : SemanticPolicyEvaluator.SystemPrincipal(fixture.GivenCaller);
 
@@ -286,10 +286,11 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         var failure = CommandOutcome(run, result, allowed, priorFacts);
         if (failure is null && context.HandlerBodyReached && command.Handler is { } handler)
         {
+            var resultContract = handler.ResultVersion == 2 ? " Result contract v2 (may produce) is not executed at runtime yet." : string.Empty;
             failure = Unsupported(run.Slice, run.Expected, new(
                 StageExecutionCapability.ImplementationBody,
                 command.Id.ToString(),
-                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}".ReplaceLineEndings(" ")));
+                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}{resultContract}".ReplaceLineEndings(" ")));
         }
         var refusal = collectRefusalDetails && !allowed && !result.HasExceptions && !result.IsAuthorized && context.Facts.Count == priorFacts
             ? new SemanticInvocationRefusalOutcome("authorization", [], SemanticRejection.Unauthorized.Message) : null;
@@ -483,7 +484,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
             {
                 if (SemanticRunQueries.ResolveCallerKey(source, specification.GivenCaller) is not { } key)
                 {
-                    return Rejected(slice, specification, SemanticRejection.Unauthorized);
+                    return Rejected(slice, specification, SemanticRejection.CallerIdentityRequired);
                 }
 
                 assertion = assertion with { Key = key };

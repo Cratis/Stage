@@ -86,14 +86,29 @@ public static class SceneSynthesizer
         var readModels = slices.SelectMany(located => located.Slice.ReadModels).ToDictionary(readModel => readModel.Id);
         var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
         var choices = CommandFieldChoices.Read(scene);
-        var commands = slices
+        var commandKeys = CommandSceneKeys.Allocate(model.Application);
+        var keys = commandKeys.Keys;
+
+        // Each command's form metadata carries the field choices of its own key, so commands sharing a name across modules keep
+        // their own pickers. Diagnostics are reported once per name, as the scene's forms reference commands by name.
+        var forms = slices
             .SelectMany(located => located.Slice.Commands)
             .GroupBy(command => command.Name, StringComparer.Ordinal)
-            .Select(group => (Name: group.Key, Schema: CommandFormSchemas.For(model.Application, group.First().Properties.Where(property => !property.IsGenerated), diagnostics, group.Key, SourceLocation.Start, choices.GetValueOrDefault(group.Key))))
+            .SelectMany(group => group.Select((command, index) => (Command: command, Schema: CommandFormSchemas.For(
+                model.Application,
+                command.Properties.Where(property => !property.IsGenerated),
+                index == 0 ? diagnostics : new global::Cratis.Scene.Screenplay.ConversionDiagnostics(),
+                group.Key,
+                SourceLocation.Start,
+                choices.GetValueOrDefault(keys[command.Id])))))
             .Where(entry => entry.Schema is not null)
-            .ToDictionary(entry => entry.Name, entry => CommandFormRuntimeMetadata.FromSchema(entry.Name, entry.Schema!), StringComparer.Ordinal);
+            .Select(entry => (entry.Command, Metadata: CommandFormRuntimeMetadata.FromSchema(entry.Command.Name, entry.Schema!)))
+            .ToArray();
+        var commandForms = forms.ToDictionary(entry => entry.Command.Id, entry => entry.Metadata);
+        var commands = forms.DistinctBy(entry => entry.Command.Name, StringComparer.Ordinal).ToDictionary(entry => entry.Command.Name, entry => entry.Metadata, StringComparer.Ordinal);
         scene = ResponseMemberNames.Apply(scene, ResponseMember);
-        var enriched = CommandFormRuntimeMetadata.Apply(scene, commands);
+        var enriched = CommandFormRuntimeMetadata.Apply(scene, forms.ToDictionary(entry => keys[entry.Command.Id], entry => entry.Metadata, StringComparer.Ordinal), commandKeys);
+        enriched = enriched with { CommandSchemas = scene.ReferencesSlices ? commands.OrderBy(command => command.Key, StringComparer.Ordinal).ToDictionary(command => command.Key, command => command.Value.Schema, StringComparer.Ordinal) : null };
         var schemas = ToolbarSchemas(enriched, model.Application, slices.SelectMany(located => located.Slice.Commands), commands, diagnostics);
         enriched = enriched with
         {
@@ -115,7 +130,7 @@ public static class SceneSynthesizer
                 readModel?.Name,
                 readModel is null ? null : SemanticSchemas.Schema(readModel.Properties, model.Application),
                 command?.Name,
-                command is null ? null : commands.GetValueOrDefault(command.Name),
+                command is null ? null : commandForms.GetValueOrDefault(command.Id),
                 ColumnOptions(model.Application, readModel?.Properties ?? [])));
         }));
     }

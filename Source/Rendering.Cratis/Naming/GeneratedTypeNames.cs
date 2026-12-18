@@ -96,6 +96,7 @@ internal static class GeneratedTypeNames
     /// <param name="selfReduces">Decides, per read model, whether reducer members are emitted on the model rather than as a separate type.</param>
     /// <param name="policyClassName">Gives the policy class of an explicitly authorized operation; operations that share a policy share the class.</param>
     /// <param name="commandReceiptTime">Whether selected artifacts require the receipt-time helper; null derives it from command mappings.</param>
+    /// <param name="ruleContextReads">Which portable operation values the selected validators read.</param>
     /// <returns>The generated declarations.</returns>
     internal static IEnumerable<GeneratedTypeDeclaration> Declarations(
         SemanticApplication application,
@@ -109,7 +110,8 @@ internal static class GeneratedTypeNames
         string policiesNamespace = "GeneratedPolicies",
         Func<SemanticId, bool>? selfReduces = null,
         Func<SemanticId, string>? policyClassName = null,
-        bool? commandReceiptTime = null)
+        bool? commandReceiptTime = null,
+        (bool Tenant, bool CausedBy) ruleContextReads = default)
     {
         var selectedSlices = slices.Select(selected => (Path: selected.Path.Select(GeneratedPascalCase.From).ToArray(), selected.Slice)).ToArray();
         var readModels = AllSlices(application).SelectMany(located => located.Slice.ReadModels).ToDictionary(readModel => readModel.Id);
@@ -258,12 +260,25 @@ internal static class GeneratedTypeNames
         {
             foreach (var name in Names("GeneratedCommands.when_admitting_protected_reads", "when_admitting_protected_reads", application.Id, "Generated", generated: true)) yield return name;
         }
-        if (selectedSlices.Any(located => !located.Slice.Reducers.IsEmpty))
+        var hasReducers = selectedSlices.Any(located => !located.Slice.Reducers.IsEmpty);
+        if (hasReducers || ruleContextReads.Tenant)
         {
             foreach (var name in Names("TypedContexts", "TenantId", application.Id, "Generated")) yield return name;
-            foreach (var name in Names("TypedContexts", "ReducerContextValues", application.Id, "Generated")) yield return name;
+            if (hasReducers)
+            {
+                foreach (var name in Names("TypedContexts", "ReducerContextValues", application.Id, "Generated")) yield return name;
+            }
             foreach (var name in Names("GeneratedTenancy", "PortableTenantValues", application.Id, "Generated")) yield return name;
             foreach (var name in Names("GeneratedTenancy", "AmbiguousTenant", application.Id, "Generated")) yield return name;
+        }
+
+        if (ruleContextReads.CausedBy)
+        {
+            foreach (var name in Names("TypedContexts", "CausedBy", application.Id, "Generated")) yield return name;
+        }
+        if (ruleContextReads is (true, _) or (_, true))
+        {
+            foreach (var name in Names("TypedContexts", "RuleContextValues", application.Id, "Generated")) yield return name;
         }
 
         static IEnumerable<GeneratedTypeDeclaration> Names(string ns, string source, SemanticId id, string kind, bool generated = false)

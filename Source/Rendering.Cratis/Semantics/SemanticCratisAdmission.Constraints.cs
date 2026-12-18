@@ -17,7 +17,7 @@ internal static partial class SemanticCratisAdmission
         IReadOnlyList<LocatedSemanticSlice> slices)
     {
         var selected = slices.Select(_ => _.Slice.Id).ToHashSet();
-        var produced = slices.SelectMany(located => located.Slice.Commands).SelectMany(command => command.Produces)
+        var produced = slices.SelectMany(located => located.Slice.Commands).SelectMany(command => SemanticCommandEventEntries.For(command))
             .Concat(slices.SelectMany(located => located.Slice.Reactions.IsDefault ? [] : located.Slice.Reactions)
                 .SelectMany(reaction => reaction.Triggers).SelectMany(SemanticReactionProductions.For))
             .Select(production => production.EventContract).ToHashSet();
@@ -61,9 +61,9 @@ internal static partial class SemanticCratisAdmission
             foreach (var command in slices.SelectMany(selected => selected.Slice.Commands))
             {
                 var affected = constraint.Targets.Select(target => target.EventContract).Concat(constraint.ReleasedBy).ToHashSet();
-                if (command.Produces.Count(produced => affected.Contains(produced.EventContract)) > 1)
+                if (SemanticCommandEventEntries.For(command).Count(produced => affected.Contains(produced.EventContract)) > 1)
                 {
-                    var events = command.Produces.Where(produced => affected.Contains(produced.EventContract)).Select(produced => context.Events[produced.EventContract].Name);
+                    var events = SemanticCommandEventEntries.For(command).Where(produced => affected.Contains(produced.EventContract)).Select(produced => context.Events[produced.EventContract].Name);
                     diagnostics.Add(Error("STAGE-ESM-014", $"Constraint '{constraint.Name}' cannot preserve changes to multiple claims or releases in one command '{command.Name}' batch ({string.Join(", ", events)}).", command.Id));
                 }
             }

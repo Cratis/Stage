@@ -224,7 +224,7 @@ public sealed class CratisFrontendPackageSet
         "25.72.0",
         "25.72.0",
         "25.72.0",
-        "7.38.0",
+        "7.39.1",
         "7.8.2",
         "4.10.0",
         "0.2.2",
@@ -236,14 +236,14 @@ public sealed class CratisFrontendPackageSet
         "6.2.1",
         "19.3.0",
         "19.3.0",
-        "4.85.0",
-        "6.7.0",
+        "4.85.7",
+        "6.11.0",
         "11.2.2",
         "8.0.2",
         "1.68.0",
         "3.1.0",
         "26.6.6",
-        "3.5.1");
+        "4.7.3");
 
     /// <summary>
     /// Creates an unvalidated frontend package set for in-assembly contract verification.

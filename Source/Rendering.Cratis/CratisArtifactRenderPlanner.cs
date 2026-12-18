@@ -240,11 +240,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             artifacts.Add(Artifact(StreamIdsRendering.Render(context.RootNamespace, context.GeneratedTypes)));
         }
 
-        if (selectedReducers.Count > 0)
-        {
-            artifacts.Add(Artifact(SemanticReducerContextRuntime.Render(context)));
-            artifacts.Add(Artifact(TenantTranslationSource.Render(context.RootNamespace, context.GeneratedTypes)));
-        }
+        artifacts.AddRange(ContextRuntimeArtifacts(context, slices, selectedReducers.Count > 0));
 
         AddScaffold(request, context, artifacts);
         if (request.Scope.Kind == ArtifactRenderScopeKind.Application && ApplicationRealizationInput.From(request.Profile) is { } realization)
@@ -474,6 +470,20 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (documentJson is null)
         {
             return [];
+        }
+
+        // Every aggregate refers to a command by its key; authored references are resolved to it, and a reference or key
+        // that cannot name exactly one command refuses the shared UI rather than bind it to another slice's command.
+        var keys = SceneCommandKeys.Allocate(context);
+        var refusals = SceneCommandReferences.Collisions(keys, context).ToList();
+        if (refusals.Count == 0)
+        {
+            documentJson = SceneCommandReferences.Resolve(documentJson, keys, context, refusals);
+        }
+
+        if (refusals.Count > 0)
+        {
+            return [.. refusals];
         }
 
         // Keep profile and partition identity compact; indent only the published documents without reordering their members.
@@ -714,6 +724,17 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         var specifications = refusals.Count(refusal => refusal.Kind == "specification" && refusal.Codes.All(code => !code.StartsWith("STAGE-DEGRADE-", StringComparison.Ordinal)));
         if (specifications == 0) return;
         diagnostics.Add(new("STAGE-PLAN-007", ArtifactRenderDiagnosticSeverity.Information, $"Rendered around {specifications} refused specifications", request.Model.Application.Id));
+    }
+
+    static IEnumerable<PlannedArtifact> ContextRuntimeArtifacts(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices, bool hasReducers)
+    {
+        var reads = SemanticValidationContextRuntime.OperationReads(context, slices);
+        if (reads is not (false, false)) yield return Artifact(SemanticRuleContextRuntime.Render(context.RootNamespace, reads));
+        if (hasReducers || reads.Tenant)
+        {
+            yield return Artifact(SemanticReducerContextRuntime.Render(context, hasReducers));
+            yield return Artifact(TenantTranslationSource.Render(context.RootNamespace, context.GeneratedTypes));
+        }
     }
 
     static PlannedArtifact Artifact(RenderedFile file) => PlannedArtifact.CreateText(file.RelativePath, file.Content, file.Sources);

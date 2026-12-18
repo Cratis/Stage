@@ -291,7 +291,7 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticCommand", rendered, "Id Name Properties Validations Produces Destination Requirements Authorization");
         Add(entries, "SemanticCommand", rendered, "Route");
         Add(entries, "SemanticCommand", rejected(SemanticVersionFeatures.PendingCommandHandler), "Handler");
-        Add(entries, "SemanticCommandHandler", rejected(SemanticVersionFeatures.PendingCommandHandler), "RequirementId ResultVersion PossibleEvents");
+        Add(entries, "SemanticCommandHandler", rendered, "RequirementId ResultVersion PossibleEvents");
         Add(entries, "SemanticCommand", rendered, "CodeValidations");
         Add(entries, "SemanticCodeValidation", rendered, "RequirementId");
         Add(entries, "SemanticCommandRoute", rendered, "Source Stream StreamId StreamIdParts");
@@ -304,7 +304,7 @@ internal static class SemanticSurfaceLedger
         // Their content hashes are checked before rendering. Pure reducer transitions and whole opaque policies are
         // admitted through the closed-compilation pure gate. Validation bodies admit declared-value conversions and
         // audited pure members (ESM-022 otherwise). Receipt-time Occurred requires a given clock in generated specs;
-        // Tenant and CausedBy remain ESM-015 refusals because no constructor-free ambient source supplies them.
+        // Tenant and CausedBy come from Arc's validation operation snapshot; generated command specs needing them are omitted.
         Add(entries, "SemanticImplementationRequirement", ignored("Compiler metadata is supplied with the request and content hashes are verified; opaque owning behavior still fails admission."), "Role Owner Member Language File ContentHash Source RequirementId ContextVersion ResultVersion RequiredCapability AttachmentResolution BodySpan BodyLines");
         Add(entries, "SemanticImplementationRequirement", rendered, "QueryShape");
         Add(entries, "SemanticImplementationRequirement", rejected(SemanticVersionFeatures.PendingCommandHandler), "Hints IsProvisional IsAmbiguous");
@@ -328,9 +328,9 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticStateChangeDestination", rendered, "Type Value");
         Add(entries, "SemanticResolvedExpression", rendered, "Root Source Target");
         Add(entries, "SemanticExpression", rendered, "Kind");
-        Add(entries, "SemanticExpressionKind", rendered, "Resolved Refusal");
+        Add(entries, "SemanticExpressionKind", rendered, "Resolved Refusal OneOf");
         Add(entries, "SemanticRefusalExpression", rendered, "Member Type");
-        Add(entries, "SemanticExpressionKind", rejected("STAGE-ESM-006"), "Unknown Value EventContext OneOf");
+        Add(entries, "SemanticExpressionKind", rejected("STAGE-ESM-006"), "Unknown Value EventContext");
         Add(entries, "SemanticExpressionRootKind", rendered, "Command Event");
         Add(entries, "SemanticExpressionRootKind", rejected("STAGE-ESM-006"), "Unknown");
         Add(entries, "SemanticExpressionSourceKind", rendered, "Property");
@@ -726,7 +726,7 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticConditionOperand", reads, "Read");
         Add(entries, "SemanticExpressionKind", reads, "ReadPath");
         Add(entries, "SemanticReadPathExpression", reads, "Read PropertyId");
-        Add(entries, "SemanticOneOfExpression", rejected("STAGE-ESM-006"), "CollectionProperty");
+        Add(entries, "SemanticOneOfExpression", rendered, "CollectionProperty");
 
         // ESM v75 stream-scoped, reducer-built and per-stream protected command reads are not rendered yet, so a model that uses them is
         // refused per owner instead of rendering a read that ignores its stream or reducer.

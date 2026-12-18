@@ -48,6 +48,8 @@ public class when_comparing_with_the_audited_gate : Specification
         (new(32, 0), new(32, 0)),
         (new(33, 0), new(33, 0)),
         (new(34, 0), new(34, 0)),
+        (new(35, 0), new(35, 0)),
+
         (new(36, 0), new(36, 0)),
         (new(37, 0), new(37, 0)),
         (new(38, 0), new(38, 0)),
@@ -129,7 +131,7 @@ public class when_comparing_with_the_audited_gate : Specification
     [Fact] void should_audit_the_exact_v33_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V33, SemanticVersion.V33).ShouldEqual(EsmVersionStanding.Audited);
     [Fact] void should_audit_the_exact_v34_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V34, SemanticVersion.V34).ShouldEqual(EsmVersionStanding.Audited);
     [Fact]
-    void should_refuse_v33_and_v34_minors_and_v35_as_future_majors() => new SemanticVersion[] { new(33, 1), new(34, 1), new(35, 0) }.ShouldEachConformTo(version =>
+    void should_refuse_v33_and_v34_minors_as_future_majors() => new SemanticVersion[] { new(33, 1), new(34, 1) }.ShouldEachConformTo(version =>
         CratisEsmSupport.Descriptor.Classify(new(version.Major, version.Minor), version) == EsmVersionStanding.FutureMajor);
     [Fact] void should_audit_the_exact_v36_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V36, SemanticVersion.V36).ShouldEqual(EsmVersionStanding.Audited);
     [Fact] void should_audit_the_exact_v38_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V38, SemanticVersion.V38).ShouldEqual(EsmVersionStanding.Audited);
@@ -143,9 +145,9 @@ public class when_comparing_with_the_audited_gate : Specification
     [Fact] void should_not_scan_the_members_of_the_pairs_it_audited_whole() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V36, SemanticVersion.V36).ShouldBeFalse();
     [Fact] void should_audit_the_exact_v37_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V37, SemanticVersion.V37).ShouldEqual(EsmVersionStanding.Audited);
     [Fact] void should_check_the_members_of_a_v37_model_against_the_ledger() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V37, SemanticVersion.V37).ShouldBeTrue();
-    [Fact]
-    void should_keep_v35_and_v39_outside_the_audit() => new SemanticVersion[] { new(35, 0), new(39, 0) }.ShouldEachConformTo(version =>
-        CratisEsmSupport.Descriptor.Classify(new(version.Major, version.Minor), version) == EsmVersionStanding.FutureMajor);
+    [Fact] void should_keep_v39_outside_the_audit() => CratisEsmSupport.Descriptor.Classify(new(39, 0), new(39, 0)).ShouldEqual(EsmVersionStanding.FutureMajor);
+    [Fact] void should_audit_the_exact_v35_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V35, SemanticVersion.V35).ShouldEqual(EsmVersionStanding.Audited);
+    [Fact] void should_check_the_members_of_a_v35_model_against_the_ledger() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V35, SemanticVersion.V35).ShouldBeTrue();
     [Fact]
     void should_audit_and_scan_the_state_policy_pairs() => new[] { (LanguageVersion.V44, SemanticVersion.V44), (LanguageVersion.V45, SemanticVersion.V45), (LanguageVersion.V46, SemanticVersion.V46), (LanguageVersion.V47, SemanticVersion.V47) }.ShouldEachConformTo(pair =>
         CratisEsmSupport.Descriptor.Classify(pair.Item1, pair.Item2) == EsmVersionStanding.Audited && CratisEsmSupport.Descriptor.ScansMembers(pair.Item1, pair.Item2));

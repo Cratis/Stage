@@ -14,19 +14,22 @@ public class when_admitting_esm_pairs : Specification
     ExecutableSemanticModel _newer = null!;
     ExecutableSemanticModel _future = null!;
     ExecutableSemanticModel _unaudited = null!;
+    ExecutableSemanticModel _v35 = null!;
     ExecutableSemanticModel _v34 = null!;
 
     void Establish()
     {
         _audited = a_model_at_an_esm_pair.From(32, 0);
         _newer = a_model_at_an_esm_pair.From(32, 1);
-        _future = a_model_at_an_esm_pair.From(35, 0);
+        _future = a_model_at_an_esm_pair.From(39, 0);
         _unaudited = a_model_at_an_esm_pair.From(32, 1, application => application with { Policies = [new("Sensitive policy", new an_unknown_run_security_condition())] });
         _v34 = a_model_at_an_esm_pair.From(34, 0);
+        _v35 = a_model_at_an_esm_pair.From(35, 0);
     }
 
     [Fact] void should_run_an_audited_pair() => SemanticRunAdmission.SupportsRun(_audited).ShouldBeTrue();
     [Fact] void should_run_a_newer_minor_within_the_range() => SemanticRunAdmission.SupportsRun(_newer).ShouldBeTrue();
+    [Fact] void should_admit_v35() => SemanticRunAdmission.SupportsRun(_v35).ShouldBeTrue();
     [Fact] void should_keep_running_v34() => SemanticRunAdmission.SupportsRun(_v34).ShouldBeTrue();
     [Fact] void should_not_run_a_future_major() => SemanticRunAdmission.SupportsRun(_future).ShouldBeFalse();
     [Fact] void should_admit_a_newer_minor_without_unaudited_members() => SemanticRunAdmission.ModelFeatures(_newer).ShouldBeEmpty();

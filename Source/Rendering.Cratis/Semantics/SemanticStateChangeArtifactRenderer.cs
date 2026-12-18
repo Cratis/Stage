@@ -49,7 +49,7 @@ internal static class SemanticStateChangeArtifactRenderer
             builder.Using(context.CommonNamespace);
         }
 
-        foreach (var eventContract in located.Slice.Commands.SelectMany(command => command.Produces).Select(_ => context.Events[_.EventContract]))
+        foreach (var eventContract in located.Slice.Commands.SelectMany(command => SemanticCommandEventEntries.For(command)).Select(_ => context.Events[_.EventContract]))
         {
             var eventNamespace = SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(eventContract.Id).Path);
             if (!string.Equals(ownNamespace, eventNamespace, StringComparison.Ordinal))
@@ -181,16 +181,14 @@ internal static class SemanticStateChangeArtifactRenderer
             return $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
         }
 
-        string WrappedEvent(SemanticProducedEvent produced)
+        List<string> Metadata(SemanticProducedEvent produced)
         {
-            var target = (SemanticResolvedExpression)SemanticDestinations.Of(command, produced)!;
-            var targetProperty = command.Properties.Single(_ => _.Id == target.Target);
             var @event = context.Events[produced.EventContract];
             var tags = @event.Tags.Concat(produced.Tags).ToArray();
             var metadata = new List<string>();
             if (produced.Route is not null)
             {
-                metadata.AddRange(routing.Override(produced, command.Produces.Select((candidate, position) => (candidate, position)).First(item => ReferenceEquals(item.candidate, produced)).position));
+                metadata.AddRange(routing.Override(produced, SemanticCommandEventEntries.For(command).Select((candidate, position) => (candidate, position)).First(item => ReferenceEquals(item.candidate, produced)).position));
             }
             else if (streamId is not null)
             {
@@ -206,11 +204,41 @@ internal static class SemanticStateChangeArtifactRenderer
                 metadata.Add($"Tags = [{string.Join(", ", tags.Select(tag => System.Text.Json.JsonSerializer.Serialize(tag)))}]");
             }
 
-            var wrapper = $"new global::Cratis.Chronicle.EventSequences.EventForEventSourceId({types.EventSourceExpression(SemanticCommandResultRendering.PropertyValue(targetProperty, context), targetProperty.Type)}, {EventValue(produced)})";
+            return metadata;
+        }
+
+        string Wrap(SemanticProducedEvent produced, string payload, string? chosenDestination = null)
+        {
+            var (destination, type) = SemanticDestinations.Of(command, produced) switch
+            {
+                SemanticOneOfExpression oneOf => (chosenDestination!, SemanticDestinations.Element(SemanticDestinations.Collection(command, oneOf))),
+                SemanticResolvedExpression target => CommandDestination(command.Properties.Single(property => property.Id == target.Target)),
+                _ => throw UnsupportedSemanticRendering.For("command event destination", command.Name)
+            };
+            var metadata = Metadata(produced);
+            var wrapper = $"new global::Cratis.Chronicle.EventSequences.EventForEventSourceId({types.EventSourceExpression(destination, type)}, {payload})";
             return metadata.Count == 0 ? wrapper : $"{wrapper} {{ {string.Join(", ", metadata)} }}";
         }
 
-        results.RenderHandle(builder, WrappedEvent, () =>
+        (string Value, SemanticTypeReference Type) CommandDestination(SemanticProperty property) =>
+            (SemanticCommandResultRendering.PropertyValue(property, context), property.Type);
+
+        string WrappedEvent(SemanticProducedEvent produced) => Wrap(produced, EventValue(produced));
+
+        if (SemanticCommandEventEntries.IsResultV2(command))
+        {
+            results.RenderResultV2Handle(builder, Wrap);
+        }
+        else
+        {
+            RenderV1Handle();
+        }
+
+        SemanticCommandHandlerRendering.Render(builder, command, context);
+        builder.EndBlock().BlankLine();
+        results.RenderResponseType(builder);
+
+        void RenderV1Handle() => results.RenderHandle(builder, WrappedEvent, () =>
         {
             if (routing.HasChecks)
             {
@@ -268,10 +296,6 @@ internal static class SemanticStateChangeArtifactRenderer
                     .EndBlock();
             }
         });
-
-        SemanticCommandHandlerRendering.Render(builder, command, context);
-        builder.EndBlock().BlankLine();
-        results.RenderResponseType(builder);
     }
 
     static string EventPropertyValue(SemanticProperty source, SemanticProperty target, SemanticApplicationContext context)

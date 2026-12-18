@@ -89,6 +89,17 @@ internal static class validation_body_model
         """,
         StringComparison.Ordinal);
 
+    internal static string AcceptingSpecification(bool givenIdentity = false) =>
+        "\n      specification Accepting\n" +
+        (givenIdentity ? "        given identity\n          subject \"clerk-1\"\n          name \"Clerk\"\n          userName \"clerk\"\n" : string.Empty) + """
+                when PlaceOrder
+                  orderId = "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                  amount = 5
+                then OrderPlaced
+                  for "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                  amount = 5
+        """;
+
     internal static LoadedSemanticModel Load(string source) => opaque_policy_model.Load(source);
 
     internal static LoadedSemanticModel LoadWholeNumbers(string source) =>

@@ -41,18 +41,32 @@ internal static class SemanticOpaqueBodyDependencies
                 descriptor));
     }
 
+    internal static string? OperationRejection(SemanticApplicationContext context, SemanticSpecification specification)
+    {
+        foreach (var dependency in Reached(context, specification))
+        {
+            if (SemanticValidationContextRuntime.ReadsTenant(context, dependency.Descriptor))
+                return $"rule '{dependency.Name}' reads context.Tenant; no given-tenant fixture exists for the Arc operation";
+            if (SemanticValidationContextRuntime.ReadsCausedBy(context, dependency.Descriptor) && !HasCallerSubject(specification))
+                return $"rule '{dependency.Name}' reads context.CausedBy; use an authenticated `given caller` with a nonempty `sub` claim; `given identity` sets Chronicle audit identity only";
+        }
+
+        return null;
+    }
+
     internal static string? Rejection(SemanticApplicationContext context, SemanticSpecification specification)
     {
+        if (OperationRejection(context, specification) is { } operationRejection) return operationRejection;
         if (SemanticSpecificationClock.TryGet(specification, out _)) return null;
         if (UsesCommandClock(context, specification))
         {
             return "the command uses a clock condition; add `given clock` so the rendered command decides deterministically";
         }
-        var dependency = Reached(context, specification).FirstOrDefault(dependency => SemanticValidationContextRuntime.ReadsOccurred(context, dependency.Descriptor));
-        return dependency is null ? null : $"rule '{dependency.Name}' reads context.Occurred; add `given clock` so the rendered rule decides deterministically";
+        var clockRule = Reached(context, specification).FirstOrDefault(dependency => SemanticValidationContextRuntime.ReadsOccurred(context, dependency.Descriptor));
+        return clockRule is null ? null : $"rule '{clockRule.Name}' reads context.Occurred; add `given clock` so the rendered rule decides deterministically";
     }
 
-    internal static IEnumerable<SemanticSpecification> WithoutUncontrolledClockSpecifications(
+    internal static IEnumerable<SemanticSpecification> WithoutUncontrolledContextSpecifications(
         IEnumerable<SemanticSpecification> specifications,
         SemanticApplicationContext context,
         ICollection<ArtifactRenderDiagnostic> diagnostics)
@@ -71,6 +85,11 @@ internal static class SemanticOpaqueBodyDependencies
             yield return specification;
         }
     }
+
+    // Arc's CausingIdentity uses the raw `sub` claim; Screenplay's caller `id` emits NameIdentifier instead.
+    static bool HasCallerSubject(SemanticSpecification specification) =>
+        specification.GivenCaller is { Authenticated: true } caller &&
+        caller.Claims.FirstOrDefault(claim => claim.Type == "sub") is { Value.Length: > 0 };
 
     static bool UsesCommandClock(SemanticApplicationContext context, SemanticSpecification specification)
     {

@@ -130,7 +130,7 @@ internal static class SemanticTranslationAdmission
             specification.WhenAppended?.EventContract != id);
 
     static bool LocallyProduces(SemanticSlice slice, SemanticId id) =>
-        slice.Commands.SelectMany(command => command.Produces).Any(produced => produced.EventContract == id) ||
+        slice.Commands.SelectMany(command => SemanticCommandEventEntries.For(command)).Any(produced => produced.EventContract == id) ||
         slice.Captures.SelectMany(capture => capture.Appends).Any(append => append.EventContract == id) ||
         (slice.Reactions.IsDefault ? [] : slice.Reactions).SelectMany(reaction => reaction.Triggers)
             .Any(trigger => trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces)))

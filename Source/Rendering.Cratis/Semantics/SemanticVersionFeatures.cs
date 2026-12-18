@@ -476,7 +476,7 @@ internal static class SemanticVersionFeatures
             .Concat(slice.Projections.Where(projection => projection.Target == SemanticProjectionTargetKind.Event).Select(projection => projection.ReadModel))
             .Concat(slice.Reducers.SelectMany(reducer => reducer.Transitions.Select(transition => transition.EventContract)))
             .Concat(slice.Reducers.Where(reducer => reducer.Target == SemanticProjectionTargetKind.Event).Select(reducer => reducer.ReadModel))
-            .Concat(slice.Commands.SelectMany(command => command.Produces.Select(produced => produced.EventContract)))
+            .Concat(slice.Commands.SelectMany(command => SemanticCommandEventEntries.For(command).Select(produced => produced.EventContract)))
             .Concat(ConstraintEvents(slice.Constraints))
             .Concat((slice.Reactions.IsDefault ? [] : slice.Reactions).SelectMany(reaction => reaction.Triggers)
                 .SelectMany(trigger => trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces)
@@ -595,11 +595,11 @@ internal static class SemanticVersionFeatures
     public static IEnumerable<SemanticVersionFeature> ProductionRoutesInCommand(SemanticCommand command)
     {
         if (command.Route is { } commandRoute && IsKeyed(commandRoute) &&
-            command.Produces.Any(produced => produced.Route is { } route && !IsKeyed(route)))
+            SemanticCommandEventEntries.For(command).Any(produced => produced.Route is { } route && !IsKeyed(route)))
         {
             yield return new(ProductionRoutes, StageExecutionCapability.IdentityAllocation, command.Id, "command", $"Command '{command.Name}' overrides the route of a production with an unkeyed stream under a keyed command route, which Stage does not admit yet because its rendered routing is not proven equivalent to the reference execution.");
         }
-        else if (command.Produces.Any(produced => produced.Route is { StreamId: SemanticValueExpression { Value: SemanticTextValue streamId } } && string.Equals(streamId.Value, ArcDefaultStreamId, StringComparison.Ordinal)))
+        else if (SemanticCommandEventEntries.For(command).Any(produced => produced.Route is { StreamId: SemanticValueExpression { Value: SemanticTextValue streamId } } && string.Equals(streamId.Value, ArcDefaultStreamId, StringComparison.Ordinal)))
         {
             yield return new(ProductionRoutes, StageExecutionCapability.IdentityAllocation, command.Id, "command", $"Command '{command.Name}' overrides the route of a production with the literal stream id '{ArcDefaultStreamId}', which is Arc's EventStreamId.Default sentinel, so Arc cannot tell it from an unset stream id and Stage does not admit it yet.");
         }

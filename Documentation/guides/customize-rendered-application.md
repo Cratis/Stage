@@ -291,10 +291,14 @@ Merge this registration into your existing global `ConfigureServices` hook and k
 identity, `/.cratis/me` returns 401 and protected commands and queries reject anonymous callers. To have Arc verify the
 forwarded identity by its signature, see [signed forwarded identity](../reference/authentication-rendering.md#signed-forwarded-identity-opt-in).
 
-Outside the Development environment, Arc's discovery endpoints (`/.cratis/commands`, `/.cratis/queries`,
+Outside development, Arc's discovery endpoints (`/.cratis/commands`, `/.cratis/queries`, `/.cratis/authorization`,
 `/.cratis/users`, `/.cratis/tenants` and `/.cratis/identity-details/schema`) also require an authenticated caller.
-The generated frontend does not use these discovery catalogs. The Docker sandbox keeps this secure default;
-its persona is not a proxy identity and does not authenticate discovery requests.
+The generated frontend does not use these discovery catalogs. A published application is never development, so it
+keeps this secure default. The play sandbox, including the Docker image, is development by default (see
+[Development](../docker/index.md#development)), so it serves these endpoints anonymously. `/.cratis/authorization` lists
+the role names and the roles, policies and scopes of every command and query, but no secrets or user data. The sandbox
+persona is not a proxy identity and does not authenticate discovery requests. To require authentication for discovery
+in a shared or hosted sandbox, see [hosted sandboxes](../docker/index.md#hosted-sandboxes).
 
 ## Add project and package references
 

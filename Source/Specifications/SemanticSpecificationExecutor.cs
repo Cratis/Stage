@@ -163,11 +163,11 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         if (await ExecuteAction(context, instance, slice, cancellationToken) is { } actionFailure) return actionFailure;
 
         var actionFacts = context.Facts.Count - specification.GivenEvents.Length;
-        var reactions = new SemanticRunReactions(plan, context, specification.GivenEvents.Length, async (fixture, collectRefusalDetails) =>
+        var reactions = new SemanticRunReactions(plan, context, specification.GivenEvents.Length, async (fixture, collectRefusalDetails, sourcelessCauseSource) =>
         {
             var invoked = plan.Commands[fixture.When!.Command];
             var invokedType = runtimeTypes.ForCommand(invoked);
-            var invokedContext = new SemanticRunContext(invokedType, invoked, fixture, options, runtimeTypes, eventScenario.EventLog, plan, context);
+            var invokedContext = new SemanticRunContext(invokedType, invoked, fixture, options, runtimeTypes, eventScenario.EventLog, plan, context, sourcelessCauseSource);
             var invokedInstance = Materialize(invokedType, invoked, fixture.When, plan);
             var principal = fixture.GivenCaller is null ? new ClaimsPrincipal() : SemanticPolicyEvaluator.SystemPrincipal(fixture.GivenCaller);
 

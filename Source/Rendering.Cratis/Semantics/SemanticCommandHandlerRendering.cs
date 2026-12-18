@@ -25,13 +25,21 @@ internal static class SemanticCommandHandlerRendering
         return events.Length == 1 ? events[0] : $"({string.Join(", ", events)})";
     }
 
-    internal static void Render(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context)
+    internal static void Render(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context, bool probe = false)
     {
         if (command.Handler is null) return;
         RenderContext(builder, command, context);
         var inline = SemanticInlineCodeRendering.CommandBody(command, context);
         if (inline.Refused) throw UnsupportedSemanticRendering.For("command handler", string.Join(Environment.NewLine, inline.Diagnostics.Select(diagnostic => diagnostic.Message)));
-        builder.OpenBlock($"private static {ReturnType(command, context)} {Method(command, context)}({ContextParameter(command, context)})")
+        var parameters = ContextParameter(command, context);
+        var v2 = SemanticCommandEventEntries.IsResultV2(command);
+        if (v2)
+        {
+            SemanticCommandHandlerResultRendering.Render(builder, command, context, probe);
+            parameters += $", {SemanticCommandHandlerResultRendering.Type(command)} result";
+        }
+
+        builder.OpenBlock($"private static {(v2 ? "void" : ReturnType(command, context))} {Method(command, context)}({parameters})")
             .Inline(context.RetainInlineInput(inline), inline.Placement, reportDegradation: diagnostic => context.InlineDiagnostics.Add(new(diagnostic.Code, Contracts.Rendering.ArtifactRenderDiagnosticSeverity.Warning, diagnostic.Message, command.Id)))
             .EndBlock().BlankLine();
     }
@@ -63,16 +71,19 @@ internal static class SemanticCommandHandlerRendering
     /// <param name="command">Command owning the payload handler.</param>
     /// <param name="context">Semantic application and generated type context.</param>
     /// <returns>The call expression.</returns>
-    internal static string Call(SemanticCommand command, SemanticApplicationContext context)
+    internal static string Call(SemanticCommand command, SemanticApplicationContext context) => $"{Method(command, context)}({Snapshot(command, context)})";
+
+    internal static string Snapshot(SemanticCommand command, SemanticApplicationContext context)
     {
         var values = command.Properties.Select(property =>
         {
             var value = SemanticCommandResultRendering.PropertyValue(property, context);
             if (!property.Type.IsCollection) return value;
             var snapshot = $"global::System.Collections.Immutable.ImmutableArray.ToImmutableArray({value})";
-            return property.Type.IsOptional ? $"{value} is null ? null : {snapshot}" : snapshot;
+            if (property.Type.IsOptional) return $"{value} is null ? null : {snapshot}";
+            return SemanticCommandEventEntries.IsResultV2(command) ? $"{value} is null ? [] : {snapshot}" : snapshot;
         });
-        return $"{Method(command, context)}(new {ContextType(command, context)}(new {SnapshotType(command, context)}({string.Join(", ", values)})))";
+        return $"new {ContextType(command, context)}(new {SnapshotType(command, context)}({string.Join(", ", values)}))";
     }
 
     internal static string Payload(SemanticCommand command, SemanticProducedEvent produced, SemanticApplicationContext context, SemanticHandleLocals locals)

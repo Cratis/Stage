@@ -616,6 +616,15 @@ Mixed version pairs and pairs that are neither audited nor inside the declared r
 
 `STAGE-IMPL-LANGUAGE` means a member has implementation bodies but none in `csharp` for the Cratis target. It is an Error in both Refuse and Stub modes, with strict mode on or off: no foreign-language fallback or stub is emitted. This applies to command handlers, query performers, reaction effects, reducer transitions, value generation, code validations, rule predicates and policy predicates. The diagnostic names the member, requirement and authored language. Add a `csharp` body to render the member with the Cratis target. Missing or malformed attachments retain their existing diagnostics.
 
+For a `may produce` handler (ESM v35, result contract v2), a C# body reads the same immutable
+`context.Command` snapshot but calls the typed `result.Add(@event)` instead of returning a payload.
+An event uses its declared scalar destination or the command destination by default. A `for one of`
+entry uses `result.Add(destination, @event)` and checks that the destination belongs to the snapshot
+collection. The app accepts zero through 1,000 items and appends them in one batch in body order,
+including across event sources. A contract violation appends nothing. The app also refuses the
+command without appending if Arc's effective read protection is not `On`, including when the host's
+`Cratis:Arc:ReadProtection:MaximumMode` lowers it. The semantic runtime does not execute these handlers.
+
 Several same-event production triggers in one atomic reaction stay refused with `STAGE-ESM-043` until Chronicle can return ordered per-trigger append batches from one reactor handler ([Chronicle#5248](https://github.com/Cratis/Chronicle/issues/5248)). A reactor appends what it returns as one batch, so rendering the triggers into one handler would merge their batch boundaries.
 
 The semantic Host and specification executor admit models containing described command handlers. Authorization,
@@ -698,8 +707,19 @@ exception fails validation rather than escaping the command.
 wall-clock fallback. Generated specifications for these rules require `given clock`; without it the
 specification is omitted with `STAGE-ESM-011`. Rule-dependent specifications otherwise use their `then`
 blocks as the oracle and execute the rendered validators, including named-rule rejection assertions.
-`Tenant` and `CausedBy` remain refused with `STAGE-ESM-015`. Authored messages and severities are preserved,
-and every failed rule blocks the command regardless of severity. Missing bodies fail
+`context.Tenant` and `context.CausedBy` are supplied only when read, from Arc's validation operation
+snapshot: the resolved tenant (membership checked when configured) and the causing identity captured
+for the operation. `CausedBy.NotSet` represents an anonymous caller; the trusted system actor keeps its
+identity. These values are never read from command fields or request headers by the validator. A read
+outside an Arc operation throws `OperationSnapshotUnavailable`. A tenant membership denial fails the
+operation closed when membership is strict or the snapshot's own read was denied; otherwise the command
+is rejected because the validator failed. Delegated calls map to the acting identity. Standalone
+`cratis run` still refuses these reads with `STAGE-ESM-015`. Generated command specifications
+that reach `Tenant` are omitted with `STAGE-ESM-011` because there is no given-tenant fixture. To run a
+specification that reaches `CausedBy`, supply an authenticated `given caller` with a `claim "sub" = "…"`
+entry. `given identity` sets Chronicle's audit identity, not Arc's caller principal.
+
+Authored messages and severities are preserved, and every failed rule blocks the command regardless of severity. Missing bodies fail
 `STAGE-ESM-020`, envelope or compile errors `STAGE-ESM-019`, descriptor mismatches
 `STAGE-ESM-021`, and forbidden pure-body symbols `STAGE-ESM-022`. Optional validated concepts
 with body rules remain refused. Iterator bodies emit `IEnumerable<string>` methods wired through `.Custom(...)`,

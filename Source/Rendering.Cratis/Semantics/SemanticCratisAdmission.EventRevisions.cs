@@ -32,7 +32,7 @@ internal static partial class SemanticCratisAdmission
 
     static IEnumerable<SemanticId> EventDependencies(SemanticSlice slice, SemanticApplicationContext context) =>
         slice.Events.Select(@event => @event.Id)
-            .Concat(slice.Commands.SelectMany(command => command.Produces).Select(produced => produced.EventContract))
+            .Concat(slice.Commands.SelectMany(command => SemanticCommandEventEntries.For(command)).Select(produced => produced.EventContract))
             .Concat(slice.Projections.SelectMany(ProjectionReferencedEventNamesAreUnique.Contracts))
             .Concat(slice.Reducers.SelectMany(reducer => reducer.Transitions).Select(transition => transition.EventContract))
             .Concat(slice.Specifications.SelectMany(specification => specification.GivenEvents.Concat(specification.ThenEvents)).Select(@event => @event.EventContract))

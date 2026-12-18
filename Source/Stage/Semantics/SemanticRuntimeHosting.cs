@@ -40,17 +40,8 @@ public static class SemanticRuntimeHosting
     /// <param name="plan">The admitted plan.</param>
     /// <param name="world">The validated world provider.</param>
     /// <param name="bodies">The optional compiled bodies.</param>
-    public static void Add(IServiceCollection services, SemanticExecutionPlan plan, Func<SemanticWorld> world, SemanticBodyExecution? bodies)
-    {
-        services.AddSingleton(plan);
-        services.AddSingleton<IAppendSemanticFacts, SemanticFactAppender>();
-        services.AddSingleton<ISemanticRuntime>(provider => new SemanticRuntime(plan, provider.GetRequiredService<IAppendSemanticFacts>(), world, bodies)
-        {
-            FactReader = provider.GetService<ISemanticFactReader>(),
-            Zones = provider.GetService<SemanticCalendarZones>() ?? SemanticCalendarZones.Empty,
-            QueryTime = provider.GetService<TimeProvider>() ?? TimeProvider.System
-        });
-    }
+    public static void Add(IServiceCollection services, SemanticExecutionPlan plan, Func<SemanticWorld> world, SemanticBodyExecution? bodies) =>
+        Add(services, plan, () => SemanticRebuiltWorld.FromFacts(world()), bodies);
 
     /// <summary>
     /// Creates a runtime with a supplied atomic fact appender for an isolated session.
@@ -83,4 +74,16 @@ public static class SemanticRuntimeHosting
     /// <param name="bodies">The optional compiled bodies.</param>
     /// <returns>The isolated runtime.</returns>
     public static ISemanticRuntime Create(SemanticExecutionPlan plan, IAppendSemanticFacts appender, SemanticWorld world, SemanticBodyExecution? bodies) => new SemanticRuntime(plan, appender, world, bodies);
+
+    internal static void Add(IServiceCollection services, SemanticExecutionPlan plan, Func<SemanticRebuiltWorld> world, SemanticBodyExecution? bodies)
+    {
+        services.AddSingleton(plan);
+        services.AddSingleton<IAppendSemanticFacts, SemanticFactAppender>();
+        services.AddSingleton<ISemanticRuntime>(provider => new SemanticRuntime(plan, provider.GetRequiredService<IAppendSemanticFacts>(), world, bodies)
+        {
+            FactReader = provider.GetService<ISemanticFactReader>(),
+            Zones = provider.GetService<SemanticCalendarZones>() ?? SemanticCalendarZones.Empty,
+            QueryTime = provider.GetService<TimeProvider>() ?? TimeProvider.System
+        });
+    }
 }

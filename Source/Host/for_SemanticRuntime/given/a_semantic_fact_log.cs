@@ -20,8 +20,11 @@ internal sealed class a_semantic_fact_log : IAppendSemanticFacts, IAppendSemanti
 
     public Task<ulong> Tail() => Task.FromResult(CurrentTail);
 
-    public Task<ImmutableArray<SemanticFact>> Read(ulong from, ulong through) =>
-        Task.FromResult(Facts.Skip((int)from).Take((int)(through - from + 1)).ToImmutableArray());
+    public Task<SemanticLogSuffix> Read(ulong from, ulong through)
+    {
+        var facts = Facts.Skip((int)from).Take((int)(through - from + 1)).ToImmutableArray();
+        return Task.FromResult(new SemanticLogSuffix(facts, (ulong)facts.Length));
+    }
 
     public Task Append(IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence) => Append(facts, occurrence, CurrentTail);
 

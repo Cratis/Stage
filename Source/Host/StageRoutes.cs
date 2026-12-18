@@ -63,13 +63,14 @@ public record StageRoutes(
     {
         var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
         var choices = CommandFieldChoices.Read(routes.Scene);
+        var keys = CommandSceneKeys.For(model.Application);
         var metadata = new List<(string Identity, string Schema, string ResponseKind)>();
         foreach (var located in SemanticModelWalker.Slices(model))
         {
             foreach (var command in located.Slice.Commands)
             {
                 var identity = $"{located.TypeNamespace}.{command.Name}";
-                var commandChoices = choices.GetValueOrDefault(command.Name);
+                var commandChoices = choices.GetValueOrDefault(keys[command.Id]);
                 var schema = CommandFormSchemas.For(model.Application, command.Properties.Where(property => !property.IsGenerated), diagnostics, identity, SourceLocation.Start, commandChoices);
                 if (schema is null) continue;
                 var identifier = command.Properties.SingleOrDefault(property => property.IsIdentifier);

@@ -12,7 +12,7 @@ public class when_refusing_a_future_major : a_plan_at_an_esm_pair
 
     async Task Because()
     {
-        foreach (var (major, minor) in new (uint, uint)[] { (33, 1), (35, 0) })
+        foreach (var (major, minor) in new (uint, uint)[] { (33, 1), (34, 1) })
         {
             var plan = WithApplication(application => application, major, minor);
             _reports.Add(await new SemanticSpecificationExecutor().Run(plan, new([_specification.Id]), new()));

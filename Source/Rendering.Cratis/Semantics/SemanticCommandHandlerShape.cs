@@ -10,7 +10,7 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 internal static class SemanticCommandHandlerShape
 {
     internal static bool HasUnconditionalOutputs(SemanticCommand command) =>
-        !command.Produces.IsEmpty && command.Produces.All(produced => produced.When is null && produced.Condition is null);
+        SemanticCommandEventEntries.IsResultV2(command) || (!command.Produces.IsEmpty && command.Produces.All(produced => produced.When is null && produced.Condition is null));
 
     internal static bool HasCompositeSnapshot(SemanticCommand command) =>
         command.Properties.Any(property => property.Type.Kind == SemanticTypeReferenceKind.CompositeType);
@@ -30,6 +30,12 @@ internal static class SemanticCommandHandlerShape
                 $"{SemanticCommandHandlerRendering.SnapshotPropertyType(property, types)} {context.MemberNames.Property(property)}"));
             var snapshot = members.Length == 0 ? "context.Command snapshot" : $"context.Command snapshot ({members})";
             var parameter = SemanticCommandHandlerRendering.ContextParameter(command, context);
+            if (SemanticCommandEventEntries.IsResultV2(command))
+            {
+                var overloads = string.Join(", ", SemanticCommandEventEntries.For(command).Select(entry => SemanticCommandHandlerResultRendering.AddSignature(entry, command, context)));
+                return $"Expected C# handler shape in a generated Cratis app (CommandContext, result v2): {parameter}; emit via result.Add(...) overloads ({overloads}); return no value; read only the immutable {snapshot}. {BodyDiagnostics.CommandHandlerUnavailableMembers}{alternative}";
+            }
+
             var returnType = SemanticCommandHandlerRendering.ReturnType(command, context);
             var result = command.Produces.Length == 1 ? $"one {returnType} instance" : $"a {returnType} tuple in produces order";
             return $"Expected C# handler shape in a generated Cratis app (CommandContext, result v1): {parameter}; return {result}; read only the immutable {snapshot}. {BodyDiagnostics.CommandHandlerUnavailableMembers}{alternative}";
@@ -42,5 +48,5 @@ internal static class SemanticCommandHandlerShape
     }
 
     static bool HasDeclaredUnconditionalOutputs(SemanticCommand command, SemanticApplicationContext context) =>
-        HasUnconditionalOutputs(command) && command.Produces.All(produced => context.Events.ContainsKey(produced.EventContract));
+        HasUnconditionalOutputs(command) && SemanticCommandEventEntries.For(command).All(produced => context.Events.ContainsKey(produced.EventContract));
 }

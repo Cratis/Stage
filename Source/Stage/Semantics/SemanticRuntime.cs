@@ -25,7 +25,7 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
     readonly SemanticEvaluator _evaluator;
     readonly SemanticBodyExecution? _bodies;
     SemanticWorld _world = SemanticWorld.Empty;
-    Func<SemanticWorld>? _worldProvider;
+    Func<SemanticRebuiltWorld>? _worldProvider;
     ulong _knownTail;
 
     internal SemanticRuntime(SemanticExecutionPlan plan, IAppendSemanticFacts appender, SemanticWorld? world = null, SemanticBodyExecution? bodies = null)
@@ -42,7 +42,12 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
 
     internal SemanticRuntime(SemanticExecutionPlan plan, IAppendSemanticFacts appender, Func<SemanticWorld> world, SemanticBodyExecution? bodies = null) : this(plan, appender, bodies: bodies)
     {
-        _worldProvider = world;
+        _worldProvider = () => SemanticRebuiltWorld.FromFacts(world());
+    }
+
+    internal SemanticRuntime(SemanticExecutionPlan plan, IAppendSemanticFacts appender, Func<SemanticRebuiltWorld> rebuilt, SemanticBodyExecution? bodies = null) : this(plan, appender, bodies: bodies)
+    {
+        _worldProvider = rebuilt;
     }
 
     /// <inheritdoc/>
@@ -249,9 +254,9 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
             return;
         }
 
-        var world = provider();
-        _world = world;
-        _knownTail = world.Facts.Length == 0 ? ulong.MaxValue : (ulong)world.Facts.Length - 1;
+        var rebuilt = provider();
+        _world = rebuilt.World;
+        _knownTail = rebuilt.Tail;
         _worldProvider = null;
     }
 

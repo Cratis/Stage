@@ -231,7 +231,7 @@ public sealed class CratisFrontendPackageSet
         "19.3.1",
         "19.3.1",
         "7.18.5",
-        "8.3.5",
+        "8.4.4",
         "7.0.2",
         "6.2.1",
         "19.3.0",

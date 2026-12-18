@@ -22,4 +22,9 @@ internal sealed record SemanticRejection(string Message, string? Code = null, bo
     /// Gets the rejection for a caller that is not authorized.
     /// </summary>
     internal static SemanticRejection Unauthorized { get; } = new("Caller is not authorized.", Denied: true) { Category = SemanticRejectionCategory.Unauthorized };
+
+    /// <summary>
+    /// Gets the rejection for a query whose caller-sourced argument has no value on the caller.
+    /// </summary>
+    internal static SemanticRejection CallerIdentityRequired { get; } = new("Caller identity is required.", Denied: true) { Category = SemanticRejectionCategory.Unauthorized };
 }

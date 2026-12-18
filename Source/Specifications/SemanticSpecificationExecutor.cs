@@ -484,7 +484,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
             {
                 if (SemanticRunQueries.ResolveCallerKey(source, specification.GivenCaller) is not { } key)
                 {
-                    return Rejected(slice, specification, SemanticRejection.Unauthorized);
+                    return Rejected(slice, specification, SemanticRejection.CallerIdentityRequired);
                 }
 
                 assertion = assertion with { Key = key };

@@ -14,7 +14,7 @@ public class when_admitting_v27 : Specification
 {
     [Theory]
     [InlineData(27, 0, 27, 0, true)]
-    [InlineData(35, 0, 35, 0, false)]
+    [InlineData(39, 0, 39, 0, false)]
     [InlineData(26, 0, 27, 0, false)]
     [InlineData(27, 0, 26, 0, false)]
     [InlineData(27, 1, 27, 1, false)]

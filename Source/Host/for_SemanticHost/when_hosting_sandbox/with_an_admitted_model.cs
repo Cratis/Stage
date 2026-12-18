@@ -32,7 +32,7 @@ public class with_an_admitted_model : when_hosting_published.given.a_semantic_ho
         "/.cratis/queries/health", "/.cratis/availability", "/.cratis/identity-details/schema", "/.cratis/users", "/.cratis/tenants", "/.cratis/me",
         "/.cratis/context", // Arc 25.26 development context for Lens; Development only; no configured header values
         "/.cratis/rehearsals", // Arc 25.50 rehearsal listing for tooling; open in Development, policy-protected in production; lists only declared rehearsals
-        "/.cratis/commands", "/.cratis/queries", "/.cratis/structure", "/.cratis/queries/ws", "/.cratis/queries/sse",
+        "/.cratis/commands", "/.cratis/queries", "/.cratis/structure", "/.cratis/authorization", "/.cratis/queries/ws", "/.cratis/queries/sse",
         "/.cratis/queries/sse/subscribe", "/.cratis/queries/sse/unsubscribe",
         "/scalar/scalar.js", "/scalar/scalar.aspnetcore.js", "/scalar/favicon.svg", "/scalar/{documentName?}"
     ]);

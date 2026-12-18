@@ -41,6 +41,7 @@
         <Compile Include="../Rendering.Cratis/Semantics/CratisEsmSupport.cs" Link="Admission/CratisEsmSupport.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticSpecificationClock.cs" Link="Admission/SemanticSpecificationClock.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticSourcelessGivens.cs" Link="Admission/SemanticSourcelessGivens.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticProductionPlacement.cs" Link="Admission/SemanticProductionPlacement.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticGenerationShapes.cs" Link="Admission/SemanticGenerationShapes.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticPatternShape.cs" Link="Admission/SemanticPatternShape.cs" />
         <ProjectReference Include="../Stage/Stage.csproj" />

@@ -25,16 +25,28 @@ const scene: StageSceneApplication = {
     }],
 };
 
+const sectionScene: StageSceneApplication = {
+    ...scene,
+    screens: [{
+        ...scene.screens[0],
+        slotContent: { content: [
+            element('heading', 'core:section', {}, { content: [element('heading-title', 'core:title', { text: 'Project details' })] }),
+            element('data', 'core:data', { query, typeName: 'Project', by: 'projectId', titleFrom: 'customer.name' }),
+            element('section', 'core:section', {}, { content: [element('section-title', 'core:title', { text: 'More information' })] }),
+        ] },
+    }],
+};
+
 function pendingReply() {
     let resolve!: (value: QueryResult<Record<string, unknown>[]>) => void;
     const promise = new Promise<QueryResult<Record<string, unknown>[]>>(complete => { resolve = complete; });
     return { promise, resolve };
 }
 
-function showDetails() {
+function showDetails(application: StageSceneApplication = scene) {
     globalThis.history.replaceState(null, '', '/#/Details?projectId=one');
     registerTestQueries(routes.queries);
-    const source = staticStageSource({ scene, routes });
+    const source = staticStageSource({ scene: application, routes });
     render(<PrimeReactProvider theme={stageTheme}><StageSourceProvider source={source}><App /></StageSourceProvider></PrimeReactProvider>);
 }
 
@@ -92,5 +104,14 @@ describe('an item bound to a screen title', () => {
 
         await expectTitle('Contoso');
         expect(perform).toHaveBeenCalledTimes(2);
+    });
+
+    it('updates a bound title the model places inside a section, and leaves another section title alone', async () => {
+        vi.spyOn(QueryFor.prototype, 'perform').mockResolvedValue(QueryResult.empty([{ customer: { name: 'Northwind' } }]));
+        showDetails(sectionScene);
+
+        await expectTitle('Northwind');
+        expect(screen.queryByRole('heading', { name: 'Project details' })).toBeNull();
+        expect(screen.getByRole('heading', { name: 'More information' })).toBeDefined();
     });
 });

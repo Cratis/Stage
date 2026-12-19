@@ -1,3 +1,5 @@
+First, read the shared rules at `.cratis/ai/rules/general.md` from the repository root.
+
 # Stage — project context
 
 Cratis Stage: compiles Screenplay source, verifies modeled specifications,

@@ -30,7 +30,7 @@ Nothing needs to be discovered by hand — start at the Scalar reference and cli
 | `/.cratis/*` Arc operations                                   | yes     | yes                                               |
 | `/assets/*` (files from the model's `assets` folder, for example a layout's `logo image`) | yes | rendered applications copy them through `.frontend/public/assets/` into the built static web root |
 | `/stage/status` (`?wait=<seconds>` holds the request while the session is `loading`), `/stage/scene`, `/stage/routes`, `/stage/locales`, `/stage/strings/{locale}` | yes | yes |
-| `/stage/model-references`                                     | no      | yes                                               |
+| `/stage/model-references`                                     | yes, when [feedback in a play session](sandbox-feedback.md) is on | yes                                               |
 | `/scalar`, `/openapi`                                         | yes     | not mapped                                        |
 | `/workbench`                                                  | yes     | not mapped                                        |
 | `/read-models`, `/stage/read-models`                          | yes     | not mapped                                        |

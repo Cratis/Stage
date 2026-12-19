@@ -73,6 +73,14 @@ public class when_checking_sourceless_event_consumers
     }
 
     [Fact]
+    void should_admit_a_payload_only_template() =>
+        Assert.DoesNotContain(ValidateTemplate("`Payment ${invoiceId}`"), diagnostic => diagnostic.Code == "STAGE-ESM-051");
+
+    [Fact]
+    void should_refuse_a_template_that_reads_the_event_source() =>
+        Assert.Contains(ValidateTemplate("`Payment ${$eventSourceId}`"), diagnostic => diagnostic.Code == "STAGE-ESM-051");
+
+    [Fact]
     void should_refuse_a_child_parent_source()
     {
         var diagnostics = Validate(composite_source_models.Child(true));
@@ -142,6 +150,13 @@ public class when_checking_sourceless_event_consumers
             "all" => scope with { Every = new(true, true, []) },
             _ => throw new ArgumentOutOfRangeException(nameof(observer))
         };
+    }
+
+    static List<ArtifactRenderDiagnostic> ValidateTemplate(string template)
+    {
+        var templated = Source.Replace("invoiceId = invoiceId\n", $"invoiceId = {template}\n", StringComparison.Ordinal);
+        Assert.NotEqual(Source, templated);
+        return Validate(invoice_model.Compile(templated));
     }
 
     static List<ArtifactRenderDiagnostic> Validate(Func<SemanticSlice, SemanticSlice> change)

@@ -16,7 +16,7 @@ internal static partial class SemanticSpecificationAdmission
         return CanSeedProjectedAbsence(context, specification) &&
             (!facts.GivenEvents.IsEmpty || !specification.GivenReadModels.IsEmpty || specification.ThenReadModels.IsEmpty) &&
             HasRenderableOrderedGivenEvents(context, facts) && GivenKeysMatchProjectedProperties(context, facts) && !GivenEventsViolateConstraints(context, specification, facts.GivenEvents) &&
-            specification.ThenReadModels.All(expected => ReadModelMatches(context, expected) &&
+            specification.ThenReadModels.All(expected => ReadModelMatches(context, expected, facts) &&
                 (SemanticProjectionSpecificationSeeds.Contains(specification, expected) || IsProjectedFromFacts(context, facts, expected))) &&
             specification.ThenAbsentReadModels.All(expected => CanAssertAbsence(context, specification, expected));
     }
@@ -52,6 +52,11 @@ internal static partial class SemanticSpecificationAdmission
         if (specification.ThenReadModels.Any(expected => !IsProjectedFromFacts(context, specification, expected)))
         {
             return "A projected read model needs a projection or deterministic reducer and an event it handles on the asserted instance; an instance no given event reaches cannot be proven here.";
+        }
+
+        if (specification.ThenReadModels.Any(expected => CannotCompareScopedPresence(context, specification, expected)))
+        {
+            return ScopedPresenceReason;
         }
 
         return "The scenario cannot preserve all of its declared fixtures or expectations.";

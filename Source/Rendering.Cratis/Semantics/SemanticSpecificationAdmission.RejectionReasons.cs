@@ -7,6 +7,9 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 internal static partial class SemanticSpecificationAdmission
 {
+    const string ScopedPresenceReason =
+        "An exactly or null comparison of a scoped projection must distinguish unset properties from CLR defaults; the generated ReadModelScenario exposes only the materialized record.";
+
     // The first matching rule explains the refusal; the order of the rules is part of the reported behavior.
     static string RejectionReason(SemanticApplicationContext context, SemanticSpecification specification) =>
         RejectQueryShape(context, specification) ??
@@ -85,7 +88,7 @@ internal static partial class SemanticSpecificationAdmission
     static string? RejectScopedPresence(SemanticApplicationContext context, SemanticSpecification specification) =>
         specification.ThenReadModels.Any(_ => CannotCompareScopedPresence(context, _.ReadModel, _.Exactly, _.Values)) ||
         specification.ThenQueries.Any(expected => CannotCompareScopedQueryPresence(context, expected))
-            ? "An exactly or null comparison of a scoped projection must distinguish unset properties from CLR defaults; the generated ReadModelScenario exposes only the materialized record."
+            ? ScopedPresenceReason
             : null;
 
     static bool CannotCompareScopedQueryPresence(SemanticApplicationContext context, SemanticSpecificationQueryResult expected) =>

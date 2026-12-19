@@ -2,18 +2,18 @@
 # Regenerate: STAGE_WRITE_FRAMEWORK_NAME_CATALOG=1 dotnet test Source/Rendering.Cratis/Rendering.Cratis.csproj --filter "FullyQualifiedName~for_FrameworkNameCatalog"
 format	1
 scaffold	3
-pin	Cratis	25.72.0
-pin	Cratis.Arc.Chronicle.Testing	25.72.0
-pin	Cratis.Arc.MongoDB	25.72.0
-pin	Cratis.Choreography	2.13.1
-pin	Cratis.Choreography.Chronicle	2.13.1
-pin	Cratis.Chronicle	19.246.0
-pin	Cratis.Chronicle.AspNetCore	19.246.0
-pin	Cratis.Chronicle.Testing	19.246.0
-pin	Cratis.Screenplay	7.36.0
-pin	Cratis.Screenplay.Matching	7.36.0
-pin	Cratis.Specifications	5.3.0
-pin	Cratis.Specifications.XUnit	5.3.0
+pin	Cratis	25.72.2
+pin	Cratis.Arc.Chronicle.Testing	25.72.2
+pin	Cratis.Arc.MongoDB	25.72.2
+pin	Cratis.Choreography	2.23.0
+pin	Cratis.Choreography.Chronicle	2.23.0
+pin	Cratis.Chronicle	19.261.0
+pin	Cratis.Chronicle.AspNetCore	19.261.0
+pin	Cratis.Chronicle.Testing	19.261.0
+pin	Cratis.Screenplay	7.39.0
+pin	Cratis.Screenplay.Matching	7.39.0
+pin	Cratis.Specifications	5.4.1
+pin	Cratis.Specifications.XUnit	5.4.1
 pin	Microsoft.NET.Test.Sdk	18.13.0
 pin	NSubstitute	6.2.0
 pin	TargetFramework	net10.0
@@ -26,36 +26,36 @@ package	AS	Azure.Security.KeyVault.Certificates	4.6.0
 package	AS	Azure.Security.KeyVault.Secrets	4.6.0
 package	AS	BouncyCastle.Cryptography	2.7.0
 package	AS	Castle.Core	5.2.1
-package	AS	Cratis	25.72.0
-package	AS	Cratis.Arc	25.72.0
-package	AS	Cratis.Arc.Availability	25.24.0
-package	AS	Cratis.Arc.Chronicle	25.72.0
-package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.72.0
-package	AS	Cratis.Arc.Chronicle.Testing	25.72.0
-package	AS	Cratis.Arc.Core	25.72.0
-package	AS	Cratis.Arc.Core.CodeAnalysis	25.72.0
-package	AS	Cratis.Arc.MongoDB	25.72.0
+package	AS	Cratis	25.72.2
+package	AS	Cratis.Arc	25.72.2
+package	AS	Cratis.Arc.Availability	25.62.0
+package	AS	Cratis.Arc.Chronicle	25.72.2
+package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.72.2
+package	AS	Cratis.Arc.Chronicle.Testing	25.72.2
+package	AS	Cratis.Arc.Core	25.72.2
+package	AS	Cratis.Arc.Core.CodeAnalysis	25.72.2
+package	AS	Cratis.Arc.MongoDB	25.72.2
 package	AS	Cratis.Arc.ProxyGenerator.Build	25.31.2
-package	AS	Cratis.Arc.Screenplay.Embedded	25.72.0
-package	AS	Cratis.Arc.Swagger	25.72.0
-package	AS	Cratis.Arc.Testing	25.72.0
-package	AS	Cratis.Choreography	2.13.1
-package	AS	Cratis.Choreography.Chronicle	2.13.1
-package	AS	Cratis.Choreography.Storage	2.13.1
+package	AS	Cratis.Arc.Screenplay.Embedded	25.72.2
+package	AS	Cratis.Arc.Swagger	25.72.2
+package	AS	Cratis.Arc.Testing	25.72.2
+package	AS	Cratis.Choreography	2.23.0
+package	AS	Cratis.Choreography.Chronicle	2.23.0
+package	AS	Cratis.Choreography.Storage	2.23.0
 package	AS	Cratis.Choreography.Storage.MongoDB	2.12.0
-package	AS	Cratis.Chronicle	19.246.0
-package	AS	Cratis.Chronicle.AspNetCore	19.246.0
-package	AS	Cratis.Chronicle.CodeAnalysis	19.246.0
-package	AS	Cratis.Chronicle.Connections	19.246.0
-package	AS	Cratis.Chronicle.Testing	19.246.0
+package	AS	Cratis.Chronicle	19.261.0
+package	AS	Cratis.Chronicle.AspNetCore	19.261.0
+package	AS	Cratis.Chronicle.CodeAnalysis	19.261.0
+package	AS	Cratis.Chronicle.Connections	19.261.0
+package	AS	Cratis.Chronicle.Testing	19.261.0
 package	AS	Cratis.Fundamentals	7.38.0
 package	AS	Cratis.Metrics.Roslyn	7.38.0
 package	AS	Cratis.Observability.SourceGenerators	7.38.0
-package	AS	Cratis.Screenplay	7.36.0
-package	AS	Cratis.Screenplay.Contexts	7.36.0
-package	AS	Cratis.Screenplay.Matching	7.36.0
-package	AS	Cratis.Specifications	5.3.0
-package	AS	Cratis.Specifications.XUnit	5.3.0
+package	AS	Cratis.Screenplay	7.39.0
+package	AS	Cratis.Screenplay.Contexts	7.39.0
+package	AS	Cratis.Screenplay.Matching	7.39.0
+package	AS	Cratis.Specifications	5.4.1
+package	AS	Cratis.Specifications.XUnit	5.4.1
 package	AS	DnsClient	1.8.0
 package	AS	FluentValidation	12.2.0
 package	AS	Google.Protobuf	3.36.2
@@ -367,6 +367,8 @@ namespace	AS	Cratis.Arc.Availability.Audiences
 namespace	AS	Cratis.Arc.Availability.Context
 namespace	AS	Cratis.Arc.Availability.Context.Providers
 namespace	AS	Cratis.Arc.Availability.ManifestFile
+namespace	AS	Cratis.Arc.Availability.Overrides
+namespace	AS	Cratis.Arc.Availability.Rehearsals
 namespace	AS	Cratis.Arc.Availability.Suspensions
 namespace	AS	Cratis.Arc.Calendar
 namespace	AS	Cratis.Arc.Capabilities
@@ -2857,7 +2859,7 @@ type	AS	Cratis.Arc.Availability	AvailabilityContextValueModel	class
 type	AS	Cratis.Arc.Availability	AvailabilityContextValueSource	class
 type	AS	Cratis.Arc.Availability	AvailabilityDecision	class
 type	AS	Cratis.Arc.Availability	AvailabilityDefinition	class
-type	AS	Cratis.Arc.Availability	AvailabilityDevelopmentEndpoints	class
+type	AS	Cratis.Arc.Availability	AvailabilityDiscoveryEndpoints	class
 type	AS	Cratis.Arc.Availability	AvailabilityEnvironments	static
 type	AS	Cratis.Arc.Availability	AvailabilityEvaluator	class
 type	AS	Cratis.Arc.Availability	AvailabilityExpression	class
@@ -2905,9 +2907,6 @@ type	AS	Cratis.Arc.Availability	ContextComparison	class
 type	AS	Cratis.Arc.Availability	ContextNames	static
 type	AS	Cratis.Arc.Availability	ContextOperand	class
 type	AS	Cratis.Arc.Availability	ContextValueEntry	class
-type	AS	Cratis.Arc.Availability	DevelopmentAudienceResolver	class
-type	AS	Cratis.Arc.Availability	DevelopmentAvailability	class
-type	AS	Cratis.Arc.Availability	DevelopmentSwitch	enum
 type	AS	Cratis.Arc.Availability	EnvironmentSwitchRefusedException	class
 type	AS	Cratis.Arc.Availability	IAvailabilityAttribute	interface
 type	AS	Cratis.Arc.Availability	IAvailabilityCondition	interface
@@ -2983,6 +2982,14 @@ type	AS	Cratis.Arc.Availability.ManifestFile	ManifestScope	class
 type	AS	Cratis.Arc.Availability.ManifestFile	ManifestSuspendable	class
 type	AS	Cratis.Arc.Availability.ManifestFile	ManifestWhen	class
 type	AS	Cratis.Arc.Availability.ManifestFile	ManifestWith	class
+type	AS	Cratis.Arc.Availability.Overrides	AvailabilityLayers	class
+type	AS	Cratis.Arc.Availability.Overrides	AvailabilityOverrideEncoding	static
+type	AS	Cratis.Arc.Availability.Overrides	AvailabilityOverrideManifest	class
+type	AS	Cratis.Arc.Availability.Overrides	AvailabilityOverrideManifests	class
+type	AS	Cratis.Arc.Availability.Overrides	AvailabilitySwitch	enum
+type	AS	Cratis.Arc.Availability.Overrides	OverrideDecodeFailure	enum
+type	AS	Cratis.Arc.Availability.Rehearsals	RehearsalAvailability	class
+type	AS	Cratis.Arc.Availability.Rehearsals	RehearsalAvailabilityTerm	class
 type	AS	Cratis.Arc.Availability.Suspensions	DiscoveredParts	class
 type	AS	Cratis.Arc.Availability.Suspensions	ISuspensionSource	interface
 type	AS	Cratis.Arc.Availability.Suspensions	InMemorySuspensionSource	class
@@ -3841,6 +3848,7 @@ type	AS	Cratis.Arc.Rehearsals	RehearsalAccessor	class
 type	AS	Cratis.Arc.Rehearsals	RehearsalAdmission	static
 type	AS	Cratis.Arc.Rehearsals	RehearsalAvailabilityGate	class
 type	AS	Cratis.Arc.Rehearsals	RehearsalBuilder	class
+type	AS	Cratis.Arc.Rehearsals	RehearsalBuilderAvailabilityExtensions	static
 type	AS	Cratis.Arc.Rehearsals	RehearsalChronicleBuilder	class
 type	AS	Cratis.Arc.Rehearsals	RehearsalChronicleSettings	class
 type	AS	Cratis.Arc.Rehearsals	RehearsalContext	class
@@ -4175,6 +4183,7 @@ type	AS	Cratis.Choreography.Hosting	WorkflowsSiloBuilderExtensions	static
 type	AS	Cratis.Choreography.Jobs	ActivationCallbackRejected	enum
 type	AS	Cratis.Choreography.Jobs	CannotResumeJobError	enum
 type	AS	Cratis.Choreography.Jobs	ClusterManifestJobStepPlanStorageSupport	class
+type	AS	Cratis.Choreography.Jobs	ClusterManifestJobStepSuccessEvidenceSupport	class
 type	AS	Cratis.Choreography.Jobs	DeleteJobResult	class
 type	AS	Cratis.Choreography.Jobs	DeleteJobResult+Deleted	class
 type	AS	Cratis.Choreography.Jobs	DeleteJobResult+NotFound	class
@@ -4195,9 +4204,11 @@ type	AS	Cratis.Choreography.Jobs	IJobRequest	interface
 type	AS	Cratis.Choreography.Jobs	IJobStep	interface
 type	AS	Cratis.Choreography.Jobs	IJobStepDrain	interface
 type	AS	Cratis.Choreography.Jobs	IJobStepPlanStorageSupport	interface
+type	AS	Cratis.Choreography.Jobs	IJobStepSuccessEvidenceSupport	interface
 type	AS	Cratis.Choreography.Jobs	IJobStepThrottle	interface
 type	AS	Cratis.Choreography.Jobs	IJobStep`3	interface
 type	AS	Cratis.Choreography.Jobs	IJobStopFinalization	interface
+type	AS	Cratis.Choreography.Jobs	IJobTypeCoverage	interface
 type	AS	Cratis.Choreography.Jobs	IJobTypes	interface
 type	AS	Cratis.Choreography.Jobs	IJobTypes+GetClrTypeForError	enum
 type	AS	Cratis.Choreography.Jobs	IJobTypes+GetForError	enum
@@ -4208,9 +4219,11 @@ type	AS	Cratis.Choreography.Jobs	IJobs	interface
 type	AS	Cratis.Choreography.Jobs	IJobsManager	interface
 type	AS	Cratis.Choreography.Jobs	IJobsManagerKeys	interface
 type	AS	Cratis.Choreography.Jobs	JobAdmissionRequest	class
+type	AS	Cratis.Choreography.Jobs	JobClassHasNoUniqueJobInterface	class
 type	AS	Cratis.Choreography.Jobs	JobDetails	class
 type	AS	Cratis.Choreography.Jobs	JobDrainStatus	enum
 type	AS	Cratis.Choreography.Jobs	JobError	enum
+type	AS	Cratis.Choreography.Jobs	JobFailureReason	static
 type	AS	Cratis.Choreography.Jobs	JobGrainStorageProvider	class
 type	AS	Cratis.Choreography.Jobs	JobGrainStorageProviderError	class
 type	AS	Cratis.Choreography.Jobs	JobId	class
@@ -4227,6 +4240,7 @@ type	AS	Cratis.Choreography.Jobs	JobStepAlreadyHasALiveRun	class
 type	AS	Cratis.Choreography.Jobs	JobStepCheckpointDebounce	class
 type	AS	Cratis.Choreography.Jobs	JobStepDetails	class
 type	AS	Cratis.Choreography.Jobs	JobStepDispatchContext	class
+type	AS	Cratis.Choreography.Jobs	JobStepDispatchSupportAttribute	attribute
 type	AS	Cratis.Choreography.Jobs	JobStepDrainResult	class
 type	AS	Cratis.Choreography.Jobs	JobStepError	enum
 type	AS	Cratis.Choreography.Jobs	JobStepGrainAndRequest	class
@@ -4246,6 +4260,8 @@ type	AS	Cratis.Choreography.Jobs	JobStepResult	class
 type	AS	Cratis.Choreography.Jobs	JobStepScopes	static
 type	AS	Cratis.Choreography.Jobs	JobStepStatus	enum
 type	AS	Cratis.Choreography.Jobs	JobStepStatusChanged	class
+type	AS	Cratis.Choreography.Jobs	JobStepSuccessEvidenceSupportAttribute	attribute
+type	AS	Cratis.Choreography.Jobs	JobStepSuccessEvidenceSupportState	enum
 type	AS	Cratis.Choreography.Jobs	JobStepTestRunExtensions	static
 type	AS	Cratis.Choreography.Jobs	JobStepTestRunWasSuperseded	class
 type	AS	Cratis.Choreography.Jobs	JobStepTestRun`1	class
@@ -4276,6 +4292,16 @@ type	AS	Cratis.Choreography.Jobs	NullJob	class
 type	AS	Cratis.Choreography.Jobs	PerformJobStepError	class
 type	AS	Cratis.Choreography.Jobs	PrepareJobStepError	enum
 type	AS	Cratis.Choreography.Jobs	RemoveJobError	enum
+type	AS	Cratis.Choreography.Jobs	RestartJobResult	class
+type	AS	Cratis.Choreography.Jobs	RestartJobResult+NotFound	class
+type	AS	Cratis.Choreography.Jobs	RestartJobResult+Refused	class
+type	AS	Cratis.Choreography.Jobs	RestartJobResult+Restarted	class
+type	AS	Cratis.Choreography.Jobs	RestartJobResult+UnknownJobType	class
+type	AS	Cratis.Choreography.Jobs	ResumeFailedJobResult	class
+type	AS	Cratis.Choreography.Jobs	ResumeFailedJobResult+NotFound	class
+type	AS	Cratis.Choreography.Jobs	ResumeFailedJobResult+Refused	class
+type	AS	Cratis.Choreography.Jobs	ResumeFailedJobResult+Resumed	class
+type	AS	Cratis.Choreography.Jobs	ResumeFailedJobResult+UnknownJobType	class
 type	AS	Cratis.Choreography.Jobs	ResumeJobError	class
 type	AS	Cratis.Choreography.Jobs	ResumeJobSuccess	enum
 type	AS	Cratis.Choreography.Jobs	RetryFailedStepsError	enum
@@ -4368,6 +4394,8 @@ type	AS	Cratis.Choreography.StateMachines	State`1	class
 type	AS	Cratis.Choreography.StateMachines	TransitioningDuringOnLeaveIsNotSupported	class
 type	AS	Cratis.Choreography.StateMachines	UnknownCurrentState	class
 type	AS	Cratis.Choreography.StateMachines	UnknownStateTypeInStateMachine	class
+type	AS	Cratis.Choreography.Storage	IAsyncJobsStorage	interface
+type	AS	Cratis.Choreography.Storage	ICanonicalNamespaces	interface
 type	AS	Cratis.Choreography.Storage	IJobsStorage	interface
 type	AS	Cratis.Choreography.Storage	InMemoryJobsStorage	class
 type	AS	Cratis.Choreography.Storage	InMemoryJobsStorageServiceCollectionExtensions	static
@@ -4375,22 +4403,33 @@ type	AS	Cratis.Choreography.Storage	InMemoryOperationHistoryServiceCollectionExt
 type	AS	Cratis.Choreography.Storage	InMemoryPatchStorage	class
 type	AS	Cratis.Choreography.Storage	InMemoryPatchStorageServiceCollectionExtensions	static
 type	AS	Cratis.Choreography.Storage	JobsStorage	class
+type	AS	Cratis.Choreography.Storage.InMemory	JobStepDispatchStorage	class
+type	AS	Cratis.Choreography.Storage.InMemory	JobStepEvidenceStorage	class
 type	AS	Cratis.Choreography.Storage.InMemory	JobStepPlanStorage	class
 type	AS	Cratis.Choreography.Storage.InMemory	JobStepStorage	class
 type	AS	Cratis.Choreography.Storage.InMemory	JobStorage	class
 type	AS	Cratis.Choreography.Storage.InMemory	OperationHistoryStorage	class
+type	AS	Cratis.Choreography.Storage.Jobs	AppliedJobStepDispatch	class
+type	AS	Cratis.Choreography.Storage.Jobs	IJobStepDispatchStorage	interface
+type	AS	Cratis.Choreography.Storage.Jobs	IJobStepEvidenceStorage	interface
 type	AS	Cratis.Choreography.Storage.Jobs	IJobStepPlanStorage	interface
 type	AS	Cratis.Choreography.Storage.Jobs	IJobStepStorage	interface
 type	AS	Cratis.Choreography.Storage.Jobs	IJobStorage	interface
+type	AS	Cratis.Choreography.Storage.Jobs	IJobWindowStorage	interface
 type	AS	Cratis.Choreography.Storage.Jobs	JobError	enum
 type	AS	Cratis.Choreography.Storage.Jobs	JobQuery	class
 type	AS	Cratis.Choreography.Storage.Jobs	JobState	class
 type	AS	Cratis.Choreography.Storage.Jobs	JobStateType	static
+type	AS	Cratis.Choreography.Storage.Jobs	JobStepDispatchOutcome	enum
+type	AS	Cratis.Choreography.Storage.Jobs	JobStepDispatchRecord	class
 type	AS	Cratis.Choreography.Storage.Jobs	JobStepError	enum
+type	AS	Cratis.Choreography.Storage.Jobs	JobStepEvidenceCount	class
 type	AS	Cratis.Choreography.Storage.Jobs	JobStepLease	class
 type	AS	Cratis.Choreography.Storage.Jobs	JobStepPlanKey	class
 type	AS	Cratis.Choreography.Storage.Jobs	JobStepState	class
 type	AS	Cratis.Choreography.Storage.Jobs	JobStepStateType	static
+type	AS	Cratis.Choreography.Storage.Jobs	JobSummary	class
+type	AS	Cratis.Choreography.Storage.Jobs	JobWindowCapabilities	enum
 type	AS	Cratis.Choreography.Storage.Jobs	PlannedJobStep	class
 type	AS	Cratis.Choreography.Storage.MongoDB	CamelCaseElementNameConvention	class
 type	AS	Cratis.Choreography.Storage.MongoDB	ConventionPacks	class
@@ -4690,6 +4729,7 @@ type	AS	Cratis.Chronicle.Branches	IBranch	interface
 type	AS	Cratis.Chronicle.Branches	IBranches	interface
 type	AS	Cratis.Chronicle.Branches	InvalidBranchLease	class
 type	AS	Cratis.Chronicle.Branches	InvalidRehearsalName	class
+type	AS	Cratis.Chronicle.Branches	RehearsalDiscardResult	class
 type	AS	Cratis.Chronicle.Branches	RehearsalName	class
 type	AS	Cratis.Chronicle.Branches	RunsInBranchAttribute	attribute
 type	AS	Cratis.Chronicle.Captures	ApiSourceBuilder	class
@@ -5005,6 +5045,7 @@ type	AS	Cratis.Chronicle.EventStoreSubscriptions	EventStoreSubscriptionGeneratio
 type	AS	Cratis.Chronicle.EventStoreSubscriptions	EventStoreSubscriptionGenerationNotResolved	class
 type	AS	Cratis.Chronicle.EventStoreSubscriptions	EventStoreSubscriptionId	class
 type	AS	Cratis.Chronicle.EventStoreSubscriptions	EventStoreSubscriptionNamedTagsNotSupported	class
+type	AS	Cratis.Chronicle.EventStoreSubscriptions	EventStoreSubscriptionReadiness	enum
 type	AS	Cratis.Chronicle.EventStoreSubscriptions	EventStoreSubscriptions	class
 type	AS	Cratis.Chronicle.EventStoreSubscriptions	IEventStoreSubscriptionBuilder	interface
 type	AS	Cratis.Chronicle.EventStoreSubscriptions	IEventStoreSubscriptions	interface
@@ -5722,6 +5763,7 @@ type	AS	Cratis.Chronicle.ReadModels	ReadModelObservation`1	class
 type	AS	Cratis.Chronicle.ReadModels	ReadModelReactorInvoker	class
 type	AS	Cratis.Chronicle.ReadModels	ReadModelReactorMethod	class
 type	AS	Cratis.Chronicle.ReadModels	ReadModelReactorMethods	static
+type	AS	Cratis.Chronicle.ReadModels	ReadModelReactorOptions	class
 type	AS	Cratis.Chronicle.ReadModels	ReadModelReactors	class
 type	AS	Cratis.Chronicle.ReadModels	ReadModelSessionId	class
 type	AS	Cratis.Chronicle.ReadModels	ReadModelSnapshot`1	class
@@ -5790,6 +5832,7 @@ type	AS	Cratis.Chronicle.Registrations	ExplicitArtifacts	class
 type	AS	Cratis.Chronicle.Registrations	IEventTypeRegistrationBuilder	interface
 type	AS	Cratis.Chronicle.Registrations	InvalidExplicitArtifact	class
 type	AS	Cratis.Chronicle.Registrations	ReactorRegistrationOptions	class
+type	AS	Cratis.Chronicle.Registrations	RegistrationConnectionChanged	class
 type	AS	Cratis.Chronicle.Registrations	RegistrationOutcome	class
 type	AS	Cratis.Chronicle.Registrations	RegistrationRetryOptions	class
 type	AS	Cratis.Chronicle.Registrations	RegistrationWaitExtensions	static
@@ -7001,6 +7044,7 @@ type	AS	Cratis.Screenplay.Syntax	AnonymousConditionSyntax	class
 type	AS	Cratis.Screenplay.Syntax	ApplicationContextSyntax	class
 type	AS	Cratis.Screenplay.Syntax	ApplicationSyntax	class
 type	AS	Cratis.Screenplay.Syntax	ApplicationTriggerInteractionTriggerSyntax	class
+type	AS	Cratis.Screenplay.Syntax	ApproveSyntax	class
 type	AS	Cratis.Screenplay.Syntax	ArithmeticExpressionSyntax	class
 type	AS	Cratis.Screenplay.Syntax	ArrangementContainerKind	enum
 type	AS	Cratis.Screenplay.Syntax	ArrangementContainerSyntax	class
@@ -15269,7 +15313,7 @@ extensions	AS	Cratis.Arc.OpenApi	MapOpenApi
 extensions	AS	Cratis.Arc.Queries	Count CreateClientEnumerableObservableFrom CreateClientEnumerableObservableSSEFrom CreateClientObservableFrom CreateClientObservableSSEFrom GetObservableQueryHttpOptions GetPagingInfo GetQueryArguments GetSortingInfo HandleWebSocketHeadersForMultipleProxies InterceptEmission IsAnonymousAllowed IsAsyncEnumerableResult IsQuery IsStreamingResult IsSubjectResult MapObservableQueryDemultiplexerEndpoints MapQueryEndpoints OrderBy OrderByDescending SetResponseStatusCode Skip Take Where
 extensions	AS	Cratis.Arc.Queries.ControllerBased	AddScopedControllerQueryAuthorization
 extensions	AS	Cratis.Arc.Queries.ModelBound	IsReadModel IsValidQueryFor
-extensions	AS	Cratis.Arc.Rehearsals	MapRehearsalSelectionEndpoint ToRefusal ToWire WithRehearsal
+extensions	AS	Cratis.Arc.Rehearsals	Available AvailableFor AvailableWhen MapRehearsalSelectionEndpoint ToRefusal ToWire WithRehearsal
 extensions	AS	Cratis.Arc.Swagger	AddConcepts
 extensions	AS	Cratis.Arc.Switching	AtMost ToWire TryParse
 extensions	AS	Cratis.Arc.Tenancy	UseClaimTenancy UseDevelopmentTenancy UseFixedTenancy UseHeaderTenancy UseQueryTenancy UseSubdomainTenancy
@@ -15283,7 +15327,7 @@ extensions	AS	Cratis.Choreography.Chronicle.Hosting	AddEventSourcedStateMachines
 extensions	AS	Cratis.Choreography.Chronicle.StateMachines	GetEventSourcedStateMachine
 extensions	AS	Cratis.Choreography.Chronicle.Workflows	StartWorkflow
 extensions	AS	Cratis.Choreography.Hosting	AddCratisChoreography AddCratisChoreographyJobsRecovery AddCratisChoreographyPatching AddCratisChoreographyPatchingServices AddCratisChoreographyWorkflows AddCratisCollaboration AddCratisCollaborationOrleans AddJobAdmission AddJobPlacement AddJobStepPlacement MapCratisCollaboration UseJobStepParallelismFromSiloMetadata
-extensions	AS	Cratis.Choreography.Jobs	AcquiringJobStepSlot AllStepsNotCompletedSuccessfully AlreadyStopped BeginJobScope BeginJobStepScope BeginJobsManagerScope BeginTestRun CannotResumeJobBecauseAlreadyRunning CannotResumeJobBecauseCompleted CannotResumeUnpreparedJob ChangingStatus CleaningUpDeadJobs CompletedJobStepIsNoLongerTracked DeletingJob ErrorPreparingJobStep ErrorPreparingJobSteps ErrorResumingJob Failed FailedHandlingCompletedJobStep FailedOnCompleted FailedOnCompletedWhileNoJobSteps FailedPerforming FailedPreparing FailedPreparingJobStep FailedReconcilingProgressFromJobSteps FailedRecordingJobStepAsFailed FailedReportJobStepFailure FailedReportJobStepSuccess FailedReportingJobStepCancelled FailedResumingJob FailedStartingJobStep FailedStartingJobStepsInBackground FailedSubscribingToJobStep FailedToCleanUpOrphanedStepPlans FailedToDeleteJob FailedToGetJobSteps FailedToGetJobsForCleanup FailedToGetStepCountForJob FailedToRemoveForJob FailedToRemoveJob FailedToRemoveStoredStepPlan FailedToRemoveTerminalJob FailedToRemoveTerminalJobSteps FailedToReportFailure FailedToResumeJobSteps FailedToSetTotalSteps FailedToStopJob FailedToWriteState FailedUnexpectedly FailedUpdatingFailedSteps FailedUpdatingStateAfterHandlingCompletion FailedUpdatingStateAfterHandlingJobStepCompletion FailedUpdatingSuccessfulSteps FailedWritingState FailedWritingStatusChange FinalizingJobLeftRunningAfterAllStepsCompleted FinalizingJobLeftStartingStepsAfterAllStepsCompleted FinalizingStopAfterItsSiloWentAway FinalizingStoppedJobWithNothingLeftToRun FoundDeadJobs FoundStartingJobsWithAllStepsCompleted FoundTerminalJobs GetClrTypeForOrThrow GetForOrThrow GetJobsManager GetRequestClrTypeForOrThrow HandleUnexpectedPerformJobStepFailure IgnoringLateStepOutcome JobCannotBeResumed JobCannotBeStoppedIsNotRunning JobCompleted JobCouldNotBeFound JobErrorOccurred JobIsAlreadyBeingRemoved JobIsCompletedAndCannotBeRemovedOrStopped JobIsNotRunning JobNotAdmitted JobStepWasAlreadyStarted NoDeadJobsFound NoJobStepsToStart NotResumingJobBecauseItIsNotRunning NotStartingJobStepsForJobThatIsNoLongerPreparing Pausing PerformingWorkFailedPersistState PrepareJobStepsForRunning PreparingJobSteps Rehydrating ReleasingJobStepSlot Removing ReportFailurePerformingWork RestartingStepsStoppedBeforeLastResume Resuming ResumingJob ResumingJobIfRunning RetryingFailedSteps SkippedTerminalJobRemoval SkippingJobDueToStepCountError StartPrepareFailed Starting StartingJob StepFailed StepStopped StepSuccessfullyCompleted StopIsWaitingForSteps Stopping StoppingJob UnableToGetAllJobs UnableToGetJob UnableToGetJobs UnknownError
+extensions	AS	Cratis.Choreography.Jobs	AcquiringJobStepSlot AllStepsNotCompletedSuccessfully AlreadyStopped BeginJobScope BeginJobStepScope BeginJobsManagerScope BeginTestRun CannotResumeJobBecauseAlreadyRunning CannotResumeJobBecauseCompleted CannotResumeUnpreparedJob ChangingStatus CleaningUpDeadJobs CompletedJobStepIsNoLongerTracked DeletingJob ErrorPreparingJobStep ErrorPreparingJobSteps ErrorResumingJob Failed FailedHandlingCompletedJobStep FailedOnCompleted FailedOnCompletedWhileNoJobSteps FailedPerforming FailedPreparing FailedPreparingJobStep FailedReconcilingProgressFromJobSteps FailedRecordingJobStepAsFailed FailedReportJobStepFailure FailedReportJobStepSuccess FailedReportingJobStepCancelled FailedResumingJob FailedStartingJobStep FailedStartingJobStepsInBackground FailedSubscribingToJobStep FailedToCleanUpOrphanedStepPlans FailedToCleanUpOrphanedSteps FailedToDeleteJob FailedToGetJobSteps FailedToGetJobsForCleanup FailedToGetStepCountForJob FailedToProbeFencedTerminalRemoval FailedToRemoveForJob FailedToRemoveJob FailedToRemoveStoredStepPlan FailedToRemoveTerminalJob FailedToRemoveTerminalJobStepEvidence FailedToRemoveTerminalJobSteps FailedToReportFailure FailedToResumeJobSteps FailedToSetTotalSteps FailedToStopJob FailedToWriteState FailedUnexpectedly FailedUpdatingFailedSteps FailedUpdatingStateAfterHandlingCompletion FailedUpdatingStateAfterHandlingJobStepCompletion FailedUpdatingSuccessfulSteps FailedWritingState FailedWritingStatusChange FailingUnresolvableJob FinalizingJobLeftRunningAfterAllStepsCompleted FinalizingJobLeftStartingStepsAfterAllStepsCompleted FinalizingStopAfterItsSiloWentAway FinalizingStoppedJobWithNothingLeftToRun FoundDeadJobs FoundStartingJobsWithAllStepsCompleted FoundTerminalJobs GetClrTypeForOrThrow GetForOrThrow GetJobsManager GetRequestClrTypeForOrThrow HandleUnexpectedPerformJobStepFailure IgnoringLateStepOutcome JobCannotBeResumed JobCannotBeStoppedIsNotRunning JobCompleted JobCouldNotBeFound JobErrorOccurred JobIsAlreadyBeingRemoved JobIsCompletedAndCannotBeRemovedOrStopped JobIsNotRunning JobNotAdmitted JobStepWasAlreadyStarted KeepingUncertainDispatch NoDeadJobsFound NoJobStepsToStart NotResumingJobBecauseItIsNotRunning NotStartingJobStepsForJobThatIsNoLongerPreparing Pausing PerformingWorkFailedPersistState PrepareJobStepsForRunning PreparingJobSteps Rehydrating ReleasingJobStepSlot Removing ReportFailurePerformingWork RestartingStepsStoppedBeforeLastResume Resuming ResumingJob ResumingJobIfRunning RetryingFailedSteps SkippedTerminalJobRemoval SkippingJobDueToStepCountError StartPrepareFailed Starting StartingJob StepFailed StepStopped StepSuccessfullyCompleted StopIsWaitingForSteps Stopping StoppingJob TerminalJobRemovalUnsupported UnableToGetAllJobs UnableToGetJob UnableToGetJobs UnknownError UnresolvableJobFailureScanLimitReached UnresolvableJobWindowRequiresCapabilities UnresolvableJobWindowRequiresFencedTerminalRemoval WaitingForHostThatKnowsJobType
 extensions	AS	Cratis.Choreography.Jobs.Stages	Current Plan Reconcile StoppedBy
 extensions	AS	Cratis.Choreography.Json	DeserializeIfNecessary
 extensions	AS	Cratis.Choreography.Operations	AddCratisChoreographyOperations
@@ -15481,7 +15525,7 @@ base	AS	Cratis.Arc.Availability.Audiences.AudienceChange	System.Object	Deconstru
 base	AS	Cratis.Arc.Availability.Audiences.AudienceGrant	System.Object	Audience Deconstruct EqualityContract Equals GetHashCode Level PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.Audiences.AudienceName	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode Of PrintMembers	-
 base	AS	Cratis.Arc.Availability.Audiences.AudienceResolver	System.Object	Resolve	-
-base	AS	Cratis.Arc.Availability.Audiences.AudienceSubject	System.Object	Deconstruct EqualityContract Equals GetHashCode IsSystem PrintMembers SystemClientId Tenant ToString User	-
+base	AS	Cratis.Arc.Availability.Audiences.AudienceSubject	System.Object	Deconstruct EqualityContract Equals GetHashCode IsSystem PrintMembers Rehearsal SystemClientId Tenant ToString User	-
 base	AS	Cratis.Arc.Availability.Audiences.DeclaredAudiences	System.Object	All Declarations IsDeclared	-
 base	AS	Cratis.Arc.Availability.Audiences.EffectiveAudiences	System.Object	Deconstruct EqualityContract Equals GetHashCode Holds Matching None PrintMembers ToString Undeclared	-
 base	AS	Cratis.Arc.Availability.Audiences.InMemoryAudienceSource	System.Object	GetGrants Grant OnChanged Withdraw	-
@@ -15497,19 +15541,19 @@ base	AS	Cratis.Arc.Availability.AvailabilityContextValueModel	System.Object	Deco
 base	AS	Cratis.Arc.Availability.AvailabilityContextValueSource	System.Object	Read ReadForExecution	-
 base	AS	Cratis.Arc.Availability.AvailabilityDecision	System.Object	Available Causes Deconstruct EqualityContract Equals GetHashCode IsAvailable PrintMembers Reason ToString Verdict	-
 base	AS	Cratis.Arc.Availability.AvailabilityDefinition	System.Object	Deconstruct Description EqualityContract Equals Expression FromLines GetHashCode Name PrintMembers ToString	-
-base	AS	Cratis.Arc.Availability.AvailabilityDevelopmentEndpoints	System.Object	Map ModelRoute OverridesRoute	-
+base	AS	Cratis.Arc.Availability.AvailabilityDiscoveryEndpoints	System.Object	Map ModelRoute	-
 base	AS	Cratis.Arc.Availability.AvailabilityEvaluator	System.Object	Evaluate EvaluatePath	-
 base	AS	Cratis.Arc.Availability.AvailabilityExpression	System.Object	AllOf Alternatives AnyOf EqualityContract Equals For GetHashCode PrintMembers ToString When With	-
 base	AS	Cratis.Arc.Availability.AvailabilityGateEntry	System.Object	Alternatives Deconstruct EqualityContract Equals From GetHashCode PrintMembers Target ToString	-
 base	AS	Cratis.Arc.Availability.AvailabilityGateModel	System.Object	Alternatives Deconstruct EqualityContract Equals GetHashCode PrintMembers Target ToString	-
 base	AS	Cratis.Arc.Availability.AvailabilityManifest	System.Object	Audiences Blocks ContextValues Deconstruct Empty EqualityContract Equals Gates GetHashCode Origin Parts Personas PrintMembers ToString	-
-base	AS	Cratis.Arc.Availability.AvailabilityModel	System.Object	Audiences Blocks ContextValues Deconstruct EqualityContract Equals From Gates GetHashCode Overrides Personas PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.AvailabilityModel	System.Object	Audiences Blocks ContextValues Deconstruct Entries EqualityContract Equals From Gates GetHashCode ManifestVersion Overrides Personas PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.AvailabilityNotDecidedException	System.Exception	-	-
 base	AS	Cratis.Arc.Availability.AvailabilityOptions	System.Object	EnvironmentName GrantAllDeclaredAudiences Validate	-
 base	AS	Cratis.Arc.Availability.AvailabilityOr	Cratis.Arc.Availability.AvailabilityExpression	Deconstruct EqualityContract Equals GetHashCode Parts PrintMembers ToString	-
-base	AS	Cratis.Arc.Availability.AvailabilityOverrides	System.Object	Deconstruct DisabledAudiences DisabledPaths EnabledAudiences EnabledPaths EqualityContract Equals GetHashCode IsEmpty None Normalize PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.AvailabilityOverrides	System.Object	Deconstruct DisabledAudiences DisabledPaths EnabledAudiences EnabledPaths EqualityContract Equals GetHashCode IsEmpty None Normalize PermittedBy PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.AvailabilityPersonaModel	System.Object	Audiences Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString	-
-base	AS	Cratis.Arc.Availability.AvailabilityRequestContext	System.Object	Reset ResolverFor Subject Suspended	-
+base	AS	Cratis.Arc.Availability.AvailabilityRequestContext	System.Object	Layers Reset ResolverFor Subject Suspended	-
 base	AS	Cratis.Arc.Availability.AvailabilityResult	System.Object	Available Causes Deconstruct EqualityContract Equals GetHashCode IsAvailable Outcome PrintMembers Reason ToString	-
 base	AS	Cratis.Arc.Availability.AvailabilityScope	System.Object	-	-
 base	AS	Cratis.Arc.Availability.AvailabilityStartupValidation	System.Object	StartAsync StopAsync	-
@@ -15539,8 +15583,6 @@ base	AS	Cratis.Arc.Availability.Context.RequiredContextValueAbsentException	Syst
 base	AS	Cratis.Arc.Availability.Context.ReservedContextValueNameException	System.Exception	Name	-
 base	AS	Cratis.Arc.Availability.ContextComparison	System.Object	Description Evaluate Operands Operator Path	-
 base	AS	Cratis.Arc.Availability.ContextValueEntry	System.Object	Deconstruct EqualityContract Equals From GetHashCode Name Origin PrintMembers Required Scope ToString Type	-
-base	AS	Cratis.Arc.Availability.DevelopmentAudienceResolver	System.Object	Resolve	-
-base	AS	Cratis.Arc.Availability.DevelopmentAvailability	System.Object	Apply Current IsActive OnChanged	-
 base	AS	Cratis.Arc.Availability.EnvironmentSwitchRefusedException	System.Exception	EnvironmentName	-
 base	AS	Cratis.Arc.Availability.InMemoryAvailabilityManifest	System.Object	Current	-
 base	AS	Cratis.Arc.Availability.ManifestFile.ManifestAll	Cratis.Arc.Availability.ManifestFile.ManifestExpression	Deconstruct EqualityContract Equals GetHashCode Items PrintMembers ToString	-
@@ -15565,8 +15607,12 @@ base	AS	Cratis.Arc.Availability.ManifestFile.ManifestScope	System.Object	Deconst
 base	AS	Cratis.Arc.Availability.ManifestFile.ManifestSuspendable	System.Object	Deconstruct EqualityContract Equals GetHashCode Kind Name Path PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.ManifestFile.ManifestWhen	Cratis.Arc.Availability.ManifestFile.ManifestExpression	Condition Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.ManifestFile.ManifestWith	Cratis.Arc.Availability.ManifestFile.ManifestExpression	Block Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.Overrides.AvailabilityLayers	System.Object	ApplyTo IsEmpty None Overrides PresetSuspensions Rehearsal SwitchOf	-
+base	AS	Cratis.Arc.Availability.Overrides.AvailabilityOverrideManifest	System.Object	AudiencePrefix Deconstruct Empty Entries EqualityContract Equals From GetHashCode PartPrefix PrintMembers ToString Version	-
+base	AS	Cratis.Arc.Availability.Overrides.AvailabilityOverrideManifests	System.Object	Current	-
 base	AS	Cratis.Arc.Availability.PartQuestion	System.Object	Arguments Deconstruct EqualityContract Equals From GetHashCode Part PrintMembers ToString	-
 base	AS	Cratis.Arc.Availability.PersonaEntry	System.Object	Audiences Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString	-
+base	AS	Cratis.Arc.Availability.Rehearsals.RehearsalAvailability	System.Object	IsAvailableTo	-
 base	AS	Cratis.Arc.Availability.Suspensions.DiscoveredParts	System.Object	All Entries	-
 base	AS	Cratis.Arc.Availability.Suspensions.InMemorySuspensionSource	System.Object	GetDecisions OnChanged Resume Suspend	-
 base	AS	Cratis.Arc.Availability.Suspensions.PartEntry	System.Object	Deconstruct EqualityContract Equals FeatureKind GetHashCode Kind ModuleKind Name PartKind Path PrintMembers SliceKind ToString	-
@@ -16211,9 +16257,11 @@ base	AS	Cratis.Choreography.Collaboration.Collaborator	System.Object	Area Color 
 base	AS	Cratis.Choreography.Collaboration.LocalCollaborationBackplane	System.Object	Attach Idle Join Leave Presence Release	-
 base	AS	Cratis.Choreography.Hosting.CratisChoreographyOptions	System.Object	ClusterId Clustering ConfigurePatching ConfigureWorkflows ConnectionString DatabaseName Enabled Local Patching ServiceId Storage Workflows	-
 base	AS	Cratis.Choreography.Jobs.ClusterManifestJobStepPlanStorageSupport	System.Object	IsSupportedByEverySilo	-
+base	AS	Cratis.Choreography.Jobs.ClusterManifestJobStepSuccessEvidenceSupport	System.Object	GetSupport IsSupportedByEverySilo	-
 base	AS	Cratis.Choreography.Jobs.DeleteJobResult	System.Object	EqualityContract Equals GetHashCode IsDeleted PrintMembers ToString	Deleted NotFound Refused UnknownJobType
 base	AS	Cratis.Choreography.Jobs.DrainJobResult	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	Completed Drained NotFound TimedOut UnknownJobType
 base	AS	Cratis.Choreography.Jobs.FailedResumingJobSteps	System.Object	Deconstruct EqualityContract Equals FailedJobSteps GetHashCode PrintMembers ToString	-
+base	AS	Cratis.Choreography.Jobs.JobClassHasNoUniqueJobInterface	System.Exception	JobClrType	-
 base	AS	Cratis.Choreography.Jobs.JobDetails	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode NotSet PrintMembers	-
 base	AS	Cratis.Choreography.Jobs.JobGrainStorageProvider	System.Object	ClearStateAsync ReadStateAsync WriteStateAsync	-
 base	AS	Cratis.Choreography.Jobs.JobGrainStorageProviderError	System.Exception	-	-
@@ -16222,13 +16270,13 @@ base	AS	Cratis.Choreography.Jobs.JobKey	System.Object	Deconstruct EqualityContra
 base	AS	Cratis.Choreography.Jobs.JobName	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode NotSet PrintMembers	-
 base	AS	Cratis.Choreography.Jobs.JobProgress	System.Object	EqualityContract Equals FailedSteps GetHashCode HasFailures IsCompleted IsStopped Message PrintMembers Stages StoppedSteps SuccessfulSteps ToString TotalSteps UnreachableSteps	-
 base	AS	Cratis.Choreography.Jobs.JobProgressMessage	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode None PrintMembers	-
-base	AS	Cratis.Choreography.Jobs.JobStatusChanged	System.Object	EqualityContract Equals ExceptionMessages ExceptionStackTrace GetHashCode Occurred PrintMembers Status ToString	-
+base	AS	Cratis.Choreography.Jobs.JobStatusChanged	System.Object	EqualityContract Equals ExceptionMessages ExceptionStackTrace GetHashCode Occurred PrintMembers ReasonCode Status ToString	-
 base	AS	Cratis.Choreography.Jobs.JobStepAlreadyHasALiveRun	System.Exception	-	-
 base	AS	Cratis.Choreography.Jobs.JobStepCheckpointDebounce	System.Object	BatchInterval HasPendingCheckpoint Persisted Report	-
 base	AS	Cratis.Choreography.Jobs.JobStepDetails	System.Object	Deconstruct EqualityContract Equals GetHashCode Id Key PrintMembers Request ResultType Stage ToString Type	-
 base	AS	Cratis.Choreography.Jobs.JobStepDispatchContext	System.Object	Deconstruct EqualityContract Equals GetHashCode InitializationMayBeIncomplete PrintMembers ToString	-
 base	AS	Cratis.Choreography.Jobs.JobStepGrainAndRequest	System.Object	Deconstruct EqualityContract Equals GetHashCode Grain PrintMembers Request ToString	-
-base	AS	Cratis.Choreography.Jobs.JobStepGrainStorageProvider	System.Object	ClearStateAsync ReadStateAsync WriteStateAsync	-
+base	AS	Cratis.Choreography.Jobs.JobStepGrainStorageProvider	System.Object	ClearStateAsync DefaultWriteTimeout ReadStateAsync WriteStateAsync	-
 base	AS	Cratis.Choreography.Jobs.JobStepGrainStorageProviderError	System.Exception	-	-
 base	AS	Cratis.Choreography.Jobs.JobStepId	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode New PrintMembers Unknown	-
 base	AS	Cratis.Choreography.Jobs.JobStepIdentifier	System.Object	Deconstruct EqualityContract Equals GetHashCode JobId JobStepId NotSet PrintMembers ToString	-
@@ -16251,15 +16299,17 @@ base	AS	Cratis.Choreography.Jobs.JobTypeMustHaveARequestType	System.Exception	-	
 base	AS	Cratis.Choreography.Jobs.JobTypeNotAssociatedWithType	System.Exception	-	-
 base	AS	Cratis.Choreography.Jobs.JobTypeReadFailed	System.Exception	-	-
 base	AS	Cratis.Choreography.Jobs.JobTypes	System.Object	All GetClrTypeFor GetFor GetRequestClrTypeFor Instance	-
-base	AS	Cratis.Choreography.Jobs.Job`2	Orleans.Grain`1	AllStepsCompletedSuccessfully CanResume CanRetryFailedSteps CreateStep FinalizeStop GetActiveSilos GetFailureBehaviorFor GetJobDetails GetStepRetryDelay JobId JobKey KeepAfterCompleted KeepAfterCompletedWithFailures MaxActiveSteps OnActivateAsync OnAllStepsCompleted OnBeforeDispatchingJobSteps OnBeforeResumingJobSteps OnBeforeStartingJobSteps OnFailedToPrepare OnStepCompletedOrStopped OnStepFailed OnStepStopped OnStepSucceeded OnStopped PrepareSteps Remove Request Resume ResumeIfRunning RetryFailed ShouldRetryStep Start StartStepsInBackground Stop StopAndDrain Storage ThisJob WriteState	-
-base	AS	Cratis.Choreography.Jobs.Jobs	System.Object	Delete Start Stop StopAndDrain	-
+base	AS	Cratis.Choreography.Jobs.Job`2	Orleans.Grain`1	AllStepsCompletedSuccessfully CanResume CanRetryFailedSteps CreateStep FinalizeStop GetActiveSilos GetFailureBehaviorFor GetJobDetails GetStepRetryDelay JobId JobKey KeepAfterCompleted KeepAfterCompletedWithFailures MaxActiveSteps OnActivateAsync OnAllStepsCompleted OnBeforeDispatchingJobSteps OnBeforeResumingJobSteps OnBeforeStartingJobSteps OnFailedToPrepare OnStepCompletedOrStopped OnStepFailed OnStepStopped OnStepSucceeded OnStopped PrepareSteps Remove Request Restart Resume ResumeFailed ResumeIfRunning RetryFailed ShouldRetryStep Start StartStepsInBackground Stop StopAndDrain Storage ThisJob WriteState	-
+base	AS	Cratis.Choreography.Jobs.Jobs	System.Object	Delete Restart ResumeFailed Start Stop StopAndDrain	-
 base	AS	Cratis.Choreography.Jobs.JobsManager	Orleans.Grain	CleanupDeadJobs Delete GetAllJobs GetJobs GetJobsOfType OnActivateAsync OnDeactivateAsync Rehydrate Resume ResumeIfRunning RetryFailedSteps Start Stop	-
 base	AS	Cratis.Choreography.Jobs.JobsManagerKey	System.Object	Deconstruct EqualityContract Equals GetHashCode Namespace NotSet Parse PrintMembers Scope ToString	-
 base	AS	Cratis.Choreography.Jobs.JobsManagerKeys	System.Object	GetKeys	-
-base	AS	Cratis.Choreography.Jobs.JobsOptions	System.Object	CleanupCadence DeadJobThreshold GetEffectiveMaxParallelSteps JobWatchdogInterval MaxActiveStepsPerJob MaxConcurrentCleanup MaxConcurrentRehydration MaxConcurrentStepStarts MaxInlineStepPlanSize MaxParallelSteps MaxStepAttempts MaxStepDeliveryRetryDelay MaxStepRetryBackoff MaxTerminalJobsPerCleanup StepCheckpointBatchInterval StepCheckpointFlushInterval StepDeliveryMaxAttempts StepDeliveryRetryDelay StepLeaseTimeout StepRetryBackoff StepStopTimeout TerminalJobRetention	-
-base	AS	Cratis.Choreography.Jobs.NullJob	System.Object	OnStepFailed OnStepStopped OnStepSucceeded Remove Resume ResumeIfRunning RetryFailed Stop	-
+base	AS	Cratis.Choreography.Jobs.JobsOptions	System.Object	CleanupCadence DeadJobThreshold GetEffectiveMaxParallelSteps JobWatchdogInterval MaxActiveStepsPerJob MaxConcurrentCleanup MaxConcurrentRehydration MaxConcurrentStepStarts MaxInlineStepPlanSize MaxParallelSteps MaxStepAttempts MaxStepDeliveryRetryDelay MaxStepRetryBackoff MaxTerminalJobsPerCleanup StepCheckpointBatchInterval StepCheckpointFlushInterval StepDeliveryMaxAttempts StepDeliveryRetryDelay StepLeaseTimeout StepRetryBackoff StepStopTimeout TerminalJobRetention UnresolvableJobTimeout UnresolvableJobWindow	-
+base	AS	Cratis.Choreography.Jobs.NullJob	System.Object	OnStepFailed OnStepStopped OnStepSucceeded Remove Restart Resume ResumeFailed ResumeIfRunning RetryFailed Stop	-
 base	AS	Cratis.Choreography.Jobs.PerformJobStepError	System.Object	Cancelled CancelledWithNoResult CancelledWithPartialResult Deconstruct EqualityContract Equals ErrorMessages ExceptionStackTrace Failed FailedWithPartialResult GetHashCode HasPartialResult PartialResult PrintMembers ToString TryGetPartialResult	-
 base	AS	Cratis.Choreography.Jobs.Placement.JobStepPlacementCannotUseItselfAsDefault	System.Exception	-	-
+base	AS	Cratis.Choreography.Jobs.RestartJobResult	System.Object	EqualityContract Equals GetHashCode IsRestarted PrintMembers ToString	NotFound Refused Restarted UnknownJobType
+base	AS	Cratis.Choreography.Jobs.ResumeFailedJobResult	System.Object	EqualityContract Equals GetHashCode IsResumed PrintMembers ToString	NotFound Refused Resumed UnknownJobType
 base	AS	Cratis.Choreography.Jobs.ResumeJobError	OneOf.OneOfBase`2	-	-
 base	AS	Cratis.Choreography.Jobs.SiloMetadataJobStepParallelism	System.Object	DefaultMetadataKey GetMaxParallelSteps	-
 base	AS	Cratis.Choreography.Jobs.Stages.JobStageProgress	System.Object	EqualityContract Equals FailedSteps GetHashCode HasFailures IsCompleted IsStarted PrintMembers RemainingSteps Stage SuccessfulSteps ToString TotalSteps UnreachableSteps	-
@@ -16308,14 +16358,16 @@ base	AS	Cratis.Choreography.StateMachines.State`1	System.Object	AllowedTransitio
 base	AS	Cratis.Choreography.StateMachines.TransitioningDuringOnLeaveIsNotSupported	System.Exception	-	-
 base	AS	Cratis.Choreography.StateMachines.UnknownCurrentState	System.Exception	-	-
 base	AS	Cratis.Choreography.StateMachines.UnknownStateTypeInStateMachine	System.Exception	-	-
+base	AS	Cratis.Choreography.Storage.InMemory.JobStepDispatchStorage	System.Object	FenceExecution Read ReadStep RecordConfirmed RecordCounted RecordDispatch RecordOutcome RemoveForExecution RemoveForJob SetActiveExecution	-
 base	AS	Cratis.Choreography.Storage.InMemory.OperationHistoryStorage	System.Object	Append Get GetFor Update	-
 base	AS	Cratis.Choreography.Storage.InMemoryJobsStorage	System.Object	GetFor Reset	-
-base	AS	Cratis.Choreography.Storage.Jobs.JobState	System.Object	CompletedStepsCounted Created Details DrainPending HasStoredStepPlan Id IsPreparingOrRunning Progress Request Status StatusChanges StepPlan StopFinalized StoppedStepsCounted StoredStepPlanIncarnation Type	-
+base	AS	Cratis.Choreography.Storage.Jobs.JobState	System.Object	AppliedStepDispatches CompletedStepsCounted Created Details DrainPending ExecutionId HasStoredStepPlan Id IsPreparingOrRunning PlannedSteps Progress Request Status StatusChanges StepPlan StopFinalized StoppedStepsCounted StoredStepPlanIncarnation SuccessEvidenceExecutionId Type UsesStepDispatchJournal	-
+base	AS	Cratis.Choreography.Storage.Jobs.JobStepEvidenceCount	System.Object	Deconstruct EqualityContract Equals GetHashCode Planned PrintMembers Stage Succeeded ToString	-
 base	AS	Cratis.Choreography.Storage.Jobs.JobStepLease	System.Object	ActivationId Attempt LastHeartbeat Owner	-
 base	AS	Cratis.Choreography.Storage.Jobs.JobStepPlanKey	System.Object	Deconstruct EqualityContract Equals GetHashCode Incarnation JobId PrintMembers ToString	-
-base	AS	Cratis.Choreography.Storage.Jobs.JobStepState	System.Object	Attempt Id IsPrepared Lease Name Progress Stage Status StatusChanges Type	-
+base	AS	Cratis.Choreography.Storage.Jobs.JobStepState	System.Object	Attempt ExecutionStamp Id IsPrepared Lease Name Progress Stage Status StatusChanges Type	-
 base	AS	Cratis.Choreography.Storage.Jobs.PlannedJobStep	System.Object	Deconstruct EqualityContract Equals GetHashCode Id PrintMembers RequestJson RequestType Stage ToString Type	-
-base	AS	Cratis.Choreography.Storage.JobsStorage	System.Object	Deconstruct EqualityContract Equals GetHashCode JobSteps Jobs PrintMembers StepPlans ToString	-
+base	AS	Cratis.Choreography.Storage.JobsStorage	System.Object	Deconstruct EqualityContract Equals GetHashCode JobSteps JobWindow Jobs PrintMembers StepDispatch StepEvidence StepPlans ToString	-
 base	AS	Cratis.Choreography.Storage.MongoDB.CamelCaseElementNameConvention	System.Object	Apply Name	-
 base	AS	Cratis.Choreography.Storage.MongoDB.ConventionPacks	System.Object	EnsureRegistered Provide	-
 base	AS	Cratis.Choreography.Storage.MongoDB.InvalidDatabaseName	System.Exception	-	-
@@ -16434,7 +16486,7 @@ base	AS	Cratis.Choreography.Workflows.Runs.WorkflowRunAdmitted	System.Object	Are
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowRunCancelled	System.Object	Deconstruct EqualityContract Equals GetHashCode PrintMembers Reason ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowRunCouldNotBeRecorded	System.Exception	-	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowRunFailed	System.Object	Deconstruct EqualityContract Equals GetHashCode PrintMembers Reason ToString	-
-base	AS	Cratis.Choreography.Workflows.Runs.WorkflowRunGrain	Orleans.Grain	Admit Cancel CompleteNode CompleteOperation ExpireDueWaits FailAttempt GetOperationOutput GetSnapshot GrainTypeName Identity OnActivateAsync OnDeactivateAsync ReceiveReminder Reconcile ResolveWait Resume StartDueRetries Tend TryStartInvocation	-
+base	AS	Cratis.Choreography.Workflows.Runs.WorkflowRunGrain	Orleans.Grain	Admit Cancel CompleteNode CompleteOperation ExpireDueWaits FailAttempt GetExecutionDecision GetOperationOutput GetSnapshot GetWaitDecision GrainTypeName Identity OnActivateAsync OnDeactivateAsync ReceiveReminder Reconcile ResolveWait Resume StartDueRetries Tend TryStartInvocation	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowRunNeedsReconciliation	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowRunSnapshot	System.Object	Deconstruct EqualityContract Equals Executions GetHashCode IsAdmitted Of OpenWaits PrintMembers Run Status ToString	-
 base	AS	Cratis.Choreography.Workflows.Runs.WorkflowRunSucceeded	System.Object	EqualityContract Equals GetHashCode PrintMembers ToString	-
@@ -16485,10 +16537,11 @@ base	AS	Cratis.Chronicle.Branches.BranchLease	System.Object	Deconstruct Duration
 base	AS	Cratis.Chronicle.Branches.BranchName	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode PrintMembers	-
 base	AS	Cratis.Chronicle.Branches.BranchNotFound	System.Exception	-	-
 base	AS	Cratis.Chronicle.Branches.BranchReference	System.Object	Deconstruct EqualityContract Equals GetHashCode Id Name PrintMembers ToString	-
-base	AS	Cratis.Chronicle.Branches.Branches	System.Object	ForRehearsal Get GetOpen MergeRehearsal RegisterRehearsal Start	-
+base	AS	Cratis.Chronicle.Branches.Branches	System.Object	DiscardRehearsal ForRehearsal Get GetOpen MergeRehearsal RegisterRehearsal Start	-
 base	AS	Cratis.Chronicle.Branches.BranchesNotSupported	System.Exception	-	-
 base	AS	Cratis.Chronicle.Branches.InvalidBranchLease	System.Exception	-	-
 base	AS	Cratis.Chronicle.Branches.InvalidRehearsalName	System.Exception	-	-
+base	AS	Cratis.Chronicle.Branches.RehearsalDiscardResult	System.Object	Deconstruct EqualityContract Equals EventStoreDatabase GetHashCode PrintMembers ReadModelContainers ScopedNamespace ToString	-
 base	AS	Cratis.Chronicle.Branches.RehearsalName	Cratis.Concepts.ConceptAs`1	Deconstruct EnsureValid EqualityContract Equals GetHashCode IsValid Pattern PrintMembers ReservedNames	-
 base	AS	Cratis.Chronicle.Captures.ApiSourceBuilder	System.Object	Build OnRoute PollEvery	-
 base	AS	Cratis.Chronicle.Captures.AppendBuilder`1	System.Object	Build Set WhenAdded WhenAllOf WhenAnyOf WhenExpression WhenPropertyChanges WhenRemoved WhenTransition	-
@@ -16518,7 +16571,7 @@ base	AS	Cratis.Chronicle.Changes.ResolvedJoin	Cratis.Chronicle.Changes.Change	Ar
 base	AS	Cratis.Chronicle.ChronicleBuilder	System.Object	ClientArtifactsProvider Configuration CorrelationIdAccessor IdentityProvider NamespaceResolver NamingPolicy Services	-
 base	AS	Cratis.Chronicle.ChronicleClient	System.Object	CausationManager Dispose EvictEventStores Federation FederationPolicies GetEventStore GetEventStores GetStartupStatus Options	-
 base	AS	Cratis.Chronicle.ChronicleClientOptions	Cratis.Chronicle.ChronicleOptions	EventStore EventStoreNamespaceResolverType	-
-base	AS	Cratis.Chronicle.ChronicleOptions	System.Object	ActivationId ActivationScope ArtifactIdentityDrift Audiences Authentication AutoDiscoverAndRegister ClaimsBasedNamespaceResolverClaimType ConcurrencyOptions ConnectTimeout ConnectionString DefaultCallDeadline DefaultGraphSinkName DefaultGraphSinkTypeId DefaultSinkName DefaultSinkTypeId EnableEventTypeGenerationValidation EventGenerationDelivery ExplicitArtifacts ForServerless ForShortLivedProcess FromConnectionString FromDevelopmentConnectionString JsonSerializerOptions LifecycleScope LoadBalancerStrategy MaxReceiveMessageSize MaxSendMessageSize MultiplexObservation ObserverStartPacing ProgramIdentifier Reactors Reducers RegistrationMode RegistrationRetry Serverless SessionReset SkipCompatibilityCheck SkipKeepAlive SoftwareCommit SoftwareVersion Telemetry Tls UnitOfWorkLifecyclePolicy UseServerless UseShortLivedProcess Validate	-
+base	AS	Cratis.Chronicle.ChronicleOptions	System.Object	ActivationId ActivationScope ArtifactIdentityDrift Audiences Authentication AutoDiscoverAndRegister ClaimsBasedNamespaceResolverClaimType ConcurrencyOptions ConnectTimeout ConnectionString DefaultCallDeadline DefaultGraphSinkName DefaultGraphSinkTypeId DefaultSinkName DefaultSinkTypeId EnableEventTypeGenerationValidation EventGenerationDelivery ExplicitArtifacts ForServerless ForShortLivedProcess FromConnectionString FromDevelopmentConnectionString JsonSerializerOptions LifecycleScope LoadBalancerStrategy MaxReceiveMessageSize MaxSendMessageSize MultiplexObservation ObserverStartPacing ProgramIdentifier Reactors ReadModelReactors Reducers RegistrationMode RegistrationRetry Serverless SessionReset SkipCompatibilityCheck SkipKeepAlive SoftwareCommit SoftwareVersion Telemetry Tls UnitOfWorkLifecyclePolicy UseServerless UseShortLivedProcess Validate	-
 base	AS	Cratis.Chronicle.ChronicleTelemetryOptions	System.Object	EventSourceIdHashKey EventSourceIdTracing SpanNames	-
 base	AS	Cratis.Chronicle.ClaimsBasedNamespaceResolver	System.Object	Resolve	-
 base	AS	Cratis.Chronicle.ClientArtifactActivationFailed	System.Exception	-	-
@@ -16627,7 +16680,7 @@ base	AS	Cratis.Chronicle.Discovery.ArtifactIdentityDriftDetected	System.Exceptio
 base	AS	Cratis.Chronicle.Discovery.DiscoveredArtifact	System.Object	ClrType Deconstruct EqualityContract Equals GetHashCode Id Kind PrintMembers ToString	-
 base	AS	Cratis.Chronicle.Discovery.DiscoveryReport	System.Object	Artifacts CountOf Deconstruct EqualityContract Equals GetHashCode HasRun NotRun OfKind PrintMembers ToString	-
 base	AS	Cratis.Chronicle.Dynamic.SegmentValueIsNotCollection	System.Exception	-	-
-base	AS	Cratis.Chronicle.EventSequences.AppendError	Cratis.Concepts.ConceptAs`1	AppendOutcomeUnknown CompensatedEventNotFound Deconstruct EqualityContract Equals EventTypeDoesNotCompensateEventType GetHashCode PrintMembers SchedulesDelivering SchedulesNotSupported SchedulesRefused SequenceNumberCollisionsPersisted Unknown	-
+base	AS	Cratis.Chronicle.EventSequences.AppendError	Cratis.Concepts.ConceptAs`1	AppendOutcomeUnknown CompensatedEventNotFound Deconstruct EqualityContract Equals EventSourceIsBeingMerged EventTypeDoesNotCompensateEventType GetHashCode PrintMembers SchedulesDelivering SchedulesNotSupported SchedulesRefused SequenceNumberCollisionsPersisted Unknown	-
 base	AS	Cratis.Chronicle.EventSequences.AppendManyResult	System.Object	AllAlreadyAppended ConcurrencyCheckPerformed ConcurrencyViolations ConstraintViolations CorrelationId EqualityContract Equals Errors EventSequenceId EventStore EventStoreNamespace EventTypes Failed GetHashCode HasConcurrencyViolations HasConstraintViolations HasErrors HasIdempotencyConflicts IdempotencyConflicts IsRetryable IsSuccess Outcomes PrintMembers RetryAfter Schedules SequenceNumbers Success TailSequenceNumber ToString	-
 base	AS	Cratis.Chronicle.EventSequences.AppendResult	System.Object	ConcurrencyCheckPerformed ConcurrencyViolation ConstraintViolations CorrelationId EqualityContract Equals Errors EventSequenceId EventStore EventStoreNamespace EventTypes Failed GetHashCode HasConcurrencyViolations HasConstraintViolations HasErrors HasIdempotencyConflicts IdempotencyConflicts IsRetryable IsSuccess Outcome PrintMembers RetryAfter SequenceNumber Success TailSequenceNumber ToString WasAlreadyAppended	-
 base	AS	Cratis.Chronicle.EventSequences.AppendedEventWithResult	System.Object	Deconstruct EqualityContract Equals Event GetHashCode PrintMembers Result ToString	-
@@ -16700,7 +16753,7 @@ base	AS	Cratis.Chronicle.EventStoreSubscriptions.EventStoreSubscriptionGeneratio
 base	AS	Cratis.Chronicle.EventStoreSubscriptions.EventStoreSubscriptionGenerationNotResolved	System.Exception	-	-
 base	AS	Cratis.Chronicle.EventStoreSubscriptions.EventStoreSubscriptionId	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode PrintMembers Unspecified	-
 base	AS	Cratis.Chronicle.EventStoreSubscriptions.EventStoreSubscriptionNamedTagsNotSupported	System.Exception	-	-
-base	AS	Cratis.Chronicle.EventStoreSubscriptions.EventStoreSubscriptions	System.Object	GetAll Subscribe Unsubscribe	-
+base	AS	Cratis.Chronicle.EventStoreSubscriptions.EventStoreSubscriptions	System.Object	GetAll Subscribe Unsubscribe WaitUntilReady	-
 base	AS	Cratis.Chronicle.EventTagContext	System.Object	Deconstruct EqualityContract Equals Event EventSequenceId EventSourceId EventStoreName EventType ExistingTags GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Chronicle.Events.AppendedEvent	System.Object	Content Context Deconstruct EmptyWithContent EmptyWithEventSequenceNumber EmptyWithEventType EmptyWithEventTypeAndEventSequenceNumber EqualityContract Equals ErasedProperties GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Chronicle.Events.CompensationForAttribute	System.Attribute	CompensatedEventType	-
@@ -16937,7 +16990,7 @@ base	AS	Cratis.Chronicle.Projections.Engine.Expressions.TemplateExpression	Syste
 base	AS	Cratis.Chronicle.Projections.Engine.Expressions.ValueExpression	System.Object	Build Null	-
 base	AS	Cratis.Chronicle.Projections.FromAllBuilder`1	System.Object	Count Decrement Increment Set SetOnce	-
 base	AS	Cratis.Chronicle.Projections.FromAllOperationBuilder	System.Object	Build TargetProperty	-
-base	AS	Cratis.Chronicle.Projections.FromBuilder`3	Cratis.Chronicle.Projections.ReadModelPropertiesBuilder`4	-	-
+base	AS	Cratis.Chronicle.Projections.FromBuilder`3	Cratis.Chronicle.Projections.ReadModelPropertiesBuilder`4	UpdateOnly	-
 base	AS	Cratis.Chronicle.Projections.FromEveryBuilder`1	System.Object	ExcludeChildProjections Set SetOnce	-
 base	AS	Cratis.Chronicle.Projections.Graphs.EdgeCanHaveOnlyOneIdentifyingKey	System.Exception	-	-
 base	AS	Cratis.Chronicle.Projections.Graphs.EdgeMustHaveOneSourceAndOneTarget	System.Exception	-	-
@@ -17092,6 +17145,7 @@ base	AS	Cratis.Chronicle.ReadModels.ReadModelIdentifier	Cratis.Concepts.ConceptA
 base	AS	Cratis.Chronicle.ReadModels.ReadModelKey	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode IsSpecified PrintMembers Unspecified	-
 base	AS	Cratis.Chronicle.ReadModels.ReadModelReactorInvoker	System.Object	Invoke	-
 base	AS	Cratis.Chronicle.ReadModels.ReadModelReactorMethod	System.Object	ChangeType Deconstruct EqualityContract Equals GetHashCode IsCollection Method PrintMembers ReadModelType ToString	-
+base	AS	Cratis.Chronicle.ReadModels.ReadModelReactorOptions	System.Object	MaxConcurrency MaxPendingInvocations	-
 base	AS	Cratis.Chronicle.ReadModels.ReadModelReactors	System.Object	Dispose Start Stop	-
 base	AS	Cratis.Chronicle.ReadModels.ReadModelSessionId	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode New NotSet PrintMembers	-
 base	AS	Cratis.Chronicle.ReadModels.ReadModelSnapshot`1	System.Object	CorrelationId Deconstruct EqualityContract Equals Events GetHashCode Instance Occurred PrintMembers ToString	-
@@ -17144,6 +17198,7 @@ base	AS	Cratis.Chronicle.Registrations.DeploymentGenerationIsStale	System.Except
 base	AS	Cratis.Chronicle.Registrations.DeploymentGenerationOutOfRange	System.Exception	-	-
 base	AS	Cratis.Chronicle.Registrations.ExplicitArtifacts	System.Object	RegisterConstraint RegisterEventSource RegisterEventType RegisterMigration RegisterProjection RegisterReactor RegisterReadModel RegisterReducer	-
 base	AS	Cratis.Chronicle.Registrations.InvalidExplicitArtifact	System.Exception	-	-
+base	AS	Cratis.Chronicle.Registrations.RegistrationConnectionChanged	System.Exception	-	-
 base	AS	Cratis.Chronicle.Registrations.RegistrationOutcome	System.Object	Artifacts Deconstruct EqualityContract Equals Failure Failures Fingerprint GetHashCode HasRun IdentityDrift IsRegistering IsSuccess NotRun PrintMembers ToString	-
 base	AS	Cratis.Chronicle.Registrations.RegistrationRetryOptions	System.Object	InitialDelay MaxAttempts MaximumDelay	-
 base	AS	Cratis.Chronicle.Registrations.TypeBasedArtifactRegistrationNotSupported	System.Exception	-	-
@@ -17462,6 +17517,7 @@ base	AS	Cratis.Screenplay.Syntax.AnonymousConditionSyntax	Cratis.Screenplay.Synt
 base	AS	Cratis.Screenplay.Syntax.ApplicationContextSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description EqualityContract Equals GetHashCode Members PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.ApplicationSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Agents Audiences Authentication Availabilities Behaviors CommandReadMode Concepts Context Deconstruct DefaultLocale DesignSystems Domain EqualityContract Equals EventSources Examples Exposures FileImports GetHashCode Groups Identity Imports InstanceContributions Layouts Modules Onboarding Personas Policies PrintMembers Provides Purposes ReactionProductionMode Rehearsals RetiredForms Roles SampleDataPacks Screens Secrets Seeds Shapes Sinks SourceOptions StateMachines StickyNotes Storylines Systems Templates Themes TimeZone ToString Triggers Types UiProfiles Users Workflows	-
 base	AS	Cratis.Screenplay.Syntax.ApplicationTriggerInteractionTriggerSyntax	Cratis.Screenplay.Syntax.InteractionTriggerSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString TriggerName	-
+base	AS	Cratis.Screenplay.Syntax.ApproveSyntax	Cratis.Screenplay.Syntax.SyntaxNode	By Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.ArithmeticExpressionSyntax	Cratis.Screenplay.Syntax.ExpressionSyntax	Deconstruct EqualityContract Equals GetHashCode Left Operator PrintMembers Right ToString	-
 base	AS	Cratis.Screenplay.Syntax.ArrangementContainerSyntax	Cratis.Screenplay.Syntax.ArrangementNodeSyntax	Children Columns Deconstruct EqualityContract Equals Gap GetHashCode Grow Kind PrintMembers Rows Span ToString	-
 base	AS	Cratis.Screenplay.Syntax.ArrangementNodeSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
@@ -17506,7 +17562,7 @@ base	AS	Cratis.Screenplay.Syntax.CommandCalendarSyntax	Cratis.Screenplay.Syntax.
 base	AS	Cratis.Screenplay.Syntax.CommandFormLayoutSyntax	Cratis.Screenplay.Syntax.SyntaxNode	ColumnGap Columns Deconstruct EqualityContract Equals GetHashCode Placements PrintMembers RowGap ToString	-
 base	AS	Cratis.Screenplay.Syntax.CommandResponseSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.CommandStreamSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals EventSource GetHashCode PrintMembers PropertyCandidate ReferenceLength ReferenceLocation Stream StreamId StreamIdParts ToString	-
-base	AS	Cratis.Screenplay.Syntax.CommandSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Authorize Available Calendar Concurrency Deconstruct Description Documentation EqualityContract Equals GetHashCode Handler Name PrintMembers Produces Properties Reads Response Stream StreamCandidates ToString Validations	-
+base	AS	Cratis.Screenplay.Syntax.CommandSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Approve Authorize Available Calendar Concurrency Deconstruct Description Documentation EqualityContract Equals GetHashCode Handler Name PrintMembers Produces Properties Reads Response Stream StreamCandidates ToString Validations	-
 base	AS	Cratis.Screenplay.Syntax.ComparisonConditionSyntax	Cratis.Screenplay.Syntax.ConditionSyntax	Deconstruct EqualityContract Equals GetHashCode Left LeftExpression Operator PrintMembers Right ToString	-
 base	AS	Cratis.Screenplay.Syntax.ComponentExposedValueSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Binding Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.ComponentPropertySyntax	Cratis.Screenplay.Syntax.SyntaxNode	Binding Deconstruct EqualityContract Equals GetHashCode PrintMembers Property ToString Value	-
@@ -17787,7 +17843,7 @@ base	AS	Cratis.Screenplay.Syntax.ScreenTitleSyntax	Cratis.Screenplay.Syntax.Scre
 base	AS	Cratis.Screenplay.Syntax.ScreenToolbarSyntax	Cratis.Screenplay.Syntax.ScreenDirectiveSyntax	Buttons Deconstruct EqualityContract Equals GetHashCode Items Name PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.ScreenUsesBehaviorSyntax	Cratis.Screenplay.Syntax.ScreenDirectiveSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString Uses	-
 base	AS	Cratis.Screenplay.Syntax.ScreenVisualSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals File GetHashCode Kind PrintMembers ToString	-
-base	AS	Cratis.Screenplay.Syntax.ScreenplaySyntaxWalker	System.Object	VisitAbility VisitAbilityOutcome VisitAddMapping VisitAgentOperation VisitAgentTokens VisitAgents VisitAll VisitAnonymousCondition VisitApplication VisitApplicationContext VisitApplicationTriggerInteractionTrigger VisitArithmeticExpression VisitArrangement VisitArrangementContainer VisitArrangementNode VisitArrangementOverride VisitArrangementSlot VisitAttachments VisitAudience VisitAuthenticatedCondition VisitAuthentication VisitAuthenticationProvider VisitAuthorize VisitAvailability VisitAvailabilityRequirement VisitAvailable VisitBehavior VisitBehaviorArgument VisitBehaviorParameter VisitBuiltInInteractionTrigger VisitCapture VisitCaptureAppend VisitCaptureChildren VisitCaptureMapEntry VisitCaptureMapOperation VisitCaptureNested VisitCaptureSource VisitCaptureSourceSetting VisitCaptureSplit VisitCaptureTranslation VisitCaptureWhen VisitCaseValueExpression VisitCausedByExpression VisitChildren VisitChildrenOrdering VisitClaimCondition VisitClaimIdentitySource VisitClearMapping VisitClearWith VisitClockOffsetExpression VisitCloseDialogAction VisitCodeBlock VisitCodeIdentitySource VisitCodeValidate VisitCommand VisitCommandCalendar VisitCommandFormLayout VisitCommandResponse VisitCommandStream VisitComparisonCondition VisitCompositeKey VisitConcept VisitConceptAttribute VisitConcurrency VisitCondition VisitConfirmAction VisitConstraint VisitContextExpression VisitContextMember VisitContribution VisitCountMapping VisitDateOfExpression VisitDeclarativeValidate VisitDecrementMapping VisitDefaultLocale VisitDependsOn VisitDesignSystem VisitDialogTemplate VisitDomain VisitEnvironmentExpression VisitEvent VisitEventContextExpression VisitEventInteractionTrigger VisitEventSource VisitEventSourceIdExpression VisitEventSpec VisitEventStream VisitEventStreamIdPart VisitEvery VisitExecuteCommandAction VisitExposure VisitExpression VisitExpressionKey VisitFeature VisitFileConstraint VisitFileIdentitySource VisitFileImport VisitFileReference VisitFileValidate VisitForm VisitFormColumn VisitFormField VisitFormFieldPlacement VisitFormLayoutColumn VisitFormPopulate VisitFormWidth VisitFrom VisitGeneration VisitGraph VisitGraphEdge VisitGraphEdgeBlock VisitGraphFrom VisitGraphNode VisitGraphNodeBlock VisitGraphProjection VisitGraphQuery VisitGraphRemove VisitGroup VisitGroupCondition VisitHandler VisitIdentity VisitIdentityDetail VisitIdentityExpression VisitIdentitySource VisitImplementation VisitImplementationHint VisitImport VisitIncrementMapping VisitInstanceContributions VisitInteractionAction VisitInteractionAlternative VisitInteractionArgument VisitInteractionBinding VisitInteractionOtherwise VisitInteractionTrigger VisitIntervalConstraint VisitIntervalInteractionTrigger VisitInvocationBranch VisitInvocationRefusal VisitInvocationValueExpression VisitInvokes VisitJoin VisitJoinEvent VisitKey VisitKeyPart VisitLayout VisitLifecycleSpecification VisitListExpression VisitLiteralExpression VisitLogicalCondition VisitLogicalPolicyCondition VisitLogicalPolicyRequirement VisitMapping VisitModule VisitNavigateAction VisitNavigateBackAction VisitNavigationItem VisitNavigationLogo VisitNavigationTarget VisitNested VisitNode VisitNotPolicyCondition VisitNotifyAction VisitObjectExpression VisitObjectMember VisitObserverFilter VisitOnboarding VisitOpenDialogAction VisitOpenScreenDialogAction VisitOperation VisitOperationPhase VisitOutlet VisitOutletGroup VisitOutletItem VisitOutletPosition VisitPathExpression VisitPerformer VisitPersona VisitPlace VisitPolicy VisitPolicyCondition VisitPolicyReference VisitPolicyRequirement VisitPossibleEvent VisitPossibleEvents VisitProduces VisitProjection VisitProjectionBlock VisitProjectionEntersOn VisitProjectionVariant VisitProperty VisitPropertyMapping VisitPropertyResponseSource VisitProvide VisitProvideSource VisitPurpose VisitPurposeReference VisitPurposeTransfer VisitQuery VisitQueryIdentitySource VisitQueryParameter VisitQueryRowFilter VisitQueryTone VisitQueryToneCase VisitRaiseTriggerAction VisitRawExpression VisitReaction VisitReactionIdentity VisitReactionTrigger VisitReadModel VisitReads VisitRecordCommandResponse VisitRecordSpecificationReturn VisitReducer VisitReducerRule VisitRefreshQueryAction VisitRefusalExpression VisitRehearsal VisitRehearsalGrant VisitRehearsalOverrides VisitRehearsalSuspension VisitRemoveKeyMapping VisitRemoveViaJoin VisitRemoveWith VisitRequirement VisitResponseField VisitRole VisitRoleCarries VisitRoleCondition VisitSampleDataPack VisitSampleDataRow VisitSampleDataSelection VisitSampleDataSet VisitScalarCommandResponse VisitScalarSpecificationReturn VisitScreen VisitScreenAction VisitScreenActionAlternative VisitScreenActionOtherwise VisitScreenBehavior VisitScreenCode VisitScreenColumn VisitScreenComponent VisitScreenData VisitScreenDataFilter VisitScreenDirective VisitScreenField VisitScreenGuardedAction VisitScreenNavigate VisitScreenNeed VisitScreenProvision VisitScreenSection VisitScreenSlot VisitScreenSummary VisitScreenTable VisitScreenTableSearch VisitScreenTemplate VisitScreenTemplateReference VisitScreenTitle VisitScreenToolbar VisitScreenUsesBehavior VisitSecret VisitSeed VisitSeedEvent VisitSeedGroup VisitSetMapping VisitSetOnceMapping VisitSetStateAction VisitShape VisitSink VisitSlice VisitSlot VisitSourceItemExpression VisitSpecification VisitSpecificationAbilityAnswer VisitSpecificationAbsentReadModel VisitSpecificationCaller VisitSpecificationCallerClaim VisitSpecificationCallerPersona VisitSpecificationCapture VisitSpecificationCase VisitSpecificationClock VisitSpecificationCommand VisitSpecificationCompensated VisitSpecificationDenied VisitSpecificationError VisitSpecificationEvent VisitSpecificationExample VisitSpecificationGeneratedValue VisitSpecificationGraph VisitSpecificationGraphElement VisitSpecificationIdentity VisitSpecificationInvocation VisitSpecificationNoResult VisitSpecificationNoStream VisitSpecificationNoTags VisitSpecificationOperation VisitSpecificationOperationFailure VisitSpecificationParameter VisitSpecificationQuery VisitSpecificationQueryResult VisitSpecificationReadModel VisitSpecificationRedelivery VisitSpecificationReturn VisitSpecificationStream VisitSpecificationTimeZone VisitSpecificationTrigger VisitSpecificationWhenQuery VisitState VisitStateCondition VisitStateEntry VisitStateMachine VisitStateTransition VisitStickyNote VisitStoryline VisitStorylineStep VisitStringsExpression VisitSubtractMapping VisitSystem VisitSystemActivation VisitSystemExtension VisitSystemSetting VisitTag VisitTemplateExpression VisitTemplateInterpolation VisitTemplatePart VisitTemplateSlotContent VisitTemplateText VisitTheme VisitTimeZone VisitToolbarButton VisitTrigger VisitTriggerData VisitType VisitTypeRef VisitUiBinding VisitUiProfile VisitUniqueEventConstraint VisitUniquePropertyConstraint VisitUser VisitUsesBehavior VisitUsesScreen VisitValidate VisitValidationRule VisitVariant VisitWorkflow VisitWorkflowEdge VisitWorkflowNode	-
+base	AS	Cratis.Screenplay.Syntax.ScreenplaySyntaxWalker	System.Object	VisitAbility VisitAbilityOutcome VisitAddMapping VisitAgentOperation VisitAgentTokens VisitAgents VisitAll VisitAnonymousCondition VisitApplication VisitApplicationContext VisitApplicationTriggerInteractionTrigger VisitApprove VisitArithmeticExpression VisitArrangement VisitArrangementContainer VisitArrangementNode VisitArrangementOverride VisitArrangementSlot VisitAttachments VisitAudience VisitAuthenticatedCondition VisitAuthentication VisitAuthenticationProvider VisitAuthorize VisitAvailability VisitAvailabilityRequirement VisitAvailable VisitBehavior VisitBehaviorArgument VisitBehaviorParameter VisitBuiltInInteractionTrigger VisitCapture VisitCaptureAppend VisitCaptureChildren VisitCaptureMapEntry VisitCaptureMapOperation VisitCaptureNested VisitCaptureSource VisitCaptureSourceSetting VisitCaptureSplit VisitCaptureTranslation VisitCaptureWhen VisitCaseValueExpression VisitCausedByExpression VisitChildren VisitChildrenOrdering VisitClaimCondition VisitClaimIdentitySource VisitClearMapping VisitClearWith VisitClockOffsetExpression VisitCloseDialogAction VisitCodeBlock VisitCodeIdentitySource VisitCodeValidate VisitCommand VisitCommandCalendar VisitCommandFormLayout VisitCommandResponse VisitCommandStream VisitComparisonCondition VisitCompositeKey VisitConcept VisitConceptAttribute VisitConcurrency VisitCondition VisitConfirmAction VisitConstraint VisitContextExpression VisitContextMember VisitContribution VisitCountMapping VisitDateOfExpression VisitDeclarativeValidate VisitDecrementMapping VisitDefaultLocale VisitDependsOn VisitDesignSystem VisitDialogTemplate VisitDomain VisitEnvironmentExpression VisitEvent VisitEventContextExpression VisitEventInteractionTrigger VisitEventSource VisitEventSourceIdExpression VisitEventSpec VisitEventStream VisitEventStreamIdPart VisitEvery VisitExecuteCommandAction VisitExposure VisitExpression VisitExpressionKey VisitFeature VisitFileConstraint VisitFileIdentitySource VisitFileImport VisitFileReference VisitFileValidate VisitForm VisitFormColumn VisitFormField VisitFormFieldPlacement VisitFormLayoutColumn VisitFormPopulate VisitFormWidth VisitFrom VisitGeneration VisitGraph VisitGraphEdge VisitGraphEdgeBlock VisitGraphFrom VisitGraphNode VisitGraphNodeBlock VisitGraphProjection VisitGraphQuery VisitGraphRemove VisitGroup VisitGroupCondition VisitHandler VisitIdentity VisitIdentityDetail VisitIdentityExpression VisitIdentitySource VisitImplementation VisitImplementationHint VisitImport VisitIncrementMapping VisitInstanceContributions VisitInteractionAction VisitInteractionAlternative VisitInteractionArgument VisitInteractionBinding VisitInteractionOtherwise VisitInteractionTrigger VisitIntervalConstraint VisitIntervalInteractionTrigger VisitInvocationBranch VisitInvocationRefusal VisitInvocationValueExpression VisitInvokes VisitJoin VisitJoinEvent VisitKey VisitKeyPart VisitLayout VisitLifecycleSpecification VisitListExpression VisitLiteralExpression VisitLogicalCondition VisitLogicalPolicyCondition VisitLogicalPolicyRequirement VisitMapping VisitModule VisitNavigateAction VisitNavigateBackAction VisitNavigationItem VisitNavigationLogo VisitNavigationTarget VisitNested VisitNode VisitNotPolicyCondition VisitNotifyAction VisitObjectExpression VisitObjectMember VisitObserverFilter VisitOnboarding VisitOpenDialogAction VisitOpenScreenDialogAction VisitOperation VisitOperationPhase VisitOutlet VisitOutletGroup VisitOutletItem VisitOutletPosition VisitPathExpression VisitPerformer VisitPersona VisitPlace VisitPolicy VisitPolicyCondition VisitPolicyReference VisitPolicyRequirement VisitPossibleEvent VisitPossibleEvents VisitProduces VisitProjection VisitProjectionBlock VisitProjectionEntersOn VisitProjectionVariant VisitProperty VisitPropertyMapping VisitPropertyResponseSource VisitProvide VisitProvideSource VisitPurpose VisitPurposeReference VisitPurposeTransfer VisitQuery VisitQueryIdentitySource VisitQueryParameter VisitQueryRowFilter VisitQueryTone VisitQueryToneCase VisitRaiseTriggerAction VisitRawExpression VisitReaction VisitReactionIdentity VisitReactionTrigger VisitReadModel VisitReads VisitRecordCommandResponse VisitRecordSpecificationReturn VisitReducer VisitReducerRule VisitRefreshQueryAction VisitRefusalExpression VisitRehearsal VisitRehearsalGrant VisitRehearsalOverrides VisitRehearsalSuspension VisitRemoveKeyMapping VisitRemoveViaJoin VisitRemoveWith VisitRequirement VisitResponseField VisitRole VisitRoleCarries VisitRoleCondition VisitSampleDataPack VisitSampleDataRow VisitSampleDataSelection VisitSampleDataSet VisitScalarCommandResponse VisitScalarSpecificationReturn VisitScreen VisitScreenAction VisitScreenActionAlternative VisitScreenActionOtherwise VisitScreenBehavior VisitScreenCode VisitScreenColumn VisitScreenComponent VisitScreenData VisitScreenDataFilter VisitScreenDirective VisitScreenField VisitScreenGuardedAction VisitScreenNavigate VisitScreenNeed VisitScreenProvision VisitScreenSection VisitScreenSlot VisitScreenSummary VisitScreenTable VisitScreenTableSearch VisitScreenTemplate VisitScreenTemplateReference VisitScreenTitle VisitScreenToolbar VisitScreenUsesBehavior VisitSecret VisitSeed VisitSeedEvent VisitSeedGroup VisitSetMapping VisitSetOnceMapping VisitSetStateAction VisitShape VisitSink VisitSlice VisitSlot VisitSourceItemExpression VisitSpecification VisitSpecificationAbilityAnswer VisitSpecificationAbsentReadModel VisitSpecificationCaller VisitSpecificationCallerClaim VisitSpecificationCallerPersona VisitSpecificationCapture VisitSpecificationCase VisitSpecificationClock VisitSpecificationCommand VisitSpecificationCompensated VisitSpecificationDenied VisitSpecificationError VisitSpecificationEvent VisitSpecificationExample VisitSpecificationGeneratedValue VisitSpecificationGraph VisitSpecificationGraphElement VisitSpecificationIdentity VisitSpecificationInvocation VisitSpecificationNoResult VisitSpecificationNoStream VisitSpecificationNoTags VisitSpecificationOperation VisitSpecificationOperationFailure VisitSpecificationParameter VisitSpecificationQuery VisitSpecificationQueryResult VisitSpecificationReadModel VisitSpecificationRedelivery VisitSpecificationReturn VisitSpecificationStream VisitSpecificationTimeZone VisitSpecificationTrigger VisitSpecificationWhenQuery VisitState VisitStateCondition VisitStateEntry VisitStateMachine VisitStateTransition VisitStickyNote VisitStoryline VisitStorylineStep VisitStringsExpression VisitSubtractMapping VisitSystem VisitSystemActivation VisitSystemExtension VisitSystemSetting VisitTag VisitTemplateExpression VisitTemplateInterpolation VisitTemplatePart VisitTemplateSlotContent VisitTemplateText VisitTheme VisitTimeZone VisitToolbarButton VisitTrigger VisitTriggerData VisitType VisitTypeRef VisitUiBinding VisitUiProfile VisitUniqueEventConstraint VisitUniquePropertyConstraint VisitUser VisitUsesBehavior VisitUsesScreen VisitValidate VisitValidationRule VisitVariant VisitWorkflow VisitWorkflowEdge VisitWorkflowNode	-
 base	AS	Cratis.Screenplay.Syntax.SecretSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description EqualityContract Equals GetHashCode Name PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.SeedEventSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals Event GetHashCode PrintMembers Properties ToString	-
 base	AS	Cratis.Screenplay.Syntax.SeedGroupSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals EventSourceId Events GetHashCode PrintMembers ToString	-

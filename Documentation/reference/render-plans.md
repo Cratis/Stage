@@ -108,6 +108,7 @@ Each `RenderPlan` carries:
 | `ScreenTemplates` | The `ScreenTemplateResolution`: where each screen template nests inside `Layout`, and anything `Unplaced` or in a cycle. |
 | `Arrangements` | One `ArrangementSelection` per slot-bearing structure: the flow tree, slot variant or element variant that applies at `SizeClass`. |
 | `Findings` | Everything this target could not fully resolve. |
+| `Shell` | The shell the profile's root template resolves to, or `null` when the profile names none. |
 | `IsComplete` | Whether `Findings` is empty. |
 
 The separate Cratis `ArtifactRenderPlan` carries generated files and diagnostics rather than
@@ -176,6 +177,7 @@ of text, which is why it lives on the plan.
 | `RootTemplateInvalid` | The ui profile's root template cannot be the application's shell: it does not exist, its blueprint is missing, or the installed blueprint does not satisfy its version pin. |
 | `TemplateReferenceUnresolved` | A `template blueprint` reference names a blueprint the catalog does not have, a version of it the reference does not accept, or a template the blueprint does not ship. Rendering it would show a screen with no template. |
 | `ArrangementUnsupported` | An arrangement type is not supported by the Scene evaluators Stage pins. |
+| `DesignSystemUnresolved` | The design system the target draws from cannot give a value to a token role or a component part in one of its modes, for example a theme that leaves a role out or a part that refers to a token with no value. Rendering it would draw that part from nothing. |
 
 ## One invocation, one plan per target
 

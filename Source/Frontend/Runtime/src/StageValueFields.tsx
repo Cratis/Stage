@@ -146,16 +146,21 @@ function emptyValueOf(descriptor: SchemaProperty): unknown {
     return descriptor.members ? {} : undefined;
 }
 
-function pickerDate(value: unknown, withTime: boolean): Date | null {
+/** The calendar date a picker shows for a stored value. The year is set on its own, because the numeric `Date` constructor reads 0-99 as 1900-1999. */
+export function pickerDate(value: unknown, withTime: boolean): Date | null {
     if (withTime) {
         const text = localDateTimeInputValue(value);
         return text === '' ? null : new Date(text);
     }
     const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
-    return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+    if (!match) return null;
+    const date = new Date(2000, 0, 1);
+    date.setFullYear(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    return date;
 }
 
-function dateValue(date: Date, withTime: boolean): string {
+/** The stored value for a date a picker chose. */
+export function dateValue(date: Date, withTime: boolean): string {
     if (withTime) return canonicalUtcInstant(date) as string;
     const pad = (n: number, length = 2) => String(n).padStart(length, '0');
     return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;

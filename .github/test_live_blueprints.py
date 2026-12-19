@@ -62,7 +62,9 @@ def wait_for_batch(model):
     expected.discard(int(os.environ.get("FAIL_PREPARE", "-1")))
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
-        events = [json.loads(line) for line in (root / "events").read_text().splitlines()]
+        # Another worker may be appending: only parse complete lines, never a partly written last one.
+        lines = (root / "events").read_text().split("\n")[:-1]
+        events = [json.loads(line) for line in lines if line]
         started = {int(event["container"].rsplit("-", 1)[1]) for event in events if event["kind"] == "start"}
         if expected.issubset(started):
             return
@@ -130,6 +132,8 @@ class LiveBlueprintTests(unittest.TestCase):
 
     def run_models(self, workers="3", **overrides):
         env = dict(self.env, STAGE_LIVE_CONCURRENCY=workers, **overrides)
+        # Every run starts from its own events, so a failed sub test cannot leak into the next one.
+        (self.root / "events").unlink(missing_ok=True)
         run = subprocess.run(["bash", str(self.here / "run.sh"), "stage:test", str(self.results)],
                              env=env, text=True, capture_output=True, timeout=45)
         events = self.root / "events"

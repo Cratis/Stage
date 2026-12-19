@@ -280,19 +280,8 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     };
 
     // This selection only places fixtures. Authorization and command preflight own any rejection.
-    ImmutableArray<SemanticProducedEvent> TakenForPlacement()
-    {
-        try
-        {
-            if (SemanticDateComparisons.CheckInputs(Plan.Model.Application, command, specification.When!.Values) is not null) return [];
-            return [.. command.Produces.Where(Holds)];
-        }
-        catch (Exception exception) when (exception is InvalidSemanticContract ||
-            (exception is UnsupportedSemanticMapping && exception.Message == SemanticCommandClockSupport.OffsetOutsideRange))
-        {
-            return [];
-        }
-    }
+    ImmutableArray<SemanticProducedEvent> TakenForPlacement() =>
+        SemanticProductionPlacement.Taken(Plan.Model.Application, command, specification, () => command.Produces.Where(Holds));
 
     string ActionStorageKey()
     {

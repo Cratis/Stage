@@ -62,6 +62,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton<Action<ChronicleTelemetryOptions>>(telemetry => telemetry.EventSourceIdTracing = EventSourceIdTracing.Omitted);
 
+// Register first to preserve availability options and scoped request context (Cratis/Arc#3975).
+<RootNamespace>.GeneratedAvailability.Registration.Register(builder);
+
 // Opt in with Raw, or Hashed with an EventSourceIdHashKey of at least 32 characters from a secret store.
 builder.AddCratis(
     configureArcBuilder: arc => arc.WithMongoDB(),
@@ -81,7 +84,6 @@ builder.Services.AddEventSourcedStateMachines();
 builder.Services.AddEventSourcedWorkflows();
 <RootNamespace>.GeneratedPolicies.Registration.Register(builder.Services);
 <RootNamespace>.GeneratedProvides.Registration.Register(builder.Services);
-<RootNamespace>.GeneratedAvailability.Registration.Register(builder);
 <RootNamespace>.GeneratedAuthentication.Authentication.Add(builder);
 ConfigureServices(builder);
 
@@ -91,6 +93,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseCratis();
 app.MapHealthChecks("/healthz");
+app.Map("/.cratis/on-behalf/{**rest}", (string? rest) => Results.NotFound());
 app.MapFallbackToFile("/index.html");
 ConfigureApplication(app);
 

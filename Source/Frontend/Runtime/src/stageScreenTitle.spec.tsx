@@ -54,6 +54,9 @@ describe('an item bound to a screen title', () => {
     it.each([
         { rows: [{ customer: { name: '  Northwind  ' } }], title: 'Northwind' },
         { rows: [{ customer: { name: 0 } }], title: '0' },
+        { rows: [{ customer: { name: true } }], title: 'Yes' },
+        { rows: [{ customer: { name: false } }], title: 'No' },
+        { rows: [{ customer: { name: null } }] },
         { rows: [] },
         { rows: [{ customer: {} }] },
         { rows: [{ customer: { name: '' } }] },

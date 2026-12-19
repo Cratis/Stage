@@ -838,7 +838,8 @@ not the reference's unresolved key. Mapping `$refusal.constraint` when several c
 violated also fails `STAGE-ESM-039`, because Arc's returned violation order is not Screenplay's
 candidate/sorted-name order. Single-constraint names and non-localized messages remain supported.
 Generated refusal scenarios refuse coded or multiple rejection expectations with `STAGE-ESM-011`
-rather than discarding an expected code. Commands without branches keep their original bare-command output. The independent
+rather than discarding an expected code. They also refuse with `STAGE-ESM-011` when an invoked command reaches a
+rule that reads `context.Tenant` or `context.CausedBy`, because the reactor, not the authored `given caller`, invokes it. Commands without branches keep their original bare-command output. The independent
 executor also settles branch cascades and redelivery; the unmodified `InvocationRefusalsCorpus.V19`
 therefore runs reference-versus-executor but retains the precise `STAGE-ESM-011` rendered redelivery refusal.
 

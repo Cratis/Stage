@@ -23,6 +23,13 @@ describe('when rendering an external route', () => {
         entry.hasAttribute('aria-disabled').should.be.false;
     });
 
+    it.each(['http://example.com/docs', 'https://example.com/docs'])('should open the allowed route %s in a new tab', route => {
+        const entry = renderEntry({ kind: DestinationKind.External, route });
+
+        entry.getAttribute('target')!.should.equal('_blank');
+        entry.getAttribute('rel')!.should.equal('noopener noreferrer');
+    });
+
     it.each([
         'data:text/html,<h1>Example</h1>',
         'foo:example',
@@ -40,11 +47,13 @@ describe('when rendering an external route', () => {
         entry.hasAttribute('href').should.be.false;
         entry.getAttribute('aria-disabled')!.should.equal('true');
         entry.hasAttribute('rel').should.be.false;
+        entry.hasAttribute('target').should.be.false;
     });
 
     it('should keep an internal screen link unchanged', () => {
         const entry = renderEntry();
 
         entry.getAttribute('href')!.should.equal('#/Documentation');
+        entry.hasAttribute('target').should.be.false;
     });
 });

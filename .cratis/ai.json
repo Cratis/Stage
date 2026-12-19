@@ -19,7 +19,8 @@
     "cratis/chronicle/client-dotnet",
     "cratis/components",
     "cratis/specifications/dotnet",
-    "cratis/review"
+    "cratis/review",
+    "cratis/direct"
   ],
   "languages": [
     "csharp",

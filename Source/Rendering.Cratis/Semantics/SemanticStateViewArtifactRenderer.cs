@@ -488,8 +488,7 @@ internal static class SemanticStateViewArtifactRenderer
             IEnumerable<string> services = ["global::Cratis.Arc.Calendar.IClockBoundaries boundaries", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants"];
             if (SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } zones) services = services.Append(zones);
 
-            // Service parameters must precede any optional query filters.
-            parameters = parameters.Take(1).Concat(services).Concat(parameters.Skip(1));
+            parameters = WithServices(parameters, services);
         }
 
         var items = $"global::System.Collections.Generic.IEnumerable<{readModelName}>";
@@ -549,9 +548,9 @@ internal static class SemanticStateViewArtifactRenderer
                 return;
             }
 
-            var live = parameters.Concat(["global::Cratis.Arc.Calendar.IClockBoundaries boundaries", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants"]);
-
-            if (SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } liveZones) live = live.Append(liveZones);
+            IEnumerable<string> liveServices = ["global::Cratis.Arc.Calendar.IClockBoundaries boundaries", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants"];
+            if (SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } liveZones) liveServices = liveServices.Append(liveZones);
+            var live = WithServices(parameters, liveServices);
 
             // Arc's query analyzer accepts a synchronous ISubject, so the boundary context begins when the first subscriber arrives.
             var reevaluate = $"global::System.Reactive.Linq.Observable.SelectMany(global::System.Reactive.Linq.Observable.Defer(() => global::System.Reactive.Threading.Tasks.TaskObservableExtensions.ToObservable(boundaries.Begin(tenants.Current, {SemanticQueryCalendarRendering.Zone(query, context)}, global::System.Threading.CancellationToken.None).AsTask())), boundary => global::Cratis.Arc.Calendar.ClockBoundarySubjectExtensions.ReevaluateAtBoundaries(instances, boundary, (rows, reading) => new global::Cratis.Arc.Calendar.ClockEvaluation<{items}>(global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(rows, row => row.{apply}(reading.Today))), global::Cratis.Arc.Calendar.LocalDateChanges.NextLocalDateChange(reading.Zone, reading.Instant))))";
@@ -568,8 +567,7 @@ internal static class SemanticStateViewArtifactRenderer
             ? $"await readModels.GetInstances<{readModelName}>()"
             : $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
         clock |= SemanticQueryWhereRendering.UsesClock(query);
-        var all = clock ? parameters.Concat(["global::Cratis.Arc.Calendar.IApplicationCalendar calendar", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants", "global::System.TimeProvider time"]) : parameters;
-        if (clock && SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } zones) all = all.Append(zones);
+        var all = clock ? WithServices(parameters, SnapshotClockServices(query, context)) : parameters;
         builder.OpenBlock($"public static async global::System.Threading.Tasks.Task<{items}> {methodName}({string.Join(", ", all)})");
         new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
         if (clock)
@@ -585,9 +583,8 @@ internal static class SemanticStateViewArtifactRenderer
     static void RenderWhereQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, string readModelName, string methodName, string[] parameters, string filterExpression, RenderedQueryFilter[] filters, bool clock, SemanticApplicationContext context)
     {
         var searchable = filters.Length > 0 && query.Filters.Any(filter => filter.Match is not null);
-        var all = clock ? parameters.Concat(["global::Cratis.Arc.Calendar.IApplicationCalendar calendar", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants", "global::System.TimeProvider time"]) : parameters;
+        var all = clock ? WithServices(parameters, SnapshotClockServices(query, context)) : parameters;
         var filtered = $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
-        if (clock && SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } zones) all = all.Append(zones);
         builder.OpenBlock($"public static {SnapshotReturnType(readModelName, searchable)} {methodName}({string.Join(", ", all)})");
         new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
         if (clock)
@@ -618,6 +615,21 @@ internal static class SemanticStateViewArtifactRenderer
 
     static string EqualityPredicate(QueryEquality equality, SemanticTypeSystem types) =>
         $"global::System.Collections.Generic.EqualityComparer<{types.Type(equality.Type with { IsOptional = equality.Type.IsOptional || equality.Property.Type.IsOptional })}>.Default.Equals(instance.{Identifiers.ToPascalCase(equality.Property.Name)}, {equality.Argument.Name})";
+
+    // C# requires every parameter with a default to follow the required ones, so the services go before the optional query filters.
+    static IEnumerable<string> WithServices(IEnumerable<string> parameters, IEnumerable<string> services)
+    {
+        var all = parameters.ToArray();
+        return all.Where(parameter => !Optional(parameter)).Concat(services).Concat(all.Where(Optional));
+    }
+
+    static bool Optional(string parameter) => parameter.EndsWith(" = null", StringComparison.Ordinal);
+
+    static IEnumerable<string> SnapshotClockServices(SemanticKeyedQuery query, SemanticApplicationContext context)
+    {
+        IEnumerable<string> services = ["global::Cratis.Arc.Calendar.IApplicationCalendar calendar", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants", "global::System.TimeProvider time"];
+        return SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } zones ? services.Append(zones) : services;
+    }
 
     static RenderedQueryFilter RenderFilter(SemanticQueryFilter filter, SemanticReadModel readModel, SemanticTypeSystem types, bool expressionTree = false)
     {

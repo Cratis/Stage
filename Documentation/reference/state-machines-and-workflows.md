@@ -93,6 +93,7 @@ that evaluation does not make the refused construct executable.
 | `STAGE-LIFECYCLE-005` | A join does not gather the branches of a foreach. |
 | `STAGE-LIFECYCLE-006` | An edge leaves by an outlet the engine node does not have. |
 | `STAGE-LIFECYCLE-007` | A trigger is a schedule. |
+| `STAGE-LIFECYCLE-011` | A state entry runs an implementation body, or names a requirement. The body has no admitted execution contract, so a transition would otherwise look like it had run its effects. |
 
 ## Specifications
 
@@ -124,6 +125,7 @@ A model that uses something the renderer cannot emit fails the plan with the dia
 | `STAGE-LIFECYCLE-007` | A trigger is a schedule. |
 | `STAGE-LIFECYCLE-008` | A transition guard compares something other than a text, number or flag member of the followed read model. |
 | `STAGE-LIFECYCLE-010` | A decision whose condition compares something other than a text, number or flag member of the subject read model; an approval decided by a policy, or by a persona the application realization does not declare as one a caller can hold; a foreach or join; an action or a state entry that invokes an ability (the runtime runs it; the renderer does not yet), an action that computes a value; an action whose command has more than its identifier; or a command a state machine sends that has a property the followed read model does not carry with the same name and type. |
+| `STAGE-LIFECYCLE-011` | A state entry runs an implementation body, or names a requirement. The body has no admitted execution contract, so a transition would otherwise look like it had run its effects. |
 
 An event-sourced machine resolves its state from the followed read model when its grain activates. Screenplay declares no
 binding between a machine's states and a read-model member, so the generated `ResolveState` finds the member by name: a single

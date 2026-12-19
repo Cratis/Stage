@@ -5,7 +5,7 @@ using System.Net;
 using Cratis.Specifications;
 using Xunit;
 
-namespace Cratis.Stage.Host.for_SandboxIdentity.when_discovering_outside_development;
+namespace Cratis.Stage.Host.for_SandboxIdentity.when_discovering;
 
 public class in_development : given.a_sandbox_host
 {

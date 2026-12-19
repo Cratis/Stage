@@ -10,11 +10,12 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using NSubstitute;
 
-namespace Cratis.Stage.Host.for_SandboxIdentity.when_discovering_outside_development.given;
+namespace Cratis.Stage.Host.for_SandboxIdentity.when_discovering.given;
 
 public class a_sandbox_host : Specification
 {
     protected virtual string Environment => "Docker";
+    protected virtual IDictionary<string, string?> Settings => new Dictionary<string, string?>();
     WebApplication _app = null!;
     HttpClient _client = null!;
 
@@ -23,6 +24,10 @@ public class a_sandbox_host : Specification
         // A content root without the host's own appsettings keeps the Docker listener (9090) out of the spec.
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = Environment, ContentRootPath = Path.GetTempPath() });
         builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        builder.Configuration.AddInMemoryCollection(Settings);
+
+        // The real host path: Stage decides what development means and tells ASP.NET Core and Arc.
+        SandboxActingUserAccess.Configure(builder, StageHostMode.Sandbox);
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(
             new Dictionary<string, string?> { ["Stage:Sandbox:Identity"] = "true" }).Build();
         SandboxIdentityOptions.Configure(builder.Services, configuration, builder.Environment);

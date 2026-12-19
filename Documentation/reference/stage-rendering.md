@@ -717,7 +717,9 @@ is rejected because the validator failed. Delegated calls map to the acting iden
 `cratis run` still refuses these reads with `STAGE-ESM-015`. Generated command specifications
 that reach `Tenant` are omitted with `STAGE-ESM-011` because there is no given-tenant fixture. To run a
 specification that reaches `CausedBy`, supply an authenticated `given caller` with a `claim "sub" = "…"`
-entry. `given identity` sets Chronicle's audit identity, not Arc's caller principal.
+entry. `given identity` sets Chronicle's audit identity, not Arc's caller principal. A reaction invokes its commands as
+the reactor, so the append specification's `given caller` never reaches them: generated refusal
+scenarios whose invoked command reaches a `Tenant` or `CausedBy` rule read are omitted with `STAGE-ESM-011`.
 
 Authored messages and severities are preserved, and every failed rule blocks the command regardless of severity. Missing bodies fail
 `STAGE-ESM-020`, envelope or compile errors `STAGE-ESM-019`, descriptor mismatches

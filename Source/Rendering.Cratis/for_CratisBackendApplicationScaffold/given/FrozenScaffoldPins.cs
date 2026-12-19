@@ -103,7 +103,8 @@ internal static class FrozenScaffoldPins
             ("react", frontend.ReactPackageVersion, "19.3.0"),
             ("react-dom", frontend.ReactDomPackageVersion, "19.3.0"),
             ("@types/node", frontend.TypesNodePackageVersion, "26.6.4"),
-            ("@vitejs/plugin-react", frontend.VitePluginReactPackageVersion, "6.1.1")
+            ("@vitejs/plugin-react", frontend.VitePluginReactPackageVersion, "6.1.1"),
+            ("vite", frontend.VitePackageVersion, "8.3.5")
         ];
         foreach (var pin in externalPins)
         {

@@ -4,7 +4,7 @@
 import { render } from '@testing-library/react';
 import { Arc, useApplicationContext } from '@cratis/arc.react';
 import { SliceKind, type ApplicationStructure, type Screen } from '@cratis/scene.model';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StageApplicationContext } from '../App';
 import { DialogSlice, ScreenSlice, StageStructureProvider } from '../stageStructure';
 import { knownSlicesOf, locateScreen, locateSlice, readStageNotes, screenContribution } from '../stageNotes';
@@ -27,6 +27,10 @@ function Probe() {
 }
 
 describe('when declaring where the user is', () => {
+    // <Arc> asks the server for the initial identity. Left unanswered, it cannot settle after the environment is torn down.
+    beforeEach(() => { vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined))); });
+    afterEach(() => { vi.unstubAllGlobals(); });
+
     it('contributes the screen with its module and feature ancestry and the model references to the application context', () => {
         const view = render(
             <Arc sliceMarkers>

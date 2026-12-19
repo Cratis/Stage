@@ -139,8 +139,8 @@ POST /stage/extensions/activation/screens/invoices/overview
 { "backends": [ { "system": "Mail", "state": "Starting" } ] }
 ```
 
-Which systems a screen places is the model's to say. It comes from `IScreenExtensionUsage`, which Stage fills from the screens' extension components once the language lets a screen use them
-([Cratis/Screenplay#1255](https://github.com/Cratis/Screenplay/issues/1255)). Until then no screen places a component, so reaching a screen activates nothing, and a backend starts on its first call.
+Which systems a screen places is the model's to say. It comes from `IScreenExtensionUsage`, which Stage fills from the extension components the screens of the compiled model place.
+A model whose screens place none activates nothing on reaching a screen, and a backend starts on its first call.
 
 ## What the Workbench shows
 

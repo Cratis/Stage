@@ -50,6 +50,15 @@ public class with_native_bodies
     }
 
     [Fact]
+    public void should_admit_camel_case_aliases_of_input_properties()
+    {
+        var body = native_reaction_model.Body.Replace("@event.Score", "score", StringComparison.Ordinal);
+        var plan = native_reaction_model.Plan(body);
+        Assert.Empty(plan.Refusals);
+        Assert.True(plan.Success, opaque_policy_model.Errors(plan));
+    }
+
+    [Fact]
     public void should_omit_specs_that_would_require_settling_a_deeper_cascade()
     {
         var source = native_reaction_model.Source().Replace("      specification HighScoreHighlights", "      reaction ContinueHighlighting\n        when TalkHighlighted\n          produces TalkAccepted\n            score = score\n      specification HighScoreHighlights", StringComparison.Ordinal);

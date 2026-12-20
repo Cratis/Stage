@@ -90,6 +90,8 @@ internal static class SemanticVersionFeatureAdmission
             .Select(feature => Diagnostic(feature, context));
     }
 
+    internal static ArtifactRenderDiagnostic HandlerDiagnostic(SemanticVersionFeature feature, SemanticApplicationContext context) => Diagnostic(feature, context);
+
     static IEnumerable<SemanticVersionFeature> SpecificationFeatures(SemanticSpecification specification, SemanticApplicationContext context)
     {
         var features = SemanticVersionFeatures.InSpecification(specification).Except(SemanticVersionFeatures.RoutesInSpecification(specification));

@@ -422,9 +422,11 @@ internal static partial class PureTransitionAdmission
             return Reject("STAGE-ESM-019", "The rendered application does not compile.") with { WorkerDiagnostic = context.CompilerDiagnostic(error, "Rendered application") };
         }
 
-        var model = compilation.GetSemanticModel(tree);
-        return Walk(model, method.Body!, new PureTransitionAnalysisContext { Descriptor = descriptor, RootNamespace = context.RootNamespace, GeneratedConcepts = GeneratedConceptSymbols(context, compilation), ContextTypes = context.TypedContextTypeNames });
+        return WalkRendered(compilation.GetSemanticModel(tree), method.Body!, descriptor, context);
     }
+
+    internal static Verdict WalkRendered(SemanticModel model, BlockSyntax body, SemanticTypedContextDescriptor descriptor, SemanticApplicationContext context) =>
+        Walk(model, body, new PureTransitionAnalysisContext { Descriptor = descriptor, RootNamespace = context.RootNamespace, GeneratedConcepts = GeneratedConceptSymbols(context, model.Compilation), ContextTypes = context.TypedContextTypeNames });
 
     // Resolve only modeled, non-enum Common concepts in this compilation. Source ownership or
     // a matching short name alone never grants an operator entry into the allowlist.

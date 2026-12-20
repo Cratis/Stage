@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
+using Cratis.Screenplay.Semantics;
 
 namespace Cratis.Stage.Contracts.Execution;
 
@@ -66,6 +67,9 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
 
     /// <inheritdoc/>
     public Task<BodyEvaluation> ReduceAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => InvokeAsync("reduce", request, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<BodyEvaluation> HandleAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => InvokeAsync("handle", request, cancellationToken);
 
     /// <summary>Issues one correlated request. Only a subsequent call can restart a failed execute worker.</summary>
     /// <param name="request">The correlated worker request.</param>
@@ -139,6 +143,7 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         "evaluate" => new[] { "satisfied", "unsatisfied", "refused", "faulted", "exceeded-time", "exceeded-memory" }.Contains(evaluation.Outcome, StringComparer.Ordinal),
         "validate" => ValidationOutcome(evaluation),
         "reduce" => ReductionOutcome(evaluation),
+        "handle" => HandlerOutcome(evaluation),
         _ => false
     };
 
@@ -155,6 +160,23 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         "delete" => true,
         _ => FailureOutcome(reduction.Outcome)
     };
+
+    static bool HandlerOutcome(BodyEvaluation handler) => handler.Messages.IsDefaultOrEmpty && (handler.Outcome == "produced"
+        ? handler.Value is { } value && IsCompositeArray(value)
+        : handler.Value is null && FailureOutcome(handler.Outcome));
+
+    // Produced payloads are accepted only when the whole portable structure decodes; anything malformed fails closed.
+    static bool IsCompositeArray(JsonElement wire)
+    {
+        try
+        {
+            return SemanticValueWire.Read(wire) is SemanticArrayValue array && array.Values.All(item => item is SemanticCompositeValue);
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
 
     static bool FailureOutcome(string outcome) =>
         outcome == "refused" || outcome == "faulted" || outcome == "exceeded-time" || outcome == "exceeded-memory";

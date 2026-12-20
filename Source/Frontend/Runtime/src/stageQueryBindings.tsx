@@ -3,6 +3,7 @@
 
 import { useMemo } from 'react';
 import type { ExternalComponent, SceneElement } from '@cratis/scene.model';
+import { readableValue } from './readableValue';
 import { dataComponent, fixedDataFilters, titleFromProperty } from './stageDataSources';
 import { useStageData, useStageQuery } from './stageData';
 import { useStageFilterArguments } from './stageSceneRouting';
@@ -114,6 +115,7 @@ function readTitle(item: Record<string, unknown>, path: string): string | undefi
         if (value === null || typeof value !== 'object' || !Object.hasOwn(value, part)) return undefined;
         value = (value as Record<string, unknown>)[part];
     }
+    if (typeof value === 'boolean') return readableValue(value);
     return typeof value === 'string' || typeof value === 'number' ? String(value).trim() || undefined : undefined;
 }
 

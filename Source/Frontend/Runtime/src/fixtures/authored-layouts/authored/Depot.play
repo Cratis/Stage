@@ -1,0 +1,58 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+concept ParcelId : Uuid
+concept CarrierId : Uuid
+
+module Depot
+  feature Parcels
+    slice StateChange RegisterParcel
+      command RegisterParcel
+        parcelId ParcelId identifier
+        label String
+        produces ParcelRegistered
+          for parcelId
+          label = label
+      event ParcelRegistered
+        label String
+
+    slice StateView ParcelList
+      readmodel ParcelSummary
+        parcelId ParcelId
+        label String
+      query AllParcels => observable ParcelSummary[]
+      projection ParcelList => ParcelSummary
+        from ParcelRegistered
+          parcelId = $eventSourceId
+          label = label
+
+      screen ParcelList
+        data ParcelSummary[] via query AllParcels
+        table ParcelSummary
+          column label label "Parcel label"
+
+  feature Carriers
+    slice StateChange EnrolCarrier
+      command EnrolCarrier
+        carrierId CarrierId identifier
+        name String
+        produces CarrierEnrolled
+          for carrierId
+          name = name
+      event CarrierEnrolled
+        name String
+
+    slice StateView CarrierList
+      readmodel CarrierSummary
+        carrierId CarrierId
+        name String
+      query AllCarriers => observable CarrierSummary[]
+      projection CarrierList => CarrierSummary
+        from CarrierEnrolled
+          carrierId = $eventSourceId
+          name = name
+
+      screen CarrierList
+        data CarrierSummary[] via query AllCarriers
+        table CarrierSummary
+          column name label "Carrier name"

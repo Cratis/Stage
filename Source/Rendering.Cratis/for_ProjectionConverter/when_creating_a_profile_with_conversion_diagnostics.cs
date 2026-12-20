@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts;
@@ -22,7 +23,7 @@ public class when_creating_a_profile_with_conversion_diagnostics : Specification
     }
 
     [Fact] void should_refuse_conversion_errors() => _error.ShouldBeOfExactType<InvalidArtifactRenderContract>();
-    [Fact] void should_name_the_conversion_error() => _error!.Message.ShouldContain("STAGE-SCENE-ARRANGEMENT-002: Unsupported container");
+    [Fact] void should_name_the_conversion_error() => _error.Message.ShouldContain("STAGE-SCENE-ARRANGEMENT-002: Unsupported container");
     [Fact] void should_not_refuse_warnings() => _warning.ShouldBeNull();
 
     static SceneApplication Scene(DiagnosticSeverity severity) => new([], [], [], [], [], [])

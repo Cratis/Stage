@@ -2,16 +2,20 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { writeThemeChoice } from './stageThemeChoice';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
 import type { ComponentRegistry, RegisteredComponentProps } from '@cratis/scene.react';
-import { SceneElementView, SceneNavigationContextInternal, useSceneOutlets, useSceneTheme } from '@cratis/scene.react';
+import { SceneNavigationContextInternal, useSceneDesign } from '@cratis/scene.react';
 import { useEffect } from 'react';
+import { ColorScheme as ProfileColorScheme } from '@cratis/scene.model';
 import { ColorScheme, useLayoutConfig, defaultBlueprintThemes } from '@cratis/scene.blueprint.default';
-import { screenHash, stageLocaleComponent, stageNavigationTreeComponent, stageThemeToggleComponent } from './blueprint';
+import { LanguageSelector } from '@cratis/components/Localization';
+import { NotesButton } from '@cratis/showrunner.notes.react';
+import { stageLocaleComponent, stageNotesComponent, stageActingUserComponent, stageNavigationTreeComponent, stageThemeToggleComponent } from './blueprint';
 import { opensElsewhere, type NavigationNode } from './navigationTree';
-import { useStageData } from './stageData';
 import { externalRouteHref } from './externalRouteHref';
-import { StageScreenTables } from './stageScreenTables';
+import { navigateToScreen, screenHref } from './stageNavigation';
+import { StageSlot } from './stageSlot';
+import { SandboxActingUser } from './SandboxActingUser';
 
 /** What the Stage's own components need that the document itself does not carry. */
 export interface StageChromeState {
@@ -19,6 +23,8 @@ export interface StageChromeState {
     locale: string;
     setLocale: (locale: string) => void;
     activity: string;
+    /** Whether the host serves the Notes backend, so the feedback button has something to talk to. */
+    notesEnabled?: boolean;
 }
 
 const emptyState: StageChromeState = { locales: [], locale: '', setLocale: () => undefined, activity: '' };
@@ -33,16 +39,19 @@ export function StageChromeProvider({ state, children }: { state: StageChromeSta
 /** The name the status line is registered under. */
 export const stageActivityComponent = 'Stage:activity';
 
+/** The feedback button in the topbar, rendered only when the host serves Notes; the button hides itself for a user who is signed out. */
+export function StageNotes() {
+    const { notesEnabled } = useContext(StageChromeContext);
+    return notesEnabled ? <NotesButton size='small' /> : null;
+}
+
 /** The language picker in the topbar, shown only when the model declares more than one. */
 export function StageLocale() {
     const { locales, locale, setLocale } = useContext(StageChromeContext);
     if (locales.length < 2) return null;
 
-    return (
-        <select className='stage-locale' aria-label='Locale' value={locale} onChange={event => setLocale(event.target.value)}>
-            {locales.map(candidate => <option key={candidate} value={candidate}>{candidate}</option>)}
-        </select>
-    );
+    // Components names each language in that language and takes the selector's accessible name from the active catalog.
+    return <LanguageSelector className='stage-locale' value={locale} options={locales} onChange={setLocale} />;
 }
 
 /**
@@ -112,66 +121,63 @@ function NavigationLevel({ nodes, activeScreen }: { nodes: NavigationNode[]; act
  *
  * The presentation hint decides what is shown - `icon`, `text` or `both` (the default); an icon-only entry keeps its
  * label as its accessible name. An entry that opens somewhere a plain link does not reach - an outlet, a dialog - is
- * executed through the Scene navigation host, the same as a toolbar item; an external route is an ordinary link.
+ * executed through the Scene navigation host, the same as a toolbar item; an external route is an ordinary link that opens in a new browser tab.
  */
 function NavigationEntryLink({ node, screen, activeScreen }: { node: NavigationNode; screen: string; activeScreen?: string }) {
-    const navigation = useContext(SceneNavigationContextInternal);
     const mode = node.presentation === 'icon' || node.presentation === 'text' ? node.presentation : 'both';
-    const destination = node.destination;
-    const external = destination?.kind === 'external';
-    const execute = destination && navigation && !external && opensElsewhere(destination)
-        ? (event: { preventDefault: () => void }) => {
-            event.preventDefault();
-            navigation.navigate(destination);
-        }
-        : undefined;
-    const href = external ? externalRouteHref(destination.route) : screenHash(screen);
-    const refused = external && href === undefined;
+    const execute = useNavigationEntryAction(node.destination, screen);
 
     return (
         <a
-            href={href}
-            rel={external && !refused ? 'noreferrer' : undefined}
-            aria-disabled={refused ? 'true' : undefined}
+            {...navigationLinkAddress(node.destination, screen)}
             aria-current={screen === activeScreen ? 'page' : undefined}
             aria-label={mode === 'icon' ? node.label : undefined}
             data-presentation={node.presentation}
             data-icon={node.icon}
             onClick={execute}>
-            {mode !== 'text' && node.icon && <span className='stage-navigation-icon' aria-hidden='true' data-icon-name={node.icon} />}
-            {mode !== 'icon' && node.label}
+            <NavigationEntryLabel node={node} mode={mode} />
         </a>
     );
 }
 
-/**
- * The `core:outlet` the Stage renders: the screen the Scene navigation host placed in the named outlet, drawn
- * inside the Stage's own data scope so its queries, selections and commands work as they do on a primary screen.
- *
- * Scene's own outlet renders the placed screen in a scope of its own, which cannot see what the Stage resolves
- * queries and selections with, so the Stage draws the same region itself - including the `Close` button of an outlet the host
- * put in a slot the shell declares (`slot side`).
- */
-export function StageOutlet({ element }: RegisteredComponentProps) {
-    const name = typeof element.properties.name === 'string' ? element.properties.name : '';
-    const navigation = useContext(SceneNavigationContextInternal);
-    const outlets = useSceneOutlets();
-    const data = useStageData();
-    const placed = navigation?.outlets[name];
-    const screen = placed && outlets ? outlets.screens[placed] : undefined;
-    const closable = element.properties.closable === true;
-
-    return (
-        <div data-scene-outlet={name} data-scene-outlet-screen={placed}>
-            {closable && placed && (
-                <div className='scene-outlet-bar'>
-                    <button type='button' className='scene-outlet-close' aria-label='Close' onClick={() => navigation?.closeOutlet(name)}>Close</button>
-                </div>
-            )}
-            {screen && outlets && <StageScreenTables element={screen}><SceneElementView element={screen} registry={outlets.registry} resolveBinding={data.resolveBinding} /></StageScreenTables>}
-        </div>
-    );
+function NavigationEntryLabel({ node, mode }: { node: NavigationNode; mode: 'icon' | 'text' | 'both' }) {
+    return <>
+        {mode !== 'text' && node.icon && <span className='stage-navigation-icon' aria-hidden='true' data-icon-name={node.icon} />}
+        {mode !== 'icon' && node.label}
+    </>;
 }
+
+function navigationLinkAddress(destination: NavigationNode['destination'], screen: string) {
+    if (destination?.kind !== 'external') return { href: screenHref(screen) };
+    const href = externalRouteHref(destination.route);
+    return {
+        href,
+        target: href === undefined ? undefined : '_blank',
+        rel: href === undefined ? undefined : 'noopener noreferrer',
+        'aria-disabled': href === undefined ? 'true' as const : undefined,
+    };
+}
+
+function useNavigationEntryAction(destination: NavigationNode['destination'], screen: string) {
+    const navigation = useContext(SceneNavigationContextInternal);
+    if (destination?.kind === 'external') return undefined;
+    if (destination && navigation && opensElsewhere(destination)) {
+        return (event: MouseEvent<HTMLAnchorElement>) => {
+            event.preventDefault();
+            navigation.navigate(destination);
+        };
+    }
+
+    return (event: MouseEvent<HTMLAnchorElement>) => followScreenLink(event, screen);
+}
+
+function followScreenLink(event: MouseEvent<HTMLAnchorElement>, screen: string) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigateToScreen(screen);
+}
+
+export { StageSlot };
 
 /** What the last interaction did, or could not do. */
 export function StageActivity() {
@@ -180,32 +186,35 @@ export function StageActivity() {
 }
 
 /**
- * Mirrors the active theme's colour scheme and page colors onto the document.
+ * Mirrors the active design's colour scheme and page colors onto the document.
  *
- * The theme provider scopes its tokens to its own element, but PrimeReact portals a dialog or an overlay to
+ * The design provider scopes its custom properties to its own element, but PrimeReact portals a dialog or an overlay to
  * `body`, outside that element, and the page behind the shell is `body` too. Without this, a dark theme would
  * paint the shell dark, leave the page around it light and open every dialog light.
  */
 export function ColorSchemeMirror() {
-    const theme = useSceneTheme();
-    const background = theme?.tokens?.['surface.background'];
-    const color = theme?.tokens?.['text.color'];
+    const design = useSceneDesign();
+    const background = design?.tokens['color.background'];
+    const color = design?.tokens['color.text'];
+    const dark = design?.colorScheme === ProfileColorScheme.Dark;
     useEffect(() => {
-        const scheme = theme?.isDark ? 'dark' : 'light';
+        const scheme = dark ? 'dark' : 'light';
         document.documentElement.setAttribute('data-scene-color-scheme', scheme);
         document.body.setAttribute('data-scene-color-scheme', scheme);
         document.body.style.backgroundColor = background ?? '';
         document.body.style.color = color ?? '';
-    }, [theme?.isDark, background, color]);
+    }, [dark, background, color]);
 
     return null;
 }
 
 /** The Stage's own components, to merge over the blueprint's. */
 export const stageChromeComponents: ComponentRegistry = {
+    [stageNotesComponent]: StageNotes,
+    [stageActingUserComponent]: SandboxActingUser,
     [stageLocaleComponent]: StageLocale,
     [stageThemeToggleComponent]: StageThemeToggle,
     [stageNavigationTreeComponent]: StageNavigationTree,
     [stageActivityComponent]: StageActivity,
-    'core:outlet': StageOutlet,
+    'core:slot': StageSlot,
 };

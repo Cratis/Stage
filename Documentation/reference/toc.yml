@@ -2,24 +2,58 @@
   href: projects.md
 - name: URLs of a running Stage
   href: urls.md
+- name: Published applications and export
+  href: published-applications.md
+- name: Feedback in a play session
+  href: sandbox-feedback.md
 - name: Scene UI render plans
   href: render-plans.md
 - name: Concept compliance rendering
   href: compliance-rendering.md
+- name: Concept compliance metadata
+  href: concept-compliance.md
 - name: Default generated Scene
   href: default-scene-composition.md
 - name: Custom runtime packages
   href: custom-packages.md
 - name: How the Stage renders a model
   href: stage-rendering.md
+- name: Cratis renderer compatibility
+  href: renderer-compatibility.md
+- name: Scaffold package pins
+  href: scaffold-package-pins.md
+- name: ESM versions and features
+  href: esm-feature-matrix.md
 - name: Generated values and command responses
   href: generated-values-rendering.md
 - name: Event reaction rendering
   href: reaction-rendering.md
+- name: State machines and workflows
+  href: state-machines-and-workflows.md
+- name: Durable ability invocations
+  href: ability-invocations.md
 - name: Event-source routing
   href: event-source-routing.md
 - name: Protected reads rendering
   href: protected-reads-rendering.md
+- name: Authentication rendering
+  href: authentication-rendering.md
+- name: Agents allowlist suggestion
+  href: agents-allowlist-suggestion.md
+- name: Graph rendering
+  href: graph-rendering.md
+- name: Named sinks
+  href: sinks.md
+- name: Provided values rendering
+  href: provided-values-rendering.md
+- name: Availability rendering
+  href: availability-rendering.md
+- name: Rehearsals rendering
+  href: rehearsals-rendering.md
+- name: Role declarations rendering
+  href: role-declarations-rendering.md
+- name: Onboarding rendering
+  href: onboarding-rendering.md
 - name: Plan artifacts from Screenplay sources
   href: plan-from-sources.md
 - name: Template helper catalogue

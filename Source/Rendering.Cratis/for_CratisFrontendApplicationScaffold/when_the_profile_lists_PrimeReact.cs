@@ -12,6 +12,7 @@ public class when_the_profile_lists_PrimeReact : a_current_frontend_scaffold
 {
     void Because() => _first = new CratisFrontendApplicationScaffold().Create(_request.WithPrimeReact());
 
+    [Fact] void should_discover_the_unmanaged_behavior_hook() => Content(".frontend/main.tsx").ShouldContain("await loadStageCustomizations(import.meta.glob('../Customizations/index.{ts,tsx}'))");
     [Fact] void should_mount_the_licensed_themed_provider() => Content(".frontend/main.tsx").ShouldContain("<PrimeReactProvider license={primeUiLicense} theme={stageTheme}>");
     [Fact] void should_keep_the_build_time_license() => Content(".frontend/main.tsx").ShouldContain("const primeUiLicense = import.meta.env.STAGE_PRIMEUI_LICENSE || '';");
     [Fact] void should_import_the_theme_from_the_opt_in_entry() => Content(".frontend/main.tsx").ShouldContain("import { primeReactLibrary, stageTheme } from '@cratis/stage.runtime/primereact';");

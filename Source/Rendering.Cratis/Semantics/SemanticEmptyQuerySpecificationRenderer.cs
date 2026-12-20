@@ -22,8 +22,8 @@ internal static class SemanticEmptyQuerySpecificationRenderer
         var located = context.DeclaringSlice(specification.Id);
         var behavior = SemanticSpecificationClassNames.Queried(specification, query, allowThrough: false);
         var builder = context.SpecificationBuilder().Namespace($"{SliceNaming.Namespace(context.RootNamespace, located.Path)}.{behavior}")
-            .Using("Cratis.Specifications").Using("Microsoft.Extensions.DependencyInjection").Using("NSubstitute").Using("Xunit");
-        context.Docs(specification.Id).Render(builder)
+            .Using("Cratis.Specifications").Using("Microsoft.Extensions.DependencyInjection").Using("NSubstitute");
+        context.Docs(specification.Id).Render(builder, $"Specifies {Identifiers.ToWords(specification.Name)}.")
             .OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable")
             .Line($"readonly global::Cratis.Arc.Testing.Queries.QueryScenario<{modelName}> _scenario = new();")
             .Line(SemanticSpecificationValuesRenderer.Declarations)
@@ -42,12 +42,11 @@ internal static class SemanticEmptyQuerySpecificationRenderer
             .Line("_scenario.Services.AddSingleton<global::Cratis.Chronicle.ReadModels.IReadModels>(readModels);");
         if (specification.GivenCaller is { } caller)
         {
-            var claims = caller.Roles.Select(role => $"new global::System.Security.Claims.Claim(global::System.Security.Claims.ClaimTypes.Role, {CSharpCodeBuilder.StringLiteral(role)})")
-                .Concat(caller.Claims.Select(claim => $"new global::System.Security.Claims.Claim({CSharpCodeBuilder.StringLiteral(claim.Type)}, {CSharpCodeBuilder.StringLiteral(claim.Value)})"));
+            var claims = Policies.SemanticStatePolicyRendering.CallerClaims(caller, query.Argument?.Source is not null);
             builder.Line($"_principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {(caller.Authenticated ? "\"Screenplay\"" : "null")}));")
                 .Line("_scenario.Services.AddSingleton<global::Cratis.Arc.Authorization.ICurrentPrincipalAccessor>(_principalAccessor);");
         }
-        if (SemanticAnonymousAccess.RequiresCaller(query.Authorization, context.Application.Policies))
+        if (query.Argument?.Source is not null || SemanticAnonymousAccess.RequiresCaller(query.Authorization, context.Application.Policies))
         {
             builder.Line($"global::{context.RootNamespace}.GeneratedPolicies.Registration.Register(_scenario.Services);");
         }
@@ -55,7 +54,7 @@ internal static class SemanticEmptyQuerySpecificationRenderer
         {
             builder.Line($"readModels.Observe<{modelName}>(global::NSubstitute.Arg.Any<global::System.Linq.Expressions.Expression<global::System.Func<{modelName}, bool>>?>()).Returns(new global::System.Reactive.Subjects.BehaviorSubject<global::System.Collections.Generic.IEnumerable<{modelName}>>([]));");
         }
-        var key = query.Argument is { } argument ? new[] { Argument(argument.Name, types.Value(expected.Key, argument.Type)) } : [];
+        var key = query.Argument is { Source: null } argument ? new[] { Argument(argument.Name, types.Value(expected.Key, argument.Type)) } : [];
         var filters = query.Filters.Where(filter => expected.Filters.Any(value => value.Filter == filter.Id))
             .Select(filter => Argument(filter.Name, types.Value(expected.Filters.Single(value => value.Filter == filter.Id).Value, filter.Type)));
         builder.EndBlock().BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Because()");
@@ -81,7 +80,7 @@ internal static class SemanticEmptyQuerySpecificationRenderer
                     ? "[global::Xunit.FactAttribute] void should_return_no_rows() => (_result.Data is global::System.Collections.Generic.IEnumerable<object> rows && !global::System.Linq.Enumerable.Any(rows)).ShouldBeTrue();"
                     : "[global::Xunit.FactAttribute] void should_return_no_data() => _result.Data.ShouldBeNull();");
         }
-        builder.Line("public void Dispose() => _scenario.Dispose();").EndBlock();
+        builder.Line("/// <inheritdoc/>").Line("public void Dispose() => _scenario.Dispose();").EndBlock();
 
         return new(Path.Combine([.. SliceNaming.FolderPath(located.Path), $"{behavior}.cs"]), types.SpecificationContent(builder));
     }

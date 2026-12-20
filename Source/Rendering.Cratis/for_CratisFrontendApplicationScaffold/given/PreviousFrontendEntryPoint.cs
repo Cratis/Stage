@@ -7,7 +7,9 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisFrontendApplicationScaffold.gi
 // original digests, so backend and Scene bytes are still checked against the unchanged historical expectations.
 internal static class PreviousFrontendEntryPoint
 {
-    public static string Restore(string path, string text) => path == ".frontend/main.tsx"
+    public static string Restore(string path, string text) => RestoreEntryPoint(path, ArcLocalizedFrontend.Restore(path, text));
+
+    static string RestoreEntryPoint(string path, string text) => path == ".frontend/main.tsx"
         ? text.Replace(
             """
             import {

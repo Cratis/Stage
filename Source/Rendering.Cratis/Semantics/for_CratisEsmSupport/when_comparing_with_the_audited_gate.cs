@@ -46,7 +46,55 @@ public class when_comparing_with_the_audited_gate : Specification
         (new(30, 0), new(30, 0)),
         (new(31, 0), new(31, 0)),
         (new(32, 0), new(32, 0)),
-        (new(33, 0), new(33, 0))
+        (new(33, 0), new(33, 0)),
+        (new(34, 0), new(34, 0)),
+        (new(35, 0), new(35, 0)),
+
+        (new(36, 0), new(36, 0)),
+        (new(37, 0), new(37, 0)),
+        (new(38, 0), new(38, 0)),
+        (new(40, 0), new(40, 0)),
+        (new(41, 0), new(41, 0)),
+        (new(43, 0), new(43, 0)),
+        (new(44, 0), new(44, 0)),
+        (new(45, 0), new(45, 0)),
+        (new(46, 0), new(46, 0)),
+        (new(47, 0), new(47, 0)),
+        (new(48, 0), new(48, 0)),
+        (new(49, 0), new(49, 0)),
+        (new(53, 0), new(53, 0)),
+        (new(54, 0), new(54, 0)),
+        (new(55, 0), new(55, 0)),
+        (new(56, 0), new(56, 0)),
+        (new(57, 0), new(57, 0)),
+        (new(58, 0), new(58, 0)),
+        (new(59, 0), new(59, 0)),
+        (new(60, 0), new(60, 0)),
+        (new(61, 0), new(61, 0)),
+        (new(62, 0), new(62, 0)),
+        (new(63, 0), new(63, 0)),
+        (new(64, 0), new(64, 0)),
+        (new(65, 0), new(65, 0)),
+        (new(66, 0), new(66, 0)),
+        (new(67, 0), new(67, 0)),
+        (new(68, 0), new(68, 0)),
+        (new(69, 0), new(69, 0)),
+        (new(70, 0), new(70, 0)),
+        (new(71, 0), new(71, 0)),
+        (new(72, 0), new(72, 0)),
+        (new(73, 0), new(73, 0)),
+        (new(74, 0), new(74, 0)),
+        (new(75, 0), new(75, 0)),
+        (new(76, 0), new(76, 0)),
+        (new(77, 0), new(77, 0)),
+        (new(78, 0), new(78, 0)),
+        (new(79, 0), new(79, 0)),
+        (new(80, 0), new(80, 0)),
+        (new(81, 0), new(81, 0)),
+        (new(82, 0), new(82, 0)),
+        (new(83, 0), new(83, 0)),
+        (new(84, 0), new(84, 0)),
+        (new(85, 0), new(85, 0))
     ];
 
     readonly List<string> _descriptorMismatches = [];
@@ -54,7 +102,7 @@ public class when_comparing_with_the_audited_gate : Specification
     ExecutableSemanticModel _model = null!;
     int _compared;
 
-    void Establish() => _model = SemanticModelSerializer.Deserialize(ProtectedCommandReadsCorpus.V25.EsmBytes.AsSpan());
+    void Establish() => _model = SemanticModelSerializer.Deserialize(ProtectedReadReplacements.V25R2.EsmBytes.AsSpan());
 
     void Because()
     {
@@ -81,9 +129,44 @@ public class when_comparing_with_the_audited_gate : Specification
     void should_accept_32_minors_only() => Versions().Where(version => version.Minor > 0).ShouldEachConformTo(version =>
         CratisEsmSupport.Descriptor.Classify(new(version.Major, version.Minor), version) == EsmVersionStanding.NewerWithinRange == (version.Major == 32));
     [Fact] void should_audit_the_exact_v33_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V33, SemanticVersion.V33).ShouldEqual(EsmVersionStanding.Audited);
+    [Fact] void should_audit_the_exact_v34_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V34, SemanticVersion.V34).ShouldEqual(EsmVersionStanding.Audited);
     [Fact]
-    void should_refuse_v33_minors_and_v34_as_future_majors() => new SemanticVersion[] { new(33, 1), SemanticVersion.V34 }.ShouldEachConformTo(version =>
+    void should_refuse_v33_and_v34_minors_as_future_majors() => new SemanticVersion[] { new(33, 1), new(34, 1) }.ShouldEachConformTo(version =>
         CratisEsmSupport.Descriptor.Classify(new(version.Major, version.Minor), version) == EsmVersionStanding.FutureMajor);
+    [Fact] void should_audit_the_exact_v36_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V36, SemanticVersion.V36).ShouldEqual(EsmVersionStanding.Audited);
+    [Fact] void should_audit_the_exact_v38_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V38, SemanticVersion.V38).ShouldEqual(EsmVersionStanding.Audited);
+    [Fact] void should_audit_and_scan_the_exact_v43_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V43, SemanticVersion.V43).ShouldEqual(EsmVersionStanding.Audited);
+    [Fact] void should_check_the_members_of_a_v43_model_against_the_ledger() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V43, SemanticVersion.V43).ShouldBeTrue();
+    [Fact] void should_audit_the_exact_v41_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V41, SemanticVersion.V41).ShouldEqual(EsmVersionStanding.Audited);
+    [Fact] void should_check_the_members_of_a_v41_model_against_the_ledger() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V41, SemanticVersion.V41).ShouldBeTrue();
+    [Fact] void should_audit_the_exact_v40_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V40, SemanticVersion.V40).ShouldEqual(EsmVersionStanding.Audited);
+    [Fact] void should_check_the_members_of_a_v40_model_against_the_ledger() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V40, SemanticVersion.V40).ShouldBeTrue();
+    [Fact] void should_check_the_members_of_a_v38_model_against_the_ledger() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V38, SemanticVersion.V38).ShouldBeTrue();
+    [Fact] void should_not_scan_the_members_of_the_pairs_it_audited_whole() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V36, SemanticVersion.V36).ShouldBeFalse();
+    [Fact] void should_audit_the_exact_v37_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V37, SemanticVersion.V37).ShouldEqual(EsmVersionStanding.Audited);
+    [Fact] void should_check_the_members_of_a_v37_model_against_the_ledger() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V37, SemanticVersion.V37).ShouldBeTrue();
+    [Fact] void should_keep_v39_outside_the_audit() => CratisEsmSupport.Descriptor.Classify(new(39, 0), new(39, 0)).ShouldEqual(EsmVersionStanding.FutureMajor);
+    [Fact] void should_audit_the_exact_v35_pair() => CratisEsmSupport.Descriptor.Classify(LanguageVersion.V35, SemanticVersion.V35).ShouldEqual(EsmVersionStanding.Audited);
+    [Fact] void should_check_the_members_of_a_v35_model_against_the_ledger() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V35, SemanticVersion.V35).ShouldBeTrue();
+    [Fact]
+    void should_audit_and_scan_the_state_policy_pairs() => new[] { (LanguageVersion.V44, SemanticVersion.V44), (LanguageVersion.V45, SemanticVersion.V45), (LanguageVersion.V46, SemanticVersion.V46), (LanguageVersion.V47, SemanticVersion.V47) }.ShouldEachConformTo(pair =>
+        CratisEsmSupport.Descriptor.Classify(pair.Item1, pair.Item2) == EsmVersionStanding.Audited && CratisEsmSupport.Descriptor.ScansMembers(pair.Item1, pair.Item2));
+    [Fact]
+    void should_scan_the_screenplay_7_9_through_7_12_pairs() => new[] { (LanguageVersion.V61, SemanticVersion.V61), (LanguageVersion.V62, SemanticVersion.V62), (LanguageVersion.V63, SemanticVersion.V63), (LanguageVersion.V64, SemanticVersion.V64), (LanguageVersion.V65, SemanticVersion.V65), (LanguageVersion.V66, SemanticVersion.V66), (LanguageVersion.V67, SemanticVersion.V67), (LanguageVersion.V68, SemanticVersion.V68) }.ShouldEachConformTo(pair =>
+        CratisEsmSupport.Descriptor.ScansMembers(pair.Item1, pair.Item2));
+    [Fact] void should_scan_the_v79_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V79, SemanticVersion.V79).ShouldBeTrue();
+    [Fact] void should_scan_the_v80_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V80, SemanticVersion.V80).ShouldBeTrue();
+    [Fact] void should_scan_the_v81_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V81, SemanticVersion.V81).ShouldBeTrue();
+    [Fact] void should_scan_the_v82_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V82, SemanticVersion.V82).ShouldBeTrue();
+    [Fact] void should_audit_and_scan_the_v83_pair()
+    {
+        CratisEsmSupport.Descriptor.Classify(LanguageVersion.V83, SemanticVersion.V83).ShouldEqual(EsmVersionStanding.Audited);
+        CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V83, SemanticVersion.V83).ShouldBeTrue();
+    }
+
+    [Fact] void should_scan_the_v84_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V84, SemanticVersion.V84).ShouldBeTrue();
+    [Fact] void should_scan_the_v85_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V85, SemanticVersion.V85).ShouldBeTrue();
+    [Fact] void should_keep_v86_outside_the_audit() => CratisEsmSupport.Descriptor.Classify(new LanguageVersion(86, 0), new SemanticVersion(86, 0)).ShouldEqual(EsmVersionStanding.FutureMajor);
     [Fact] void should_describe_the_range() => CratisEsmSupport.Descriptor.Accepts.ToString().ShouldEqual(">=32.0 <33");
 
     static IEnumerable<SemanticVersion> Versions() => Enumerable.Range(1, 40)

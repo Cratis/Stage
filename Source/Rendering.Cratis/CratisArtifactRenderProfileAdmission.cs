@@ -16,62 +16,22 @@ namespace Cratis.Stage.Rendering.Cratis;
 
 static class CratisArtifactRenderProfileAdmission
 {
-    const string ProjectInputPrefix = "cratis-scaffold:text:";
+    internal const string ProjectInputPrefix = "cratis-scaffold:text:";
 
     public static bool Matches(ArtifactRenderRequest request, [NotNullWhen(true)] out CratisRenderingOptions? admittedOptions, out string mismatch)
-        => Matches(request.Profile, request.Model.Application.Name, request.Model, out admittedOptions, out mismatch);
+        => CratisRenderProfileVersions.MatchesAnyKnownVersion((v, out o, out m) => Matches(request, v, out o, out m), out admittedOptions, out mismatch);
+
+    internal static bool Matches(ArtifactRenderRequest request, string? profileVersion, [NotNullWhen(true)] out CratisRenderingOptions? admittedOptions, out string mismatch)
+        => Matches(new ProfileAdmissionTarget(request.Profile, request.Model.Application.Name, request.Model, profileVersion), out admittedOptions, out mismatch);
 
     internal static bool MatchesScaffold(ArtifactRenderProfile profile, string applicationName, [NotNullWhen(true)] out CratisRenderingOptions? admittedOptions, out string mismatch)
-        => Matches(profile, applicationName, null, out admittedOptions, out mismatch);
+        => CratisRenderProfileVersions.MatchesAnyKnownVersion((v, out o, out m) => Matches(new ProfileAdmissionTarget(profile, applicationName, null, v), out o, out m), out admittedOptions, out mismatch);
 
-    internal static bool TryGetOptions(ArtifactRenderProfile profile, out CratisRenderingOptions? options)
-    {
-        options = null;
-        var projectInputs = profile.Inputs
-            .Where(input => input.Name.StartsWith(ProjectInputPrefix, StringComparison.Ordinal) &&
-                            input.Name.EndsWith(".csproj", StringComparison.Ordinal) &&
-                            !input.Name[ProjectInputPrefix.Length..].Contains('/') &&
-                            !input.Name[ProjectInputPrefix.Length..].Contains('\\'))
-            .ToArray();
-        if (projectInputs.Length != 1)
-        {
-            return false;
-        }
-
-        var relativePath = projectInputs[0].Name[ProjectInputPrefix.Length..];
-        if (relativePath.Contains('/') || relativePath.Contains('\\'))
-        {
-            return false;
-        }
-
-        try
-        {
-            var project = XDocument.Parse(new UTF8Encoding(false, true).GetString(projectInputs[0].Bytes.AsSpan()));
-            var rootNamespaces = project.Descendants("RootNamespace").Select(_ => _.Value).ToArray();
-            if (rootNamespaces.Length != 1)
-            {
-                return false;
-            }
-
-            options = new(relativePath[..^".csproj".Length], rootNamespaces[0])
-            {
-                RepositoryRoot = profile.Inputs.Any(input => input.Name.StartsWith($"{ProjectInputPrefix}{CratisContinuousIntegration.Directory}", StringComparison.Ordinal))
-            };
-            return true;
-        }
-        catch (Exception exception) when (exception is DecoderFallbackException or XmlException)
-        {
-            return false;
-        }
-    }
-
-    static bool Matches(ArtifactRenderProfile profile, string applicationName, ExecutableSemanticModel? model, [NotNullWhen(true)] out CratisRenderingOptions? admittedOptions, out string mismatch)
+    internal static bool Matches(ProfileAdmissionTarget target, [NotNullWhen(true)] out CratisRenderingOptions? admittedOptions, out string mismatch)
     {
         admittedOptions = null;
-        if (!string.Equals(profile.Target, CratisRendering.TargetId, StringComparison.Ordinal) ||
-            !string.Equals(profile.TargetVersion, CratisRendering.TargetVersion, StringComparison.Ordinal) ||
-            !string.Equals(profile.Renderer, CratisRendering.RendererId, StringComparison.Ordinal) ||
-            !string.Equals(profile.RendererVersion, CratisRendering.RendererVersion, StringComparison.Ordinal))
+        var profile = target.Profile;
+        if (!IsCratisTargetAndRenderer(profile))
         {
             mismatch = $"Expected target '{CratisRendering.TargetId}' version '{CratisRendering.TargetVersion}' and renderer '{CratisRendering.RendererId}' version '{CratisRendering.RendererVersion}'.";
             return false;
@@ -83,141 +43,48 @@ static class CratisArtifactRenderProfileAdmission
             return false;
         }
 
-        if (!TryGetApprovedPackages(profile, out var approvedPackages, out mismatch))
+        if (!TryAdmitExpectedProfile(target, options!, out var expected, out mismatch))
         {
             return false;
         }
 
-        ArtifactRenderProfile expected;
-        try
-        {
-            expected = CratisRendering.CreateProfile(applicationName, options!, null, null, null, approvedPackages, ListsPrimeReact(profile));
-        }
-        catch (InvalidCratisBackendApplicationScaffold)
-        {
-            mismatch = "The Cratis profile contains invalid application, project, or root namespace options.";
-            return false;
-        }
-
-        // A composed Scene is application content, so it is admitted separately rather than compared against the
-        // package-owned roster - which is application-agnostic and could never contain one. Every scaffold input
-        // is still matched byte for byte, and at most one Scene payload may accompany them.
-        var scaffold = profile.Inputs.Where(input => !IsComposedScene(input) && !CratisScaffoldProtocolInputs.Contains(input.Name)).ToArray();
-        if (profile.Inputs.Count(IsComposedScene) > 1)
-        {
-            mismatch = "The Cratis profile carries more than one composed Scene payload.";
-            return false;
-        }
-
-        var scene = profile.Inputs.SingleOrDefault(IsComposedScene);
-        if (scene is not null && !Scene.SceneCompositionAdmission.Matches(scene, out mismatch))
-        {
-            return false;
-        }
-
-        if (!Scene.ScreenPartitionsInput.TryRead(profile, model, out _, out mismatch))
-        {
-            return false;
-        }
-
-        var strings = profile.Inputs.Where(_ => _.Name == StringsCatalogInput.Name).ToArray();
-        if (strings.Length > 1 || (strings.Length == 1 && !StringsCatalogInput.TryRead(strings[0], out _)))
-        {
-            mismatch = "The Cratis profile carries an invalid or duplicate strings catalog.";
-            return false;
-        }
-
-        var domains = profile.Inputs.Where(input => input.Name == DomainPlacementInput.Name).ToArray();
-        if (domains.Length > 1 || (domains.Length == 1 &&
-            (!DomainPlacementInput.TryRead(domains[0], out var domain) || DomainPlacementInput.IsReserved(domain, expected))))
-        {
-            mismatch = "The Cratis profile carries invalid, reserved, or duplicate domain placement.";
-            return false;
-        }
-
-        if (!ReducerConventionInput.TryRead(profile, applicationName, out _))
-        {
-            mismatch = "The Cratis profile carries malformed, stale, duplicate or unsupported reducer convention configuration.";
-            return false;
-        }
-
-        if (!ReducerMigrationInput.TryRead(profile, out _))
-        {
-            mismatch = "The Cratis profile carries malformed or duplicate reducer migration evidence.";
-            return false;
-        }
-
-        var metadata = profile.Inputs.Where(input => input.Name == AuthoringMetadataInput.Name).ToArray();
-
-        // Scaffold planning does not consume documentation and has no model against which to check its identities.
-        // Source planning still validates it against the actual model before any semantic artifact is rendered.
-        if (metadata.Length > 1 || (metadata.Length == 1 && model is not null && !AuthoringMetadataInput.TryRead(metadata[0], model, out _)))
-        {
-            mismatch = "The Cratis profile carries invalid, stale, or duplicate authoring metadata.";
-            return false;
-        }
-
-        if (!SourceLineMappingInput.TryRead(profile, out _))
-        {
-            mismatch = "The Cratis profile carries invalid or duplicate source line mapping.";
-            return false;
-        }
-
-        if (scaffold.Length != expected.Inputs.Length || !scaffold.Zip(expected.Inputs).All(InputMatches))
+        if (!ScaffoldRosterMatches(profile, expected!))
         {
             mismatch = "The Cratis profile scaffold roster, versions, bytes, or SHA-256 hashes do not match the package-owned profile.";
             return false;
         }
 
-        var refusalInputs = profile.Inputs.Where(input => input.Name == RefusalModeInput.Name).ToArray();
-        var refusals = ArtifactRefusalMode.Refuse;
-        if (refusalInputs.Length > 1 || (refusalInputs.Length == 1 && !RefusalModeInput.TryRead(refusalInputs[0], out refusals)))
-        {
-            mismatch = "The Cratis profile carries an invalid or duplicate refusal mode.";
-            return false;
-        }
-
-        // Header admission belongs to the final artifact pipeline, including malformed inputs.
-        if (!ArtifactFileHeader.TryRead(profile, out var fileHeader)) fileHeader = [];
-
-        if (!UserInterfaceInput.TryRead(profile, out var userInterface))
-        {
-            mismatch = "The Cratis profile carries an invalid or duplicate user interface input.";
-            return false;
-        }
-
-        if (!UserInterfaceDomainsInput.TryRead(profile, out var userInterfaceDomains) ||
-            (userInterfaceDomains is { } named && (userInterface is null || named.Keys.Any(domain => DomainPlacementInput.IsReserved(domain, expected)))))
-        {
-            mismatch = "The Cratis profile carries an invalid, duplicate, reserved or unaccompanied user interface domains input.";
-            return false;
-        }
-
-        if (!CratisStrictProfileInput.TryAdmit(profile, options! with { Refusals = refusals, FileHeader = fileHeader }, out var strictOptions, out mismatch))
-        {
-            return false;
-        }
-
-        return TryAdmitServiceLayout(profile, strictOptions, out admittedOptions, out mismatch);
+        return TryAdmitStrictOptions(profile, options!, expected!, out var strictOptions, out mismatch) &&
+            TryAdmitServiceLayout(profile, strictOptions!, out admittedOptions, out mismatch);
     }
 
-    static bool TryAdmitServiceLayout(ArtifactRenderProfile profile, CratisRenderingOptions options, [NotNullWhen(true)] out CratisRenderingOptions? admittedOptions, out string mismatch)
+    internal static bool TryGetOptions(ArtifactRenderProfile profile, out CratisRenderingOptions? options)
     {
-        admittedOptions = null;
-        mismatch = string.Empty;
-        if (!ServiceLayoutInput.TryAdmit(profile, options, out var serviceLayout))
+        options = null;
+        var projectInputs = profile.Inputs
+            .Where(input => input.Name.StartsWith(ProjectInputPrefix, StringComparison.Ordinal) &&
+                            input.Name.EndsWith(".csproj", StringComparison.Ordinal) &&
+                            !ContainsSeparator(input.Name[ProjectInputPrefix.Length..]))
+            .ToArray();
+        if (projectInputs.Length != 1)
         {
-            mismatch = "The Cratis profile carries an invalid or duplicate service layout input, or combines it with the repository root.";
             return false;
         }
 
-        admittedOptions = options with { ServiceLayout = serviceLayout };
-        return true;
+        try
+        {
+            options = ReadOptions(profile, projectInputs[0]);
+            return options is not null;
+        }
+        catch (Exception exception) when (exception is DecoderFallbackException or XmlException)
+        {
+            return false;
+        }
     }
 
     // The approved package set is read first because the frontend that installs and loads those packages is generated
     // from it: the expected scaffold can only be regenerated once the document is known to be well formed.
-    static bool TryGetApprovedPackages(ArtifactRenderProfile profile, out ApprovedPackageSet? approvedPackages, out string mismatch)
+    internal static bool TryGetApprovedPackages(ArtifactRenderProfile profile, out ApprovedPackageSet? approvedPackages, out string mismatch)
     {
         approvedPackages = null;
         mismatch = string.Empty;
@@ -244,6 +111,288 @@ static class CratisArtifactRenderProfileAdmission
             mismatch = "The Cratis profile carries an approved package set that is not valid UTF-8.";
             return false;
         }
+    }
+
+    static bool TryAdmitExpectedProfile(ProfileAdmissionTarget target, CratisRenderingOptions options, out ArtifactRenderProfile? expected, out string mismatch)
+    {
+        var profile = target.Profile;
+        expected = null;
+        if (!TryGetApprovedPackages(profile, out var approvedPackages, out mismatch) ||
+            !CratisRenderProfileVersions.TryResolve(profile, target.ProfileVersion, out var scaffoldProfile, out mismatch))
+        {
+            return false;
+        }
+
+        return TryCreateExpected(target, options, approvedPackages, scaffoldProfile, out expected, out mismatch) &&
+            TryAdmitScene(profile, target.Model, out mismatch) &&
+            TryAdmitCatalogs(profile, target.Model, out mismatch) &&
+            TryAdmitPlacementAndEvidence(target, expected!, out mismatch);
+    }
+
+    // A composed Scene is application content, so it is admitted separately rather than compared against the
+    // package-owned roster - which is application-agnostic and could never contain one. Every scaffold input
+    // is still matched byte for byte, and at most one Scene payload may accompany them.
+    static bool ScaffoldRosterMatches(ArtifactRenderProfile profile, ArtifactRenderProfile expected)
+    {
+        var scaffold = profile.Inputs.Where(input => !IsComposedScene(input) && !CratisScaffoldProtocolInputs.Contains(input.Name)).ToArray();
+        return scaffold.Length == expected.Inputs.Length && scaffold.Zip(expected.Inputs).All(InputMatches);
+    }
+
+    static bool ContainsSeparator(string path) => path.Contains('/') || path.Contains('\\');
+
+    static CratisRenderingOptions? ReadOptions(ArtifactRenderProfile profile, ArtifactRenderInput projectInput)
+    {
+        var project = XDocument.Parse(new UTF8Encoding(false, true).GetString(projectInput.Bytes.AsSpan()));
+        var rootNamespaces = project.Descendants("RootNamespace").Select(_ => _.Value).ToArray();
+        if (rootNamespaces.Length != 1)
+        {
+            return null;
+        }
+
+        var relativePath = projectInput.Name[ProjectInputPrefix.Length..];
+        return new(relativePath[..^".csproj".Length], rootNamespaces[0])
+        {
+            RepositoryRoot = profile.Inputs.Any(input => input.Name.StartsWith($"{ProjectInputPrefix}{CratisContinuousIntegration.Directory}", StringComparison.Ordinal))
+        };
+    }
+
+    static bool IsCratisTargetAndRenderer(ArtifactRenderProfile profile) =>
+        string.Equals(profile.Target, CratisRendering.TargetId, StringComparison.Ordinal) &&
+        string.Equals(profile.TargetVersion, CratisRendering.TargetVersion, StringComparison.Ordinal) &&
+        string.Equals(profile.Renderer, CratisRendering.RendererId, StringComparison.Ordinal) &&
+        string.Equals(profile.RendererVersion, CratisRendering.RendererVersion, StringComparison.Ordinal);
+
+    static bool TryCreateExpected(ProfileAdmissionTarget target, CratisRenderingOptions options, ApprovedPackageSet? approvedPackages, CratisBackendApplicationScaffoldProfile scaffoldProfile, out ArtifactRenderProfile? expected, out string mismatch)
+    {
+        expected = null;
+        mismatch = string.Empty;
+        try
+        {
+            expected = CratisRendering.CreateProfile(target.ApplicationName, options, null, null, null, approvedPackages, ListsPrimeReact(target.Profile), scaffoldProfile);
+            return true;
+        }
+        catch (InvalidCratisBackendApplicationScaffold)
+        {
+            mismatch = "The Cratis profile contains invalid application, project, or root namespace options.";
+            return false;
+        }
+    }
+
+    static bool TryAdmitScene(ArtifactRenderProfile profile, ExecutableSemanticModel? model, out string mismatch)
+    {
+        if (profile.Inputs.Count(IsComposedScene) > 1)
+        {
+            mismatch = "The Cratis profile carries more than one composed Scene payload.";
+            return false;
+        }
+
+        var scene = profile.Inputs.SingleOrDefault(IsComposedScene);
+        if (scene is not null && !Scene.SceneCompositionAdmission.Matches(scene, out mismatch))
+        {
+            return false;
+        }
+
+        return Scene.ScreenPartitionsInput.TryRead(profile, model, out _, out mismatch);
+    }
+
+    static bool TryAdmitCatalogs(ArtifactRenderProfile profile, ExecutableSemanticModel? model, out string mismatch)
+    {
+        mismatch = string.Empty;
+        var strings = profile.Inputs.Where(_ => _.Name == StringsCatalogInput.Name).ToArray();
+        if (strings.Length > 1 || (strings.Length == 1 && !StringsCatalogInput.TryRead(strings[0], out _)))
+        {
+            mismatch = "The Cratis profile carries an invalid or duplicate strings catalog.";
+            return false;
+        }
+
+        if (!TryReadRealization(profile, out mismatch))
+        {
+            return false;
+        }
+
+        if (!PassiveReadModelsInput.TryRead(profile, model, out _))
+        {
+            mismatch = "The Cratis profile carries malformed, stale, duplicate or unsupported passive read-model metadata.";
+            return false;
+        }
+
+        if (!Realization.SinksInput.TryRead(profile, model, out _))
+        {
+            mismatch = "The Cratis profile carries malformed, stale, duplicate or inconsistent sink metadata.";
+            return false;
+        }
+
+        if (!Realization.RehearsalsInput.TryRead(profile, model, out _))
+        {
+            mismatch = "The Cratis profile carries malformed, duplicate or non-canonical rehearsals, or rehearsals that grant or suspend what the model does not declare.";
+            return false;
+        }
+
+        return true;
+    }
+
+    static bool TryAdmitPlacementAndEvidence(ProfileAdmissionTarget target, ArtifactRenderProfile expected, out string mismatch)
+    {
+        mismatch = string.Empty;
+        if (!HasValidDomainPlacement(target.Profile, expected))
+        {
+            mismatch = "The Cratis profile carries invalid, reserved, or duplicate domain placement.";
+            return false;
+        }
+
+        return TryAdmitEvidence(target, out mismatch);
+    }
+
+    static bool HasValidDomainPlacement(ArtifactRenderProfile profile, ArtifactRenderProfile expected)
+    {
+        var domains = profile.Inputs.Where(input => input.Name == DomainPlacementInput.Name).ToArray();
+        return domains.Length switch
+        {
+            0 => true,
+            1 => DomainPlacementInput.TryRead(domains[0], out var domain) && !DomainPlacementInput.IsReserved(domain, expected),
+            _ => false
+        };
+    }
+
+    static bool HasValidAuthoringMetadata(ArtifactRenderProfile profile, ExecutableSemanticModel? model)
+    {
+        var metadata = profile.Inputs.Where(input => input.Name == AuthoringMetadataInput.Name).ToArray();
+
+        // Scaffold planning does not consume documentation and has no model against which to check its identities.
+        // Source planning still validates it against the actual model before any semantic artifact is rendered.
+        return metadata.Length switch
+        {
+            0 => true,
+            1 => model is null || AuthoringMetadataInput.TryRead(metadata[0], model, out _),
+            _ => false
+        };
+    }
+
+    static bool TryAdmitEvidence(ProfileAdmissionTarget target, out string mismatch)
+    {
+        var profile = target.Profile;
+        mismatch = string.Empty;
+        if (!ReducerConventionInput.TryRead(profile, target.ApplicationName, out _))
+        {
+            mismatch = "The Cratis profile carries malformed, stale, duplicate or unsupported reducer convention configuration.";
+            return false;
+        }
+
+        if (!ReducerMigrationInput.TryRead(profile, out _))
+        {
+            mismatch = "The Cratis profile carries malformed or duplicate reducer migration evidence.";
+            return false;
+        }
+
+        if (!HasValidAuthoringMetadata(profile, target.Model))
+        {
+            mismatch = "The Cratis profile carries invalid, stale, or duplicate authoring metadata.";
+            return false;
+        }
+
+        if (!ExcludedReadModelsInput.IsValid(profile, target.Model))
+        {
+            mismatch = "The Cratis profile carries invalid, stale, or duplicate excluded read-model metadata.";
+            return false;
+        }
+
+        if (!SourceLineMappingInput.TryRead(profile, out _))
+        {
+            mismatch = "The Cratis profile carries invalid or duplicate source line mapping.";
+            return false;
+        }
+
+        return true;
+    }
+
+    static bool TryAdmitStrictOptions(ArtifactRenderProfile profile, CratisRenderingOptions options, ArtifactRenderProfile expected, out CratisRenderingOptions? strictOptions, out string mismatch)
+    {
+        strictOptions = null;
+        mismatch = string.Empty;
+        if (!TryReadRefusalMode(profile, out var refusals))
+        {
+            mismatch = "The Cratis profile carries an invalid or duplicate refusal mode.";
+            return false;
+        }
+
+        // Header admission belongs to the final artifact pipeline, including malformed inputs.
+        if (!ArtifactFileHeader.TryRead(profile, out var fileHeader)) fileHeader = [];
+
+        if (!UserInterfaceInput.TryRead(profile, out var userInterface))
+        {
+            mismatch = "The Cratis profile carries an invalid or duplicate user interface input.";
+            return false;
+        }
+
+        if (!HasValidUserInterfaceDomains(profile, userInterface, expected))
+        {
+            mismatch = "The Cratis profile carries an invalid, duplicate, reserved or unaccompanied user interface domains input.";
+            return false;
+        }
+
+        return CratisStrictProfileInput.TryAdmit(profile, options with { Refusals = refusals, FileHeader = fileHeader }, out strictOptions, out mismatch);
+    }
+
+    static bool TryReadRefusalMode(ArtifactRenderProfile profile, out ArtifactRefusalMode refusals)
+    {
+        var refusalInputs = profile.Inputs.Where(input => input.Name == RefusalModeInput.Name).ToArray();
+        refusals = ArtifactRefusalMode.Refuse;
+        return refusalInputs.Length switch
+        {
+            0 => true,
+            1 => RefusalModeInput.TryRead(refusalInputs[0], out refusals),
+            _ => false
+        };
+    }
+
+    static bool HasValidUserInterfaceDomains(ArtifactRenderProfile profile, object? userInterface, ArtifactRenderProfile expected)
+    {
+        if (!UserInterfaceDomainsInput.TryRead(profile, out var userInterfaceDomains))
+        {
+            return false;
+        }
+
+        return userInterfaceDomains is not { } named ||
+            (userInterface is not null && !named.Keys.Any(domain => DomainPlacementInput.IsReserved(domain, expected)));
+    }
+
+    // The application realization and how the realized application trusts the identity AuthProxy forwards.
+    static bool TryReadRealization(ArtifactRenderProfile profile, out string mismatch)
+    {
+        mismatch = string.Empty;
+        if (!Realization.ApplicationRealizationInput.TryRead(profile, out _))
+        {
+            mismatch = "The Cratis profile carries an invalid or duplicate application realization.";
+            return false;
+        }
+
+        if (!Realization.ModelAssetsInput.TryRead(profile, out _))
+        {
+            mismatch = "The Cratis profile carries invalid or duplicate model assets.";
+            return false;
+        }
+
+        if (!SignedForwardedIdentityInput.TryRead(profile, out _))
+        {
+            mismatch = "The Cratis profile carries an invalid or duplicate signed forwarded identity input.";
+            return false;
+        }
+
+        return true;
+    }
+
+    static bool TryAdmitServiceLayout(ArtifactRenderProfile profile, CratisRenderingOptions options, [NotNullWhen(true)] out CratisRenderingOptions? admittedOptions, out string mismatch)
+    {
+        admittedOptions = null;
+        mismatch = string.Empty;
+        if (!ServiceLayoutInput.TryAdmit(profile, options, out var serviceLayout))
+        {
+            mismatch = "The Cratis profile carries an invalid or duplicate service layout input, or combines it with the repository root.";
+            return false;
+        }
+
+        admittedOptions = options with { ServiceLayout = serviceLayout, SignedForwardedIdentity = SignedForwardedIdentityInput.IsCarriedBy(profile) };
+        return true;
     }
 
     // The composed Scene is application content, so whether the application opted in to PrimeReact is read from the ui profiles it declares.

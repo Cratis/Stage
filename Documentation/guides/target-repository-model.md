@@ -1,11 +1,11 @@
 ---
-title: Organize render target and source adapter repositories
-description: Where Cratis keeps renderers and source adapters, the dependency rule each direction follows, where round trips run, and the naming rules for target packages, ids and diagnostics.
+title: Cratis Stage target and adapter repositories
+description: Organize Cratis render targets and source adapters by translation direction, with separate SDK dependencies and renderer-owned round-trip checks.
 ---
 
-Translation runs in two directions. A **render target** turns a Screenplay model into code for a framework. A **source adapter** recovers a Screenplay model from code written for that framework. Cratis keeps the two directions in separate repository families, each depending only on its own SDK.
+When adding support for a framework, choose the repository by the direction of translation. A render target turns a Cratis Screenplay model into code for that framework. A source adapter recovers a Screenplay model from its code. Cratis keeps these in separate repository families so users of one direction do not take on the other's dependencies.
 
-This page explains where each direction lives, which packages each may depend on, where round trips run, and how targets are named. To build the pieces themselves, see [Build a renderer target](build-renderer-target.md) and [Build a .NET source adapter](https://github.com/Cratis/Screenplay.Generation/blob/main/Documentation/guides/build-source-adapter.md).
+Use the dependency and naming rules below when setting up a repository. For the implementation itself, follow [Build a renderer target](build-renderer-target.md) or [Build a .NET source adapter](/screenplay/generation/guides/build-source-adapter/).
 
 ## Two repository families
 
@@ -31,10 +31,9 @@ flowchart LR
 
 A repository holds one direction. A render package never references a `Cratis.Screenplay.Generation` package, and a source adapter never references `Cratis.Stage.Contracts`.
 
-The split keeps each package's users from paying for the other direction:
+`Cratis.Stage.Contracts` brings Scene with it. Referencing it from a source adapter would load Scene into every `cratis screenplay generate` run, even though recovering a model does not need the rendering dependency.
 
-- `Cratis.Stage.Contracts` brings Scene with it, so a source adapter that referenced it would load Scene into every `cratis screenplay generate` run.
-- The two directions also use different toolchains and trust models. An adapter runs over a user's source code and build logic, while a renderer works from a compiled Screenplay model.
+The separation also reflects what each package executes. An adapter runs over a user's source code and build logic, while a renderer works from a compiled Screenplay model. They need different toolchains and trust models.
 
 Stage and Screenplay.Generation never reference a target or adapter repository. Hosts such as the [Cratis CLI](https://github.com/Cratis/cli) and Studio bundle the renderers and adapters they offer.
 
@@ -42,11 +41,31 @@ Stage and Screenplay.Generation never reference a target or adapter repository. 
 
 A round trip renders a Screenplay model, recovers it with the ecosystem's source adapter, and compares the two models. It lives in the **renderer** repository, in a spec project that is never packed:
 
-- It consumes the source adapter's **published** package, referenced with `PrivateAssets`, so the adapter never becomes a dependency of the render package.
+- It consumes the source adapter's published package, referenced with `PrivateAssets`, so the adapter never becomes a dependency of the render package.
 - It renders the pinned `Cratis.Screenplay.CanonicalCorpus` models.
-- It runs in CI. A round trip that only compiles locally, or that compares zero models, proves nothing.
+- It runs in CI and must actually compare models; compiling the spec project or comparing zero models does not check recovery.
 
 When the adapter releases, the renderer repository's package updates bump it and run the round trip again. Stage's own Arc round trip already references the published `Cratis.Arc.Screenplay` this way.
+
+A copyable recipe needs only published packages, not a checkout of Stage or of the adapter repository:
+
+1. Create a test project with `IsTestProject=true` and `IsPackable=false`. Reference your renderer and pin `Cratis.Screenplay`, `Cratis.Screenplay.CanonicalCorpus`, and the source-only `Cratis.Screenplay.Conformance` comparator to corresponding versions (for example, `7.0.0`, `7.0.0`, and `7.0.0-preview`). Reference the adapter's published package at a compatible version. Set `PrivateAssets="All"` on these test package references.
+2. Decide which corpus fixtures are eligible before rendering. Check renderer refusals against a reviewed baseline in each configuration; do not choose fixtures based on which ones happened to render.
+3. For each eligible fixture, render the model, compile the emitted code against the application's references, recover Screenplay with the adapter, and compile the recovered source. Use `SemanticModelEquivalence.Compare` on the original and recovered models. Record one `RoundTripObservation` per fixture with the comparison, render and adapter diagnostics, and any recovery compilation errors.
+4. Reconcile against your target's versioned loss ledger. For example, with xUnit and `using Cratis.Screenplay.Conformance;`:
+
+   ```csharp
+   using var ledgerStream = File.OpenRead(ledgerPath);
+   var ledger = SemanticLossLedger.Load(ledgerStream);
+   var verdict = ledger.Reconcile(observations, requireCompleteRun: true, eligibleFixtures);
+   Assert.True(verdict.IsClean, string.Join(Environment.NewLine, verdict.Findings));
+   Assert.Contains(observations, observation =>
+       corpusFixtureNames.Contains(observation.Fixture) && observation.Comparison is not null);
+   ```
+
+5. Run the same spec in both Debug and Release against the same pinned inputs. In CI, require a fresh, nonempty test result in which the full-comparison fact passed. Compiling the spec project or running a filter that matches no tests does not prove recovery.
+
+Stage's own Arc spec project is the worked example. The ledger schema and the comparison rules are in [Screenplay's semantic conformance documentation](https://github.com/Cratis/Screenplay/blob/v6.43.0/Documentation/screenplay/semantic-conformance.md); keep adapter-specific profiles and compiler setup out of what you require of another target.
 
 ## Release each package on its own
 
@@ -75,7 +94,7 @@ Hosts load renderers and adapters they bundle and have reviewed, and nothing els
 - An untrusted target is refused. The host fails closed and never falls back to another target.
 - The same rule applies to source adapters, which run over a user's source code, and to evaluating an untrusted workspace, because MSBuild and Roslyn evaluation runs the workspace's build logic.
 
-Installing your own targets will need an isolated, out-of-process sandbox, which does not exist yet. Until then, a target reaches users by being bundled into a host.
+Installing a target independently of the host requires an isolated, out-of-process sandbox, which does not exist yet. A target therefore reaches users by being bundled into a host.
 
 ## Check a renderer repository
 

@@ -246,14 +246,15 @@ async function selectWorkItem(page, result, path, item) {
 }
 
 // Reach a screen the way a user would: an authored navigation entry first, then browser history. A direct URL is used only
-// when neither exists, and that is recorded so the run shows the screen was not reachable through the UI.
-async function navigateByUi(page, result, path, screen) {
+// when neither exists, and that is recorded so the run shows the screen was not reachable through the UI. `label` is what the
+// navigation shows for the screen: its title, or its humanized name without a trailing Screen, Page or Dialog.
+async function navigateByUi(page, result, path, screen, label) {
     const target = `#/${screen}`;
     const entries = [
-        ['navigation link', page.getByRole('link', { name: screen, exact: true })],
-        ['navigation menu item', page.getByRole('menuitem', { name: screen, exact: true })],
-        ['navigation button', page.getByRole('button', { name: screen, exact: true })],
-        ['navigation text', page.getByRole('navigation').getByText(screen, { exact: true })]
+        ['navigation link', page.getByRole('link', { name: label, exact: true })],
+        ['navigation menu item', page.getByRole('menuitem', { name: label, exact: true })],
+        ['navigation button', page.getByRole('button', { name: label, exact: true })],
+        ['navigation text', page.getByRole('navigation').getByText(label, { exact: true })]
     ];
 
     for (const [method, entry] of entries) {
@@ -337,11 +338,13 @@ function collectComponents(value, components = []) {
 function isGuardedClose(component) {
     const properties = component.properties ?? {};
     const alternatives = Array.isArray(properties.alternatives) ? properties.alternatives : [];
-    const fallback = JSON.stringify(properties.otherwise ?? '').toLowerCase();
-    return component.componentName === 'core:action' &&
-        alternatives.some(alternative => alternative.command === 'CloseWorkItem' &&
-            JSON.stringify(alternative.condition ?? {}).includes('item.status') && JSON.stringify(alternative.condition ?? {}).includes('open')) &&
-        fallback.includes('hidden');
+    return ['core:action', 'core:guarded-action'].includes(component.componentName) &&
+        alternatives.some(alternative => {
+            const condition = alternative.condition ?? {};
+            const subject = component.componentName === 'core:guarded-action' ? condition.left?.subject : condition.left?.path;
+            return alternative.command === 'CloseWorkItem' && condition.kind === 'comparison' &&
+                subject === 'item.status' && condition.operator === 'Equal' && condition.right === 'open';
+        }) && properties.otherwise?.outcome === 'Hidden';
 }
 
 function assertSceneDocument(result, scene) {
@@ -569,7 +572,7 @@ async function assertTwoColumnFormGeometry(page, result) {
 }
 
 async function assertInvalidThenValidCreate(page, result, network) {
-    const button = await recordNativeButton(page, result, 'CreateWorkItem', 'browser.native.CreateWorkItem.control');
+    const button = await recordNativeButton(page, result, 'Create work item', 'browser.native.CreateWorkItem.control');
     if (button.state !== 'enabled') return;
 
     await button.button.click();
@@ -641,7 +644,7 @@ async function assertRenameDialog(page, result, network) {
 async function assertAddComment(page, result, network) {
     if (!await selectWorkItem(page, result, 'browser.native.AddComment.selectB', workItemB)) return;
 
-    const button = await recordNativeButton(page, result, 'AddComment', 'browser.native.AddComment.control');
+    const button = await recordNativeButton(page, result, 'Add comment', 'browser.native.AddComment.control');
     if (button.state !== 'enabled') return;
 
     await button.button.click();
@@ -681,7 +684,7 @@ async function assertNavigationAndTheme(page, result) {
     const toggle = page.getByRole('button', { name: 'Switch to a dark theme' });
     if (await toggle.first().waitFor({ timeout: 10_000 }).then(() => true, () => false)) record(result, 'browser.navigation.themeToggle', 'passed', 'Switch to a dark theme');
     else block(result, 'browser.navigation.themeToggle', 'the topbar has no theme toggle');
-    await expectText(page, result, 'browser.navigation.menu.CommentThread', 'CommentThread');
+    await expectText(page, result, 'browser.navigation.menu.CommentThread', 'Comment thread');
 
     const renderState = await page.evaluate(() => ({
         styleSheetCount: document.styleSheets.length,
@@ -744,14 +747,16 @@ async function assertAuthoredToolbarAndHierarchy(page, result) {
         return;
     }
 
-    const create = toolbar.locator('[data-scene-toolbar-item="create"]');
-    const mode = await create.getAttribute('data-scene-mode').catch(() => null);
+    // A screen toolbar is a Scene outlet of actions: each item is a button that names its outlet item.
+    const create = toolbar.locator('[data-scene-outlet-item="create"]');
+    const icon = await create.locator('[data-scene-icon-name]').getAttribute('data-scene-icon-name').catch(() => null);
     const text = (await create.textContent().catch(() => null))?.trim();
     const name = await create.getAttribute('aria-label').catch(() => null);
-    if (mode === 'icon' && text === '' && name === 'New work item') record(result, 'browser.toolbar.presentation.iconOnly', 'passed', `mode ${mode}, accessible name ${name}`);
-    else block(result, 'browser.toolbar.presentation.iconOnly', `expected an icon-only item named "New work item", saw mode ${mode}, text "${text}", name ${name}`);
+    if (icon === 'add' && text === '' && name === 'New work item') record(result, 'browser.toolbar.presentation.iconOnly', 'passed', `icon ${icon}, accessible name ${name}`);
+    else block(result, 'browser.toolbar.presentation.iconOnly', `expected an icon-only item named "New work item", saw icon ${icon}, text "${text}", name ${name}`);
 
-    const placement = await toolbar.locator('[data-scene-toolbar-item="refresh"]').getAttribute('data-scene-presentation-placement').catch(() => null);
+    // The authored placement hint is the outlet button's emphasis.
+    const placement = await toolbar.locator('[data-scene-outlet-item="refresh"]').getAttribute('data-scene-emphasis').catch(() => null);
     if (placement === 'secondary') record(result, 'browser.toolbar.presentation.hint', 'passed', placement);
     else block(result, 'browser.toolbar.presentation.hint', `expected the placement hint "secondary", saw ${placement}`);
 
@@ -846,7 +851,7 @@ async function runBrowserFlow(result) {
 
         await seedData(result);
         await assertTwoItemSelectionLifecycle(page, result, network);
-        await navigateByUi(page, result, 'browser.navigation.ui.WorkItemList', 'WorkItemList');
+        await navigateByUi(page, result, 'browser.navigation.ui.WorkItemList', 'WorkItemList', 'Work items');
         await assertInvalidThenValidCreate(page, result, network);
         await page.goto(`${baseUrl}/#/WorkItemDetails`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
         await page.waitForTimeout(2_000);
@@ -888,6 +893,12 @@ function selfTest() {
     const guardedScene = { screens: [{ slotContent: { content: [{ id: 'Details.close', componentName: 'core:action', properties: { label: 'Close', alternatives: [{ command: 'CloseWorkItem', condition: { kind: 'comparison', left: { path: 'item.status' }, operator: 'Equal', right: 'open' } }], otherwise: { outcome: 'Hidden' } } }] } }] };
     const guardedResult = { assertions: [], remainingBlockers: [] };
     assertSceneDocument(guardedResult, guardedScene);
+    const nativeClose = { id: 'Details.close', componentName: 'core:guarded-action', properties: { label: 'Close', alternatives: [{ command: 'CloseWorkItem', condition: { kind: 'comparison', left: { subject: 'item.status' }, operator: 'Equal', right: 'open' } }], otherwise: { outcome: 'Hidden' } } };
+    const nativeScene = { screens: [{ slotContent: { content: [nativeClose] } }] };
+    const nativeResult = { assertions: [], remainingBlockers: [] };
+    assertSceneDocument(nativeResult, nativeScene);
+    const wrongGuard = condition => ({ ...nativeClose, properties: { ...nativeClose.properties, alternatives: [{ command: 'CloseWorkItem', condition }] } });
+    const nativeCondition = nativeClose.properties.alternatives[0].condition;
     const checks = [
         ['a query carrying B identity matches B', requestContainsWorkItem(commentQueryForB, workItemB), true],
         ['a query carrying B identity does not match A', requestContainsWorkItem(commentQueryForB, workItemA), false],
@@ -899,7 +910,15 @@ function selfTest() {
         ['a route with parameters is still the details screen', hashRoute(`${baseUrl}/#/WorkItemDetails?workItemId=${workItemB.id}`), '#/WorkItemDetails'],
         ['commentId does not match the Work Item Id label', fieldLabelPattern('commentId').test('Work Item Id'), false],
         ['an unguarded Close in the scene is a blocker', unguardedResult.remainingBlockers.length, 3],
-        ['a Close guarded by status with a hidden fallback passes', guardedResult.remainingBlockers, []]
+        ['a Close guarded by status with a hidden fallback passes', guardedResult.remainingBlockers, []],
+        ['a native Close guarded by status with a hidden fallback passes', nativeResult.remainingBlockers, []],
+        ['a native guard for another subject fails', isGuardedClose(wrongGuard({ ...nativeCondition, left: { subject: 'item.otherStatus' } })), false],
+        ['a native guard for another status fails', isGuardedClose(wrongGuard({ ...nativeCondition, right: 'closed' })), false],
+        ['a native guard with a different comparison fails', isGuardedClose(wrongGuard({ ...nativeCondition, operator: 'NotEqual' })), false],
+        ['a native guard with no comparison kind fails', isGuardedClose(wrongGuard({ ...nativeCondition, kind: undefined })), false],
+        ['a native guard with no hidden fallback fails', isGuardedClose({ ...nativeClose, properties: { ...nativeClose.properties, otherwise: { outcome: 'Disabled' } } }), false],
+        ['a native guard for another command fails', isGuardedClose({ ...nativeClose, properties: { ...nativeClose.properties, alternatives: [{ command: 'RenameWorkItem', condition: nativeCondition }] } }), false],
+        ['an unrelated component carrying guard properties fails', isGuardedClose({ ...nativeClose, componentName: 'core:text' }), false]
     ];
 
     const failures = checks.filter(([, actual, expected]) => JSON.stringify(actual) !== JSON.stringify(expected));

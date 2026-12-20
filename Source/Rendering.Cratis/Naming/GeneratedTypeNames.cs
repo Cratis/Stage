@@ -94,8 +94,9 @@ internal static class GeneratedTypeNames
     /// <param name="eventSourcesNamespace">The namespace, relative to the root, of event sources.</param>
     /// <param name="policiesNamespace">The namespace, relative to the root, of generated policies.</param>
     /// <param name="selfReduces">Decides, per read model, whether reducer members are emitted on the model rather than as a separate type.</param>
-    /// <param name="policyClassName">Gives the policy class of a protected operation; operations that share a policy share the class.</param>
+    /// <param name="policyClassName">Gives the policy class of an explicitly authorized operation; operations that share a policy share the class.</param>
     /// <param name="commandReceiptTime">Whether selected artifacts require the receipt-time helper; null derives it from command mappings.</param>
+    /// <param name="ruleContextReads">Which portable operation values the selected validators read.</param>
     /// <returns>The generated declarations.</returns>
     internal static IEnumerable<GeneratedTypeDeclaration> Declarations(
         SemanticApplication application,
@@ -109,9 +110,11 @@ internal static class GeneratedTypeNames
         string policiesNamespace = "GeneratedPolicies",
         Func<SemanticId, bool>? selfReduces = null,
         Func<SemanticId, string>? policyClassName = null,
-        bool? commandReceiptTime = null)
+        bool? commandReceiptTime = null,
+        (bool Tenant, bool CausedBy) ruleContextReads = default)
     {
         var selectedSlices = slices.Select(selected => (Path: selected.Path.Select(GeneratedPascalCase.From).ToArray(), selected.Slice)).ToArray();
+        var readModels = AllSlices(application).SelectMany(located => located.Slice.ReadModels).ToDictionary(readModel => readModel.Id);
         foreach (var source in eventSources ?? application.EventSources)
         {
             foreach (var name in Names(eventSourcesNamespace, EventSourceName(source.Name), source.Id, "EventSource", generated: true)) yield return name;
@@ -133,6 +136,10 @@ internal static class GeneratedTypeNames
         foreach (var (path, slice) in selectedSlices)
         {
             var ns = string.Join('.', path);
+            foreach (var projection in application.GraphProjections.Where(projection => projection.DeclaringSlice == slice.Id))
+            {
+                foreach (var name in Names(ns, GraphProjectionDeclarationName(projection.Name), slice.Id, "GraphProjectionDeclaration", generated: true)) yield return name;
+            }
             foreach (var reaction in slice.Reactions.IsDefault ? [] : slice.Reactions)
             {
                 foreach (var name in Names(ns, reaction.Name, reaction.Id, "Reaction")) yield return name;
@@ -144,7 +151,11 @@ internal static class GeneratedTypeNames
             foreach (var command in slice.Commands)
             {
                 foreach (var name in Names(ns, command.Name, command.Id, "Command")) yield return name;
-                if (command.Validations.IsEmpty && command.CodeValidations.IsEmpty && command.Requirements.IsEmpty && !HasConstrainedProperty(application, command)) continue;
+                if (command.Validations.IsEmpty && command.CodeValidations.IsEmpty && command.Requirements.IsEmpty &&
+                    SemanticCommandClockSupport.ContextMember(command) is null && !HasConstrainedProperty(application, command))
+                {
+                    continue;
+                }
                 foreach (var name in Names(ns, $"{GeneratedPascalCase.From(command.Name)}Validator", command.Id, "Command")) yield return name;
             }
             foreach (var @event in slice.Events)
@@ -161,9 +172,7 @@ internal static class GeneratedTypeNames
             }
             foreach (var projection in slice.Projections.Where(projection => projection.Scope is not null))
             {
-                var projectionName = GeneratedPascalCase.From(projection.Name);
-                var implementationName = slice.ReadModels.Any(readModel => GeneratedPascalCase.From(readModel.Name) == projectionName)
-                    ? $"{projectionName}Projection" : projectionName;
+                var implementationName = ProjectionImplementationName(projection, readModels);
                 foreach (var name in Names(ns, implementationName, projection.Id, "Projection")) yield return name;
             }
         }
@@ -183,13 +192,34 @@ internal static class GeneratedTypeNames
         // The scaffold declares Registration; the selection-independent Policies.cs implements it and
         // adds PolicyValues. Operations that share an effective policy share one `{name}Policy` declaration.
         foreach (var name in Names("GeneratedPolicies", "Registration", application.Id, "Generated")) yield return name;
-        if (selectedSlices.Any(located => located.Slice.Commands.Any(command => SemanticAnonymousAccess.RequiresCaller(command.Authorization, application.Policies)) ||
-            located.Slice.Queries.Any(query => SemanticAnonymousAccess.RequiresCaller(query.Authorization, application.Policies))))
+
+        // The scaffold declares Registration for provided values; the selection-independent ProvidedValues.cs implements it and adds ProvidedValueResolvers.
+        foreach (var type in new[] { "Registration", "ProvidedValueResolvers", "ProvidedReadModelQuery" })
+        {
+            foreach (var name in Names("GeneratedProvides", type, application.Id, "Generated")) yield return name;
+        }
+
+        // The scaffold declares Registration for availability; the model-dependent Availability.cs implements it.
+        foreach (var name in Names("GeneratedAvailability", "Registration", application.Id, "Generated")) yield return name;
+
+        // The scaffold declares the optional Entra ID sign-in types in every application.
+        foreach (var type in new[] { "Authentication", "AuthenticationPerimeter", "AuthenticationSettings", "InvalidAuthenticationConfiguration" })
+        {
+            foreach (var name in Names("GeneratedAuthentication", type, application.Id, "Generated")) yield return name;
+        }
+
+        if (selectedSlices.Any(located => located.Slice.Queries.Any(query => query.Argument?.Source is not null)))
+        {
+            foreach (var name in Names("GeneratedPolicies", "CallerSourcedQueryAttribute", application.Id, "Generated")) yield return name;
+        }
+
+        if (selectedSlices.Any(located => located.Slice.Commands.Any(command => command.Authorization is not null) ||
+            located.Slice.Queries.Any(HasQueryPolicy)))
         {
             foreach (var name in Names("GeneratedPolicies", "PolicyValues", application.Id, "Generated")) yield return name;
             var declared = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var operation in selectedSlices.SelectMany(located => located.Slice.Commands.Where(command => SemanticAnonymousAccess.RequiresCaller(command.Authorization, application.Policies)).Select(command => command.Id)
-                .Concat(located.Slice.Queries.Where(query => SemanticAnonymousAccess.RequiresCaller(query.Authorization, application.Policies)).Select(query => query.Id))))
+            foreach (var operation in selectedSlices.SelectMany(located => located.Slice.Commands.Where(command => command.Authorization is not null).Select(command => command.Id)
+                .Concat(located.Slice.Queries.Where(HasQueryPolicy).Select(query => query.Id))))
             {
                 if (policyClassName is null || !declared.Add(policyClassName(operation))) continue;
                 foreach (var name in Names(policiesNamespace, policyClassName(operation), operation, "Generated", generated: true)) yield return name;
@@ -204,16 +234,51 @@ internal static class GeneratedTypeNames
             foreach (var name in Names("GeneratedCommands", "CommandReceiptTime", application.Id, "Generated")) yield return name;
             foreach (var name in Names("GeneratedCommands", "CommandReceiptTimeUnavailable", application.Id, "Generated")) yield return name;
         }
+        var contextQueryCalendar = selectedSlices.SelectMany(located => located.Slice.Queries).Any(SemanticQueryCalendarSupport.UsesContextClock);
+        if (contextQueryCalendar || selectedSlices.Any(located => located.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
+        {
+            foreach (var type in new[] { "ICommandCalendarZones", "CommandCalendarZones", "CommandCalendarUnavailable", "CommandCalendar" })
+            {
+                foreach (var name in Names("GeneratedCommands", type, application.Id, "Generated", generated: true)) yield return name;
+            }
+        }
+        if (contextQueryCalendar)
+        {
+            foreach (var name in Names("GeneratedQueries", "QueryCalendar", application.Id, "Generated", generated: true)) yield return name;
+        }
+        if (selectedSlices.SelectMany(located => located.Slice.Commands).Any(SemanticCommandClockSupport.UsesValueOffset))
+        {
+            foreach (var name in Names("GeneratedCommands", "CommandClockAmount", application.Id, "Generated", generated: true)) yield return name;
+            foreach (var name in Names("GeneratedCommands", "InvalidClockAmount", application.Id, "Generated", generated: true)) yield return name;
+        }
+        if (selectedSlices.SelectMany(located => located.Slice.Commands).Any(SemanticConditionArithmetic.Uses))
+        {
+            foreach (var name in Names("GeneratedCommands", SemanticConditionArithmetic.HelperType, application.Id, "Generated", generated: true)) yield return name;
+            foreach (var name in Names("GeneratedCommands", SemanticConditionArithmetic.ErrorType, application.Id, "Generated", generated: true)) yield return name;
+        }
         if (UsesProtectedReads(selectedSlices.SelectMany(located => located.Slice.Commands)))
         {
             foreach (var name in Names("GeneratedCommands.when_admitting_protected_reads", "when_admitting_protected_reads", application.Id, "Generated", generated: true)) yield return name;
         }
-        if (selectedSlices.Any(located => !located.Slice.Reducers.IsEmpty))
+        var hasReducers = selectedSlices.Any(located => !located.Slice.Reducers.IsEmpty);
+        if (hasReducers || ruleContextReads.Tenant)
         {
             foreach (var name in Names("TypedContexts", "TenantId", application.Id, "Generated")) yield return name;
-            foreach (var name in Names("TypedContexts", "ReducerContextValues", application.Id, "Generated")) yield return name;
+            if (hasReducers)
+            {
+                foreach (var name in Names("TypedContexts", "ReducerContextValues", application.Id, "Generated")) yield return name;
+            }
             foreach (var name in Names("GeneratedTenancy", "PortableTenantValues", application.Id, "Generated")) yield return name;
             foreach (var name in Names("GeneratedTenancy", "AmbiguousTenant", application.Id, "Generated")) yield return name;
+        }
+
+        if (ruleContextReads.CausedBy)
+        {
+            foreach (var name in Names("TypedContexts", "CausedBy", application.Id, "Generated")) yield return name;
+        }
+        if (ruleContextReads is (true, _) or (_, true))
+        {
+            foreach (var name in Names("TypedContexts", "RuleContextValues", application.Id, "Generated")) yield return name;
         }
 
         static IEnumerable<GeneratedTypeDeclaration> Names(string ns, string source, SemanticId id, string kind, bool generated = false)
@@ -221,6 +286,8 @@ internal static class GeneratedTypeNames
             yield return new(id, kind, ns, generated ? source : GeneratedPascalCase.From(source));
         }
     }
+
+    internal static string GraphProjectionDeclarationName(string projection) => $"{GeneratedPascalCase.From(projection)}GraphProjection";
 
     internal static string EventSourceName(string source)
     {
@@ -242,10 +309,15 @@ internal static class GeneratedTypeNames
 
     internal static bool UsesCommandReceiptTime(IEnumerable<SemanticCommand> commands) =>
         commands.Any(command => command.Produces.Any(produced => produced.Mappings.Any(mapping =>
-            mapping.Source is SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred })));
+            mapping.Source is SemanticClockExpression or SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred })));
 
     internal static IEnumerable<(IEnumerable<string> Path, SemanticSlice Slice)> AllSlices(SemanticApplication application) =>
         application.Modules.SelectMany(module => module.Features.SelectMany(feature => Feature(feature, [module.Name, feature.Name])));
+
+    static string ProjectionImplementationName(SemanticProjection projection, Dictionary<SemanticId, SemanticReadModel> readModels) =>
+        readModels.TryGetValue(projection.ReadModel, out var target)
+            ? GeneratedPascalCase.ProjectionImplementation(projection.Name, target.Name)
+            : GeneratedPascalCase.From(projection.Name);
 
     static IEnumerable<(IEnumerable<string> Path, SemanticSlice Slice)> Feature(SemanticFeature feature, string[] path) =>
         feature.Slices.Select(slice => ((IEnumerable<string>)[.. path, slice.Name], slice))
@@ -262,4 +334,6 @@ internal static class GeneratedTypeNames
 
     static IEnumerable<SemanticConstraint> Constraints(SemanticFeature feature) =>
         feature.Slices.SelectMany(slice => slice.Constraints).Concat(feature.Features.SelectMany(Constraints));
+
+    static bool HasQueryPolicy(SemanticKeyedQuery query) => query.Authorization is not null || query.Argument?.Source is not null;
 }

@@ -35,7 +35,11 @@ public sealed partial class CratisBackendApplicationScaffold
             ("README.md", Readme(request)),
             ($"{request.ProjectName}.slnx", Solution(request)),
             ("Program.cs", Program(request)),
+            ("GeneratedAuthentication.cs", Authentication(request)),
+            ("GeneratedAuthenticationPerimeter.cs", AuthenticationPerimeter(request)),
             ("GeneratedPolicyRegistration.cs", PolicyRegistration(request)),
+            ("GeneratedProvideRegistration.cs", ProvideRegistration(request)),
+            ("GeneratedAvailabilityRegistration.cs", AvailabilityRegistration(request)),
             ("GlobalUsings.cs", GlobalUsings()),
             ("appsettings.json", AppSettings(request)),
             ("docker-compose.yml", DockerCompose(profile))
@@ -90,20 +94,47 @@ public sealed partial class CratisBackendApplicationScaffold
     static string Program(CratisBackendApplicationScaffoldRequest request) =>
         $$"""
         using Cratis.Arc.MongoDB;
+        using Cratis.Choreography.Chronicle.Hosting;
+        using Cratis.Choreography.Hosting;
+        using Cratis.Chronicle;
+        using Cratis.Chronicle.Diagnostics;
 
         var builder = WebApplication.CreateBuilder(args);
         builder.Services.AddHealthChecks();
+        builder.Services.AddSingleton<Action<ChronicleTelemetryOptions>>(telemetry => telemetry.EventSourceIdTracing = EventSourceIdTracing.Omitted);
+
+        // Register first to preserve availability options and scoped request context (Cratis/Arc#3975).
+        {{request.RootNamespace}}.GeneratedAvailability.Registration.Register(builder);
+
+        // Opt in with Raw, or Hashed with an EventSourceIdHashKey of at least 32 characters from a secret store.
         builder.AddCratis(
             configureArcBuilder: arc => arc.WithMongoDB(),
-            configureChronicleBuilder: chronicle => chronicle.WithCamelCaseNamingPolicy());
+            configureChronicleBuilder: chronicle => chronicle.WithCamelCaseNamingPolicy()
+                .WithTelemetry(telemetry => telemetry.EventSourceIdTracing = EventSourceIdTracing.Omitted));
+
+        // The Orleans silo that runs jobs, event-sourced state machines and workflows. The local configuration is localhost
+        // clustering with in-memory grain storage: it starts with the application and needs no extra service, but jobs and
+        // workflow runs do not survive a restart. Configure durable storage here when they must.
+        builder.AddCratisChoreography(new CratisChoreographyOptions
+        {
+            Clustering = ClusteringMode.Localhost,
+            Storage = GrainStorageMode.InMemory,
+            Workflows = true
+        });
+        builder.Services.AddEventSourcedStateMachines();
+        builder.Services.AddEventSourcedWorkflows();
         {{request.RootNamespace}}.GeneratedPolicies.Registration.Register(builder.Services);
+        {{request.RootNamespace}}.GeneratedProvides.Registration.Register(builder.Services);
+        {{request.RootNamespace}}.GeneratedAuthentication.Authentication.Add(builder);
         ConfigureServices(builder);
 
         var app = builder.Build();
+        {{request.RootNamespace}}.GeneratedAuthentication.Authentication.Use(app);
         app.UseDefaultFiles();
         app.UseStaticFiles();
         app.UseCratis();
-        app.MapHealthChecks("/healthz");
+        app.MapHealthChecks("{{HealthRoute}}");
+        app.Map("/.cratis/on-behalf/{**rest}", (string? rest) => Results.NotFound());
         app.MapFallbackToFile("/index.html");
         ConfigureApplication(app);
 
@@ -135,6 +166,48 @@ public sealed partial class CratisBackendApplicationScaffold
             public static void Register(IServiceCollection services) => RegisterGenerated(services);
 
             static partial void RegisterGenerated(IServiceCollection services);
+        }
+        """;
+
+    static string ProvideRegistration(CratisBackendApplicationScaffoldRequest request) =>
+        $$"""
+        using Microsoft.Extensions.DependencyInjection;
+
+        namespace {{request.RootNamespace}}.GeneratedProvides;
+
+        /// <summary>
+        /// Registers the values the Screenplay application provides to its request context.
+        /// </summary>
+        public static partial class Registration
+        {
+            /// <summary>
+            /// Registers the provided value resolvers when the model provides values.
+            /// </summary>
+            /// <param name="services">The application's services.</param>
+            public static void Register(IServiceCollection services) => RegisterGenerated(services);
+
+            static partial void RegisterGenerated(IServiceCollection services);
+        }
+        """;
+
+    static string AvailabilityRegistration(CratisBackendApplicationScaffoldRequest request) =>
+        $$"""
+        using Microsoft.Extensions.Hosting;
+
+        namespace {{request.RootNamespace}}.GeneratedAvailability;
+
+        /// <summary>
+        /// Registers the audiences, availability blocks and gates of the Screenplay application.
+        /// </summary>
+        public static partial class Registration
+        {
+            /// <summary>
+            /// Registers the availability engine, its gates and the audience source when the model uses availability.
+            /// </summary>
+            /// <param name="builder">The application's builder.</param>
+            public static void Register(IHostApplicationBuilder builder) => RegisterGenerated(builder);
+
+            static partial void RegisterGenerated(IHostApplicationBuilder builder);
         }
         """;
 

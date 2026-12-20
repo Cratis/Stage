@@ -4,6 +4,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.Naming;
@@ -29,8 +30,9 @@ internal static class ScreenPartitionsInput
 
         var authority = ScreenCompilationAuthority.Capture(compilation);
         var workspace = ScreenCompilationAuthority.Open(authority, compilation.Model.Revision.ToString());
-        var declarations = ScreenCompilationAuthority.Declarations(workspace);
-        var compiledScreens = ScreenCompilationAuthority.Screens(workspace);
+        var syntax = ScreenCompilationAuthority.Compile(workspace);
+        var declarations = ScreenCompilationAuthority.Declarations(workspace, syntax);
+        var compiledScreens = ScreenCompilationAuthority.Screens(syntax);
         if (scene is null)
         {
             if (declarations.Count > 0)
@@ -113,8 +115,9 @@ internal static class ScreenPartitionsInput
             }
 
             var workspace = ScreenCompilationAuthority.Open(candidate.Authority, candidate.ModelRevision);
-            var declarations = ScreenCompilationAuthority.Declarations(workspace);
-            var compiledScreens = ScreenCompilationAuthority.Screens(workspace);
+            var syntax = ScreenCompilationAuthority.Compile(workspace);
+            var declarations = ScreenCompilationAuthority.Declarations(workspace, syntax);
+            var compiledScreens = ScreenCompilationAuthority.Screens(syntax);
             if (scene is null)
             {
                 if (candidate.Entries.Count != 0 || declarations.Count != 0 || !inputs[0].Bytes.SequenceEqual(Serialize(candidate)))
@@ -134,7 +137,7 @@ internal static class ScreenPartitionsInput
                 return false;
             }
 
-            if (Contracts.Scene.SceneGuards.HasUnevaluableGuard(Encoding.UTF8.GetString(scene.Bytes.AsSpan())))
+            if (SceneGuards.HasUnevaluableGuard(Encoding.UTF8.GetString(scene.Bytes.AsSpan())))
             {
                 mismatch = "Screen partitions contain a guard the Stage runtime cannot evaluate.";
                 return false;
@@ -204,6 +207,19 @@ internal static class ScreenPartitionsInput
                 yield return PlannedArtifact.CreateText($"{string.Join('/', SliceNaming.FolderPath(slice.Path))}/Screens.scene.json", CanonicalSceneJson.Write(fragment), [slice.Slice.Id]);
             }
         }
+    }
+
+    /// <summary>Gets the JSON of every screen a plan carries: the composed Scene, or without one the fragments of its slices.</summary>
+    /// <param name="sceneJson">The composed Scene, when the plan carries the shared user interface.</param>
+    /// <param name="catalog">The screen partitions, when the profile carries them.</param>
+    /// <param name="slices">The slices the plan renders.</param>
+    /// <returns>The JSON documents holding the screens.</returns>
+    internal static IEnumerable<string> Carried(string? sceneJson, Catalog? catalog, IReadOnlyList<LocatedSemanticSlice> slices)
+    {
+        if (sceneJson is not null) return [sceneJson];
+        if (catalog is null) return [];
+        var owners = slices.Select(slice => slice.Slice.Id.ToString()).ToHashSet(StringComparer.Ordinal);
+        return catalog.Entries.Where(entry => owners.Contains(entry.Owner)).Select(entry => entry.Screen.ToJsonString());
     }
 
     static JsonObject Reassemble(Entry entry)

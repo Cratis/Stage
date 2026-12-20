@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Syntax;
+using Cratis.Stage.Contracts.Execution;
 
 namespace Cratis.Stage.Contracts.Screenplay;
 
@@ -21,6 +22,7 @@ public sealed class ScreenplayEventModelVisitor : IApplicationSyntaxVisitor<Even
     {
         new ActionSubjectSyntaxAdmission().VisitApplication(syntax);
         new OperationSyntaxAdmission().VisitApplication(syntax);
+        new GraphSyntaxAdmission().VisitApplication(syntax);
         if (syntax.ReactionProductionMode is not null)
         {
             throw new InvalidEventModel(
@@ -75,7 +77,7 @@ public sealed class ScreenplayEventModelVisitor : IApplicationSyntaxVisitor<Even
             {
                 throw new InvalidEventModel(
                     command.Location.Path ?? "<source>",
-                    [$"STAGE-IMPL-002: Command '{command.Name}' has a described command handler; Stage does not implement that body yet."]);
+                    [$"STAGE-IMPL-002: Command '{command.Name}'. {BodyDiagnostics.DescribedCommandHandlerGuidance}".ReplaceLineEndings(" ")]);
             }
         }
     }
@@ -125,7 +127,13 @@ public sealed class ScreenplayEventModelVisitor : IApplicationSyntaxVisitor<Even
 
         var collection = new ModuleCollection(collectionId, modelId, collectionModules);
 
-        return new(new EventModel(modelId, modelName, [collection]) { ProtectedCommandReads = protectedCommandReads }, diagnostics?.All ?? []);
+        var eventModel = new EventModel(modelId, modelName, [collection])
+        {
+            ProtectedCommandReads = protectedCommandReads,
+            UnsupportedEventModelRules = EventModelRuleAdmission.Inspect(syntax)
+        };
+
+        return new(eventModel, diagnostics?.All ?? []);
     }
 
     static Module ConvertModule(

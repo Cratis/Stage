@@ -21,12 +21,13 @@ public class a_started_host : Specification
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Stage:Sandbox:Identity"] = SandboxEnabled.ToString() });
-        SandboxIdentityOptions.Configure(builder.Services, builder.Configuration);
+        SandboxIdentityOptions.Configure(builder.Services, builder.Configuration, builder.Environment);
         builder.Services.AddSingleton(_recording);
         builder.Services.AddAuthentication(RecordingAuthenticationHandler.SchemeName)
             .AddScheme<AuthenticationSchemeOptions, RecordingAuthenticationHandler>(RecordingAuthenticationHandler.SchemeName, _ => { });
         _app = builder.Build();
         _app.UseSandboxIdentityHeaders();
+        _app.UseSandboxAuthentication();
         _app.UseRouting();
         _app.MapGet("/workbench/anything", (HttpContext context) =>
         {
@@ -35,7 +36,7 @@ public class a_started_host : Specification
         });
         _app.Urls.Add("http://127.0.0.1:0");
         await _app.StartAsync();
-        var addresses = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
+        var addresses = _app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>();
         _client = new HttpClient { BaseAddress = new Uri(addresses.Addresses.Single()) };
     }
 

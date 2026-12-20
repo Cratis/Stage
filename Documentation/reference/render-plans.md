@@ -1,6 +1,6 @@
 ---
 title: Render plans
-description: What Stage resolves for each deployment target a Screenplay application ships — what a render plan contains, every finding it reports and what each one means, and how one build invocation covers every target.
+description: Cratis Stage render plans resolve Scene UI profiles and record artifact ownership, diagnostics and required removals before publication.
 ---
 
 A Screenplay application is deliberately target-agnostic. A `screen` names components and slots; it never names
@@ -111,9 +111,10 @@ Each `RenderPlan` carries:
 | `IsComplete` | Whether `Findings` is empty. |
 
 The separate Cratis `ArtifactRenderPlan` carries generated files and diagnostics rather than
-Scene resolution findings. Its `Outcome` is `Complete`, `Partial`, or `Refused`. With explicit
+Scene resolution findings. Its `Outcome` is `Rendered`, `Degraded`, or `Refused`; `Complete` and `Partial` remain as
+compatibility aliases of `Rendered` and `Degraded`. With explicit
 render-around opt-in, `Refusals` lists each omitted specification's semantic identity, kind,
-and diagnostic codes in ordinal identity order. Original errors remain, so a partial plan's
+and diagnostic codes in ordinal identity order. Original errors remain, so a degraded plan's
 `Success` is false. No planned file realizes a refused identity through its `Sources`.
 The output digest includes `refusals-v1` only for nonempty refusals; empty refusals preserve
 existing digests. `CratisPlanResult` exposes the same outcome and refusals.
@@ -123,7 +124,7 @@ for the exact opt-in and refusal boundary.
 ## Degraded owner omissions
 
 When Stage renders around an unsupported event member in an audited ESM version,
-`Outcome` is `Degraded`, not `Complete`. `Refusals` identifies the root event (`STAGE-DEGRADE-001`) and every omitted
+`Outcome` is `Degraded`, not `Rendered`. `Refusals` identifies the root event (`STAGE-DEGRADE-001`) and every omitted
 dependent (`STAGE-DEGRADE-005`). No emitted artifact's `Sources` includes an omitted owner.
 Selected omitted constructs appear in the semantic inventory as `GraphProvenOmittedLeaf`
 placeholders, with dependent entries linked to their root events. Report format version 1
@@ -171,6 +172,10 @@ of text, which is why it lives on the plan.
 | `ToolbarButtonInvalid` | Scene's toolbar validation found a problem in a `button`: a slice that does not exist, a slice that is not a State Change slice, or a button that names no slice. The message carries Scene's code, such as `ToolbarButtonSliceNotStateChange`. |
 | `SampleDataInvalid` | Scene's sample data validation found a problem with a pack or a profile's selection: two pack names that derive the same id, an invalid locale, a repeated shape, or an active, mapped or bound pack that is not available. Design and preview time only; a production build is unaffected. |
 | `SizeClassVariantMissing` | A freeform arrangement declares no variant for the size class this target renders at. Freeform has no fallback variant by design, so those slots have nowhere to go. |
+| `BehaviorNotFound` | A `uses` clause names a behavior the document does not declare. |
+| `RootTemplateInvalid` | The ui profile's root template cannot be the application's shell: it does not exist, its blueprint is missing, or the installed blueprint does not satisfy its version pin. |
+| `TemplateReferenceUnresolved` | A `template blueprint` reference names a blueprint the catalog does not have, a version of it the reference does not accept, or a template the blueprint does not ship. Rendering it would show a screen with no template. |
+| `ArrangementUnsupported` | An arrangement type is not supported by the Scene evaluators Stage pins. |
 
 ## One invocation, one plan per target
 
@@ -262,13 +267,13 @@ Call `CratisRendering.WithScreenPartitions(profile, compilation)` with the compi
 
 Each declaring slice gets `<slice-folder>/Screens.scene.json` containing a `screens` array. Screen keys, component IDs, forms and bindings remain in the records. Templates, shared shell data and inherited module/feature contributions remain app-scoped; fragments are Scene code, not standalone applications or React components. The application Scene is assembled from those same partitioned records, with inherited contributions restored, and retains its canonical bytes.
 
-`CratisRendering.PlanFrom(loaded, selection, options)` emits the selected slices' fragments with the same bytes as an application-scope plan. A feature selection produces the union, including nested features. By default, scoped plans omit all four Scene aggregates rather than publish a partial application; `STAGE-SCREEN-006` explains that application scope, or the user interface option, is required to publish shared UI. A scoped plan whose profile carries the `cratis-render:user-interface` input (set through [`CratisPlanOptions.UserInterface`](./plan-from-sources.md#user-interface-option)) emits the four aggregates composed over the slices that input names plus its own selection: only those slices' screens, commands and queries are composed, bound and imported, so the bindings never import a proxy whose slice has not been generated. With every slice present, the aggregates are byte-identical to the application-scope ones. A profile that also carries the `cratis-render:user-interface-domains` input (set through [`CratisPlanOptions.UserInterfaceDomains`](./plan-from-sources.md#an-application-generated-one-domain-at-a-time)) adds the slices generated under the application's other domains and imports each of their proxies from that domain's folder; the input is admitted only alongside `cratis-render:user-interface`. An input naming an identity that is not a slice of the model is refused with `STAGE-SCREEN-007`. A slice without an authored screen receives `STAGE-SCREEN-005` when partitions are carried: Stage emits no slice-owned default fragment and never attributes synthetic application UI to that slice.
+`CratisRendering.PlanFrom(loaded, selection, options)` emits the selected slices' fragments with the same bytes as an application-scope plan. A feature selection produces the union, including nested features. By default, scoped plans omit all four Scene aggregates rather than publish a partial application; `STAGE-SCREEN-006` explains that application scope, or the user interface option, is required to publish shared UI. A scoped plan whose profile carries the `cratis-render:user-interface` input (set through [`CratisPlanOptions.UserInterface`](./plan-from-sources.md#user-interface-option)) emits the four aggregates composed over the slices that input names plus its own selection: only those slices' screens, commands and queries are composed, bound and imported, so the bindings never import a proxy whose slice has not been generated. With every slice present, the aggregates are byte-identical to the application-scope ones. A profile that also carries the `cratis-render:user-interface-domains` input (set through [`CratisPlanOptions.UserInterfaceDomains`](./plan-from-sources.md#an-application-generated-one-domain-at-a-time)) adds the slices generated under the application's other domains and imports each of their proxies from that domain's folder; the input is admitted only alongside `cratis-render:user-interface`. An input naming an identity that is not a slice of the model is refused with `STAGE-SCREEN-007`. The four aggregates refer to each command by one key: its authored name when that name is unique in the application, otherwise its module, feature, slice and command names joined by `.` (for example `Billing.Invoicing.IssueInvoice.Issue`), so same-named commands in distinct slices each bind and route to their own slice's proxy. An authored Scene reference to a shared name resolves within the slice whose screen carries it, then that slice's features and module, or by a trailing slice-path qualification; a reference that still names several commands is refused with `STAGE-SCREEN-008`, and commands whose keys would be equal are refused with `STAGE-SCREEN-009`. A slice without an authored screen receives `STAGE-SCREEN-005` when partitions are carried: Stage emits no slice-owned default fragment and never attributes synthetic application UI to that slice.
 
 Admission refuses unsupported-version, stale, malformed, duplicate or unresolved partitions, missing screen coverage and disagreements with either the carried Scene or the compilation's translated screen records, without partial artifacts. Naming another existing slice as owner is refused even when it belongs to the same feature. Screen partitions add managed paths and therefore change artifact lists and output digests; rename/removal uses the normal publication ownership and drift checks.
 
 ## Authored code documentation
 
-Render hosts that hold a `SemanticCompilation` can preserve authored descriptions and command, event, and read-model documentation by passing their resolved profile and the same compilation to `CratisRendering.WithAuthoringMetadata` before creating the `ArtifactRenderRequest` for `CratisArtifactRenderPlanner.Plan`. This preserves any Scene or strings inputs already in the profile. The model-only `CratisRendering.Plan` overloads cannot recover syntax-only metadata. The `cratis` CLI does not yet call `WithAuthoringMetadata`, so this API does not currently enable authored documentation through CLI rendering.
+Render hosts that hold a `SemanticCompilation` can preserve authored descriptions and command, event, and read-model documentation by passing their resolved profile and the same compilation to `CratisRendering.WithAuthoringMetadata` before creating the `ArtifactRenderRequest` for `CratisArtifactRenderPlanner.Plan`. This preserves any Scene or strings inputs already in the profile. The model-only `CratisRendering.Plan` overloads cannot recover syntax-only metadata. The `cratis` CLI calls its metadata adapter when constructing the render profile, preserving authored documentation through `WithAuthoringMetadata`. If the compilation's paths or workspace documents do not meet the metadata reader's requirements, the CLI renders without those comments and reports warning `CLI-RENDER-006`.
 
 Descriptions become XML-escaped `<summary>` comments on generated commands, events, read models, query methods, composite types, reactions, and specification classes. A specification description is repeated on each generated scenario class realizing that specification. Command, event, and read-model Markdown documentation becomes escaped text in `<remarks>`; it is not converted to HTML. Reaction descriptions and documentation become the generated reactor class's summary and remarks. The retained syntax renderers also preserve trigger descriptions; those have no separate generated symbol in the semantic path. Line endings, including Unicode next-line, line-separator and paragraph-separator characters, and trailing whitespace are normalized. With no authored metadata, existing generated summaries and artifact bytes are unchanged.
 

@@ -10,9 +10,11 @@ namespace Cratis.Stage.Rendering.Cratis.Scene;
 
 /// <summary>
 /// Renders the module that hands a generated application's Stage runtime what a live Stage serves over HTTP: the
-/// Scene document, the routes of the modeled commands and queries, and the localized strings.
+/// Scene document and the routes of the modeled commands and queries.
 /// </summary>
 /// <remarks>
+/// The strings are not part of it: they are the catalogs <see cref="LocalizationCatalogs"/> renders, which the
+/// application's Arc locale root loads.
 /// Each route is read from the generated Arc proxy when the application starts, so it is always the route the
 /// backend registered - never a planning-time guess at Arc's routing convention. The proxies are build output of
 /// the Debug backend build, as they already are for the binding module.
@@ -32,14 +34,15 @@ internal static class StageModuleRenderer
     /// <returns>The generated module text.</returns>
     public static string Render(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices)
     {
-        var commands = slices.SelectMany(slice => slice.Slice.Commands.Select(command => (command.Name, Export: GeneratedPascalCase.From(command.Name), Module: Module(slice))))
+        var keys = SceneCommandKeys.For(context);
+        var commands = slices.SelectMany(slice => slice.Slice.Commands.Select(command => (Name: keys[command.Id], Export: GeneratedPascalCase.From(command.Name), Module: Module(slice))))
             .DistinctBy(command => command.Name, StringComparer.Ordinal)
             .OrderBy(command => command.Name, StringComparer.Ordinal)
             .Select((command, index) => (command.Name, command.Export, command.Module, Alias: $"__stageCommand{index}"))
             .ToArray();
         var builder = new StringBuilder()
             .Append("// What the Stage runtime renders this application from - the counterpart of a live Stage's\n")
-            .Append("// /stage/scene, /stage/routes and /stage/strings endpoints. Generated; do not edit.\n")
+            .Append("// /stage/scene and /stage/routes endpoints. Generated; do not edit.\n")
             .Append("import type { StageSceneApplication, StageStaticContent } from '@cratis/stage.runtime';\n")
             .Append("import scene from './stage-scene.json';\n")
             .Append("import './bindings';\n");
@@ -58,27 +61,15 @@ internal static class StageModuleRenderer
             builder.Append("            ").Append(JsonSerializer.Serialize(name)).Append(": new ").Append(alias).Append("().route,\n");
         }
 
-        builder.Append("        },\n")
-            .Append("    },\n")
-            .Append("    strings: ").Append(Strings(context)).Append(",\n")
+        builder.Append("        },\n");
+        var screens = SemanticScreenAvailability.Map(context);
+        if (screens.Count != 0) builder.Append("        screens: ").Append(JsonSerializer.Serialize(screens)).Append(",\n");
+        var elements = SemanticScreenAvailability.ElementMap(context);
+        if (elements.Count != 0) builder.Append("        elements: ").Append(JsonSerializer.Serialize(elements)).Append(",\n");
+        builder.Append("    },\n")
             .Append("};\n");
 
         return builder.ToString();
-    }
-
-    // The default locale first, as the first locale a live Stage reports becomes the default, then the others.
-    static string Strings(SemanticApplicationContext context)
-    {
-        if (context.Strings is not { } catalog)
-        {
-            return "{}";
-        }
-
-        var locales = catalog.Locales.Keys
-            .OrderBy(locale => locale == catalog.DefaultLocale ? 0 : 1)
-            .ThenBy(locale => locale, StringComparer.Ordinal);
-        var entries = locales.Select(locale => $"{JsonSerializer.Serialize(locale)}: {JsonSerializer.Serialize(catalog.Locales[locale])}");
-        return $"{{ {string.Join(", ", entries)} }}";
     }
 
     static string Module(LocatedSemanticSlice slice) =>

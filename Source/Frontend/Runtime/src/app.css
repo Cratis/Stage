@@ -45,11 +45,18 @@ button { font: inherit; }
 .stage-table tbody tr[tabindex]:hover td { background: var(--layout-background, #f8fafc); }
 .stage-table tbody tr[aria-selected='true'] td,
 .stage-table tbody tr[aria-selected='true']:hover td { background: var(--layout-highlight, #eef2ff); color: var(--layout-highlight-text, #3730a3); }
+.stage-table tbody tr[data-tone='success'] td:first-child { box-shadow: inset 3px 0 0 var(--positive, #16a34a); }
+.stage-table tbody tr[data-tone='warning'] td:first-child { box-shadow: inset 3px 0 0 var(--caution, #d97706); }
+.stage-table tbody tr[data-tone='danger'] td:first-child { box-shadow: inset 3px 0 0 var(--critical, #dc2626); }
+.stage-status { align-items: center; display: inline-flex; gap: 0.4rem; }
+.stage-status[data-tone='success'] { color: var(--positive, #15803d); }
+.stage-status[data-tone='warning'] { color: var(--caution, #b45309); }
+.stage-status[data-tone='danger'] { color: var(--critical, #b91c1c); }
 .stage-table tbody tr[aria-selected='true'] td:first-child { box-shadow: inset 3px 0 0 var(--layout-highlight-text, #3730a3); }
 .stage-empty { color: var(--layout-text-muted, #6b7280); font-style: italic; }
 .stage-note { color: var(--layout-text-muted, #6b7280); margin: 0 0 0.5rem; }
 .stage-note--error { color: #dc2626; }
-.stage-action { display: grid; gap: 0.75rem; justify-items: start; }
+.stage-action { display: inline-grid; gap: 0.75rem; justify-items: start; margin: 0 0.5rem 0.5rem 0; vertical-align: top; }
 .stage-command-form__layout { display: grid; gap: var(--layout-gap, 1rem); min-width: 0; width: 100%; }
 .stage-command-form__field { display: block; min-width: 0; }
 /* One line is always reserved under the control, so a message that fits it never shifts the fields below; a longer one grows in flow and pushes them down instead of covering the control. */
@@ -80,18 +87,18 @@ pre { background: var(--layout-background, #f4f5f7); border-radius: 0.4rem; over
 
 /* The decision dialog of a ConfirmDialog screen: its decisions and Cancel wear the theme's dialog buttons; the chosen decision is marked and its form's submit is the primary action. */
 .stage-confirm-dialog__decisions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.stage-confirm-dialog__decision[aria-pressed='true'] { box-shadow: var(--scene-focus-ring, 0 0 0 2px rgb(79 70 229 / 0.4)); }
+.stage-confirm-dialog__decision[aria-pressed='true'] { box-shadow: var(--layout-focus-ring, 0 0 0 2px rgb(79 70 229 / 0.4)); }
 .stage-confirm-dialog button[type='submit'] {
-    background: var(--scene-primary-color, #4f46e5);
-    border: 1px solid var(--scene-primary-color, #4f46e5);
-    border-radius: var(--scene-content-border-radius, 0.5rem);
-    color: var(--scene-primary-contrast-color, #ffffff);
+    background: var(--ds-button-primary-background, #4f46e5);
+    border: 1px solid var(--ds-button-primary-background, #4f46e5);
+    border-radius: var(--layout-radius, 0.5rem);
+    color: var(--layout-primary-contrast, #ffffff);
     cursor: pointer;
     font: inherit;
     justify-self: end;
     padding: 0.55rem 1.1rem;
 }
-.stage-confirm-dialog button[type='submit']:focus-visible { box-shadow: var(--scene-focus-ring, 0 0 0 2px rgb(79 70 229 / 0.4)); outline: none; }
+.stage-confirm-dialog button[type='submit']:focus-visible { box-shadow: var(--layout-focus-ring, 0 0 0 2px rgb(79 70 229 / 0.4)); outline: none; }
 
 /* Cratis Components size a field with Tailwind utilities (`cratis:w-full`) the Stage does not compile: a field fills its column. */
 .stage-command-form__field > div,
@@ -106,10 +113,10 @@ pre { background: var(--layout-background, #f4f5f7); border-radius: 0.4rem; over
     padding: 0.55rem 1.1rem;
     font: inherit;
     cursor: pointer;
-    color: var(--scene-primary-contrast-color, #fff);
-    background: var(--scene-primary-color, #4f46e5);
-    border: 1px solid var(--scene-primary-color, #4f46e5);
-    border-radius: var(--scene-content-border-radius, 0.5rem);
+    color: var(--layout-primary-contrast, #fff);
+    background: var(--ds-button-primary-background, #4f46e5);
+    border: 1px solid var(--ds-button-primary-background, #4f46e5);
+    border-radius: var(--layout-radius, 0.5rem);
 }
 .stage-command-form__submit { margin-top: 1rem; }
 .scene-slice-dialog-footer { margin-top: 1rem; }
@@ -122,3 +129,6 @@ pre { background: var(--layout-background, #f4f5f7); border-radius: 0.4rem; over
     border: 1px solid var(--layout-border, #e2e5e9); border-radius: 50%;
 }
 .stage-theme-toggle__button:hover { background: var(--layout-hover, #eceef1); }
+
+/* Scene's task dialog names the slice as "State Change · PlaceOrder" - the model's words, not the person's (Cratis/Scene#314). */
+.scene-slice-dialog-subtitle { display: none; }

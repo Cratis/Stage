@@ -43,13 +43,13 @@ internal static class SemanticStateChangeArtifactRenderer
         {
             builder.Using("Cratis.Chronicle.EventSequences");
         }
-        if (located.Slice.Commands.SelectMany(command => command.Properties).Concat(located.Slice.Events.SelectMany(_ => _.Properties))
+        if (located.Slice.Commands.SelectMany(command => command.Properties).Concat(located.Slice.Events.Where(_ => !context.EventContracts.ContainsEvent(_.Id)).SelectMany(_ => _.Properties))
             .Any(_ => SemanticTypeSystem.DeclarationNeedsCommon(_.Type)))
         {
             builder.Using(context.CommonNamespace);
         }
 
-        foreach (var eventContract in located.Slice.Commands.SelectMany(command => command.Produces).Select(_ => context.Events[_.EventContract]))
+        foreach (var eventContract in located.Slice.Commands.SelectMany(command => SemanticCommandEventEntries.For(command)).Select(_ => context.Events[_.EventContract]))
         {
             var eventNamespace = SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(eventContract.Id).Path);
             if (!string.Equals(ownNamespace, eventNamespace, StringComparison.Ordinal))
@@ -64,18 +64,16 @@ internal static class SemanticStateChangeArtifactRenderer
         var name = Identifiers.ToPascalCase(@event.Name);
         var parameters = string.Join(", ", @event.Properties.Select(property =>
             $"{types.Type(property.Type, ReducerCollection(@event, property, context))} {Identifiers.ToPascalCase(property.Name)}"));
-        context.Docs(@event.Id).Render(builder, $"The event that occurs when {Identifiers.ToWords(@event.Name)}.")
+        context.Docs(@event.Id).Render(builder, $"Records that {Identifiers.ToWords(@event.Name)}.")
+             .Parameters(@event.Properties)
             .Attribute(@event.StoredName is { } stored
                 ? $"global::Cratis.Chronicle.Events.EventTypeAttribute({CSharpCodeBuilder.StringLiteral(stored)})"
                 : "global::Cratis.Chronicle.Events.EventTypeAttribute");
 
+        // An own public event carries no attribute: it lives in the contracts project, whose assembly names the event store.
         if (@event.Origin is { } origin)
         {
             builder.Attribute($"global::Cratis.Chronicle.Events.EventStoreAttribute({CSharpCodeBuilder.StringLiteral(origin)})");
-        }
-        else if (@event.Visibility == SemanticEventVisibility.Public)
-        {
-            builder.Attribute("global::Cratis.Chronicle.Events.PublicAttribute");
         }
 
         // A product a projection adds (ESM v29) is a member the event carries: Chronicle's Add takes one event property.
@@ -105,7 +103,7 @@ internal static class SemanticStateChangeArtifactRenderer
         {
             RenderCommand(builder, command, context, types);
         }
-        foreach (var declaredEvent in located.Slice.Events)
+        foreach (var declaredEvent in located.Slice.Events.Where(declared => !context.EventContracts.ContainsEvent(declared.Id)))
         {
             RenderEvent(builder, declaredEvent, types, context);
         }
@@ -130,11 +128,15 @@ internal static class SemanticStateChangeArtifactRenderer
         var results = new SemanticCommandResultRendering(command, context, locals);
 
         var severities = command.Validations.Select(rule => rule.Severity)
+            .Concat(context.DeniedOperations.ContainsKey(command.Id) ? [SemanticValidationSeverity.Error] : [])
             .Concat(command.CodeValidations.Select(_ => SemanticValidationSeverity.Error))
+            .Concat(SemanticCommandClockSupport.ContextMember(command) is not null ? [SemanticValidationSeverity.Error] : [])
             .Concat(command.Requirements.Select(requirement => requirement.Severity))
             .Concat(command.Properties.SelectMany(property => ReferencedValidations(property.Type, context, []).Select(rule => rule.Severity)))
             .ToArray();
-        context.Docs(command.Id).Render(builder).Attribute("global::Cratis.Arc.Commands.ModelBound.CommandAttribute");
+        context.Docs(command.Id).Render(builder, $"Represents the {Identifiers.ToPascalCase(command.Name)} command.")
+            .Parameters(command.Properties.Where(property => !property.IsGenerated), context)
+            .Attribute("global::Cratis.Arc.Commands.ModelBound.CommandAttribute");
         if (command.Route is { } route)
         {
             var source = context.Application.EventSources.Single(source => source.Id == route.Source);
@@ -151,7 +153,7 @@ internal static class SemanticStateChangeArtifactRenderer
         }
 
         results.RenderDeclaration(builder);
-        var hasOccurrence = command.Produces.Any(produced => produced.Mappings.Any(mapping =>
+        var hasOccurrence = SemanticCommandClockSupport.Uses(command) || command.Produces.Any(produced => produced.Mappings.Any(mapping =>
             mapping.Source is SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred }));
         var hasTags = command.Produces.Any(produced => !produced.Tags.IsEmpty || !context.Events[produced.EventContract].Tags.IsEmpty);
         var routing = new SemanticCommandRouteRendering(command, context, locals);
@@ -159,31 +161,34 @@ internal static class SemanticStateChangeArtifactRenderer
         var streamId = routing.StreamId();
         string EventValue(SemanticProducedEvent produced)
         {
-            if (command.Handler is not null) return SemanticCommandHandlerRendering.Payload(command, produced, locals);
+            if (command.Handler is not null) return SemanticCommandHandlerRendering.Payload(command, produced, context, locals);
             var @event = context.Events[produced.EventContract];
             var arguments = @event.Properties.Select(property =>
             {
                 var mapping = produced.Mappings.Single(_ => _.TargetProperty == property.Id);
                 if (mapping.Source is SemanticEventContextExpression) return locals.Name("occurred");
+                if (mapping.Source is SemanticClockExpression clock)
+                {
+                    var clockValue = SemanticCommandClockRendering.Operand(clock.Operand, locals.Name("occurred"), SemanticCommandClockRendering.Zone(context, command, locals.Name("stageCalendar")));
+                    return property.Type.Kind == SemanticTypeReferenceKind.Concept ? $"new {types.Type(property.Type with { IsOptional = false })}({clockValue})" : clockValue;
+                }
                 if (mapping.Source is SemanticValueExpression value) return types.Value(value.Value, property.Type);
                 if (mapping.Source is SemanticReadPathExpression readPath) return results.Reads.ReadPath(readPath);
                 var commandProperty = command.Properties.Single(_ => _.Id == ((SemanticResolvedExpression)mapping.Source).Target);
-                var expression = EventPropertyValue(commandProperty, property, command, context);
+                var expression = EventPropertyValue(commandProperty, property, context);
                 return ReducerCollection(@event, property, context) ? ImmutableSnapshot(expression, commandProperty.Type.IsOptional) : expression;
             });
             return $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
         }
 
-        string WrappedEvent(SemanticProducedEvent produced)
+        List<string> Metadata(SemanticProducedEvent produced)
         {
-            var target = (SemanticResolvedExpression)SemanticDestinations.Of(command, produced)!;
-            var targetProperty = command.Properties.Single(_ => _.Id == target.Target);
             var @event = context.Events[produced.EventContract];
             var tags = @event.Tags.Concat(produced.Tags).ToArray();
             var metadata = new List<string>();
             if (produced.Route is not null)
             {
-                metadata.AddRange(routing.Override(produced, command.Produces.Select((candidate, position) => (candidate, position)).First(item => ReferenceEquals(item.candidate, produced)).position));
+                metadata.AddRange(routing.Override(produced, SemanticCommandEventEntries.For(command).Select((candidate, position) => (candidate, position)).First(item => ReferenceEquals(item.candidate, produced)).position));
             }
             else if (streamId is not null)
             {
@@ -199,11 +204,41 @@ internal static class SemanticStateChangeArtifactRenderer
                 metadata.Add($"Tags = [{string.Join(", ", tags.Select(tag => System.Text.Json.JsonSerializer.Serialize(tag)))}]");
             }
 
-            var wrapper = $"new global::Cratis.Chronicle.EventSequences.EventForEventSourceId({types.EventSourceExpression(SemanticCommandResultRendering.PropertyValue(targetProperty, context), targetProperty.Type)}, {EventValue(produced)})";
+            return metadata;
+        }
+
+        string Wrap(SemanticProducedEvent produced, string payload, string? chosenDestination = null)
+        {
+            var (destination, type) = SemanticDestinations.Of(command, produced) switch
+            {
+                SemanticOneOfExpression oneOf => (chosenDestination!, SemanticDestinations.Element(SemanticDestinations.Collection(command, oneOf))),
+                SemanticResolvedExpression target => CommandDestination(command.Properties.Single(property => property.Id == target.Target)),
+                _ => throw UnsupportedSemanticRendering.For("command event destination", command.Name)
+            };
+            var metadata = Metadata(produced);
+            var wrapper = $"new global::Cratis.Chronicle.EventSequences.EventForEventSourceId({types.EventSourceExpression(destination, type)}, {payload})";
             return metadata.Count == 0 ? wrapper : $"{wrapper} {{ {string.Join(", ", metadata)} }}";
         }
 
-        results.RenderHandle(builder, WrappedEvent, () =>
+        (string Value, SemanticTypeReference Type) CommandDestination(SemanticProperty property) =>
+            (SemanticCommandResultRendering.PropertyValue(property, context), property.Type);
+
+        string WrappedEvent(SemanticProducedEvent produced) => Wrap(produced, EventValue(produced));
+
+        if (SemanticCommandEventEntries.IsResultV2(command))
+        {
+            results.RenderResultV2Handle(builder, Wrap);
+        }
+        else
+        {
+            RenderV1Handle();
+        }
+
+        SemanticCommandHandlerRendering.Render(builder, command, context);
+        builder.EndBlock().BlankLine();
+        results.RenderResponseType(builder);
+
+        void RenderV1Handle() => results.RenderHandle(builder, WrappedEvent, () =>
         {
             if (routing.HasChecks)
             {
@@ -214,7 +249,7 @@ internal static class SemanticStateChangeArtifactRenderer
                 SemanticCommandHandlerRendering.Prepare(builder, command, context, locals);
                 if (hasOccurrence)
                 {
-                    builder.Line($"var {locals.Name("occurred")} = global::{context.RootNamespace}.GeneratedCommands.CommandReceiptTime.OccurredAtReceipt({locals.Name("operation")});");
+                    builder.Line($"var {locals.Name("occurred")} = {SemanticCommandClockRendering.Occurrence(context, command, locals.Name("operation"))};");
                 }
                 var events = command.Produces.Length == 1 ? WrappedEvent(command.Produces[0]) : $"new global::Cratis.Chronicle.EventSequences.EventForEventSourceId[] {{ {string.Join(", ", command.Produces.Select(WrappedEvent))} }}";
                 builder.Line($"return {result}.FromT0({events});").EndBlock();
@@ -233,7 +268,7 @@ internal static class SemanticStateChangeArtifactRenderer
                     if (mapping.Source is SemanticValueExpression value) return types.Value(value.Value, property.Type);
                     var source = (SemanticResolvedExpression)mapping.Source;
                     var commandProperty = command.Properties.Single(_ => _.Id == source.Target);
-                    var expression = EventPropertyValue(commandProperty, property, command, context);
+                    var expression = EventPropertyValue(commandProperty, property, context);
                     return ReducerCollection(@event, property, context) ? ImmutableSnapshot(expression, commandProperty.Type.IsOptional) : expression;
                 });
                 builder.ExpressionMember($"public {types.EventType(@event)} Handle()", $"new({string.Join(", ", arguments)})");
@@ -254,21 +289,16 @@ internal static class SemanticStateChangeArtifactRenderer
             {
                 var result = command.Produces.Length == 1 ? "global::Cratis.Chronicle.EventSequences.EventForEventSourceId" : "global::System.Collections.Generic.IEnumerable<global::Cratis.Chronicle.EventSequences.EventForEventSourceId>";
 
-                // Chronicle's MongoDB event context retains UTC milliseconds. Normalize the payload
-                // and append context together so a stored replay sees identical occurrence values.
+                // Clock commands preserve the reference instant; other commands keep their normalized receipt.
                 builder.OpenBlock($"public {result} Handle(global::Cratis.Arc.IOperationContextAccessor {locals.Name("operation")})")
-                    .Line($"var {locals.Name("occurred")} = global::{context.RootNamespace}.GeneratedCommands.CommandReceiptTime.OccurredAtReceipt({locals.Name("operation")});")
+                    .Line($"var {locals.Name("occurred")} = {SemanticCommandClockRendering.Occurrence(context, command, locals.Name("operation"))};")
                     .Line($"return {(command.Produces.Length == 1 ? WrappedEvent(command.Produces[0]) : $"[{string.Join(", ", command.Produces.Select(WrappedEvent))}]")};")
                     .EndBlock();
             }
         });
-
-        SemanticCommandHandlerRendering.Render(builder, command, context);
-        builder.EndBlock().BlankLine();
-        results.RenderResponseType(builder);
     }
 
-    static string EventPropertyValue(SemanticProperty source, SemanticProperty target, SemanticCommand command, SemanticApplicationContext context)
+    static string EventPropertyValue(SemanticProperty source, SemanticProperty target, SemanticApplicationContext context)
     {
         var expression = SemanticCommandResultRendering.PropertyValue(source, context);
         if (source.Type is not { Kind: SemanticTypeReferenceKind.Concept, IsOptional: false, IsCollection: false } ||
@@ -285,11 +315,6 @@ internal static class SemanticStateChangeArtifactRenderer
         var sourceConcept = context.Concepts[source.Type.Target];
         var targetConcept = context.Concepts[target.Type.Target];
         if (!sourceConcept.Values.IsEmpty || !targetConcept.Values.IsEmpty)
-        {
-            return expression;
-        }
-
-        if (SemanticDateComparisonAdmission.Raw(context.Application, command).Contains(source.Id))
         {
             return expression;
         }
@@ -346,7 +371,7 @@ internal static class SemanticStateChangeArtifactRenderer
 
         // A protected command evaluates its requirements inside Handle, with the decision reads, not in the parameterless validator.
         var requirements = command.Reads.IsDefaultOrEmpty ? command.Requirements : [];
-        if (command.Validations.IsEmpty && command.CodeValidations.IsEmpty && requirements.IsEmpty && constrained.Length == 0)
+        if (!RequiresValidator(command, context, !requirements.IsEmpty, constrained.Length != 0))
         {
             return;
         }
@@ -354,22 +379,33 @@ internal static class SemanticStateChangeArtifactRenderer
         var commandName = Identifiers.ToPascalCase(command.Name);
         builder.Summary($"Validates {Identifiers.ToWords(command.Name)}.")
             .OpenBlock($"public class {commandName}Validator : global::Cratis.Arc.Commands.CommandValidator<{commandName}>");
+        var hasContextCalendar = SemanticCommandClockSupport.ContextMember(command) is not null;
+        var dependencies = new List<string>();
+        if (SemanticCommandClockSupport.Uses(command)) dependencies.Add("global::Cratis.Arc.IOperationContextAccessor operation");
+        if (hasContextCalendar)
+        {
+            var calendarType = SemanticCommandClockRendering.CalendarType(context);
+            builder.Line($"readonly {calendarType} _calendarZones;").BlankLine();
+            dependencies.Add($"{calendarType} calendarZones");
+        }
         SemanticValidationRendering.RenderMatchFields(builder, command.Validations, commandName);
-        builder.OpenBlock($"public {commandName}Validator()");
-        var raw = SemanticDateComparisonAdmission.Raw(context.Application, command);
+        builder.Summary($"Initializes validation rules for {commandName}.");
+        if (hasContextCalendar && SemanticCommandClockSupport.Uses(command)) builder.Parameter("operation", "The command receipt context.");
+        if (hasContextCalendar) builder.Parameter("calendarZones", "The trusted command calendar provider.");
+        builder.OpenBlock($"public {commandName}Validator({string.Join(", ", dependencies)})");
+        if (hasContextCalendar) builder.Line("_calendarZones = calendarZones;");
+        if (SemanticCommandClockSupport.Uses(command))
+        {
+            SemanticCommandClockRendering.RenderValidationReceipt(builder, context);
+        }
+        if (context.DeniedOperations.TryGetValue(command.Id, out var denial))
+        {
+            builder.Line($"RuleFor(_ => _).Must(_ => false).WithMessage({CSharpCodeBuilder.StringLiteral(SemanticDeniedValidations.Message(command, denial))});");
+        }
+        var hasBodies = !command.CodeValidations.IsEmpty;
         foreach (var rule in command.Validations)
         {
-            var property = command.Properties.Single(_ => _.Id == rule.Property);
-            var primitive = SemanticValidationRendering.UnderlyingPrimitive(property.Type, context);
-            var wrapped = property.Type.Kind == SemanticTypeReferenceKind.Concept && !raw.Contains(property.Id);
-            if (SemanticValidationContextRuntime.IsBody(rule))
-            {
-                SemanticValidationContextRuntime.RenderRule(builder, context, rule, command.Id, property);
-            }
-            else
-            {
-                SemanticValidationRendering.Render(builder, rule, property.Name, primitive, property.Type.IsCollection, false, wrapped, property.Type.IsOptional, context.RootNamespace, CommandConceptRendering(rule, property, context), generatedMember: context.MemberNames.Property(property));
-            }
+            hasBodies |= RenderValidation(builder, command, context, rule);
         }
 
         RenderInlineConceptRules(builder, command, context);
@@ -387,11 +423,49 @@ internal static class SemanticStateChangeArtifactRenderer
 
         foreach (var requirement in requirements)
         {
-            SemanticRequirementRendering.Render(builder, requirement, command, context);
+            var clock = SemanticCommandClockSupport.Uses(command) ? SemanticCommandClockRendering.ValidationInstant(context) : null;
+            SemanticRequirementRendering.Render(builder, requirement, command, context, clock);
         }
 
-        builder.EndBlock().EndBlock();
+        builder.EndBlock();
+        if (hasContextCalendar) SemanticCommandClockRendering.RenderCalendarValidation(builder, context, command, commandName);
+        var contractErrors = new List<string>();
+        if (command.Validations.Any(rule => rule.ClockOperand?.AmountFrom is not null) || requirements.Any(requirement => SemanticCommandClockSupport.UsesValueOffset(requirement.Condition)))
+        {
+            contractErrors.Add("InvalidClockAmount");
+        }
+        if (requirements.Any(requirement => SemanticConditionArithmetic.Uses(requirement.Condition)))
+        {
+            contractErrors.Add(SemanticConditionArithmetic.ErrorType);
+        }
+        if (contractErrors.Count > 0) SemanticClockValueOffsetRendering.RenderValidationOverride(builder, context, commandName, contractErrors);
+        builder.EndBlock();
+        if (hasBodies) SemanticValidationContextRuntime.RenderOwnerBodies(builder, context, command.Id);
     }
+
+    static bool RenderValidation(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context, SemanticValidationRule rule)
+    {
+        var property = command.Properties.Single(_ => _.Id == rule.Property);
+        if (SemanticValidationContextRuntime.IsBody(rule))
+        {
+            SemanticValidationContextRuntime.RenderRule(builder, context, rule, command.Id, property);
+            return true;
+        }
+        if (rule.ClockOperand is not null)
+        {
+            SemanticCommandClockValidationRendering.Render(builder, rule, command, context);
+            return false;
+        }
+        var primitive = SemanticValidationRendering.UnderlyingPrimitive(property.Type, context);
+        var wrapped = property.Type.Kind == SemanticTypeReferenceKind.Concept;
+        SemanticValidationRendering.Render(builder, rule, property.Name, primitive, property.Type.IsCollection, false, wrapped, property.Type.IsOptional, context.RootNamespace, CommandConceptRendering(rule, property, context), generatedMember: context.MemberNames.Property(property));
+        return false;
+    }
+
+    static bool RequiresValidator(SemanticCommand command, SemanticApplicationContext context, bool hasRequirements, bool hasConstraints) =>
+        !command.Validations.IsEmpty || !command.CodeValidations.IsEmpty || hasRequirements || hasConstraints ||
+        context.DeniedOperations.ContainsKey(command.Id) || SemanticCommandClockSupport.Uses(command) ||
+        SemanticCommandClockSupport.ContextMember(command) is not null;
 
     static void RenderInlineConceptRules(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context)
     {
@@ -441,7 +515,7 @@ internal static class SemanticStateChangeArtifactRenderer
         var types = new SemanticTypeSystem(context);
         var primitive = SemanticValidationRendering.UnderlyingPrimitive(property.Type, context);
         var optionalType = property.Type is { Kind: SemanticTypeReferenceKind.Concept, IsOptional: true, IsCollection: false } &&
-            primitive is SemanticPrimitiveType.WholeNumber or SemanticPrimitiveType.DecimalNumber or SemanticPrimitiveType.Boolean or SemanticPrimitiveType.Date
+            primitive is SemanticPrimitiveType.WholeNumber or SemanticPrimitiveType.DecimalNumber or SemanticPrimitiveType.Boolean or SemanticPrimitiveType.Date or SemanticPrimitiveType.DateTime
                 ? types.Type(property.Type)
                 : null;
         var enumOperand = property.Type.Kind == SemanticTypeReferenceKind.Concept && !context.Concepts[property.Type.Target].Values.IsEmpty

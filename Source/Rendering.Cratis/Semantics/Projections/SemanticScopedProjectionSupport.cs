@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Text.RegularExpressions;
 
 using Cratis.Screenplay.Semantics;
@@ -14,6 +15,12 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics.Projections;
 internal static class SemanticScopedProjectionSupport
 {
     static readonly Regex _fluentTextLiteral = new(@"\A[\w ._/:*+-]*\z", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(1000));
+    static readonly ImmutableDictionary<string, (string Property, ImmutableHashSet<SemanticPrimitiveType> Types)> _eventContextMembers =
+        ImmutableDictionary.Create<string, (string Property, ImmutableHashSet<SemanticPrimitiveType> Types)>(StringComparer.Ordinal)
+            .Add("occurred", ("Occurred", ImmutableHashSet.Create(SemanticPrimitiveType.DateTime)))
+            .Add("correlationId", ("CorrelationId", ImmutableHashSet.Create(SemanticPrimitiveType.Uuid)))
+            .Add("sequenceNumber", ("SequenceNumber", ImmutableHashSet.Create(SemanticPrimitiveType.WholeNumber)))
+            .Add("eventSourceId", ("EventSourceId", ImmutableHashSet.Create(SemanticPrimitiveType.Text)));
 
     static Regex FluentTextLiteral() => _fluentTextLiteral;
 
@@ -37,7 +44,8 @@ internal static class SemanticScopedProjectionSupport
     /// <param name="scope">The scope.</param>
     /// <returns>True when the literals render natively in the every block.</returns>
     public static bool RendersEveryLiteralsNatively(SemanticProjectionScope scope) =>
-        scope.Every is { SubscribesToAllEvents: true } || scope.Joins.Length > 0;
+        scope.Every is { SubscribesToAllEvents: true } || scope.Joins.Length > 0 ||
+        (scope.Every?.Mappings.Any(mapping => mapping.Source is SemanticProjectionEventContextValue) ?? false);
 
     /// <summary>Gets the mappings emitted on the every/all builder, excluding join-free lowered literals.</summary>
     /// <param name="scope">The scope.</param>
@@ -49,7 +57,7 @@ internal static class SemanticScopedProjectionSupport
     {
         var roots = scope.From.ToDictionary(from => from.EventContract);
         var roles = scope.From.Select(from => (from.EventContract, Role: "root", from.Key))
-            .Concat(scope.Joins.Select(join => (join.EventContract, Role: "join", Key: SemanticProjectionKey.EventSourceIdentity)))
+            .Concat(scope.Joins.Select(join => (join.EventContract, Role: "join", Key: join.Key ?? SemanticProjectionKey.EventSourceIdentity)))
             .Concat(scope.Removals.Select(removal => (removal.EventContract, Role: "removal", removal.Key)))
             .Concat(NestedRoles(scope));
         foreach (var occurrences in roles.GroupBy(role => role.EventContract).Select(group => group.ToArray()).Where(NeedsRoleCheck))
@@ -92,17 +100,64 @@ internal static class SemanticScopedProjectionSupport
 
     static bool EveryMappingsSupported(IEnumerable<SemanticProjectionMapping> mappings, IReadOnlyList<SemanticProperty> targets, SemanticApplicationContext context, SemanticId? identity) =>
         mappings.Select(mapping => string.Join('.', mapping.Target)).Distinct().Count() == mappings.Count() &&
-        mappings.All(mapping => Target(mapping.Target, targets, context) is { Type.IsCollection: false } target &&
-            !HasOptionalIntermediate(mapping.Target, targets, context) &&
-            (target.Type.Kind == SemanticTypeReferenceKind.Concept || target.Type.Kind == SemanticTypeReferenceKind.Primitive) &&
-            ((mapping.Source is SemanticProjectionLiteral literal && LiteralSupported(literal, target.Type, context)) ||
-             EventSourceMappingSupported(mapping, targets, context, identity)));
+        mappings.All(mapping => EveryMappingSupported(mapping, targets, context, identity));
+
+    static bool EveryMappingSupported(SemanticProjectionMapping mapping, IReadOnlyList<SemanticProperty> targets, SemanticApplicationContext context, SemanticId? identity) =>
+        EveryMappingTarget(mapping, targets, context) is { } target && mapping.Source switch
+        {
+            SemanticProjectionLiteral literal => LiteralSupported(literal, target.Type, context),
+            SemanticProjectionEventContextValue value => EventContextMappingSupported(mapping, value, targets, context),
+            SemanticProjectionEventSourceIdentity => EventSourceMappingSupported(mapping, targets, context, identity),
+            _ => false
+        };
+
+    static SemanticProperty? EveryMappingTarget(SemanticProjectionMapping mapping, IReadOnlyList<SemanticProperty> targets, SemanticApplicationContext context) =>
+        Target(mapping.Target, targets, context) is { Type.IsCollection: false } target &&
+        !HasOptionalIntermediate(mapping.Target, targets, context) &&
+        target.Type.Kind is SemanticTypeReferenceKind.Concept or SemanticTypeReferenceKind.Primitive ? target : null;
+
+    internal static string EventContextProperty(SemanticProjectionEventContextValue value) =>
+        _eventContextMembers.TryGetValue(value.Path, out var member) ? member.Property :
+            throw new InvalidOperationException($"Unsupported event-context path '{value.Path}'.");
+
+    internal static bool EventContextMappingSupported(
+        SemanticProjectionMapping mapping,
+        SemanticProjectionEventContextValue value,
+        IReadOnlyList<SemanticProperty> properties,
+        SemanticApplicationContext context) =>
+        mapping.Operation == SemanticProjectionOperation.Set &&
+        !HasOptionalIntermediate(mapping.Target, properties, context) &&
+        Target(mapping.Target, properties, context) is { Type.IsCollection: false } target &&
+        _eventContextMembers.TryGetValue(value.Path, out var member) &&
+        EventContextTypeSupported(target.Type, member.Types, context);
+
+    static bool EventContextTypeSupported(SemanticTypeReference type, ImmutableHashSet<SemanticPrimitiveType> types, SemanticApplicationContext context) => type.Kind switch
+    {
+        SemanticTypeReferenceKind.Primitive => types.Contains(type.Primitive),
+        SemanticTypeReferenceKind.Concept => context.Concepts[type.Target].Values.IsEmpty && types.Contains(context.Concepts[type.Target].Primitive),
+        _ => false
+    };
 
     // The one instance a root block always addresses: Chronicle's UsingConstantKey names it with text, which its expression resolver
     // reads unquoted, so only the characters a fluent text literal can carry are admitted.
     internal static bool ConstantKeySupported(SemanticProjectionKey key) =>
         key is SemanticProjectionValueKey { Value: SemanticProjectionLiteral { Value: SemanticTextValue text } } &&
         text.Value.Length > 0 && FluentTextLiteral().IsMatch(text.Value);
+
+    /// <summary>
+    /// Admits default joins and required, type-matched scalar event-property keys on root joins.
+    /// </summary>
+    /// <param name="key">The join's correlation key.</param>
+    /// <param name="on">The joined read-model property.</param>
+    /// <param name="event">The joined event contract.</param>
+    /// <param name="context">The indexed semantic application.</param>
+    /// <returns>Whether Chronicle can preserve the join key.</returns>
+    internal static bool RootJoinKeySupported(SemanticProjectionKey? key, SemanticProperty on, SemanticEventContract @event, SemanticApplicationContext context) =>
+        key is null or SemanticProjectionValueKey { Value: SemanticProjectionEventSourceIdentity } ||
+        (key is SemanticProjectionValueKey { Value: SemanticProjectionEventProperty { Path: [var id] } property } &&
+         @event.Properties.SingleOrDefault(candidate => candidate.Id == id) is { Type: { IsOptional: false, IsCollection: false } type } &&
+         type.Kind is SemanticTypeReferenceKind.Primitive or SemanticTypeReferenceKind.Concept &&
+         type == on.Type with { IsOptional = false } && PathSupported(property.Path, @event.Properties, context));
 
     static bool KeySupported(SemanticProjectionKey key, SemanticEventContract @event, SemanticApplicationContext context) =>
         key is SemanticProjectionValueKey { Value: SemanticProjectionEventSourceIdentity } ||
@@ -135,6 +190,19 @@ internal static class SemanticScopedProjectionSupport
             return false;
         }
 
+        if (mapping.Source is SemanticProjectionTemplate)
+        {
+            return SemanticProjectionTemplates.Refusal(mapping, target, @event, context) is null;
+        }
+
+        // A set-once mapping keeps the first value it receives, so it takes exactly the sources a plain set takes.
+        if (mapping.Operation == SemanticProjectionOperation.SetOnce)
+        {
+            return mapping.Source is not SemanticProjectionEventSourceIdentity && !target.Type.IsCollection &&
+                MappingSupported(mapping with { Operation = SemanticProjectionOperation.Set }, targets, @event, context, identity, keyIsEventSource, fromBlock);
+        }
+
+        mapping = LowerUnitTotal(mapping);
         return mapping.Operation switch
         {
             SemanticProjectionOperation.Clear => target.Type.IsOptional && mapping.Source is null,
@@ -142,6 +210,7 @@ internal static class SemanticScopedProjectionSupport
             SemanticProjectionOperation.Set => (mapping.Source is SemanticProjectionEventSourceIdentity && keyIsEventSource && EventSourceMappingSupported(mapping, targets, context, identity)) ||
                 (mapping.Source is SemanticProjectionEventSourceIdentity && fromBlock && !keyIsEventSource && EventSourceIsProducedAs(@event, target.Type, context)) ||
                 (mapping.Source is SemanticProjectionLiteral literal && LiteralSupported(literal, target.Type, context)) ||
+                (mapping.Source is SemanticProjectionEventContextValue value && EventContextMappingSupported(mapping, value, targets, context)) ||
                 (mapping.Source is SemanticProjectionEventProperty property && PathSupported(property.Path, @event.Properties, context)),
 
             // A product is carried by the event (SemanticProjectionProducts); one that cannot be is refused with its own code and reason
@@ -207,10 +276,63 @@ internal static class SemanticScopedProjectionSupport
                 context.Concepts[source.Target].Values.IsEmpty && context.Concepts[target.Target].Values.IsEmpty);
     }
 
+    // Chronicle's Add/Subtract builders and attributes read event properties, not constants. The unit operations have their own API.
+    internal static SemanticProjectionMapping LowerUnitTotal(SemanticProjectionMapping mapping) => mapping switch
+    {
+        { Factor: null, Operation: SemanticProjectionOperation.Add, Source: SemanticProjectionLiteral { Value: SemanticNumberValue { Value: 1m } } } or
+        { Factor: null, Operation: SemanticProjectionOperation.Subtract, Source: SemanticProjectionLiteral { Value: SemanticNumberValue { Value: -1m } } } =>
+            mapping with { Operation = SemanticProjectionOperation.Increment, Source = null },
+        { Factor: null, Operation: SemanticProjectionOperation.Subtract, Source: SemanticProjectionLiteral { Value: SemanticNumberValue { Value: 1m } } } or
+        { Factor: null, Operation: SemanticProjectionOperation.Add, Source: SemanticProjectionLiteral { Value: SemanticNumberValue { Value: -1m } } } =>
+            mapping with { Operation = SemanticProjectionOperation.Decrement, Source = null },
+        _ => mapping
+    };
+
+    internal static string? LiteralTotalRejection(SemanticProjectionScope scope, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties) =>
+        LiteralTotalRejection(scope.From.SelectMany(from => from.Mappings).Concat(scope.Joins.SelectMany(join => join.Mappings)), context, properties) ??
+        scope.Children.Select(child => LiteralTotalRejectionAt(child.Property, child.Scope, context, properties)).FirstOrDefault(reason => reason is not null) ??
+        scope.Nested.Select(nested => LiteralTotalRejectionAt(nested.Property, nested.Scope, context, properties)).FirstOrDefault(reason => reason is not null);
+
+    static string? LiteralTotalRejectionAt(SemanticId propertyId, SemanticProjectionScope scope, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties) =>
+        properties.SingleOrDefault(property => property.Id == propertyId) is { } property
+            ? LiteralTotalRejection(scope, context, ChildProperties(property, context))
+            : null;
+
+    static string? LiteralTotalRejection(IEnumerable<SemanticProjectionMapping> mappings, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties) =>
+        mappings.Select(mapping => LiteralTotalRejection(mapping, context, properties)).FirstOrDefault(reason => reason is not null);
+
+    static string? LiteralTotalRejection(SemanticProjectionMapping mapping, SemanticApplicationContext context, IReadOnlyList<SemanticProperty> properties)
+    {
+        if (mapping is not { Factor: null, Operation: SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract, Source: SemanticProjectionLiteral })
+        {
+            return null;
+        }
+
+        if (LowerUnitTotal(mapping).Source is null || IsZeroTotalStart(mapping, Target(mapping.Target, properties, context), context))
+        {
+            return null;
+        }
+
+        var target = PropertyPath(mapping.Target, properties, context);
+        return $"{mapping.Operation} does not support this literal. Use an event property for other amounts, or 'increment {target}' / 'decrement {target}' for a unit change";
+    }
+
+    static string PropertyPath(ImmutableArray<SemanticId> path, IReadOnlyList<SemanticProperty> root, SemanticApplicationContext context)
+    {
+        var names = new List<string>();
+        foreach (var id in path)
+        {
+            var property = root.SingleOrDefault(candidate => candidate.Id == id);
+            names.Add(property?.Name ?? id.ToString());
+            root = property is null ? [] : ChildProperties(property, context);
+        }
+
+        return string.Join('.', names);
+    }
+
     // 'add total by 0' (or subtract) only makes the running total exist: the reference seeds a missing total with 0 and adds nothing, and a
     // required whole or decimal number of the Chronicle read model is 0 until the first real operation, so the renderer emits nothing for it.
     // A concept is a reference type there: it stays null until set, so a concept total does not start at 0 and is refused.
-    // Chronicle's Add and Subtract builders take an event property only, so no other constant can be rendered.
     internal static bool IsZeroTotalStart(SemanticProjectionMapping mapping, SemanticProperty? target, SemanticApplicationContext context) =>
         mapping.Operation is SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract &&
         mapping.Source is SemanticProjectionLiteral { Value: SemanticNumberValue { Value: 0m } } &&
@@ -224,7 +346,7 @@ internal static class SemanticScopedProjectionSupport
     static bool EventSourceIsProducedAs(SemanticEventContract @event, SemanticTypeReference target, SemanticApplicationContext context)
     {
         var destinations = context.Commands.Values
-            .SelectMany(command => command.Produces.Where(produced => produced.EventContract == @event.Id).Select(produced => (command, produced)))
+            .SelectMany(command => SemanticCommandEventEntries.For(command).Where(produced => produced.EventContract == @event.Id).Select(produced => (command, produced)))
             .Select(production => SemanticDestinations.Of(production.command, production.produced) is SemanticResolvedExpression { Source: SemanticExpressionSourceKind.Property, Root: SemanticExpressionRootKind.Command } resolved
                 ? production.command.Properties.SingleOrDefault(property => property.Id == resolved.Target)?.Type
                 : null)
@@ -324,7 +446,7 @@ internal static class SemanticScopedProjectionSupport
         SemanticId? identity)
     {
         // A running total starts at zero where nothing was set: the first fact that touches it is what establishes it.
-        var paths = mappings.Where(mapping => mapping.Operation is SemanticProjectionOperation.Set or SemanticProjectionOperation.Add or
+        var paths = mappings.Where(mapping => mapping.Operation is SemanticProjectionOperation.Set or SemanticProjectionOperation.SetOnce or SemanticProjectionOperation.Add or
                 SemanticProjectionOperation.Subtract or SemanticProjectionOperation.Increment or SemanticProjectionOperation.Decrement)
             .Select(mapping => mapping.Target.ToArray()).ToArray();
         return Required(properties, context, [], paths, identity);
@@ -397,6 +519,9 @@ internal static class SemanticScopedProjectionSupport
     {
         SemanticId? _protectedIdentity;
 
+        /// <summary>Gets a value indicating whether an ancestor of this scope is a child collection.</summary>
+        public bool UnderChildren { get; init; }
+
         bool IsRoot => !child && !isNested;
 
         bool IsCompositeRoot => IsRoot && properties.Count(property => property.IsIdentifier) > 1;
@@ -411,8 +536,12 @@ internal static class SemanticScopedProjectionSupport
 
         static bool IsComposite(SemanticProjectionKey? key) => key is SemanticProjectionCompositeKey;
 
-        static bool IsBlockedInNested(SemanticProjectionNested nested) =>
-            nested.Scope.Joins.Length > 0 || nested.Scope.Children.Length > 0 || nested.Scope.JoinRemovals.Length > 0;
+        static bool IsChildrenOrJoinRemovalInNested(SemanticProjectionNested nested) =>
+            nested.Scope.Children.Length > 0 || nested.Scope.JoinRemovals.Length > 0;
+
+        // Chronicle keys a nested join by the nested object's identifier or a property named id and backfills it; the reference does not.
+        static bool IsNestedKey(SemanticProperty property) =>
+            property.IsIdentifier || property.Name.Equals("id", StringComparison.OrdinalIgnoreCase);
 
         static bool IsCollectionOfComposites(SemanticProperty? property) =>
             property?.Type.IsCollection == true && property.Type.Kind == SemanticTypeReferenceKind.CompositeType;
@@ -429,7 +558,7 @@ internal static class SemanticScopedProjectionSupport
             return MappingRejection() ?? BlockRejection();
         }
 
-        string? LimitRejection() => ChronicleLimitRejection() ?? EveryLimitRejection() ?? JoinRemovalRejection();
+        string? LimitRejection() => ChronicleLimitRejection() ?? EveryLimitRejection() ?? JoinRemovalRejection() ?? NestedJoinKeyRejection();
 
         string? MappingRejection() =>
             EventNameRejection() ?? EveryRejection() ?? OptionalTotalRejection() ?? TotalTypeRejection() ?? CompositeKeyRejection() ?? ProtectedIdentityRejection() ?? RoleRejection();
@@ -454,13 +583,37 @@ internal static class SemanticScopedProjectionSupport
                 return "A read-model property name collides with Chronicle's property paths or another generated property.";
             }
 
-            if (scope.Nested.Any(IsBlockedInNested))
+            if (scope.Nested.Any(IsChildrenOrJoinRemovalInNested))
             {
-                return "Joins inside nested remain blocked by the pinned Screenplay reference (Screenplay#1078); children and join removals inside nested are unsupported.";
+                return "Children blocks and remove via join inside nested are unsupported: Chronicle's engine does not wire them.";
+            }
+
+            if (IsJoinInNestedUnderChildren())
+            {
+                return "A join inside a nested object under children is not wired by Chronicle's engine.";
+            }
+
+            if (IsJoinInNestedBelowRoot())
+            {
+                return "A join inside a nested object is admitted only when the nested object is directly at the read-model root; a nested object inside another nested object or inside a children element cannot carry a join.";
             }
 
             return null;
         }
+
+        bool IsJoinInNestedUnderChildren() =>
+            (child || UnderChildren) && scope.Nested.Any(nested => nested.Scope.Joins.Length > 0);
+
+        bool IsJoinInNestedBelowRoot() =>
+            !IsRoot && scope.Nested.Any(nested => nested.Scope.Joins.Length > 0);
+
+        bool IsJoinOnNestedKey(SemanticProjectionJoin join) =>
+            properties.SingleOrDefault(property => property.Id == join.On) is { } on && IsNestedKey(on);
+
+        string? NestedJoinKeyRejection() =>
+            isNested && scope.Joins.Any(IsJoinOnNestedKey)
+                ? "A nested join on the nested object's key cannot render: Chronicle backfills by the nested key, the Screenplay reference does not."
+                : null;
 
         // Chronicle leaves a property it never sets null only where the C# type is a reference type: optional
         // values, text (including text concepts) and single composite objects. Value types, enumerations and
@@ -595,7 +748,7 @@ internal static class SemanticScopedProjectionSupport
 
         bool EveryMappingsUnsupported(SemanticProjectionEvery every) =>
             every.Mappings.Any(mapping => mapping.Operation != SemanticProjectionOperation.Set ||
-                mapping.Source is not SemanticProjectionEventSourceIdentity and not SemanticProjectionLiteral) ||
+                mapping.Source is not SemanticProjectionEventSourceIdentity and not SemanticProjectionLiteral and not SemanticProjectionEventContextValue) ||
             !EveryMappingsSupported(every.Mappings, properties, context, _protectedIdentity);
 
         bool CollidesWithFromMapping(SemanticProjectionMapping literal) =>
@@ -607,7 +760,7 @@ internal static class SemanticScopedProjectionSupport
         {
             if (HasCompositeKey())
             {
-                return "Composite-key read models need a keyed lookup by composite key that Stage cannot generate yet; Chronicle#4265 remains open, so Stage cannot look up those instances by their composite key.";
+                return "Composite-key read models need a keyed lookup by composite key that Stage cannot generate yet; Stage#839 and Chronicle#4265 remain open, so Stage cannot look up those instances by their composite key.";
             }
 
             return child && identity is null ? "A child collection needs an identified element." : null;
@@ -659,48 +812,152 @@ internal static class SemanticScopedProjectionSupport
 
         string? FromRejection()
         {
-            if (scope.From.Any(from => !FromSupported(from)))
+            for (var index = 0; index < scope.From.Length; index++)
             {
-                return "A from block has an unsupported key, parent key, event, or mapping.";
+                if (FromBlockRejection(scope.From[index]) is { } reason)
+                {
+                    return $"{FromDescription(scope.From[index], index)} cannot render: {reason}";
+                }
             }
 
-            if (scope.From.Length == 0)
+            // A composite root key establishes every key part itself, so the parts are not left for the mappings.
+            var required = IsCompositeRoot ? [.. properties.Where(property => !property.IsIdentifier)] : properties;
+            var everyLiterals = NativeEveryMappings(scope);
+            var joined = child ? scope.Joins.SelectMany(join => join.Mappings) : [];
+            if (scope.From.Length == 0 || scope.From.Any(from => EstablishesRequiredProperties(from.Mappings.Concat(everyLiterals).Concat(joined), required, context, _protectedIdentity)))
             {
                 return null;
             }
 
-            var everyLiterals = EveryLiterals();
-
-            // A composite root key establishes every key part itself, so the parts are not left for the mappings.
-            var required = IsCompositeRoot ? [.. properties.Where(property => !property.IsIdentifier)] : properties;
-            var joined = child ? scope.Joins.SelectMany(join => join.Mappings) : [];
-            return scope.From.Any(from => EstablishesRequiredProperties(from.Mappings.Concat(everyLiterals).Concat(joined), required, context, _protectedIdentity))
-                ? null
-                : "At least one from block must establish the required read-model properties.";
+            var missing = scope.From.Select((from, index) =>
+                $"{FromDescription(from, index)} is missing required mappings for {string.Join(", ", required.Where(property =>
+                    !EstablishesRequiredProperties(from.Mappings.Concat(everyLiterals).Concat(joined), [property], context, _protectedIdentity)).Select(property => $"'{property.Name}'"))}");
+            return $"At least one from block must establish every required read-model property; {string.Join("; ", missing)}.";
         }
 
-        bool FromSupported(SemanticProjectionFrom from) =>
-            context.Events.TryGetValue(from.EventContract, out var @event) &&
-            (KeySupported(from.Key, @event, context) || (IsRoot && ConstantKeySupported(from.Key)) || PartsKeySupported(from.Key, @event)) &&
-            !ParentKeyUnsupported(from.ParentKey, @event) &&
-            MappingsSupported(
-                from.Mappings,
-                properties,
-                @event,
-                context,
-                _protectedIdentity,
-                from.Key is SemanticProjectionValueKey { Value: SemanticProjectionEventSourceIdentity },
-                fromBlock: true);
+        string FromDescription(SemanticProjectionFrom from, int index) =>
+            $"From block #{index + 1} for event '{(context.Events.TryGetValue(from.EventContract, out var @event) ? @event.Name : from.EventContract.ToString())}'";
+
+        string? FromBlockRejection(SemanticProjectionFrom from)
+        {
+            if (!context.Events.TryGetValue(from.EventContract, out var @event))
+            {
+                return "the event contract cannot be resolved.";
+            }
+
+            if (!KeySupported(from.Key, @event, context) && !(IsRoot && ConstantKeySupported(from.Key)) && !PartsKeySupported(from.Key, @event))
+            {
+                return $"key '{KeyDescription(from.Key, @event)}' cannot render: {KeyReason(from.Key)}.";
+            }
+
+            if (from.ParentKey is { } parent)
+            {
+                if (!child)
+                {
+                    return $"parent key '{KeyDescription(parent, @event)}' cannot render: parent keys are only supported inside children.";
+                }
+
+                if (!KeySupported(parent, @event, context))
+                {
+                    return $"parent key '{KeyDescription(parent, @event)}' cannot render: {KeyReason(parent)}.";
+                }
+            }
+
+            var targets = new HashSet<string>(StringComparer.Ordinal);
+            for (var index = 0; index < from.Mappings.Length; index++)
+            {
+                var mapping = from.Mappings[index];
+                var description = $"mapping #{index + 1} '{PropertyPath(mapping.Target, properties)}' ({mapping.Operation})";
+                if (!targets.Add(string.Join('.', mapping.Target)))
+                {
+                    return $"{description} cannot render: the target is mapped more than once in this from block.";
+                }
+
+                if (!MappingSupported(mapping, properties, @event, context, _protectedIdentity, from.Key is SemanticProjectionValueKey { Value: SemanticProjectionEventSourceIdentity }, fromBlock: true))
+                {
+                    return $"{description} cannot render: {MappingReason(mapping, @event)}.";
+                }
+            }
+
+            return null;
+        }
+
+        string KeyDescription(SemanticProjectionKey key, SemanticEventContract @event) => key switch
+        {
+            SemanticProjectionValueKey { Value: SemanticProjectionEventProperty property } => PropertyPath(property.Path, @event.Properties),
+            SemanticProjectionValueKey { Value: SemanticProjectionEventContextValue value } => $"$context.{value.Path}",
+            SemanticProjectionValueKey { Value: SemanticProjectionEventSourceIdentity } => "$eventSourceId",
+            SemanticProjectionValueKey { Value: SemanticProjectionLiteral literal } => $"literal {literal.Value}",
+            _ => key.Kind.ToString()
+        };
+
+        string KeyReason(SemanticProjectionKey key) => key switch
+        {
+            SemanticProjectionValueKey { Value: SemanticProjectionEventContextValue } => "event-context keys have no admitted Chronicle lowering",
+            SemanticProjectionValueKey { Value: SemanticProjectionEventProperty } => "the event-property path cannot be resolved",
+            SemanticProjectionValueKey { Value: SemanticProjectionLiteral } when IsRoot => "a root constant key requires non-empty text safe in Chronicle's unquoted value expression",
+            _ => "only the event source identity or a resolvable event-property path is supported"
+        };
+
+        string PropertyPath(ImmutableArray<SemanticId> path, IReadOnlyList<SemanticProperty> root) =>
+            SemanticScopedProjectionSupport.PropertyPath(path, root, context);
+
+        string MappingReason(SemanticProjectionMapping mapping, SemanticEventContract @event)
+        {
+            var target = Target(mapping.Target, properties, context);
+            if (target is null)
+            {
+                return "the target property path cannot be resolved";
+            }
+
+            if (HasOptionalIntermediate(mapping.Target, properties, context))
+            {
+                return "the target path traverses an optional composite";
+            }
+
+            if (target.Type.IsCollection)
+            {
+                return "a collection requires Set from one direct event property of exactly the same non-optional collection type";
+            }
+
+            if (mapping.Source is SemanticProjectionTemplate)
+            {
+                return SemanticProjectionTemplates.Refusal(mapping, target, @event, context) ?? "the projection template is not admitted here";
+            }
+
+            return mapping.Operation switch
+            {
+                SemanticProjectionOperation.Clear => "Clear requires an optional target and no source value",
+                SemanticProjectionOperation.Increment or SemanticProjectionOperation.Decrement => $"{mapping.Operation} requires no source value",
+                SemanticProjectionOperation.Set or SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract => SourceReason(mapping, @event),
+                _ => "the mapping operation has no admitted Chronicle equivalent"
+            };
+        }
+
+        string SourceReason(SemanticProjectionMapping mapping, SemanticEventContract @event) => mapping.Source switch
+        {
+            SemanticProjectionEventContextValue value => $"source '$context.{value.Path}' has no admitted Chronicle mapping",
+            SemanticProjectionEventProperty property => $"the source event-property path cannot be resolved: '{PropertyPath(property.Path, @event.Properties)}'",
+            null => $"{mapping.Operation} requires a source value",
+            _ when mapping.Operation is SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract =>
+                LiteralTotalRejection(mapping, context, properties) ?? $"{mapping.Operation} requires an event-property source or a supported numeric zero identity",
+            SemanticProjectionLiteral => "the text literal is unsafe in Chronicle's unquoted value expression",
+            SemanticProjectionEventSourceIdentity => "the event source identity is incompatible with the target identity/type and the event's produced destination type",
+            _ => $"source kind '{mapping.Source.Kind}' has no admitted Chronicle mapping"
+        };
 
         bool ParentKeyUnsupported(SemanticProjectionKey? parentKey, SemanticEventContract @event) =>
             child ? parentKey is not null && !KeySupported(parentKey, @event, context) : parentKey is not null;
 
         string? JoinRejection() =>
-            scope.Joins.Any(join => !JoinSupported(join)) ? "A join has an unsupported correlation key or mapping." : null;
+            LiteralTotalRejection(scope.Joins.SelectMany(join => join.Mappings), context, properties) ??
+            (scope.Joins.Any(join => !JoinSupported(join)) ? "A join has an unsupported correlation key or mapping." : null);
 
         bool JoinSupported(SemanticProjectionJoin join) =>
-            context.Events.TryGetValue(join.EventContract, out var @event) && join.Key is null &&
-            properties.Any(_ => _.Id == join.On) && (!child || join.On == identity) && MappingsSupported(join.Mappings, properties, @event, context, _protectedIdentity, false);
+            context.Events.TryGetValue(join.EventContract, out var @event) &&
+            properties.SingleOrDefault(property => property.Id == join.On) is { } on &&
+            (IsRoot ? RootJoinKeySupported(join.Key, on, @event, context) : join.Key is null) &&
+            (!child || join.On == identity) && MappingsSupported(join.Mappings, properties, @event, context, _protectedIdentity, false);
 
         string? RemovalRejection()
         {
@@ -739,7 +996,7 @@ internal static class SemanticScopedProjectionSupport
                 return "A nested block needs an optional composite property.";
             }
 
-            return Rejection(nested.Scope, context, composite.Properties, isNested: true) is { } reason
+            return new ScopeRejection(nested.Scope, context, composite.Properties, false, null, true) { UnderChildren = child || UnderChildren }.Find() is { } reason
                 ? $"A nested block cannot render: {reason}"
                 : null;
         }
@@ -756,7 +1013,7 @@ internal static class SemanticScopedProjectionSupport
                 return "A children block has an unsupported collection or identity.";
             }
 
-            return Rejection(children.Scope, context, element.Properties, true, children.IdentifiedBy) is { } reason
+            return new ScopeRejection(children.Scope, context, element.Properties, true, children.IdentifiedBy, false) { UnderChildren = true }.Find() is { } reason
                 ? $"A children block cannot render: {reason}"
                 : null;
         }

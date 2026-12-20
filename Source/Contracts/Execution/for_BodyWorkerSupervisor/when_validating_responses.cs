@@ -1,6 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using Cratis.Screenplay.Semantics;
 using Cratis.Specifications;
@@ -20,6 +22,7 @@ public class when_validating_responses : Specification
         await using var worker = new BodyWorkerSupervisor(new(string.Empty, cache) { Launch = new("/bin/sh", ["-c", script]), TimeoutMs = 10000 });
         var result = await worker.SendAsync(new("probe", "validate"));
         Assert.StartsWith(BodyDiagnostics.WorkerFailed, result.Evaluation.Diagnostic, StringComparison.Ordinal);
+        Assert.Contains("Exception: IOException; phase: startup.", result.Evaluation.Diagnostic, StringComparison.Ordinal);
         worker.ProcessId.ShouldBeNull();
     }
 
@@ -54,17 +57,19 @@ public class when_validating_responses : Specification
     [InlineData("handle", "produced", "number-not-string", false)]
     [InlineData("handle", "produced", "null-with-value", false)]
     [InlineData("handle", "produced", "duplicate-field", false)]
+    [InlineData("handle", "produced", "nested-duplicate-property", false)]
     [InlineData("handle", "produced", "unknown-field", false)]
     [InlineData("handle", "produced", "messages", false)]
     [InlineData("handle", "refused", "empty", true)]
     [InlineData("handle", "faulted", "empty", true)]
+    [InlineData("handle", "faulted", "bad-nested-kind", false)]
     async Task should_accept_only_the_outcomes_of_the_requested_kind(string kind, string outcome, string payload, bool valid)
     {
         var root = Path.GetFullPath("../../../../..", AppContext.BaseDirectory);
         var cache = Path.Combine(root, ".ai-work", "891", "specs", Guid.NewGuid().ToString("N"));
         var response = new BodyWorkerResponse("probe") { Evaluation = new(outcome, Payload(payload), payload == "messages" ? ["first"] : []) };
         var hello = JsonSerializer.Serialize(new BodyWorkerHello("hello", BodyWorkerMessages.ProtocolVersion, "fixture"), BodyWorkerMessages.Json);
-        var script = $"printf '%s\\n' '{hello}'\nread -r line\nprintf '%s\\n' '{JsonSerializer.Serialize(response, BodyWorkerMessages.Json)}'\nread -r another";
+        var script = $"printf '%s\\n' '{hello}'\nread -r line\necho $$ > worker.pid\nprintf '%s\\n' '{JsonSerializer.Serialize(response, BodyWorkerMessages.Json)}'\nread -r another";
         await using var worker = new BodyWorkerSupervisor(new(string.Empty, cache) { Launch = new("/bin/sh", ["-c", script]), TimeoutMs = 10000 });
         var result = await worker.SendAsync(new("probe", kind));
         if (valid)
@@ -77,6 +82,8 @@ public class when_validating_responses : Specification
             result.Evaluation.Outcome.ShouldEqual("faulted");
             Assert.StartsWith(BodyDiagnostics.WorkerFailed, result.Evaluation.Diagnostic, StringComparison.Ordinal);
             worker.ProcessId.ShouldBeNull();
+            var pid = int.Parse(await File.ReadAllTextAsync(Path.Combine(cache, "worker.pid")), CultureInfo.InvariantCulture);
+            HasExited(pid).ShouldBeTrue();
         }
     }
 
@@ -100,12 +107,32 @@ public class when_validating_responses : Specification
         "number-not-string" => EventPayload(Wire("number", 12)),
         "null-with-value" => EventPayload(Wire("null", "ignored")),
         "duplicate-field" => EventPayload(DuplicateField()),
+        "nested-duplicate-property" => EventPayload(Wire("array", new[] { DuplicateProperty() })),
         "unknown-field" => EventPayload(JsonSerializer.SerializeToElement(new { kind = "text", value = "valid", extra = 1 })),
         _ => null
     };
 
     static JsonElement EventPayload(JsonElement value) =>
         Wire("array", new[] { Wire("composite", new[] { new { property = PropertyId, value } }) });
+
+    static JsonElement DuplicateProperty() => Wire("composite", new[]
+    {
+        new { property = PropertyId, value = Wire("text", "first") },
+        new { property = PropertyId, value = Wire("text", "second") }
+    });
+
+    static bool HasExited(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
 
     static JsonElement DuplicateField()
     {

@@ -29,43 +29,68 @@ public class when_preserving_optional_lookup_plan_bytes : Specification
 
     [Fact] void should_admit_the_lookup_only_application() => _plan.Success.ShouldBeTrue();
 
+    // Re-frozen for Cratis/Stage#1384: preserve the authored projection name in an explicit projection class.
     // Re-frozen for #656: generated Scene layouts are empty and screen layout names defer to the blueprint.
     // Re-frozen for Cratis/Stage#707: the default scaffold no longer installs or configures PrimeReact (package.json Prime deps, main.tsx
     // provider/theme/licence, vite styledPrimeReact/licence, primeicons) and pins Scene 4.80.2 and Components 4.34.0.
     // Re-frozen for #437: only the Matching package pin and host reference are added.
     // Re-frozen for Cratis/Stage#816 and Cratis/Stage#757: only src/bindings.ts command imports and the package.json fundamentals resolution change.
     // Re-frozen for #660: the only artifact-byte delta in all four views is CratisReadProtection=On in Directory.Build.props.
-    // Re-frozen for #741 (.gitignore gains .yarn/) and #874 (Debug Chronicle.Testing telemetry dependency).
+    // Re-frozen for #741 (.gitignore gains .yarn/), #874 (Debug Chronicle.Testing telemetry dependency) and #734 (.yarnrc.yml preapproves @cratis/* packages).
     // The attribution spec below restores both prior full-plan digests without changing any model or emitted C#.
-    [Fact] void should_confine_changes_to_common_and_using_placement() => FrozenScaffoldPins.Digest(_plan, Legacy(QualifiedCommonOutput.Restore(_plan, () => invoice_model.Plan(_model)))).ShouldEqual("18eb418273cf8bb93a801f6175b60843e522d6bf8bef74f85a2396cb154915fa");
+    // Re-frozen for Cratis/Stage#120 merged with train 10: authentication artifacts and host wiring on top of the train 10 output.
+    // Re-frozen for #937: only Directory.Packages.props pins Pkcs to 10.0.14 and documents Xml runtime servicing.
+    // Re-frozen for Cratis/Stage#967: the scaffold emits Choreography hosting and registers Chronicle telemetry options.
+    // Re-frozen for Cratis/Stage#970: only Program.cs gains the Diagnostics import and defaults event-source id tracing to Omitted.
+    [Fact] void should_confine_changes_to_common_and_using_placement() => FrozenScaffoldPins.Digest(_plan, Legacy(QualifiedCommonOutput.Restore(_plan, () => invoice_model.Plan(_model)))).ShouldEqual("9fbeb9aee4f19a558af9e0139d98c67f6bb48bcc5776cded3bc2d123ffd65314");
 
     // Re-frozen for #424: generated C# uses short type names and using directives; the qualified restore above still matches.
     // Re-frozen for Cratis/Stage#816 and Cratis/Stage#757: only src/bindings.ts command imports and the package.json fundamentals resolution change.
-    [Fact] void should_preserve_every_planned_artifact_byte_without_event_sources() => FrozenScaffoldPins.Digest(_plan, Legacy(_plan.Artifacts)).ShouldEqual("3cfd6083f946c396d20139cfb86ffaffcf00cab073349313d269f0c7acb9af76");
+    [Fact] void should_preserve_every_planned_artifact_byte_without_event_sources() => FrozenScaffoldPins.Digest(_plan, Legacy(_plan.Artifacts)).ShouldEqual("e9231769e264c0c2c6790a43d7f6d3cc8dc977578eebd1e6126dd95fbeda69f5");
 
     // Re-frozen when the license header became the caller's choice and specifications moved into the application project.
     // Re-frozen for #424: generated C# uses short type names and using directives.
     // Re-frozen for Cratis/Stage#816 (aliased Scene command imports in src/bindings.ts) and Cratis/Stage#757 (fundamentals resolution in package.json).
-    [Fact] void should_emit_the_frozen_plan_bytes() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("71e56b052e1b97bb63f6d6c49fcebd3d8277146ffd5a1663c4fc3b026d3ef9df");
-    [Fact] void should_change_only_concept_query_arguments_runtime_pins_slice_sources_and_optional_stage_import_from_the_previous_frozen_plan() => PreviousRealizationDigest().ShouldEqual("0d710cac8514d07fcb08602ffc00bb303adaa9c470e867bd9e1d60bc17addd69");
+    // Re-frozen for Cratis/Stage#120 merged with train 10: authentication artifacts and host wiring on top of the train 10 output.
+    // Re-frozen for Arc#3975 together with main's DiagnosticSource 11 and proxy-generator runtime wiring.
+    // Re-frozen for Cratis/Stage#1242: Screenplay 7.2.0 pins and the localization catalog exclusion in the application project.
+    // Re-frozen for Cratis/Stage#1242 review: narrow the application project localization catalog exclusion.
+    // Re-frozen for Cratis/Stage#1242: the frontend shell mounts an Arc locale and src/stage.ts no longer carries the strings.
+    // Re-frozen for Cratis/Stage#1266: only main.tsx adds the optional frontend customization hook.
+    // Re-frozen for Cratis/Stage#1266: only README.md documents the local settings file and Development run command.
+    // Re-frozen for Cratis/Stage#1279: indented scene JSON
+    // Re-frozen for Cratis/Stage#995: only Program.cs gains a terminal 404 for /.cratis/on-behalf before the SPA fallback.
+    [Fact] void should_emit_the_frozen_plan_bytes() => FrozenScaffoldPins.Digest(_plan).ShouldEqual("34b5da9a66b991481979fc6737ac8eb29088eb4a754a0c2da51c27342a662175");
+    [Fact] void should_change_only_the_on_behalf_reservation_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore)).ShouldEqual("8273fc523241f83ad52ddff69d263dbca2318774010cf9de6298028cb1a09c69");
+    [Fact] void should_change_only_the_local_settings_instructions_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore)).ShouldEqual("613c6c374fbd0c8eca0bdb22ff15a0361521d3571c7e3d56a0b06d2c7ebc1880");
+    [Fact] void should_change_only_the_customizations_hook_from_the_previous_frozen_plan() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("caebea22982a035a8246b811fa760a5a4a62c3f21130f009279c7befa888c6a1");
+    [Fact] void should_change_only_scene_indentation() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore)).ShouldEqual("e62a1b3e36bb104094c91184f86f19b0849808c7c829ab0223078c5a5ab30d6a");
+    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => FrozenScaffoldPins.Digest(_plan, _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(CustomizationsHook.Restore)).ShouldEqual("9dd61bfbf0a07aaaec7d944dfe0da6a1243e2e72ea300662576c20da26e09e8a");
+    [Fact] void should_change_only_concept_query_arguments_runtime_pins_slice_sources_and_optional_stage_import_from_the_previous_frozen_plan() => PreviousRealizationDigest().ShouldEqual("97ce2a5a478607b59f0b6bea33d27b641631b4ca677d40773f374ce4c8f0377f");
 
     [Fact]
-    void should_attribute_the_frozen_plan_changes_to_yarn_cache_and_debug_telemetry()
+    void should_attribute_the_frozen_plan_changes_to_yarn_cache_yarn_preapproval_and_debug_telemetry()
     {
-        var beforeTelemetry = _plan.Artifacts.Select(artifact => artifact.RelativePath == "Directory.Packages.props" || artifact.RelativePath == "InvoiceApp.csproj"
+        var beforeTelemetry = _plan.Artifacts.Select(OnBehalfReservation.Restore).Select(artifact => artifact.RelativePath == "Directory.Packages.props" || artifact.RelativePath == "InvoiceApp.csproj"
             ? PlannedArtifact.CreateText(
                 artifact.RelativePath,
                 string.Join('\n', Encoding.UTF8.GetString(artifact.Bytes.AsSpan()).Split('\n')
                     .Where(line => !line.Contains("Microsoft.Extensions.Telemetry.Abstractions", StringComparison.Ordinal))),
                 artifact.Sources)
-            : artifact).ToImmutableArray();
-        beforeTelemetry.Where(artifact => _plan.Artifacts.Single(current => current.RelativePath == artifact.RelativePath).Sha256 != artifact.Sha256)
+            : artifact)
+
+            // Cratis/Stage#1242 only adds the localization catalog exclusion to the application project.
+            .Select(artifact => LocalizationCatalogContent.Restore(artifact, "InvoiceApp")).ToImmutableArray();
+        beforeTelemetry.Where(artifact => OnBehalfReservation.Restore(_plan.Artifacts.Single(current => current.RelativePath == artifact.RelativePath)).Sha256 != artifact.Sha256)
             .Select(artifact => artifact.RelativePath).ShouldContainOnly("Directory.Packages.props", "InvoiceApp.csproj");
-        FrozenScaffoldPins.Digest(_plan, beforeTelemetry).ShouldEqual("c8291ec140b966ab17c528c524fc2374212a7b52fe113e36a7f02867e7255dca");
+
+        // Undo only the exact Arc#3975 Program.cs order change when proving these older telemetry/Yarn-only boundaries.
+        // Cratis/Stage#1242 also hands the strings to Arc's localization; restore those frontend edits with it.
+        FrozenScaffoldPins.Digest(_plan, beforeTelemetry.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))).ShouldEqual("6f388cf23570d072641dee68d21d59f30b73c9483033c5086543d05bc5d431f2");
         var beforeYarn = beforeTelemetry.Select(artifact => artifact.RelativePath == ".gitignore"
             ? PlannedArtifact.CreateText(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()).Replace(".yarn/\n", string.Empty, StringComparison.Ordinal), artifact.Sources)
             : artifact).ToImmutableArray();
-        FrozenScaffoldPins.Digest(_plan, beforeYarn).ShouldEqual("26281c694ecf92f5be19ec180d5379ee344de9741a42b891c052d8a21baceb78");
+        FrozenScaffoldPins.Digest(_plan, beforeYarn.Select(SceneJsonIndentation.Restore).Select(LocalSettingsReadme.Restore).Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))).ShouldEqual("aa293e9f522e41b2e9e21765878a1782416af32ebeb853d55e6e5495f0ac18d5");
     }
 
     string PreviousRealizationDigest() => ArtifactRenderPlan.ComputeDigest(
@@ -84,7 +109,12 @@ public class when_preserving_optional_lookup_plan_bytes : Specification
             : artifact)],
         _plan.Diagnostics);
 
-    static IEnumerable<PlannedArtifact> Legacy(IEnumerable<PlannedArtifact> artifacts) => SeparateSpecificationsLayout.RestoreWithLicenseHeader(artifacts, "InvoiceApp", "Invoices");
+    // Arc#3975 changes the host scaffold, not the historical Common/using/query-argument boundaries: restore only that exact Program.cs change.
+    // Cratis/Stage#1242 hands the strings to Arc's localization: restore only the frontend shell and Stage module edits that does.
+    static IEnumerable<PlannedArtifact> Legacy(IEnumerable<PlannedArtifact> artifacts) => SeparateSpecificationsLayout.RestoreWithLicenseHeader(artifacts.Select(OnBehalfReservation.Restore), "InvoiceApp", "Invoices")
+        .Select(SceneJsonIndentation.Restore)
+        .Select(artifact => ArcLocalizedFrontend.Restore(AvailabilityRegistrationOrder.Restore(artifact, "Invoices")))
+        .Select(LocalSettingsReadme.Restore);
 
     // CPM keeps the backend Arc pins in Directory.Packages.props; frontend files may use the same version independently.
     static string PreviousRealization(string relativePath, string text)

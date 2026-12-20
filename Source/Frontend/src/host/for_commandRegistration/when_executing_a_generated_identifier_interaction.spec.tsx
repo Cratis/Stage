@@ -35,7 +35,7 @@ describe('when an interaction executes a command with a server-generated identif
         const scene: StageSceneApplication = { layouts: [], screenTemplates: [], screens: [{
             name: 'Projects', layout: 'AppShell', forms: [], contributions: [], behaviors: [], slotContent: { content: [button] },
         }] };
-        const source = staticStageSource({ scene, routes, strings: {} });
+        const source = staticStageSource({ scene, routes });
         render(<PrimeReactProvider><StageSourceProvider source={source}><App /></StageSourceProvider></PrimeReactProvider>);
         fireEvent.click(await screen.findByRole('button', { name: 'Register identifier' }));
         await waitFor(() => bodies.should.have.lengthOf(1));

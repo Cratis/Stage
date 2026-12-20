@@ -57,9 +57,10 @@ internal static class SemanticOccurrenceHandlerArtifactRenderer
 
     static void RenderInvocations(SemanticReactionTrigger trigger, SemanticReaction reaction, RenderingScope scope, CSharpCodeBuilder builder)
     {
-        for (var index = 0; index < trigger.Invokes.Length; index++)
+        var invocations = trigger.Invokes.Where(invocation => invocation.Ability is null).ToArray();
+        for (var index = 0; index < invocations.Length; index++)
         {
-            var invocation = trigger.Invokes[index];
+            var invocation = invocations[index];
             var command = scope.Context.Commands[invocation.Command];
             var arguments = command.Properties.Where(property => !property.IsGenerated).Select(property =>
                 invocation.Mappings.FirstOrDefault(mapping => mapping.TargetProperty == property.Id) is { } mapping

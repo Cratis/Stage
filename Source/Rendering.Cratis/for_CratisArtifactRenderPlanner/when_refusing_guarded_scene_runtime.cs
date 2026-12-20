@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts.Scene;
@@ -70,11 +71,15 @@ public class when_refusing_guarded_scene_runtime : Specification
               feature Registration
                 slice StateChange RegisterProject
                   command RegisterProject
+                  readmodel Subject
+                    name String
+                  query FindSubject => Subject
                   screen Overview
+                    data Subject via query FindSubject
             """ + "\n" + directive;
         var compilation = new ScreenplayCompiler().Compile(source);
         Assert.True(compilation.Success, string.Join(Environment.NewLine, compilation.Diagnostics));
 
-        return new ScreenplaySceneVisitor().Visit(compilation.Value!);
+        return new ScreenplaySceneVisitor().Visit(compilation.Value);
     }
 }

@@ -18,6 +18,22 @@ public sealed record StageLoadRequest(Guid HandoffId, IReadOnlyList<StageLoadFil
 
 public sealed record StageUnsupportedIssue(string Capability, string Artifact, string Details);
 
+/// <summary>
+/// Describes an artifact refused without blocking the rest of the model.
+/// </summary>
+/// <param name="Kind">The kind of artifact refused.</param>
+/// <param name="Artifact">The artifact identifier reported by admission.</param>
+/// <param name="Capability">The capability that was refused.</param>
+/// <param name="Details">The reason this artifact is not executed.</param>
+public sealed record StageRefusal(string Kind, string Artifact, string Capability, string Details)
+{
+    /// <summary>
+    /// Gets the artifact's model name, when available.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Name { get; init; }
+}
+
 public sealed record StageStatus(string State, StageStatusModel? Model, Guid? HandoffId)
 {
     /// <summary>
@@ -28,6 +44,12 @@ public sealed record StageStatus(string State, StageStatusModel? Model, Guid? Ha
 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<StageUnsupportedIssue>? Issues { get; init; }
+
+    /// <summary>
+    /// Gets non-blocking refusals: artifacts the running model does not execute while the rest runs.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<StageRefusal>? Refusals { get; init; }
 
     /// <summary>
     /// Gets non-blocking semantic compiler diagnostics with their original severity and location.

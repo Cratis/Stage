@@ -4,6 +4,8 @@
         <AssemblyName>Cratis.Stage.Specifications</AssemblyName>
         <RootNamespace>Cratis.Stage.Specifications</RootNamespace>
         <IsPackable>true</IsPackable>
+        <TargetFramework></TargetFramework>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
         <!-- Type discovery references deprecated structural types from the Stage dependency. -->
         <NoWarn>$(NoWarn);CS0618</NoWarn>
         <!-- Package validation cannot resolve the Chronicle kernel assemblies this package carries, so it stays off. -->
@@ -12,7 +14,13 @@
     </PropertyGroup>
     <ItemGroup>
         <Compile Include="../Stage/Semantics/SemanticApplicationContext.cs" Link="Admission/SemanticApplicationContext.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticCommandClockSupport.cs" Link="Admission/SemanticCommandClockSupport.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticQueryCalendarSupport.cs" Link="Admission/SemanticQueryCalendarSupport.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticClockValueOffset.cs" Link="Admission/SemanticClockValueOffset.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticConditionArithmetic.cs" Link="Admission/SemanticConditionArithmetic.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/InvalidConditionArithmetic.cs" Link="Admission/InvalidConditionArithmetic.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticScopedProjectionSupport.cs" Link="Admission/SemanticScopedProjectionSupport.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticProjectionTemplates.cs" Link="Admission/SemanticProjectionTemplates.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticProjectionProducts.cs" Link="Admission/SemanticProjectionProducts.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticFlatProjectionSupport.cs" Link="Admission/SemanticFlatProjectionSupport.cs" />
         <Compile Include="../Rendering.Cratis/Naming/GeneratedPascalCase.cs" Link="Admission/GeneratedPascalCase.cs" />
@@ -22,6 +30,7 @@
         <Compile Include="../Rendering.Cratis/Semantics/Projections/ChronicleReadModelPropertyNamesAreSafe.cs" Link="Admission/ChronicleReadModelPropertyNamesAreSafe.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/ProjectionReferencedEventNamesAreUnique.cs" Link="Admission/ProjectionReferencedEventNamesAreUnique.cs" />
         <Compile Include="../Stage/Semantics/SemanticProjectionObservation.cs" Link="Admission/SemanticProjectionObservation.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticCommandEventEntries.cs" Link="Admission/SemanticCommandEventEntries.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticDestinations.cs" Link="Admission/SemanticDestinations.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticReactionProductions.cs" Link="Admission/SemanticReactionProductions.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticTranslationSupport.cs" Link="Admission/SemanticTranslationSupport.cs" />
@@ -32,6 +41,8 @@
         <Compile Include="../Rendering.Cratis/Semantics/EsmSupport.cs" Link="Admission/EsmSupport.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/CratisEsmSupport.cs" Link="Admission/CratisEsmSupport.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticSpecificationClock.cs" Link="Admission/SemanticSpecificationClock.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticSourcelessGivens.cs" Link="Admission/SemanticSourcelessGivens.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticProductionPlacement.cs" Link="Admission/SemanticProductionPlacement.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticGenerationShapes.cs" Link="Admission/SemanticGenerationShapes.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticPatternShape.cs" Link="Admission/SemanticPatternShape.cs" />
         <ProjectReference Include="../Stage/Stage.csproj" />
@@ -44,5 +55,7 @@
     <ItemGroup Condition="'$(Configuration)' == 'Debug'">
         <PackageReference Include="Cratis.Screenplay.CanonicalCorpus" PrivateAssets="All" />
         <None Update="for_SemanticSpecificationExecutor/when_running_routed_specifications/Vectors/*.play" CopyToOutputDirectory="PreserveNewest" />
+        <!-- The shared graph views fixtures, byte-identical copies of the cross-repository specification, and the model that reads them with collect. -->
+        <None Update="for_SemanticGraphViews/Fixtures/*" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 </Project>

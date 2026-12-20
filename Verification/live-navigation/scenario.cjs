@@ -48,7 +48,7 @@ function check(name, actual, expected) {
         await page.getByRole('button', { name: 'New order' }).click();
         const dialog = page.locator('.scene-slice-dialog');
         await dialog.waitFor();
-        check('the slice button opens its task dialog', [await dialog.locator('h2').innerText(), await dialog.locator('.scene-slice-dialog-subtitle').innerText()], ['New order', 'State Change · PlaceOrder']);
+        check('the slice button opens its task dialog', [await dialog.locator('h2').innerText(), await dialog.getAttribute('data-scene-command'), await dialog.locator('.scene-slice-dialog-subtitle').isVisible()], ['New order', 'PlaceOrder', false]);
         check('the dialog fields are the command schema', await dialog.locator('input').evaluateAll(inputs => inputs.map(input => [input.name, input.type])), [['orderId', 'text'], ['customer', 'text'], ['quantity', 'number']]);
         if (shots) await page.screenshot({ path: `${shots}/live-slice-dialog.png` });
         await dialog.locator('input[name=orderId]').fill('11111111-1111-4111-8111-111111111111');
@@ -63,7 +63,7 @@ function check(name, actual, expected) {
         await second.goto(link);
         await second.waitForSelector('.layout-topbar');
         check('a deep link restores the module sidebar', (await second.locator('nav[aria-label="Sidebar"] a, nav[aria-label="Sidebar"] button').allInnerTexts()).map(text => text.trim()), ['Orders', 'Customers']);
-        check('a deep link restores the page', (await second.locator('[data-scene-outlet="primary"] h1').allInnerTexts()).includes('Orders'), true);
+        check('a deep link restores the page', (await second.locator('[data-scene-slot="primary"] h1').allInnerTexts()).includes('Orders'), true);
 
         await page.locator('nav[aria-label="Sidebar"]').getByText('Customers').click();
         await page.waitForFunction(() => location.pathname === '/CustomerScreen');
@@ -76,6 +76,32 @@ function check(name, actual, expected) {
         await page.waitForFunction(() => location.pathname === '/TicketScreen');
         check('a module that overrides nothing inherits the application sidebar', await items('Sidebar'), ['Home']);
         check('no error was raised in the page', errors, []);
+
+        // A nested date-time typed in a browser outside UTC reaches the command as the canonical UTC instant the server accepts.
+        const oslo = await browser.newContext({ timezoneId: 'Europe/Oslo', viewport: { width: 1500, height: 900 } });
+        const visitPage = await oslo.newPage();
+        const visitErrors = [];
+        visitPage.on('pageerror', error => visitErrors.push(String(error)));
+        const visits = [];
+        const visitTimes = [['2026-12-31T10:30:45', '2026-12-31T09:30:45.0000000Z'], ['2026-12-31T10:30', '2026-12-31T09:30:00.0000000Z']];
+        for (const [typed, wire] of visitTimes) {
+            await visitPage.goto(`${base}/TicketScreen`);
+            await visitPage.getByRole('button', { name: 'Schedule visit' }).click();
+            const visitDialog = visitPage.locator('.scene-slice-dialog');
+            await visitDialog.waitFor();
+            // The identity the command acts on is the session's, so the dialog does not ask for it.
+            check('the dialog does not ask for the identity the command acts on', await visitDialog.locator('input[name=ticketId]').count(), 0);
+            await visitDialog.locator('input[type=datetime-local]').fill(typed);
+            const answered = visitPage.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/api/support/tickets'));
+            await visitDialog.locator('.scene-slice-dialog-submit').click();
+            const response = await answered;
+            visits.push({ body: JSON.parse(response.request().postData() || '{}'), success: (await response.json()).isSuccess });
+            check(`a date-time typed as ${typed} in Europe/Oslo is posted as ${wire}`, visits.at(-1)?.body.visit?.at, wire);
+        }
+        await oslo.close();
+        check('the session supplies the identity the dialog does not ask for', visits.every(visit => /^[0-9a-f-]{36}$/i.test(visit.body.ticketId)), true);
+        check('the commands with a nested date-time succeed', visits.map(visit => visit.success), [true, true]);
+        check('no error was raised in the page while scheduling visits', visitErrors, []);
     } catch (error) {
         failures.push(`the scenario stopped: ${error.message}`);
     } finally {

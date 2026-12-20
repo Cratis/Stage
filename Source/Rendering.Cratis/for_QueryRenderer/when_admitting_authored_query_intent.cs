@@ -31,33 +31,44 @@ public class when_admitting_authored_query_intent
     }
 
     [Fact]
+    void should_reject_a_fixed_query_row_filter_by_name_and_point_to_the_performer_route()
+    {
+        var query = Compile("filter dueOn < today");
+        query.Filters.ShouldBeEmpty();
+        RejectEveryShape(query, UnsupportedQueryIntentReason.FixedRowFilter, query.RowFilters.Single().Location);
+        var message = Assert.IsType<UnsupportedQueryIntent>(Catch.Exception(() => QueryAdmission.EnsureSupported([query]))).Message;
+        message.ShouldContain("fixed query row filter");
+        message.ShouldContain("performer");
+    }
+
+    [Fact]
     void should_reject_a_symbolic_file_performer_for_every_query_shape()
     {
         var query = Compile("performer\n  file ../QueryPerformers/Invoices.cs");
-        RejectEveryShape(query, UnsupportedQueryIntentReason.FilePerformer, query.Performer!.File!.Location);
+        RejectEveryShape(query, UnsupportedQueryIntentReason.FilePerformer, query.Performer.File.Location);
     }
 
     [Fact]
     void should_reject_inline_behavior_without_parsing_or_exposing_it()
     {
         var query = Compile("performer\n  ```csharp\n  return Array.Empty<InvoiceSummary>().AsQueryable();\n  ```");
-        RejectEveryShape(query, UnsupportedQueryIntentReason.InlinePerformer, query.Performer!.Code!.Location);
+        RejectEveryShape(query, UnsupportedQueryIntentReason.InlinePerformer, query.Performer.Code.Location);
     }
 
     [Fact]
     void should_fail_closed_for_a_performer_with_neither_attachment()
     {
         var query = Compile("performer\n  file Missing.cs");
-        query = query with { Performer = query.Performer! with { File = null } };
-        RejectEveryShape(query, UnsupportedQueryIntentReason.UnsupportedPerformer, query.Performer!.Location);
+        query = query with { Performer = query.Performer with { File = null } };
+        RejectEveryShape(query, UnsupportedQueryIntentReason.UnsupportedPerformer, query.Performer.Location);
     }
 
     [Fact]
     void should_fail_closed_for_a_performer_with_both_attachments()
     {
         var query = Compile("performer\n  file Missing.cs");
-        query = query with { Performer = query.Performer! with { Code = new CodeBlockSyntax("csharp", "not even C#", SourceLocation.Start) } };
-        RejectEveryShape(query, UnsupportedQueryIntentReason.UnsupportedPerformer, query.Performer!.Location);
+        query = query with { Performer = query.Performer with { Code = new CodeBlockSyntax("csharp", "not even C#", SourceLocation.Start) } };
+        RejectEveryShape(query, UnsupportedQueryIntentReason.UnsupportedPerformer, query.Performer.Location);
     }
 
     [Fact]
@@ -95,7 +106,7 @@ public class when_admitting_authored_query_intent
                     ReturnType = query.ReturnType with { IsCollection = !by },
                     By = by ? new QueryParameterSyntax("id", new TypeRefSyntax("Uuid", false, false, SourceLocation.Start), SourceLocation.Start) : null
                 };
-                var earlier = shaped with { Name = "EarlierSupported", Filters = [], Performer = null };
+                var earlier = shaped with { Name = "EarlierSupported", Filters = [], RowFilters = [], Performer = null };
                 var builder = new CSharpCodeBuilder().Using("Existing.Import").Namespace("Existing.Namespace").OpenBlock("public record Existing").Line("// retain these exact bytes");
                 var before = Encoding.UTF8.GetBytes(builder.ToString());
                 var diagnostics = new List<string> { "prior diagnostic" };
@@ -123,12 +134,13 @@ public class when_admitting_authored_query_intent
                 slice StateView Summary
                   readmodel InvoiceSummary
                     status String
+                    dueOn Date optional
                   query Invoices => InvoiceSummary[]
             """;
         var source = prefix + "\n" + string.Join('\n', intent.Split('\n').Select(line => "        " + line));
         var result = new NativeScreenplayCompiler().Compile(source);
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
         result.Diagnostics.ShouldBeEmpty();
-        return result.Value!.Modules.Single().Features.Single().Slices.Single().Queries.Single();
+        return result.Value.Modules.Single().Features.Single().Slices.Single().Queries.Single();
     }
 }

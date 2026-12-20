@@ -41,7 +41,7 @@ public static partial class SemanticModelLoader
         Path.Combine(root, ".screenplay", PersistedIdentityStateSerializer.FileName),
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    static SemanticModelLoadResult LoadModelRoot(string root, string[] files, IEnumerable<string> namedFiles, string name, CancellationToken cancellationToken)
+    static SemanticModelLoadResult LoadModelRoot(string root, string[] files, IEnumerable<string> namedFiles, string name, CancellationToken cancellationToken, bool allowRefusedSpecifications = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var outcome = ScreenplayModelRoot.OpenForReleaseBaselineCheck(root);
@@ -52,7 +52,8 @@ public static partial class SemanticModelLoader
         }
 
         var workspace = outcome.Workspace;
-        var selectedPaths = files.Select(file => Path.GetRelativePath(root, file).Replace('\\', '/')).ToHashSet(StringComparer.Ordinal);
+        var candidates = files.ToLookup(file => Path.GetRelativePath(root, file).Replace('\\', '/'), StringComparer.Ordinal);
+        var selectedPaths = candidates.Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
         var documentPaths = workspace.Documents.Select(document => document.Path.Value).ToHashSet(StringComparer.Ordinal);
 
         // Screenplay's model root skips folders such as .git, .ai-work, bin, obj and node_modules. Files found by walking a folder
@@ -79,7 +80,7 @@ public static partial class SemanticModelLoader
                 "Release baseline checks require the whole model root with its persisted application name.");
         }
 
-        return FinishCompilation(compiled, workspace.AttachmentDiagnostics, assessment, cancellationToken);
+        return FinishCompilation(compiled, workspace.AttachmentDiagnostics, assessment, cancellationToken, new(root, [.. selectedPaths.SelectMany(path => candidates[path])]), allowRefusedSpecifications);
     }
 
     static CompilationResult<SemanticCompilation> CompileSelection(ScreenplayWorkspace workspace, ImmutableArray<WorkspaceDocument> documents, string name) =>

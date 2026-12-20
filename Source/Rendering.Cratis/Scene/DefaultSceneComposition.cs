@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Scene;
 using Cratis.Stage.Rendering.Cratis.Naming;
@@ -21,7 +22,7 @@ namespace Cratis.Stage.Rendering.Cratis.Scene;
 /// the screen by hand.
 /// </para>
 /// <para>
-/// It composes one command form per admitted command, bound by the command's semantic name. Native
+/// It composes one command form per admitted command, bound by the command's <see cref="SceneCommandKeys">key</see>. Native
 /// String/Guid scalar descriptors use explicit inputs so required identifiers cannot be silently omitted.
 /// Commands entirely covered by AutoCommandForm's default field providers use its fallback; unsupported
 /// required descriptors instead receive a visible diagnostic, never a partial form.
@@ -57,9 +58,11 @@ internal static class DefaultSceneComposition
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(slices);
 
+        var keys = SceneCommandKeys.For(context);
         var commands = slices.SelectMany(slice => slice.Slice.Commands)
-            .DistinctBy(_ => _.Name, StringComparer.Ordinal)
-            .OrderBy(_ => _.Name, StringComparer.Ordinal)
+            .Select(command => (Command: command, Key: keys[command.Id]))
+            .DistinctBy(_ => _.Key, StringComparer.Ordinal)
+            .OrderBy(_ => _.Key, StringComparer.Ordinal)
             .ToArray();
         var queries = slices.SelectMany(slice => slice.Slice.Queries).Select(query => context.Queries[query.Id])
             .GroupBy(_ => _.Name, StringComparer.Ordinal)
@@ -74,7 +77,7 @@ internal static class DefaultSceneComposition
             return null;
         }
 
-        var elements = commands.Select(command => CommandForm(context, command)).Concat(queries).ToArray();
+        var elements = commands.Select(command => CommandForm(context, command.Command, command.Key)).Concat(queries).ToArray();
         var screen = new SceneScreens.Screen(
             context.Application.Name,
             string.Empty,
@@ -125,7 +128,7 @@ internal static class DefaultSceneComposition
             return null;
         }
 
-        if (query.Argument is null)
+        if (query.Argument is not { Source: null })
         {
             return null;
         }
@@ -190,7 +193,7 @@ internal static class DefaultSceneComposition
             : char.ToLowerInvariant(member[0]) + member[1..];
     }
 
-    static SceneElements.ExternalComponent CommandForm(SemanticApplicationContext context, SemanticCommand command)
+    static SceneElements.ExternalComponent CommandForm(SemanticApplicationContext context, SemanticCommand command, string key)
     {
         // Arc uses PascalCase CLR members for the proxy and camel-cases them except for leading acronyms.
         // A normalized collision would bind two different semantic values to one native descriptor.
@@ -212,7 +215,7 @@ internal static class DefaultSceneComposition
         {
             return new SceneElements.ExternalComponent
             {
-                Id = command.Name,
+                Id = key,
                 Name = command.Name,
                 ComponentName = "core:text",
                 Properties = new Dictionary<string, object?>(StringComparer.Ordinal) { ["text"] = invalid }
@@ -221,7 +224,7 @@ internal static class DefaultSceneComposition
 
         var form = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
-            ["command"] = command.Name,
+            ["command"] = key,
             ["submitLabel"] = "Submit"
         };
         if (explicitInputs && properties.Any(_ => _.Type == SemanticPrimitiveType.Uuid))
@@ -238,7 +241,7 @@ internal static class DefaultSceneComposition
 
         return new SceneElements.ExternalComponent
         {
-            Id = command.Name,
+            Id = key,
             Name = command.Name,
             ComponentName = CommandFormComponent,
             Properties = form

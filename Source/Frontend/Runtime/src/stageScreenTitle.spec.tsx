@@ -1,0 +1,93 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+import { QueryFor, QueryResult } from '@cratis/arc/queries';
+import { PrimeReactProvider } from '@primereact/core/config';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App, type StageSceneApplication } from './App';
+import { StageSourceProvider, staticStageSource } from './stageSource';
+import { stageTheme } from './stageTheme';
+import { element } from './testElements';
+import { registerTestQueries } from './testing/queries';
+import { act, render, screen, waitFor, within } from './testing/render';
+
+const query = 'ProjectForScreenTitle';
+const routes = { commands: {}, queries: { [query]: '/project-for-title' } };
+const scene: StageSceneApplication = {
+    layouts: [], screenTemplates: [],
+    screens: [{
+        name: 'Details', layout: 'AppShell', forms: [], contributions: [],
+        slotContent: { content: [
+            element('heading', 'core:title', { text: 'Project details' }),
+            element('data', 'core:data', { query, typeName: 'Project', by: 'projectId', titleFrom: 'customer.name' }),
+            element('section', 'core:section', {}, { content: [element('section-title', 'core:title', { text: 'More information' })] }),
+        ] },
+    }],
+};
+
+function pendingReply() {
+    let resolve!: (value: QueryResult<Record<string, unknown>[]>) => void;
+    const promise = new Promise<QueryResult<Record<string, unknown>[]>>(complete => { resolve = complete; });
+    return { promise, resolve };
+}
+
+function showDetails() {
+    globalThis.history.replaceState(null, '', '/#/Details?projectId=one');
+    registerTestQueries(routes.queries);
+    const source = staticStageSource({ scene, routes });
+    render(<PrimeReactProvider theme={stageTheme}><StageSourceProvider source={source}><App /></StageSourceProvider></PrimeReactProvider>);
+}
+
+async function expectTitle(title: string) {
+    await waitFor(() => {
+        expect(screen.getByRole('heading', { name: title })).toBeDefined();
+        expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText(title)).toBeDefined();
+    });
+}
+
+describe('an item bound to a screen title', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        globalThis.history.replaceState(null, '', '/');
+    });
+
+    it.each([
+        { rows: [{ customer: { name: '  Northwind  ' } }], title: 'Northwind' },
+        { rows: [{ customer: { name: 0 } }], title: '0' },
+        { rows: [] },
+        { rows: [{ customer: {} }] },
+        { rows: [{ customer: { name: '' } }] },
+        { rows: [{ customer: { name: '  ' } }] },
+    ])('uses the loaded item only when it supplies a title ($rows)', async ({ rows, title = 'Project details' }) => {
+        const reply = pendingReply();
+        const perform = vi.spyOn(QueryFor.prototype, 'perform').mockReturnValue(reply.promise);
+        showDetails();
+
+        await screen.findByRole('heading', { name: 'Project details' });
+        await expectTitle('Project details');
+        await waitFor(() => expect(perform).toHaveBeenCalledWith({ projectId: 'one' }));
+        await act(() => reply.resolve(QueryResult.empty(rows)));
+
+        await expectTitle(title);
+        expect(screen.getByRole('link', { name: 'Project details' })).toBeDefined();
+        expect(screen.getByRole('heading', { name: 'More information' })).toBeDefined();
+        expect(perform).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops the old title when the same screen opens for a different item', async () => {
+        const reply = pendingReply();
+        const perform = vi.spyOn(QueryFor.prototype, 'perform')
+            .mockResolvedValueOnce(QueryResult.empty([{ customer: { name: 'Northwind' } }]))
+            .mockReturnValue(reply.promise);
+        showDetails();
+        await screen.findByRole('heading', { name: 'Northwind' });
+
+        act(() => { globalThis.location.hash = '#/Details?projectId=two'; });
+        await waitFor(() => expect(perform).toHaveBeenLastCalledWith({ projectId: 'two' }));
+        await expectTitle('Project details');
+        await act(() => reply.resolve(QueryResult.empty([{ customer: { name: 'Contoso' } }])));
+
+        await expectTitle('Contoso');
+        expect(perform).toHaveBeenCalledTimes(2);
+    });
+});

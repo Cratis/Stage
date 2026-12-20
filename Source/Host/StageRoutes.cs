@@ -7,6 +7,7 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Api;
 using Cratis.Stage.Contracts;
 using Cratis.Stage.Contracts.Scene;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Semantics;
 
 namespace Cratis.Stage.Host;
@@ -28,7 +29,8 @@ public record StageRoutes(
 
     /// <summary>
     /// Gets every modeled command's presentation schema, used to register native command proxies in the live host and to build a
-    /// toolbar slice's task dialog - so the property each command acts on carries <see cref="Contracts.Screenplay.SchemaSynthesizer.IdentityKeyword"/>.
+    /// toolbar slice's task dialog - so the property each command acts on carries <see cref="Contracts.Screenplay.SchemaSynthesizer.IdentityKeyword"/>,
+    /// and a command whose identity the runtime allocates or whose event uniquely initializes a listed row carries <see cref="Contracts.Screenplay.SchemaSynthesizer.CreatesKeyword"/>.
     /// </summary>
     public IReadOnlyDictionary<string, string> CommandSchemas { get; init; } = new Dictionary<string, string>();
 
@@ -37,26 +39,43 @@ public record StageRoutes(
     /// </summary>
     public IReadOnlyDictionary<string, string> CommandResponseKinds { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>
+    /// Gets the exact Arc availability part key of every gated screen, by Scene screen name.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Screens { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Gets the exact Arc availability part key of every screen element that carries its own availability gate, by the
+    /// screen name, the kind of element and the name of the command or query it is bound to (<c language="text">Screen/action/Command</c>, <c language="text">Screen/data/Query</c>).
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Elements { get; init; } = new Dictionary<string, string>();
+
     internal static StageRoutes For(StageSceneRoutes routes, EventModel model) => Create(
         routes,
         [],
         StageModelWalker.Slices(model)
             .Where(located => located.Slice.Command is not null)
-            .Select(located => ($"{located.TypeNamespace}.{located.Slice.Command!.Name}", Contracts.Screenplay.SchemaSynthesizer.WithIdentity(located.Slice.Command.Schema, located.Slice.Command.Identifier), "object")));
+            .Select(located => ($"{located.TypeNamespace}.{located.Slice.Command!.Name}", IntentOf(located.Slice.Command.Schema, located.Slice.Command.Identifier, false), "object")));
 
-    internal static StageRoutes For(StageSceneRoutes routes, ExecutableSemanticModel model)
+    internal static StageRoutes For(StageSceneRoutes routes, ExecutableSemanticModel model) => For(routes, model, new SemanticListCreation(model));
+
+    internal static StageRoutes For(StageSceneRoutes routes, ExecutableSemanticModel model, SemanticListCreation creation)
     {
-        var diagnostics = new ConversionDiagnostics();
+        var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
+        var choices = CommandFieldChoices.Read(routes.Scene);
+        var keys = CommandSceneKeys.For(model.Application);
         var metadata = new List<(string Identity, string Schema, string ResponseKind)>();
         foreach (var located in SemanticModelWalker.Slices(model))
         {
             foreach (var command in located.Slice.Commands)
             {
                 var identity = $"{located.TypeNamespace}.{command.Name}";
-                var schema = CommandFormSchemas.For(model.Application, command.Properties.Where(property => !property.IsGenerated), diagnostics, identity, SourceLocation.Start);
+                var commandChoices = choices.GetValueOrDefault(keys[command.Id]);
+                var schema = CommandFormSchemas.For(model.Application, command.Properties.Where(property => !property.IsGenerated), diagnostics, identity, SourceLocation.Start, commandChoices);
                 if (schema is null) continue;
-                schema = Contracts.Screenplay.SchemaSynthesizer.WithIdentity(schema, command.Properties.SingleOrDefault(property => property.IsIdentifier)?.Name);
-                var kind = ResponseKind(model.Application, command, diagnostics, identity);
+                var identifier = command.Properties.SingleOrDefault(property => property.IsIdentifier);
+                schema = IntentOf(schema, identifier?.Name, creation.Creates(command, diagnostics, identity));
+                var kind = ResponseKind(model.Application, command, diagnostics, identity, commandChoices);
                 if (kind is not null) metadata.Add((identity, schema, kind));
             }
         }
@@ -65,14 +84,29 @@ public record StageRoutes(
             .Where(query => query.Delivery == SemanticQueryDelivery.Live)
             .Select(query => query.Name).ToHashSet(StringComparer.Ordinal);
         var result = Create(routes, live, metadata);
-        return result with { Diagnostics = [.. result.Diagnostics, .. diagnostics.All.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}")] };
+        return result with
+        {
+            Diagnostics = [.. result.Diagnostics, .. diagnostics.All.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}")],
+            Screens = ScreenAvailabilityParts.For(model.Application),
+            Elements = ScreenAvailabilityParts.ElementKeys(model.Application)
+        };
     }
 
-    static string? ResponseKind(SemanticApplication application, SemanticCommand command, ConversionDiagnostics diagnostics, string path)
+    // Identity stays marked even when allocation or explicit list projection evidence proves creation.
+    static string IntentOf(string schema, string? identifier, bool creates) =>
+        Contracts.Screenplay.SchemaSynthesizer.WithCreationIntent(
+            Contracts.Screenplay.SchemaSynthesizer.WithIdentity(schema, identifier),
+            identifier is null || creates);
+
+    static string? ResponseKind(SemanticApplication application, SemanticCommand command, global::Cratis.Scene.Screenplay.ConversionDiagnostics diagnostics, string path, IReadOnlyDictionary<string, (string Query, string Show)>? choices)
     {
         if (command.Response is not SemanticScalarCommandResponse response) return "object";
         var property = command.Properties.Single(property => property.Id == response.Source);
-        var text = CommandFormSchemas.For(application, [property], diagnostics, path, SourceLocation.Start);
+
+        // The command's request schema already resolved (or diagnosed) this authored choice.
+        var text = choices?.ContainsKey(property.Name) == true && !property.IsGenerated
+            ? CommandFormSchemas.For(application, [property], null, path, SourceLocation.Start, choices)
+            : CommandFormSchemas.For(application, [property], diagnostics, path, SourceLocation.Start);
         if (text is null) return null;
         using var schema = JsonDocument.Parse(text);
         var kind = schema.RootElement.GetProperty("properties").GetProperty(property.Name).GetProperty("type").GetString();

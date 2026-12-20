@@ -10,6 +10,7 @@ using Cratis.DependencyInjection;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Api;
+using Cratis.Stage.Rendering.Cratis.Semantics;
 using Microsoft.AspNetCore.Http;
 
 namespace Cratis.Stage.Semantics;
@@ -65,7 +66,7 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
         _context = context;
         _byId = byId;
         _filters = filters ?? [];
-        Parameters = byId ? new QueryParameters { { query?.Argument?.Name ?? "id", typeof(string) } } : [];
+        Parameters = byId && query?.Argument?.Source is null ? new QueryParameters { { query?.Argument?.Name ?? "id", typeof(string) } } : [];
         foreach (var part in query?.KeyParts ?? [])
         {
             Parameters.Add(part.Name, typeof(string));
@@ -125,7 +126,7 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
             SemanticWorld.Empty,
             SemanticExecutionRequest.ForQueries([new(_query.Id, Key(context))]) with
             {
-                Caller = SemanticCallers.From(_context.HttpContext?.User ?? new())
+                Caller = SemanticCallers.From(_context.HttpContext?.User ?? new(), resolveQueryIdentity: _query.Argument?.Source is not null)
             });
         return result is not SemanticRejected { Category: SemanticRejectionCategory.Unauthorized };
     }
@@ -236,7 +237,7 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
                 _runtime.Plan.Model.Application);
         }
 
-        if (_query?.Argument is not { } argument)
+        if (_query?.Argument is not { Source: null } argument)
         {
             return SemanticValue.Null;
         }
@@ -249,8 +250,10 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
             ? _runtime.Query(query, Key(context), principal)
             : _runtime.Query(query, Key(context), principal, Filters(context));
 
+    // Screenplay treats an omitted optional filter as unconstrained, but rejects an explicit semantic null.
     ImmutableArray<SemanticQueryFilterValue> Filters(QueryContext context) =>
         [.. _query!.Filters.Where(filter => context.Arguments?.ContainsKey(filter.Name) == true)
+            .Where(filter => context.Arguments![filter.Name] is not null || !filter.Type.IsOptional || !EsmRangeSurface.UsesMembership(filter.Match, _model))
             .Select(filter => new SemanticQueryFilterValue(
                 filter.Id,
                 SemanticQueryKeys.From(context.Arguments![filter.Name]?.ToString(), filter.Type, _runtime.Plan.Model.Application)))];
@@ -284,6 +287,13 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
         foreach (var property in instance.Values)
         {
             var definition = _model.Properties.Single(candidate => candidate.Id == property.TargetProperty);
+
+            // The row's Id already serializes as "id"; extension data would write the same key again.
+            if (definition.IsIdentifier && definition.Name == "id")
+            {
+                continue;
+            }
+
             result.Values[definition.Name] = JsonSerializer.SerializeToElement(SemanticJsonValues.ToObject(property.Value, definition.Type, _runtime.Plan.Model.Application));
         }
 

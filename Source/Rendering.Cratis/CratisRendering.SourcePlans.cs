@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Semantics;
+using Cratis.Stage.Rendering.Cratis.Agents;
 using Cratis.Stage.Rendering.Cratis.Scaffolding;
 using Cratis.Stage.Rendering.Cratis.Scene;
 using Cratis.Stage.Rendering.Cratis.Semantics;
@@ -54,7 +55,7 @@ public static partial class CratisRendering
 
         return prepared.Diagnostic is not null
             ? CratisPlanResult.Create(options.ApplicationName, [], [prepared.Diagnostic], loaded.Model.Revision)
-            : PlanLoaded(loaded, selection, options, prepared.Profile!);
+            : PlanLoaded(loaded, selection, options, prepared.Profile!, loaded.LocaleSource is null ? default : loaded.Diagnostics);
     }
 
     /// <summary>
@@ -68,11 +69,11 @@ public static partial class CratisRendering
         var prepared = Prepare(options, scaffoldOnly: true);
         if (prepared.Diagnostic is not null) return CratisPlanResult.Create(options.ApplicationName, [], [prepared.Diagnostic]);
         var profile = prepared.Profile!;
-        if (!CratisArtifactRenderProfileAdmission.MatchesScaffold(profile, options.ApplicationName, out var admittedOptions, out var mismatch))
+        if (!CratisArtifactRenderProfileAdmission.Matches(new ProfileAdmissionTarget(profile, options.ApplicationName, null, options.ProfileVersion), out var admittedOptions, out var mismatch))
         {
             return CratisPlanResult.Create(options.ApplicationName, [], [ProfileError(mismatch)]);
         }
-        if (admittedOptions != new CratisRenderingOptions(options.ProjectName, options.RootNamespace) { Refusals = admittedOptions.Refusals, Strict = admittedOptions.Strict, RepositoryRoot = options.RepositoryRoot, ServiceLayout = options.ServiceLayout, FileHeader = admittedOptions.FileHeader })
+        if (admittedOptions != new CratisRenderingOptions(options.ProjectName, options.RootNamespace) { Refusals = admittedOptions.Refusals, Strict = admittedOptions.Strict, RepositoryRoot = options.RepositoryRoot, ServiceLayout = options.ServiceLayout, SignedForwardedIdentity = admittedOptions.SignedForwardedIdentity, FileHeader = admittedOptions.FileHeader })
         {
             return CratisPlanResult.Create(options.ApplicationName, [], [ProfileError("The caller's profile project and root namespace must match the plan options.")]);
         }
@@ -123,6 +124,17 @@ public static partial class CratisRendering
 
             profile = UserInterfaceDomainsInput.With(profile, domains!);
         }
+        (profile, var localeDiagnostics) = AdmitSourceLocale(profile, loaded.LocaleSource);
+        if (!localeDiagnostics.IsEmpty)
+        {
+            return CratisPlanResult.Create(options.ApplicationName, [], sourceDiagnostics.AddRange(localeDiagnostics), loaded.Model.Revision);
+        }
+
+        profile = Realization.ApplicationRealizationInput.With(profile, loaded.Realization);
+        profile = Realization.ModelAssetsInput.With(profile, loaded.ModelAssets);
+        profile = PassiveReadModelsInput.With(profile, loaded.PassiveReadModels);
+        profile = Realization.SinksInput.With(profile, loaded.Realization.Sinks);
+        profile = Realization.RehearsalsInput.With(profile, loaded.Realization.Rehearsals);
         var request = new ArtifactRenderRequest(loaded.Model, loaded.Plan, profile, resolved.Scopes[0])
         {
             AdditionalScopes = resolved.Scopes.RemoveAt(0),
@@ -134,11 +146,11 @@ public static partial class CratisRendering
             TypedContextDescriptors = loaded.TypedContextDescriptors,
             ReleaseBaseline = loaded.ReleaseBaseline
         };
-        if (!CratisArtifactRenderProfileAdmission.Matches(request, out var admittedOptions, out var mismatch))
+        if (!CratisArtifactRenderProfileAdmission.Matches(request, options.ProfileVersion, out var admittedOptions, out var mismatch))
         {
             return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, ProfileError(mismatch)], loaded.Model.Revision);
         }
-        if (admittedOptions != new CratisRenderingOptions(options.ProjectName, options.RootNamespace) { Refusals = admittedOptions.Refusals, Strict = admittedOptions.Strict, RepositoryRoot = options.RepositoryRoot, ServiceLayout = options.ServiceLayout, FileHeader = admittedOptions.FileHeader })
+        if (admittedOptions != new CratisRenderingOptions(options.ProjectName, options.RootNamespace) { Refusals = admittedOptions.Refusals, Strict = admittedOptions.Strict, RepositoryRoot = options.RepositoryRoot, ServiceLayout = options.ServiceLayout, SignedForwardedIdentity = admittedOptions.SignedForwardedIdentity, FileHeader = admittedOptions.FileHeader })
         {
             return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, ProfileError("The caller's profile project and root namespace must match the plan options.")], loaded.Model.Revision);
         }
@@ -158,7 +170,45 @@ public static partial class CratisRendering
                 [.. sourceDiagnostics.Select(diagnostic => new ArtifactRenderDiagnostic(diagnostic.Code, diagnostic.Severity, diagnostic.Source is null ? diagnostic.Message : $"{diagnostic.Source}: {diagnostic.Message}", diagnostic.Artifact))]);
         }
 
+        diagnostics = AgentsSuggestion.AppendIfRequested(diagnostics, options.SuggestAgents, plan, loaded.Model.Application);
         return CratisPlanResult.Create(plan.ApplicationName, plan.Artifacts, diagnostics, plan.SemanticRevision, plan);
+    }
+
+    static (ArtifactRenderProfile Profile, ImmutableArray<CratisPlanDiagnostic> Diagnostics) AdmitSourceLocale(ArtifactRenderProfile profile, ModelLocaleSource? source)
+    {
+        if (source is null) return (profile, []);
+
+        try
+        {
+            var catalogs = profile.Inputs.Where(input => input.Name == StringsCatalogInput.Name).ToArray();
+            if (catalogs.Length > 0)
+            {
+                // Invalid or duplicate inputs are reported by normal profile admission.
+                if (catalogs.Length == 1 && StringsCatalogInput.TryRead(catalogs[0], out var catalog))
+                {
+                    StringsCatalogInput.Resolve(source.Application, catalog!.Locales.Keys, catalog.DefaultLocale);
+                }
+
+                return (profile, []);
+            }
+
+            if (source.ReadFailure is { } failure)
+            {
+                return (profile, [new(failure.Code, RenderSeverity(failure.Severity), failure.Message, default, failure.Source)]);
+            }
+
+            var input = StringsCatalogInput.Create(source.Files, null, source.Application);
+            return (ArtifactRenderProfile.Create(profile.Target, profile.TargetVersion, profile.Renderer, profile.RendererVersion, [.. profile.Inputs, input]), []);
+        }
+        catch (ModelDefaultLocaleRefused exception)
+        {
+            return (profile, [.. exception.Diagnostics.Select(diagnostic => new CratisPlanDiagnostic(
+                diagnostic.Code, RenderSeverity(diagnostic.Severity), diagnostic.Message, default, ModelDefaultLocaleRefused.DiagnosticSource(diagnostic)))]);
+        }
+        catch (InvalidCratisBackendApplicationScaffold exception)
+        {
+            return (profile, [ProfileError(exception.Message)]);
+        }
     }
 
     static ArtifactRenderDiagnosticSeverity RenderSeverity(DiagnosticSeverity severity) => severity switch
@@ -187,9 +237,21 @@ public static partial class CratisRendering
         {
             return (null, CratisPlanResult.Error("STAGE-PLAN-020", "Domain must contain valid relative C# name segments, without traversal or empty segments."));
         }
+        if (CratisBackendApplicationScaffoldProfile.ForVersion(options.ProfileVersion) is not { } scaffoldProfile)
+        {
+            return (null, CratisPlanResult.Error("STAGE-PLAN-032", $"The scaffold profile version '{options.ProfileVersion}' is not supported."));
+        }
         try
         {
-            var profile = CreateProfile(options.ApplicationName, new(options.ProjectName, options.RootNamespace) { RepositoryRoot = options.RepositoryRoot, ServiceLayout = options.ServiceLayout });
+            var profile = CreateProfile(
+                options.ApplicationName,
+                new(options.ProjectName, options.RootNamespace) { RepositoryRoot = options.RepositoryRoot, ServiceLayout = options.ServiceLayout },
+                null,
+                null,
+                null,
+                null,
+                ListsPrimeReact(null),
+                scaffoldProfile);
             if (DomainPlacementInput.IsReserved(domain, profile))
             {
                 return (null, CratisPlanResult.Error("STAGE-PLAN-021", "Domain collides with an application-root scaffold or reserved folder."));

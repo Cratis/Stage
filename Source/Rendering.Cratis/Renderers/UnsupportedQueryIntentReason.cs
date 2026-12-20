@@ -26,5 +26,10 @@ public enum UnsupportedQueryIntentReason
     /// <summary>
     /// The performer has neither a file nor code, or ambiguously has both.
     /// </summary>
-    UnsupportedPerformer
+    UnsupportedPerformer,
+
+    /// <summary>
+    /// The query declares a fixed query row filter (ESM v71) that the legacy renderer cannot apply.
+    /// </summary>
+    FixedRowFilter
 }

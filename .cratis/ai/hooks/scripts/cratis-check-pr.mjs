@@ -36,12 +36,14 @@ function readBodyFile(value) {
         return readFileSync(resolved, 'utf8');
     } catch (error) {
         const parent = dirname(resolved);
+        const fileExists = existsSync(resolved);
         const details = [`--body-file value: ${value}`, `path tried: ${resolved}`,
-            `parent directory exists: ${existsSync(parent)}`, `file exists now: ${existsSync(resolved)}`,
+            `parent directory exists: ${existsSync(parent)}`, `file exists now: ${fileExists}`,
             `checker working directory: ${process.cwd()}`,
             ...Object.entries(invocation).map(([name, detail]) => `${name}: ${detail}`),
             `checker script: ${fileURLToPath(import.meta.url)}`];
-        throw new Error(`cannot read the pull-request body file (${error.code || error.message}); ${details.join('; ')}`, { cause: error });
+        const hint = fileExists ? '' : ' If the file is written in the same batch of parallel tool calls as this command, write it in a separate, earlier step; the check runs before a concurrent write completes.';
+        throw new Error(`cannot read the pull-request body file (${error.code || error.message}); ${details.join('; ')}${hint}`, { cause: error });
     }
 }
 const gh = (args, options = {}) => {
@@ -54,10 +56,76 @@ const git = (args, cwd = process.cwd()) => {
     return result.status === 0 ? result.stdout.trim() : '';
 };
 
+const indent = line => /^ */.exec(line)[0].length;
+const blankOrComment = line => /^\s*(?:#|$)/.test(line);
+
+function callerInputValue(raw, lines, offset, keyIndent) {
+    const value = raw.trim();
+    if (/^(?:\|[-+]?|>-?)(?:\s+#.*)?$/.test(value)) {
+        const block = [];
+        let blockIndent = Infinity;
+        for (let index = offset + 1; index < lines.length; index++) {
+            const line = lines[index];
+            if (!line.trim()) { block.push(''); continue; }
+            const depth = indent(line);
+            if (depth <= keyIndent) break;
+            blockIndent = Math.min(blockIndent, depth);
+            block.push(line);
+        }
+        while (block.at(-1) === '') block.pop();
+        // The policy splits logins on commas and newlines, including for folded scalars.
+        return block.map(line => line.slice(blockIndent)).join('\n');
+    }
+    if (/^['"]/.test(value)) return /^(['"])(.*?)\1(?:\s+#.*)?$/.exec(value)?.[2];
+    if (/^[#&*!|>\[{]/.test(value)) return undefined;
+    return value.replace(/\s+#.*$/, '').trim();
+}
+
+function callerWithOffset(lines, jobIndent) {
+    for (let index = 1; index < lines.length; index++) {
+        const line = lines[index];
+        if (blankOrComment(line)) continue;
+        const depth = indent(line);
+        if (depth < jobIndent) break;
+        if (depth === jobIndent && /^with:\s*(?:#.*)?$/.test(line.trim())) return index;
+    }
+    return -1;
+}
+
+function literalCallerInputs(lines, withOffset, jobIndent) {
+    const inputs = {};
+    let keyIndent;
+    for (let index = withOffset + 1; index < lines.length; index++) {
+        const line = lines[index];
+        if (blankOrComment(line)) continue;
+        const depth = indent(line);
+        if (depth <= jobIndent) break;
+        keyIndent ??= depth;
+        if (depth !== keyIndent) continue;
+        const entry = /^(agent-authors|require-agent-trace):\s*(.*)$/.exec(line.trim());
+        if (!entry) continue;
+        const value = callerInputValue(entry[2], lines, index, keyIndent);
+        if (value === undefined || value.includes('${{')) continue;
+        if (entry[1] === 'agent-authors') inputs.agentAuthors = value;
+        else inputs.requireAgentTrace = value.toLowerCase() === 'true';
+    }
+    return inputs;
+}
+
+// Only literal inputs in the caller's block are recognizable here; CI still interprets YAML.
+function callerInputs(source, usesOffset) {
+    try {
+        const jobIndent = usesOffset - source.lastIndexOf('\n', usesOffset) - 1;
+        const lines = source.slice(usesOffset).split(/\r?\n/);
+        const withOffset = callerWithOffset(lines, jobIndent);
+        return withOffset === -1 ? {} : literalCallerInputs(lines, withOffset, jobIndent);
+    } catch { return {}; }
+}
+
 // The combined pull-request policy caller opts in, as do the legacy per-check callers it replaced.
 function workflowCallers(source) {
     return [...source.matchAll(/^\s*uses:\s*['"]?Cratis\/Workflows\/\.github\/workflows\/(verify-(?:pull-request-policy|release-notes|semver-label|release-intent))\.yml@([^\s'"#]+)/gmi)]
-        .map(match => ({ name: match[1], ref: match[2] }));
+        .map(match => ({ name: match[1], ref: match[2], inputs: callerInputs(source, match.index + match[0].indexOf('uses:')) }));
 }
 
 function callers(cwd = process.cwd()) {
@@ -101,7 +169,7 @@ function targetCallers(repository, cwd, warn) {
         if (!listed && /HTTP 404/.test(error.message)) return [];
         if (/^Cratis\/[^/]+$/i.test(repository)) {
             warn(`Could not determine release-workflow opt-in for ${repository} (${error.message}); checking against bundled reviewed rules`);
-            return [{ name: 'verify-release-notes', ref: reviewedRulesRef }];
+            return [{ name: 'verify-release-notes', ref: reviewedRulesRef, inputs: {} }];
         }
         throw new Error(`Could not determine release-workflow opt-in for ${repository}: ${error.message}`);
     }
@@ -136,9 +204,9 @@ const ruleSources = [
 function ruleSource(repositoryCallers) {
     for (const source of ruleSources) {
         const caller = repositoryCallers.find(candidate => candidate.name === source.caller);
-        if (caller) return { ...source, ref: caller.ref };
+        if (caller) return { ...source, ref: caller.ref, inputs: caller.inputs ?? {} };
     }
-    return { ...ruleSources.find(source => source.caller === 'verify-release-notes'), ref: reviewedRulesRef };
+    return { ...ruleSources.find(source => source.caller === 'verify-release-notes'), ref: reviewedRulesRef, inputs: {} };
 }
 
 function rules(warn, repositoryCallers) {
@@ -180,6 +248,10 @@ function rules(warn, repositoryCallers) {
         warn(`unchecked: could not fetch release-note rules from ${workflowFile} at ${ref} and nothing is cached. ${error.message}`);
         return undefined;
     }
+}
+
+function callerTraceEnvironment({ agentAuthors, requireAgentTrace }) {
+    return { AGENT_AUTHORS: agentAuthors ?? '', REQUIRE_AGENT_TRACE: requireAgentTrace ? 'true' : '' };
 }
 
 function check(argv, repositoryCallers, lookupOptions) {
@@ -230,10 +302,12 @@ function check(argv, repositoryCallers, lookupOptions) {
     if (!found.length && /^Cratis\/[^/]+$/i.test(repository)) throw new Error(missingCaller(repository));
     const file = rules(warn, found);
     if (!file) return 3;
+    const { inputs } = ruleSource(found);
     const env = { PATH: process.env.PATH, HOME: homedir(), LANG: 'C.UTF-8',
         PR_BODY: body, PR_LABELS: JSON.stringify([...labels]),
         PR_AUTHOR: author, PR_BASE: base, DEFAULT_BRANCH: defaultBranch, GITHUB_REPOSITORY: repository,
-        BASE: base, REPOSITORY: repository };
+        BASE: base, REPOSITORY: repository,
+        ...callerTraceEnvironment(inputs) };
     for (const program of ['release-notes', 'release-notes-drift']) {
         const result = run(process.execPath, [file, program], { env, timeout: 60_000 });
         if (result.error || result.status !== 0) {
@@ -242,10 +316,10 @@ function check(argv, repositoryCallers, lookupOptions) {
             if (result.error) console.error(result.error.message);
             return 1;
         }
-        // no-release may omit a change list, but other contract violations still block locally.
+        // no-release may omit a change list; a missing-trace warning is advisory as in CI.
         const output = (result.stdout || '') + (result.stderr || '');
         if (intent[0] === 'no-release' && program === 'release-notes'
-            && output.split('\n').some(line => /^::warning title=Release notes(?::|%3A) (?!No release notes::)/.test(line))) {
+            && output.split('\n').some(line => /^::warning title=Release notes(?::|%3A) (?!No release notes::|Missing agent trace::)/.test(line))) {
             (hookMode ? process.stderr : process.stdout).write(result.stdout || '');
             process.stderr.write(result.stderr || '');
             return 1;
@@ -336,6 +410,32 @@ function executableWords(words) {
     return { words: result, environmentRepository };
 }
 
+function isPrMutation(words, index) {
+    return words[index] === 'pr' && ['create', 'edit'].includes(words[index + 1]);
+}
+
+function normalizeGlobalOptions(words) {
+    if (words[0] !== 'gh') return words;
+    const options = [];
+    let index = 1;
+    while (words[index]?.startsWith('-')) {
+        const option = words[index++];
+        if (['-R', '--repo'].includes(option)) {
+            options.push(option, words[index++]);
+            continue;
+        }
+        if (/^(?:-R.|--repo=)/.test(option)) {
+            options.push(option);
+            continue;
+        }
+        // The caller refuses this only where the release-note checks apply.
+        if (words.slice(index).some((_, offset) => isPrMutation(words, index + offset))) return null;
+        return words;
+    }
+    if (!isPrMutation(words, index)) return words;
+    return ['gh', words[index], words[index + 1], ...options, ...words.slice(index + 2)];
+}
+
 function effectiveRepository(words, cwd, environmentRepository) {
     // gh selects an edit's PR URL before --repo, then GH_REPO, then the checkout origin.
     let repository, target;
@@ -374,7 +474,7 @@ function hook() {
     try { payload = JSON.parse(readFileSync(0, 'utf8')); } catch { return 0; }
     claudeHook = payload?.hook_event_name === 'PreToolUse';
     const text = payload?.tool_input?.command;
-    if (typeof text !== 'string' || !/\bgh\s+pr\s+(create|edit)\b/.test(text.replace(/\\\r?\n/g, ''))) return 0;
+    if (typeof text !== 'string' || !/\bgh(?:\s+\S+)*\s+pr\s+(create|edit)\b/.test(text.replace(/\\\r?\n/g, ''))) return 0;
     // Match each simple command, never the same text inside an echo/grep argument.
     let cwd = payload.cwd || process.cwd();
     invocation = { 'hook payload directory': payload.cwd || '(none)' };
@@ -383,7 +483,13 @@ function hook() {
     try { parsed = commands(text); } catch (error) { if (!optedIn(cwd)) return 0; throw error; }
     const written = new Set();
     for (const command of parsed) {
-        const { words, environmentRepository } = executableWords(command.words);
+        const executable = executableWords(command.words);
+        const words = normalizeGlobalOptions(executable.words);
+        if (!words) {
+            if (!optedIn(cwd)) continue;
+            throw new Error('Put options after gh pr create/edit; only -R/--repo is supported before the subcommand.');
+        }
+        const { environmentRepository } = executable;
         const writes = [...command.writes];
         if (words[0] === 'tee') writes.push(...words.slice(1).filter(word => !word.startsWith('-')));
         if (knownDirectory) for (const file of writes) written.add(resolve(cwd, file));

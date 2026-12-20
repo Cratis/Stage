@@ -12,7 +12,7 @@ namespace Cratis.Stage.Specifications.Commands;
 
 internal sealed class SemanticRunReads(SemanticRuntimeTypes types)
 {
-    readonly Dictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>> _values = new(StringComparer.Ordinal);
+    readonly Dictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>> _values = [with(comparer: StringComparer.Ordinal)];
 
     internal IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>> Values => _values;
 
@@ -28,7 +28,7 @@ internal sealed class SemanticRunReads(SemanticRuntimeTypes types)
             if (Resolve(context) is { } missing) return [missing];
         }
 
-        return rules.Concat(SemanticRuleEvaluation.RequirementFailures(command, context.Specification, _values, SemanticDateComparisons.Participants(application, command)));
+        return rules.Concat(SemanticRuleEvaluation.RequirementFailures(command, context.Specification, _values, application, context));
     }
 
     static bool IsRefused(SemanticValue key) => key switch
@@ -53,7 +53,8 @@ internal sealed class SemanticRunReads(SemanticRuntimeTypes types)
                 .FirstOrDefault(instance => SemanticExpectationComparer.AreEqual(instance.Key, key));
             if (instance is null)
             {
-                return new($"{context.Plan.ReadModels[read.ReadModel].Name} '{((SemanticTextValue)key).Value}' does not exist.", SemanticValidationSeverity.Error);
+                // Screenplay decision 0170: report the view, never the requested key.
+                return new(read.Message ?? $"{context.Plan.ReadModels[read.ReadModel].Name} does not exist.", SemanticValidationSeverity.Error);
             }
             _values.Add(read.Name, instance.Values.ToDictionary(value => value.TargetProperty, value => value.Value));
         }

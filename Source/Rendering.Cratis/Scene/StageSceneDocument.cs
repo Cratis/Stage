@@ -1,13 +1,17 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Scene;
+using Cratis.Stage.Contracts.Screenplay;
+using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Semantics;
+using Cratis.Stage.Semantics;
 using SceneElements = Cratis.Scene.Model.Elements;
 
 namespace Cratis.Stage.Rendering.Cratis.Scene;
@@ -47,21 +51,32 @@ internal static class StageSceneDocument
     /// <param name="context">The indexed semantic application the commands come from.</param>
     /// <returns>The canonical runtime document.</returns>
     /// <exception cref="InvalidArtifactRenderContract">A command schema cannot be converted faithfully.</exception>
-    public static string Render(string sceneJson, SemanticApplicationContext context)
+    public static string Render(string sceneJson, SemanticApplicationContext context) => Render(sceneJson, context, null);
+
+    internal static string Render(string sceneJson, SemanticApplicationContext context, ICollection<ArtifactRenderDiagnostic>? warnings)
     {
-        var diagnostics = new ConversionDiagnostics();
+        var document = JsonNode.Parse(sceneJson)!.AsObject();
+        var choices = CommandFieldChoices.Read(document);
+        document.Remove(CommandFieldChoices.PropertyName);
+        var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
+        var creation = new SemanticListCreation(context.Application);
+        var keys = SceneCommandKeys.For(context);
         var schemas = context.Commands.Values
             .Where(command => !context.OmittedOwners.Contains(command.Id))
-            .GroupBy(command => command.Name, StringComparer.Ordinal)
+            .GroupBy(command => keys[command.Id], StringComparer.Ordinal)
             .Select(group =>
             {
                 var properties = group.First().Properties.Where(property => !property.IsGenerated).ToArray();
 
                 // Contracts serves semantic Host names. Only this generated application's transport uses CLR escapes.
                 var names = properties.ToDictionary(property => property.Name, context.MemberNames.WireProperty, StringComparer.Ordinal);
-                var schema = CommandFormSchemas.For(context.Application, properties.Select(property => property with { Name = names[property.Name] }), new ConversionDiagnostics(), group.Key, SourceLocation.Start);
-                var fieldSchema = CommandFormSchemas.For(context.Application, properties, diagnostics, group.Key, SourceLocation.Start);
-                return (Name: group.Key, Schema: schema, FieldSchema: fieldSchema, Names: names);
+                var commandChoices = choices.GetValueOrDefault(group.Key);
+                var wireChoices = commandChoices?.Where(choice => names.ContainsKey(choice.Key))
+                    .ToDictionary(choice => names[choice.Key], choice => choice.Value, StringComparer.Ordinal);
+                var schema = CommandFormSchemas.For(context.Application, properties.Select(property => property with { Name = names[property.Name] }), new global::Cratis.Scene.Screenplay.ConversionDiagnostics(), group.Key, SourceLocation.Start, wireChoices, context.MemberNames.WireProperty);
+                var fieldSchema = CommandFormSchemas.For(context.Application, properties, diagnostics, group.Key, SourceLocation.Start, commandChoices);
+                var creates = creation.Creates(group.First(), diagnostics, group.Key);
+                return (Name: group.Key, Schema: SchemaSynthesizer.WithCreationIntent(schema!, creates), FieldSchema: fieldSchema, Names: names, Creates: creates);
             })
             .ToArray();
         if (diagnostics.HasErrors)
@@ -74,23 +89,15 @@ internal static class StageSceneDocument
             {
                 var fields = CanonicalSceneJson.ToNode(CommandFormSchemas.Fields(entry.FieldSchema!))!.AsArray();
                 GeneratedSceneMemberNames.Fields(fields, entry.Names);
-                return new Command(entry.Schema!, fields, entry.Names);
+                return new Command(entry.Schema!, fields, entry.Names, entry.Creates);
             },
             StringComparer.Ordinal);
 
-        var document = JsonNode.Parse(sceneJson)!.AsObject();
         StripSampleData(document);
         EnrichColumns(document, context);
+        GeneratedScreenDataFilters.Apply(document, context.Application);
 
-        // A toolbar slice button opens a task dialog built from its command's schema, so the runtime document carries the schemas -
-        // and, from the canonical document, the structure - only where one is used. An application with no such button is
-        // byte-identical to what it was before slice buttons existed.
-        if (CanonicalSceneJson.NamesSlices(document))
-        {
-            document["commandSchemas"] = new JsonObject(commands
-                .OrderBy(command => command.Key, StringComparer.Ordinal)
-                .Select(command => new KeyValuePair<string, JsonNode?>(command.Key, JsonValue.Create(command.Value.Schema))));
-        }
+        EnrichToolbarSchemas(document, context, diagnostics, commands, keys);
 
         if (document["screens"] is JsonArray screens)
         {
@@ -100,27 +107,87 @@ internal static class StageSceneDocument
             }
         }
 
+        foreach (var warning in diagnostics.All.Where(diagnostic => diagnostic.Code == CommandReferences.UnusableChoiceCode))
+        {
+            warnings?.Add(new(warning.Code, ArtifactRenderDiagnosticSeverity.Warning, warning.Message, context.Application.Id));
+        }
+
+        document["responseContracts"] = new CommandResponseContracts(context.Application, numericEnumerations: true).From(
+            document,
+            name => JsonNamingPolicy.CamelCase.ConvertName(GeneratedPascalCase.From(name)),
+            context.MemberNames.WireProperty,
+            command => keys.GetValueOrDefault(command.Id, command.Name));
+        ResponseMemberNames.Apply(document, name => JsonNamingPolicy.CamelCase.ConvertName(GeneratedPascalCase.From(name)));
         GeneratedSceneMemberNames.Arguments(document, commands.ToDictionary(pair => pair.Key, pair => pair.Value.Names, StringComparer.Ordinal));
         return CanonicalSceneJson.Write(document);
     }
 
-    static void EnrichColumns(JsonNode? node, SemanticApplicationContext context)
+    // Toolbar dialogs use the runtime command schemas. Leave documents without a toolbar command schema unchanged.
+    static void EnrichToolbarSchemas(JsonObject document, SemanticApplicationContext context, global::Cratis.Scene.Screenplay.ConversionDiagnostics diagnostics, IReadOnlyDictionary<string, Command> commands, IReadOnlyDictionary<SemanticId, string> keys)
+    {
+        var toolbarActions = ToolbarChoiceSchemas.ItemActions(document).ToArray();
+        if (!CanonicalSceneJson.NamesSlices(document) && toolbarActions.Length == 0) return;
+
+        var runtimeSchemas = commands.ToDictionary(command => command.Key, command => command.Value.Schema, StringComparer.Ordinal);
+        var modeled = context.Commands.Values.ToLookup(command => keys[command.Id], StringComparer.Ordinal);
+        foreach (var (action, command) in toolbarActions)
+        {
+            if (modeled[command].FirstOrDefault() is not { } model) continue;
+
+            if (ToolbarChoiceSchemas.For(context.Application, command, action["choices"], model.Properties, diagnostics, context.MemberNames.WireProperty) is { } choice)
+            {
+                runtimeSchemas[choice.Key] = choice.Value;
+            }
+
+            RenameToolbarParameters(action, model.Properties, context);
+        }
+
+        document["commandSchemas"] = new JsonObject(runtimeSchemas.OrderBy(entry => entry.Key, StringComparer.Ordinal)
+            .Select(entry => new KeyValuePair<string, JsonNode?>(entry.Key, JsonValue.Create(entry.Value))));
+    }
+
+    static void RenameToolbarParameters(JsonObject action, IEnumerable<SemanticProperty> properties, SemanticApplicationContext context)
+    {
+        if (action["parameters"] is not JsonArray parameters) return;
+
+        var inputs = properties.ToDictionary(property => property.Name, StringComparer.Ordinal);
+        foreach (var parameter in parameters.OfType<JsonObject>())
+        {
+            if (parameter["name"]?.GetValue<string>() is { } name && inputs.TryGetValue(name, out var input))
+            {
+                parameter["name"] = context.MemberNames.WireProperty(input);
+            }
+        }
+    }
+
+    static void EnrichColumns(JsonNode? node, SemanticApplicationContext context, IReadOnlySet<string>? screenQueries = null)
     {
         if (node is JsonArray array)
         {
             foreach (var child in array)
             {
-                EnrichColumns(child, context);
+                EnrichColumns(child, context, screenQueries);
             }
         }
         else if (node is JsonObject element)
         {
+            if (element["slotContent"] is not null && Text(element, "name") is not null)
+            {
+                screenQueries = QueryNames(element);
+            }
             if (Text(element, "componentName") == "core:table" && element["properties"] is JsonObject properties)
             {
                 var target = Text(properties, "typeName") ?? Text(properties, "target");
                 var readModel = context.ReadModels.Values.FirstOrDefault(model => target == model.Name || target?.EndsWith($".{model.Name}", StringComparison.Ordinal) == true);
                 if (readModel is not null && element["slots"]?["columns"] is JsonArray columns)
                 {
+                    var tone = ToneQuery(context, readModel, screenQueries)?.Tones;
+                    if (tone is not null)
+                    {
+                        properties["toneField"] = ToneWire(tone.ToneField);
+                        ApplyTones(columns, tone);
+                    }
+
                     foreach (var column in columns.OfType<JsonObject>())
                     {
                         if (column["properties"] is not JsonObject columnProperties) continue;
@@ -141,8 +208,61 @@ internal static class StageSceneDocument
 
             foreach (var (_, child) in element)
             {
-                EnrichColumns(child, context);
+                EnrichColumns(child, context, screenQueries);
             }
+        }
+    }
+
+    static string ToneWire(string name) => JsonNamingPolicy.CamelCase.ConvertName(Identifiers.ToPascalCase(name));
+
+    static HashSet<string> QueryNames(JsonNode? node)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        Collect(node);
+        return names;
+
+        void Collect(JsonNode? current)
+        {
+            if (current is JsonArray array)
+            {
+                foreach (var child in array) Collect(child);
+            }
+            else if (current is JsonObject element)
+            {
+                if (Text(element, "componentName") == "core:data" && element["properties"] is JsonObject data && Text(data, "query") is { } query)
+                {
+                    names.Add(query);
+                }
+
+                foreach (var (_, child) in element) Collect(child);
+            }
+        }
+    }
+
+    // The table's query is the one its screen binds with a core:data; failing that, the only tone-bearing query over the read model. Ambiguous means no tones.
+    static SemanticKeyedQuery? ToneQuery(SemanticApplicationContext context, SemanticReadModel readModel, IReadOnlySet<string>? screenQueries)
+    {
+        var candidates = context.Queries.Values.Where(query => query.ReadModel == readModel.Id && query.Tones is not null).ToArray();
+        var bound = candidates.Where(query => screenQueries?.Contains(query.Name) == true).ToArray();
+        if (bound.Length == 1) return bound[0];
+        return bound.Length == 0 && candidates.Length == 1 ? candidates[0] : null;
+    }
+
+    static void ApplyTones(JsonArray columns, SemanticQueryTone tone)
+    {
+        var wire = ToneWire(tone.Field);
+        var outcomes = tone.Cases.Select(@case => @case.Outcome).Concat(tone.Otherwise is { } otherwise ? [otherwise] : []);
+        foreach (var column in columns.OfType<JsonObject>())
+        {
+            if (column["properties"] is not JsonObject columnProperties || (Text(columnProperties, "property") != wire && Text(columnProperties, "property") != tone.Field)) continue;
+            columnProperties["kind"] = "status";
+            var tones = new JsonObject();
+            foreach (var outcome in outcomes)
+            {
+                tones[outcome.Label] = outcome.Tone;
+            }
+
+            columnProperties["tones"] = tones;
         }
     }
 
@@ -235,6 +355,7 @@ internal static class StageSceneDocument
                     if (form is not null)
                     {
                         properties["form"] = form["name"]?.DeepClone();
+                        properties["onSubmit"] = form["onSubmit"]?.DeepClone();
                         properties["generationMode"] = form["generationMode"]?.DeepClone();
                         properties["layout"] = form["layout"]?.DeepClone();
                         if (form["populateSource"] is { } populateSource)
@@ -266,7 +387,8 @@ internal static class StageSceneDocument
             ["label"] = form["name"]?.DeepClone(),
             ["generationMode"] = form["generationMode"]?.DeepClone(),
             ["layout"] = form["layout"]?.DeepClone(),
-            ["fields"] = form["fields"]?.DeepClone() ?? new JsonArray()
+            ["fields"] = form["fields"]?.DeepClone() ?? new JsonArray(),
+            ["onSubmit"] = form["onSubmit"]?.DeepClone() ?? new JsonArray()
         };
         ApplyCommandMetadata(properties, command, commands.GetValueOrDefault(command), form["fields"]);
         element["properties"] = properties;
@@ -281,6 +403,7 @@ internal static class StageSceneDocument
             properties["metadataError"] = $"Command metadata for '{name}' is missing; Stage will not submit an empty payload.";
             properties.Remove("schema");
             properties.Remove("parameterless");
+            properties.Remove("createsEntity");
             if (Count(formFields) == 0)
             {
                 properties.Remove("fields");
@@ -292,6 +415,7 @@ internal static class StageSceneDocument
         properties["schema"] = command.Schema;
         properties["fields"] = Count(formFields) > 0 ? formFields!.DeepClone() : command.Fields.DeepClone();
         properties["parameterless"] = command.Fields.Count == 0;
+        properties["createsEntity"] = command.Creates;
         properties["metadataStatus"] = "available";
         properties.Remove("metadataError");
     }
@@ -301,5 +425,5 @@ internal static class StageSceneDocument
     static string? Text(JsonObject node, string name) =>
         node[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
-    sealed record Command(string Schema, JsonArray Fields, IReadOnlyDictionary<string, string> Names);
+    sealed record Command(string Schema, JsonArray Fields, IReadOnlyDictionary<string, string> Names, bool Creates);
 }

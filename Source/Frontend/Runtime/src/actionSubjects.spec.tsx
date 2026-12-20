@@ -64,9 +64,9 @@ async function submit(fetched: ReturnType<typeof renderScreen>, carrier = 'Poste
     fireEvent.click(dispatchButton());
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Carrier', { exact: false }), { target: { value: carrier } });
-    await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: /submit/i })); });
-    await waitFor(() => expect(fetched.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
-    const [, init] = fetched.mock.calls.find(([, request]) => request?.method === 'POST')!;
+    await act(async () => { fireEvent.click(dialog.querySelector('.scene-slice-dialog-submit, button[type="submit"]')!); });
+    await waitFor(() => expect(fetched.mock.calls.some(([url, init]) => init?.method === 'POST' && !String(url).endsWith('/validate'))).toBe(true));
+    const [, init] = fetched.mock.calls.find(([url, request]) => request?.method === 'POST' && !String(url).endsWith('/validate'))!;
     return JSON.parse(String(init?.body));
 }
 
@@ -108,10 +108,10 @@ describe('a toolbar action that names the item and needs nothing else', () => {
         fireEvent.click(dispatchButton());
         const dialog = await screen.findByRole('dialog');
         expect(dialog.querySelectorAll('input, select, textarea')).toHaveLength(0);
-        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: /submit/i })); });
+        await act(async () => { fireEvent.click(dialog.querySelector('.scene-slice-dialog-submit, button[type="submit"]')!); });
 
-        await waitFor(() => expect(fetched.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
-        const [, init] = fetched.mock.calls.find(([, request]) => request?.method === 'POST')!;
+        await waitFor(() => expect(fetched.mock.calls.some(([url, init]) => init?.method === 'POST' && !String(url).endsWith('/validate'))).toBe(true));
+        const [, init] = fetched.mock.calls.find(([url, request]) => request?.method === 'POST' && !String(url).endsWith('/validate'))!;
         expect(JSON.parse(String(init?.body))).toEqual({ shipmentId: rows[1].shipmentId });
     });
 
@@ -123,10 +123,10 @@ describe('a toolbar action that names the item and needs nothing else', () => {
         await waitFor(() => expect(dispatchButton().disabled).toBe(false));
         fireEvent.click(dispatchButton());
         const dialog = await screen.findByRole('dialog');
-        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: /submit/i })); });
+        await act(async () => { fireEvent.click(dialog.querySelector('.scene-slice-dialog-submit, button[type="submit"]')!); });
 
-        await waitFor(() => expect(fetched.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
-        const [, init] = fetched.mock.calls.find(([, request]) => request?.method === 'POST')!;
+        await waitFor(() => expect(fetched.mock.calls.some(([url, init]) => init?.method === 'POST' && !String(url).endsWith('/validate'))).toBe(true));
+        const [, init] = fetched.mock.calls.find(([url, request]) => request?.method === 'POST' && !String(url).endsWith('/validate'))!;
         expect(JSON.parse(String(init?.body))).toEqual({ shipmentId: rows[1].shipmentId });
     });
 });
@@ -168,10 +168,10 @@ describe('a screen action that names the item as its subject', () => {
         const dialog = await screen.findByRole('dialog');
         expect(within(dialog).queryByLabelText('Shipment id', { exact: false })).toBeNull();
         fireEvent.change(within(dialog).getByLabelText('Carrier', { exact: false }), { target: { value: 'Posten' } });
-        await act(async () => { fireEvent.click(within(dialog).getByRole('button', { name: /submit/i })); });
+        await act(async () => { fireEvent.click(dialog.querySelector('.scene-slice-dialog-submit, button[type="submit"]')!); });
 
-        await waitFor(() => expect(fetched.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
-        const [, init] = fetched.mock.calls.find(([, request]) => request?.method === 'POST')!;
+        await waitFor(() => expect(fetched.mock.calls.some(([url, init]) => init?.method === 'POST' && !String(url).endsWith('/validate'))).toBe(true));
+        const [, init] = fetched.mock.calls.find(([url, request]) => request?.method === 'POST' && !String(url).endsWith('/validate'))!;
         expect(JSON.parse(String(init?.body))).toEqual({ shipmentId: keyed[1].rowId, carrier: 'Posten' });
     });
 });

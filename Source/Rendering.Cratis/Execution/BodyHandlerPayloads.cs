@@ -27,8 +27,12 @@ internal static class BodyHandlerPayloads
     }
 
     // A declared event without properties has no state members to discover, so its type is matched by the declared list.
-    static SemanticValue WriteEvent(object @event, BodyUnitEntry unit) =>
-        unit.EventTypes.Contains(@event.GetType().FullName!) && !unit.StateMembers.Keys.Any(key => key.StartsWith(@event.GetType().FullName + ".", StringComparison.Ordinal))
+    static SemanticValue WriteEvent(object @event, BodyUnitEntry unit)
+    {
+        var type = @event.GetType().FullName;
+        var prefix = type + ".";
+        return type is not null && unit.EventTypes.Contains(type, StringComparer.Ordinal) && !unit.StateMembers.Keys.Any(key => key.StartsWith(prefix, StringComparison.Ordinal))
             ? SemanticValue.Composite([])
             : BodyStateWriter.Write(@event, unit);
+    }
 }

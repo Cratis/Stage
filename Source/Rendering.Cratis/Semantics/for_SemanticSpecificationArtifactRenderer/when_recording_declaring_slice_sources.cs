@@ -54,12 +54,12 @@ public class when_recording_declaring_slice_sources
 
     public static TheoryData<string, string> Models => new()
     {
-        { when_rendering_scoped_projections.ScopedSource, "1afbe1461d5cad81bbcecb298f7ef6ef58799ed7398355280bcac48ee91833e9" },
+        { when_rendering_scoped_projections.ScopedSource, "12a3c13a91b8c9e603092bafee31187701d5bfee5189e1d5cc968afd9ff156b3" },
         { QuerySource, "593e95a70877d953aa788243bb021925a7ac07762a4fdaaabc89593f12a5d442" },
-        { DeniedQuerySource(), "be08c539e9769ae6b0b341606359f2c20670ac32b14dcdab7d18e32ecd090190" },
-        { a_reaction_specification.ProductionSource, "a126793aa88e2d18154a56d2f9b639bccbf39ad32c3c4ef68deb0d95ac22a116" },
-        { a_redelivery_specification.RedeliverySource, "874c5afa44cd2e0597b983df8fca086b43797312d68967b39ae6651451f0e177" },
-        { a_specification_case_table.Source, "eecd08b06586899a7a5f8abc44bcfbdc58471fd61140898e5b98072befdad986" }
+        { DeniedQuerySource(), "d45d344c09ce37bf5a41c6d292c81fc81deba6726e8ac7756624fa2d47a30186" },
+        { a_reaction_specification.ProductionSource, "e1b57260f2bfe110f43f358a60a73ecacaabf95c3fadf82214f387e42b6587da" },
+        { a_redelivery_specification.RedeliverySource, "71a83ba6d9e8a899d40f2abd597c4300d133b9abaf547947fc675da7071a6f6f" },
+        { a_specification_case_table.Source, "6ca60f1c765682df171c58ec29112df9d9d125e31e041e88f54a2c107f83e653" }
     };
 
     public static TheoryData<string> Sources
@@ -121,7 +121,7 @@ public class when_recording_declaring_slice_sources
         var options = new CratisRenderingOptions("InvoiceApp", "Invoices");
         var request = new ArtifactRenderRequest(
             model,
-            SemanticExecutionPlan.Compile(model).Plan!,
+            SemanticExecutionPlan.Compile(model).Plan,
             CratisRendering.CreateProfile(model.Application.Name, options),
             new(ArtifactRenderScopeKind.Application, model.Application.Id));
 

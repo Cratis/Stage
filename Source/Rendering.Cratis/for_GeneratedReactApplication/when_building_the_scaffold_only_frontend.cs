@@ -45,9 +45,16 @@ public class when_building_the_scaffold_only_frontend(when_building_the_scaffold
             foreach (var artifact in plan.Artifacts)
             {
                 var path = Path.Combine(_application, artifact.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllBytes(path, [.. artifact.Bytes]);
             }
+
+            var customizations = Directory.CreateDirectory(Path.Combine(_application, "Customizations"));
+            File.WriteAllText(Path.Combine(customizations.FullName, "index.ts"),
+                """
+                import type { StageCustomize } from '@cratis/stage.runtime';
+                export const customize: StageCustomize = stage => stage.components({ Status: () => null });
+                """);
         }
 
         async Task Because()

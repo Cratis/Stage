@@ -76,7 +76,7 @@ internal static partial class SemanticCratisAdmission
 
         return ReactionConditionIsRenderable(context, source, trigger.Where) &&
             trigger.Produces.All(produced => CanRenderProduction(context, source, produced)) &&
-            trigger.Invokes.All(invocation => CanRenderInvocation(context, source, invocation));
+            trigger.Invokes.Where(invocation => invocation.Ability is null).All(invocation => CanRenderInvocation(context, source, invocation));
     }
 
     static bool ReactionConditionIsRenderable(SemanticApplicationContext context, SemanticEventContract source, SemanticCondition? condition) =>
@@ -119,6 +119,9 @@ internal static partial class SemanticCratisAdmission
     static bool CanRenderInvocation(SemanticApplicationContext context, SemanticEventContract source, SemanticInvocation invocation)
     {
         if (!context.Commands.TryGetValue(invocation.Command, out var command)) return false;
+
+        // Arc begins a new command operation at execution time, not at ReactorContext.Occurred.
+        if (SemanticCommandClockSupport.UsesMapping(command)) return false;
 
         return invocation.OnRefused.All(branch =>
             (branch.Selector == "any" || branch.Selector == "validation" || branch.Selector == "authorization" || branch.Selector == "constraint") &&

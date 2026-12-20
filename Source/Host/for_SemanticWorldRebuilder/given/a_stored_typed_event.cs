@@ -19,9 +19,21 @@ public class a_stored_typed_event : Specification
     protected AppendedEventResponse _stored = null!;
     protected object? _converted;
 
-    protected void Prepare(string primitive, string jsonValue)
+    /// <summary>Gets the stored event names whose stored schema is exact; the event type is in it only when prepared with an exact schema.</summary>
+    protected HashSet<string> _exactDecimals = [];
+
+    readonly Dictionary<string, SemanticStoredSchema> _storedSchemas = [];
+
+    /// <summary>Gets the stored schemas of the prepared events, by stored event name.</summary>
+    internal IReadOnlyDictionary<string, SemanticStoredSchema> StoredSchemas => _storedSchemas;
+
+    /// <summary>Gets the storage evidence the prepared event type's stored schema gives.</summary>
+    internal SemanticStorageEvidence Evidence => new(_exactDecimals) { StoredSchemas = _storedSchemas };
+
+    protected void Prepare(string primitive, string jsonValue, bool exactSchema = false, string concepts = "")
     {
         var source = $$"""
+            {{concepts}}
             concept ProjectId : Uuid
             module Projects
               feature Registration
@@ -40,11 +52,17 @@ public class a_stored_typed_event : Specification
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("Projects"));
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("typed-event"), "typed-event", "Typed.play", source);
         var compiled = new SemanticModelCompiler().Compile("Projects", SemanticDocumentSet.Create([document], catalog));
-        _typedPlan = SemanticExecutionPlan.Compile(compiled.Value!.Model).Plan!;
+        _typedPlan = SemanticExecutionPlan.Compile(compiled.Value.Model).Plan;
         var contract = _typedPlan.Events.Values.Single();
-        var schema = JsonSchema.FromJson(SemanticSchemas.Schema(contract.Properties, _typedPlan.Model.Application));
+        var built = SemanticSchemas.Schema(contract.Properties, _typedPlan.Model.Application);
+        var storageSchema = exactSchema
+            ? SemanticDateTimeSchemas.ForStorage(SemanticSchemas.WithDecimalFormats(JsonNode.Parse(built)!.AsObject(), null), null).ToJsonString()
+            : built;
+        var schema = JsonSchema.FromJson(storageSchema);
+        _storedSchemas[SemanticStoredEventNames.Of(contract)] = new(SemanticStoredSchemaState.Stored, JsonNode.Parse(storageSchema)!.AsObject());
+        _exactDecimals = exactSchema ? [SemanticStoredEventNames.Of(contract)] : [];
         var converter = new ExpandoObjectConverter(new TypeFormats());
-        var documentJson = JsonNode.Parse($$"""{"projectId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","value":{{jsonValue}}}""")!.AsObject();
+        var documentJson = JsonNode.Parse($$"""{"projectId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","value":{{jsonValue}}}""").AsObject();
         var expando = converter.ToExpandoObject(documentJson, schema);
         _converted = ((IDictionary<string, object?>)expando)["value"];
         _stored = new AppendedEventResponse

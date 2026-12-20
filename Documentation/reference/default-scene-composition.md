@@ -1,33 +1,117 @@
 ---
-title: Default generated Scene
-description: Eligibility, input formats, result selection and proxy registration for the default Cratis application screen.
+title: Cratis Stage default Scene composition
+description: Cratis Stage generates command forms and eligible keyed lookups when no Scene is authored, selecting supported inputs and binding query proxies.
 ---
 
-The Cratis application artifact planner uses an authored Scene unchanged when the profile carries one.
-Otherwise it emits `scene.json` with command forms and eligible editable keyed lookups, plus `src/bindings.ts`.
-It does not mutate the profile or generate per-screen TypeScript components.
+Cratis Stage generates a default Scene, the application's declarative UI document, when a render profile
+has no authored Scene. It emits `scene.json` with command forms and eligible editable keyed lookups, plus
+`src/bindings.ts` to bind them to the generated proxies. Use this default for model-derived forms and lookups;
+a profile that carries an authored Scene uses it unchanged. The planner does not mutate the profile or
+generate per-screen TypeScript components.
 
-Authored profiles can carry [slice-owned screen partitions](render-plans.md#slice-owned-screen-fragments) from the same compilation. Stage assembles the canonical app Scene from those records and emits each declaring slice's `Screens.scene.json`, including in scoped plans. Shared Scene aggregates are application-scope only. The synthetic default screen remains application-owned: it is not copied into every slice as that slice's UI.
+Authored profiles can carry [slice-owned screen partitions](render-plans.md#slice-owned-screen-fragments)
+from the same compilation. Stage assembles the canonical app Scene from those records and emits each declaring
+slice's `Screens.scene.json`, including in scoped plans. Shared Scene aggregates are application-scope only.
+The default screen belongs to the application and is not copied into each slice as that slice's UI.
 
 ## Navigation, toolbar buttons and template references
 
-Three Screenplay constructs reach the Scene model through `ScreenplaySceneVisitor`. None of them is dropped, and the rules that judge them are Scene's, not Stage's.
+`ScreenplaySceneVisitor` (in `Cratis.Scene.Screenplay`, the Screenplay and Scene bridge) carries authored navigation, toolbar buttons and template references into the Scene
+model. Stage calls it through `StageSceneConversion`, which also puts the resolved design system on the ui profiles. Scene validates these constructs; Stage reports the findings described below.
 
-**Navigation regions.** `navigation topbar|sidebar` in the first declared `layout` becomes the application's `NavigationRegion`s and its `ApplicationLogo`; a `module` block becomes a `ModuleNavigation` whose region carries the `NavigationRegionMode` (`inherits`, `extends`, `overrides`). A module without a block has no entry - Scene treats a missing region as inheriting, and its `EffectiveNavigation` computes the items, so Stage does not. An item keeps its id, title (a `$strings.<key>` token as written), icon, `slot`, nested items, and a `target` as a `DestinationReference` naming the module and the dotted feature path. `contribute to` is a separate mechanism and converts as before. An application that declares no region serializes without a `navigation` member, so its plan digest does not move.
+Each `outlet <name> of navigation` in the first declared `layout` becomes one of the application's navigation
+outlets, and the topbar's `logo` its `ApplicationLogo`. A `logo image "/assets/logo.svg"` is a URL path: a sandbox
+session serves it from the model's `assets` folder (see [Serve static assets from the model](../docker/index.md#serve-static-assets-from-the-model)). The layout's actions outlet that holds a navigation outlet's
+buttons (`topbarActions`) becomes the outlet Scene draws beside it (`topbarButtons`). A module's
+`outlet <name> inherits|extends|overrides` of a navigation outlet becomes an `OutletRefinement` of its
+`ModuleNavigation`, with the items it adds and the ids it `hide`s, and its `contribute to` with items an
+`OutletContribution`. A module that changes no navigation outlet has no entry. Scene computes the items through
+`EffectiveNavigation`; Stage does not compute them.
 
-**Toolbar buttons.** `button <id> title "..." slice <Slice> emphasis <e> icon <i>` becomes a `core:toolbarItem` of kind `Action` carrying `slice`, `emphasis` and `icon`, the shape Scene's `ToolbarButtons.FromItem` reads. The slice is written as the qualified id (`Module.Feature.Slice`) the structure knows, so a suffix such as `Orders.PlaceOrder` resolves the same way in the engine as in the compiler.
+Each navigation item keeps its id, title (a `$strings.<key>` token as written), icon, `slot` and nested items. Its
+`target` becomes a `DestinationReference` naming the module and dotted feature path. An application with no
+navigation outlet serializes without a `navigation` member, leaving its plan digest unchanged.
 
-**Template references.** `template <Name>` and `template blueprint <Blueprint> <Name> [version "<range>"]` become `SceneApplication.TemplateReferences`, each a Scene `TemplateReference` (source, id, blueprint, version range) with the scope it was assigned at. The template's category and the slice kinds of a `scopes slice` template travel in its `TemplateMetadata`. An application with no assignment serializes without a `templateReferences` member.
+A slot keeps its role (`page`, `pane` or `panel`), `routed` and the parameter it is `routed by`, `primary` and
+`optional`; an unwritten word stays unstated. Every other outlet a layout, screen template or dialog template
+declares becomes a Scene `Outlet` with its kind (actions, filters, tabs, stats), the slot it is `in`, what it acts
+on (`for item|for screen`) and its `default` items. A module's, feature's or slice screen's refinements and
+contributions of those outlets become the outlet levels Scene's `OutletChains.Of` and `EffectiveOutlets.Resolve`
+resolve through (`SceneApplication.OutletLevels`); Stage does not resolve them itself. A screen's `fits` keeps its
+order.
 
-**Sample data.** A top level `sample data <Name>` pack becomes a Scene `SampleDataPack` owned by `user`: its id is the lower-case, hyphenated form of the name (`NordicDemo` becomes `nordic-demo`), its title defaults to the name and its locale to Scene's default. Row fields keep their authored literal - text, whole number, decimal, Boolean or null - in authored order. The `sample data` block of a `ui profile` becomes the profile's `SampleDataSelection`: the active pack chosen once, shape mappings and read model bindings, every pack reference using the same derived id. `active blueprint <id>` keeps the blueprint's id as written and is resolved by the build against the packages the profile activates. Sample data is design and preview time only: it is never part of a production build and never reaches the semantic model. Whether the rows fit the read model is the Screenplay compiler's check; whether the pack and selection are well formed as Scene models them is Scene's, and a problem is reported as a `SampleDataInvalid` finding.
+A button, `button <id> title "..." slice <Slice> emphasis <e> icon <i>`, becomes an `OutletButton` carrying its
+hook: the slice as the qualified id (`Module.Feature.Slice`) the structure knows, so a suffix such as
+`Orders.PlaceOrder` resolves the same way in the engine as in the compiler; the built-in it `runs` (`close`,
+`submit` or `refresh`); where it `opens` (a bare `runs` is `none`, run directly); `before` or `after`; `enabled
+when`, `confirm` and `authorize`. A screen's toolbar becomes the `core:outletItems` element that places an outlet of
+actions, named as the toolbar (`toolbar` when it names none). A toolbar item's `presentation placement` (or
+`emphasis`) of `primary`, `secondary` or `quiet` is its button's emphasis. An outlet button has nowhere to carry any
+other presentation value or the parameters of an action item, so those are reported as omitted
+(`STAGE-SCENE-TOOLBAR-002` and `STAGE-SCENE-TOOLBAR-001`, warnings). A dialog template's `outlet actions of actions`
+is the outlet Scene draws the dialog's buttons from.
 
-**Structure and findings.** The planner builds Scene's `ApplicationStructure` - modules, features and slices, each slice with its kind (a Translate slice is an automation: it has no user input) - from the compiled model and runs Scene's structure, navigation and toolbar validation over it. What they find is reported as `StructureInvalid`, `NavigationInvalid` and `ToolbarButtonInvalid` [findings](render-plans.md#findings), never thrown. The structure is a reference input; it is never written into the Scene document.
+Scene draws an outlet where a `core:outletItems` element places it and a slot where a `core:slot` element stands, and
+a screen's own content replaces a template's seed for a slot. So each screen that fills a screen template gets what
+the template declares for its slots: an outlet drawn `in` a slot becomes a `core:outletItems` element at the start of
+that slot (unless the screen already places an outlet of that name, such as its toolbar), and a routed slot the
+screen leaves empty becomes a `core:slot` with its name, role, routing and optionality. A slot an outlet of tabs owns
+is filled by the tabs, and a panel is never routed, so neither gets one. Navigation outlets are drawn by the shell.
+
+`show <Screen> by <param> from <element>.selection` becomes the `core:slot` of the template slot it stands in, with
+that slot's role and routing, `shows`, `showsBy`, `showsFrom` and `showsFromElement` (the id of the table or component
+whose selection it shows). In the semantic sandbox and rendered apps, `choose from query <Query> show <member>`
+under a form field supplies a picker, including for command identifiers. The selected row's key is submitted and the
+`show` member is displayed. This choice overrides inference. A query that cannot supply the picker leaves the field
+as a plain input and reports `STAGE-SCENE-REFERENCE-002`. The legacy `eventmodel` sandbox still leaves the field as a
+plain input and reports `STAGE-SCENE-FORM-004`.
+
+## Addresses of routed slots, tabs and filters
+
+The running application gives Scene's renderer its own router (`SceneRouterProvider`), so what a routed slot shows,
+the tab chosen in an outlet of tabs that owns a routed slot, and - when the page slot is routed - the filters' values
+are in the address and come back on a reload or from a shared link:
+
+```text
+/ProductCatalog/@detail/NK-101/@detail.detailTabs/pricing?q=kettle&status=onSale
+```
+
+After the screen's own part comes a group per routed slot: `@<slot>`, its route values in the order it is routed by,
+then the segment of a slice opened in it (`@detail/NK-101/set-product-price`). A chosen tab follows the slot its
+outlet owns as `@<slot>.<outlet>/<tab>`. A filter writes the query parameter it `sets` (or its id), beside the
+screen's own parameters. With hash routing the same address follows `#/`.
+
+Opening a screen in a routed slot and choosing a tab are history entries, so back and forward move through them. A
+filter replaces the current entry. A dialog or drawer opened over the page keeps the address and is not a history
+entry, and a panel is never routed. Going to another screen leaves the slots, tabs and filters of the one it left.
+
+A hook that runs its slice directly (`runs`), or opens it in a drawer or a slot, is placed by Scene: it asks its
+`confirm` first, waits for its item and its `enabled when`, and issues the command with the command's identifier from
+the item through the Stage's slice invoker, which refreshes the queries on the page. Opening in a routed slot
+changes the address.
+
+`template <Name>` and `template blueprint <Blueprint> <Name> [version "<range>"]` become `SceneApplication.TemplateReferences`, each a Scene `TemplateReference` (source, id, blueprint, version range) with the scope it was assigned at. The template's category and the slice kinds of a `scopes slice` template travel in its `TemplateMetadata`. An application with no assignment serializes without a `templateReferences` member.
+
+A top-level `sample data <Name>` pack becomes a Scene `SampleDataPack` owned by `user`. Its id is the lower-case,
+hyphenated form of the name (`NordicDemo` becomes `nordic-demo`), its title defaults to the name and its locale
+to Scene's default. Row fields keep their authored literals and order, whether text, whole number, decimal,
+Boolean or null. Sample data is for design and preview time only. It is never part of a production build and
+never reaches the semantic model.
+
+The `sample data` block of a `ui profile` becomes its `SampleDataSelection`: one active pack, shape mappings and
+read model bindings, with every pack reference using the same derived id. `active blueprint <id>` keeps the
+blueprint's id as written; the build resolves it against the packages the profile activates. The Screenplay
+compiler checks whether the rows fit the read model. Scene checks whether the pack and selection are well
+formed and reports a problem as a `SampleDataInvalid` finding.
+
+To validate the assembled UI, the planner builds Scene's `ApplicationStructure` - modules, features and slices, each slice with its kind (a Translate slice is an automation: it has no user input) - from the compiled model and runs Scene's structure, navigation and toolbar validation over it. What they find is reported as `StructureInvalid`, `NavigationInvalid` and `ToolbarButtonInvalid` [findings](render-plans.md#findings), never thrown. The structure is a reference input; it is never written into the Scene document.
 
 ## Lookup eligibility
 
-Backend semantic admission runs before composition. A default lookup requires all of the following:
+Stage checks whether it can render the backend model before composing the screen. After this semantic
+admission, a default lookup requires all of the following:
 
-- A modeled keyed query with optional-single (`ZeroOrOne`) snapshot semantics, not a collection.
+- A modeled keyed query that returns a snapshot of zero or one result (`ZeroOrOne`), not a collection.
 - A unique exact semantic query name across the application.
 - A scalar text or UUID argument, either primitive or a non-enumerated concept over that primitive.
   These generate native Arc `String` or `Guid` parameter descriptors.
@@ -46,7 +130,8 @@ composed. Malformed, optional or collection identifiers are rejected by the sema
 
 ## Emitted component properties
 
-The canonical external component uses `Cratis.Components:queryInputForm` with these properties:
+For the `ProjectById` lookup, the emitted `Cratis.Components:queryInputForm` accepts a project UUID and displays
+the result's `name` field:
 
 ```json
 {
@@ -83,7 +168,7 @@ query and command elements cannot collide even when their display names match.
 
 Scene's identity registry resolves a unique identity for existing authored tables and `singleResult` elements.
 The legacy host registration fallback remains Scene-owned. Different sources with the same query name remain
-ambiguous: both are registered, but neither gets a default lookup form. The current textual ESM v1 binder also
+ambiguous: both are registered, but neither gets a default lookup form. The current textual binder for v1 of the executable semantic model (ESM) also
 rejects duplicate query names; registration still preserves distinct identities in supplied semantic models.
 Command registration and command form behavior are unchanged. Bindings and Scene JSON contain no HTTP route.
 
@@ -121,3 +206,6 @@ Stage tests parse the emitted JSON and build the generated Guid/text backends wi
 generator. Changes to this profile also require installing the exact published frontend packages, typechecking
 and bundling the generated application, and verifying the native consumer contract. C# rendering tests alone
 do not establish those integration gates or browser acceptance.
+
+When you need UI or behavior beyond the generated default, continue with
+[Customize a rendered application](../guides/customize-rendered-application.md).

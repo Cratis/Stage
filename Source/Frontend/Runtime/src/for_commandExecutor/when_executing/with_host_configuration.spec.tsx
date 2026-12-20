@@ -41,7 +41,7 @@ describe('when executing an interaction in a rendered application with host conf
             }],
         };
         // Generated apps use static content and register proxies through bindings.ts; no live-host route synthesis occurs here.
-        const source = staticStageSource({ scene, routes: { commands: {}, queries: {} }, strings: {} });
+        const source = staticStageSource({ scene, routes: { commands: {}, queries: {} } });
         render(<ArcContext.Provider value={{ microservice: 'projects', origin: 'https://example.test', apiBasePath: '/tenant-api', httpHeadersCallback: () => ({ 'X-Identity': 'alice' }) }}>
             <PrimeReactProvider><StageSourceProvider source={source}><App /></StageSourceProvider></PrimeReactProvider>
         </ArcContext.Provider>);

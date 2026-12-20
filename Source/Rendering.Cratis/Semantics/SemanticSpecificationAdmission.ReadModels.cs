@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
 
@@ -93,8 +94,10 @@ internal static partial class SemanticSpecificationAdmission
         specification.GivenEvents.Any(given => Equals(given.EventSource?.Value, expected.Key) &&
             (scope.From.Any(from => from.EventContract == given.EventContract) || scope.Removals.Any(removal => removal.EventContract == given.EventContract)));
 
-    static bool ReadModelMatches(SemanticApplicationContext context, SemanticSpecificationReadModel expected) =>
-        !CannotCompareScopedPresence(context, expected.ReadModel, expected.Exactly, expected.Values) &&
+    static bool ReadModelMatches(SemanticApplicationContext context, SemanticSpecificationReadModel expected, SemanticSpecification? facts = null) =>
+        !(facts is null
+            ? CannotCompareScopedPresence(context, expected.ReadModel, expected.Exactly, expected.Values)
+            : CannotCompareScopedPresence(context, facts, expected)) &&
         context.ReadModels.TryGetValue(expected.ReadModel, out var readModel) &&
         ValuesMatch(expected.Values, readModel.Properties, expected.Exactly) && ReadModelKeyMatches(readModel, expected);
 
@@ -114,15 +117,18 @@ internal static partial class SemanticSpecificationAdmission
         !expected.Values.Any(value => value.TargetProperty == identifier) ||
             Equals(key, expected.Values.Single(value => value.TargetProperty == identifier).Value);
 
-    static bool QueryMatches(SemanticApplicationContext context, SemanticSpecificationQueryResult expected) =>
+    static bool QueryMatches(SemanticApplicationContext context, SemanticSpecificationQueryResult expected, bool liveCalendar = false) =>
         context.Queries.TryGetValue(expected.Query, out var query) &&
-        context.ReadModels.TryGetValue(query.ReadModel, out var readModel) && (query.Argument is null || IsScalar(expected.Key)) &&
+        context.ReadModels.TryGetValue(query.ReadModel, out var readModel) && (query.Argument is null || query.Argument.Source is not null || IsScalar(expected.Key)) &&
         !CannotCompareScopedPresence(context, query.ReadModel, expected.Exactly, []) &&
-        expected.Results.Length > 0 && expected.Results.All(result => result.ReadModel == query.ReadModel &&
+        expected.Results.Length > 0 && QueryRowsMatch(context, expected, query, SemanticQueryToneRendering.SpecificationResultProperties(readModel, query, liveCalendar));
+
+    static bool QueryRowsMatch(SemanticApplicationContext context, SemanticSpecificationQueryResult expected, SemanticKeyedQuery query, ImmutableArray<SemanticProperty> properties) =>
+        expected.Results.All(result => result.ReadModel == query.ReadModel &&
             !CannotCompareScopedPresence(context, query.ReadModel, result.Exactly, result.Values) &&
-            (query.Cardinality == SemanticQueryCardinality.Many || Equals(result.Key, expected.Key)) &&
-            ValuesMatch(result.Values, readModel.Properties, result.Exactly || expected.Exactly) &&
-            CanCompareQueryResult(result.Values, readModel.Properties) &&
+            (query.Cardinality == SemanticQueryCardinality.Many || query.Argument?.Source is not null || Equals(result.Key, expected.Key)) &&
+            ValuesMatch(result.Values, properties, result.Exactly || expected.Exactly) &&
+            CanCompareQueryResult(result.Values, properties) &&
             IsScalar(result.Key));
 
     static bool HasExpectedProjectionEvents(SemanticApplicationContext context, SemanticSpecification specification, SemanticSpecificationQueryResult expected)
@@ -140,4 +146,21 @@ internal static partial class SemanticSpecificationAdmission
             expected.Results.All(result => specification.GivenEvents.Any(given =>
                 given.EventContract == projection.Transitions[0].EventContract && Equals(given.EventSource?.Value, result.Key)));
     }
+
+    // The reference compares a null expectation only against a member the state holds, so a never-written member fails it while the
+    // materialized C# record reads null. A root from-block Set or Clear of the member on a fact that reaches the asserted instance
+    // always writes it (clear writes an explicit null), so for those members the two comparisons agree.
+    static bool CannotCompareScopedPresence(SemanticApplicationContext context, SemanticSpecification facts, SemanticSpecificationReadModel expected) =>
+        CannotCompareScopedPresence(
+            context,
+            expected.ReadModel,
+            expected.Exactly,
+            expected.Values.Where(value => value.Value is not SemanticNullValue || !WritesMember(context, facts, expected, value.TargetProperty)));
+
+    static bool WritesMember(SemanticApplicationContext context, SemanticSpecification facts, SemanticSpecificationReadModel expected, SemanticId member) =>
+        context.Projections.Values.SingleOrDefault(projection => projection.ReadModel == expected.ReadModel)?.Scope is { } scope &&
+        scope.From.Any(from => from.ParentKey is null &&
+            from.Mappings.Any(mapping => mapping.Target.Length == 1 && mapping.Target[0] == member &&
+                mapping.Operation is SemanticProjectionOperation.Set or SemanticProjectionOperation.Clear) &&
+            facts.GivenEvents.Any(given => given.EventContract == from.EventContract && KeyIdentifies(from.Key, given, expected.Key)));
 }

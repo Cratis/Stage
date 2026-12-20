@@ -13,6 +13,11 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 public class when_verifying_reactions_against_the_pinned_kernel : a_generated_application
 {
     const string HostSupport = """
+        using Cratis.Arc.MongoDB;
+        using Cratis.Choreography.Chronicle.Hosting;
+        using Cratis.Choreography.Hosting;
+        using Cratis.Chronicle.Diagnostics;
+
         public partial class Program
         {
             public static readonly TaskCompletionSource<WebApplication> Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -261,10 +266,8 @@ public class when_verifying_reactions_against_the_pinned_kernel : a_generated_ap
         AddGeneratedSpecification("ReactionProbe.cs", Probe);
     }
 
-#pragma warning disable CRSPEC0004 // MongoFact derives from FactAttribute and is discovered by xUnit.
     [MongoFact]
     async Task should_settle_event_reactions_when_configured()
-#pragma warning restore CRSPEC0004
     {
         try
         {

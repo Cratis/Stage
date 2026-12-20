@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Scene.Model.Packages;
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Files;
@@ -36,13 +37,8 @@ public static class EventModelLoader
     /// <param name="path">An existing <c language="csharp">.play</c> file or directory containing Screenplay files.</param>
     /// <returns>The two Stage views of the same compiled application.</returns>
     /// <exception cref="InvalidEventModel">Thrown when the input is missing, unsupported, empty, or fails to compile.</exception>
-    public static async Task<StageApplication> LoadStageApplicationFromPathAsync(string path)
-    {
-        var application = await CompilePath(path);
-        return new StageApplication(
-            new ScreenplayEventModelVisitor().Visit(application),
-            new ScreenplaySceneVisitor().Visit(application));
-    }
+    public static async Task<StageApplication> LoadStageApplicationFromPathAsync(string path) =>
+        VisitStageApplication(await CompilePath(path));
 
     /// <summary>
     /// Discovers and compiles every <c language="csharp">.play</c> file beneath the given directory (using the <c language="csharp">**/*.play</c> glob) and
@@ -63,13 +59,8 @@ public static class EventModelLoader
     /// <param name="directory">The directory to search for <c language="csharp">.play</c> files.</param>
     /// <returns>The two Stage views of the same compiled application.</returns>
     /// <exception cref="InvalidEventModel">Thrown when the directory is missing, empty, or fails to compile.</exception>
-    public static async Task<StageApplication> LoadStageApplicationFromDirectoryAsync(string directory)
-    {
-        var merged = await CompileDirectory(directory);
-        return new StageApplication(
-            new ScreenplayEventModelVisitor().Visit(merged),
-            new ScreenplaySceneVisitor().Visit(merged));
-    }
+    public static async Task<StageApplication> LoadStageApplicationFromDirectoryAsync(string directory) =>
+        VisitStageApplication(await CompileDirectory(directory));
 
     /// <summary>
     /// Discovers and compiles every <c language="csharp">.play</c> file beneath the given directory (using the <c language="csharp">**/*.play</c> glob), merges
@@ -82,7 +73,7 @@ public static class EventModelLoader
     public static async Task<SceneApplication> LoadSceneApplicationFromDirectoryAsync(string directory)
     {
         var merged = await CompileDirectory(directory);
-        return new ScreenplaySceneVisitor().Visit(merged);
+        return StageSceneConversion.Visit(merged);
     }
 
     /// <summary>
@@ -105,7 +96,7 @@ public static class EventModelLoader
     public static async Task<ApplicationRenderPlan> LoadRenderPlanFromDirectoryAsync(string directory, IReadOnlyList<ScenePackage> catalog)
     {
         var merged = await CompileDirectory(directory);
-        return RenderPlanner.Plan(new ScreenplaySceneVisitor().Visit(merged), catalog);
+        return RenderPlanner.Plan(StageSceneConversion.Visit(merged), catalog);
     }
 
     /// <summary>
@@ -123,6 +114,21 @@ public static class EventModelLoader
         }
 
         return new ScreenplayEventModelVisitor().Visit(result.Value!);
+    }
+
+    // The converters run without a collector, so report the members that are admitted but not translated yet (a form field's picker).
+    static StageApplication VisitStageApplication(ApplicationSyntax application) =>
+        new(new ScreenplayEventModelVisitor().Visit(application), VisitScene(application))
+        {
+            LocaleAuthority = application.DefaultLocale is null ? null : application
+        };
+
+    static SceneApplication VisitScene(ApplicationSyntax application)
+    {
+        var scene = StageSceneConversion.Visit(application);
+        var admitted = new Cratis.Scene.Screenplay.ConversionDiagnostics();
+        new UiSyntaxAdmission(admitted).VisitApplication(application);
+        return scene with { ConversionDiagnostics = [.. scene.ConversionDiagnostics, .. admitted.All] };
     }
 
     static async Task<ApplicationSyntax> CompilePath(string path)

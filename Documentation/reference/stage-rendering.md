@@ -1,12 +1,19 @@
 ---
 title: How the Stage renders a model
-description: How the running Stage draws a model's screens, screen templates and layouts through the default blueprint.
+description: Cratis Stage translates Screenplay models into Scene UI and Cratis code. Check rendering admission, publication safeguards and runtime limits.
 ---
 
 The Stage draws the model it was started with. It does not generate screens for it and it does not own a shell of
 its own: it renders the scene the model describes through the default blueprint
 (`@cratis/scene.blueprint.default`), the same application shell, chrome, themes and components a Scene
 application gets.
+
+The rendering details on this page describe the Stage sandbox and the Cratis
+renderer, whose application artifacts use C#, Arc, Chronicle, and React. They are
+not a restriction on Screenplay's modeling language or a support matrix for other
+targets. [Stage.Axon](https://github.com/Cratis/Stage.Axon), for example, owns its
+Java-target admission and verification separately. See [target repository boundaries](../guides/target-repository-model.md)
+before carrying a capability from one renderer to another.
 
 ## What is drawn
 
@@ -26,23 +33,22 @@ rather than placeholders. A name no package declares renders a placeholder that 
 
 ## Guarded actions and interactions
 
-A simple `action … execute <Command>` translates to `core:action`. A guarded action with ordered
-`when … execute` alternatives and an `otherwise` also translates to `core:action`, carrying its alternatives,
-their guards and the fallback. The Stage frontend runtime (the `@cratis/stage.runtime` package), which a live Stage
-and a generated React application both render with, evaluates the guard against the item the screen's nearest `data` declaration reads:
+A simple `action … execute <Command>` translates to `core:action`. Guarded `when … execute` alternatives
+translate to Scene 4.83.0's `core:guarded-action`, carrying typed conditions, subject references and an optional
+fallback. Stage binds the nearest `data` declaration's query, route and screen-key arguments to the component's
+`item`; a collection supplies its selected row instead. Scene selects and executes the branch through Stage's
+registered Arc commands, for both live and generated applications.
 
-- The first alternative whose guard holds is the command the action executes, with its `with` values read from
-  the item. A missing or null field does not match.
-- When no alternative holds, `otherwise hidden` renders nothing, and `otherwise execute <Command>` offers that
-  command instead.
-- Without an item, the action is not offered at all, even if it has a fallback command.
-- The guard is evaluated again whenever the item changes, so the action follows the data.
+- Only the first matching alternative executes, with its `with` values read from the item.
+- A missing field never matches. A present null matches only `== null`.
+- When no alternative holds, `otherwise hidden` renders nothing; `otherwise execute <Command>` offers that command.
+- No fallback is invented. Without an item or selected row, the action is hidden, even if it has a fallback command.
+- The action follows changes to the item and prevents duplicate execution while its command is pending.
 
 Guarded `on click`, `on double click`, `on select` and `on change` interactions translate to one Scene interaction binding
-per branch, in authored order. The Scene interaction engine runs exactly the branch that holds for the row the
-interaction happened on, or the `otherwise` actions when none does, and runs nothing without a row. A table that
-declares a double click delays its single-row click briefly, so a double click on a row does not first select or
-navigate.
+containing ordered `alternatives` and optional `otherwise` actions. Scene selects the first matching branch for
+the row the interaction happened on, or otherwise when none matches. Without a row it runs nothing. A double
+click does not first select or navigate through the single-click handler.
 
 ### An item change runs a command
 
@@ -67,15 +73,22 @@ changed. Data that reaches the board without the user moving a card runs nothing
 
 ### Guards Stage cannot evaluate
 
-Stage evaluates guards that compare `item.<field>` with a literal using `==`, `!=`, `>`, `>=`, `<`, `<=`,
-`contains` or `startswith`, combined with `and` and `or`. Any other guard, and any fallback other than `hidden`
-or an `execute` that names a command, is refused rather than guessed at: runnable application rendering and
-live Host serving refuse a guarded action with `STAGE-SCENE-ACTION-001` and a guarded interaction with
-`STAGE-SCENE-INTERACTION-001`, identifying it and its source location when source is available. This also
-applies inside sections and template slots, and to guarded actions supplied as Scene JSON. The Host records
-these refusals as unsupported capabilities: `/stage/status` reports `unsupported`, and `/api` requests return
-HTTP 501 rather than executing an unconditional action. If such a guard reaches the frontend runtime anyway, the
-action is shown disabled with the diagnostic and never executes.
+Scene evaluates comparisons of `item.<field>` with literals using `==`, `!=`, `>`, `>=`, `<`, `<=`, `contains`
+and `startswith`, including nested `and` and `or` and enumeration membership. References use `subject`, not
+render-time `path` bindings. Unqualified paths are not implicitly prefixed with `item.`; they remain unsupported.
+An unevaluable condition refuses the whole selection rather than taking a different branch or the fallback.
+
+For guarded actions and item-change interactions, `contains` requires both a string field and a string literal.
+An array or any other non-string operand is unevaluable, even inside an `or` whose other condition is true;
+neither the command nor the fallback runs. An explicit null field can match `== null`, but an absent field
+or nested path never matches that comparison. Stage keeps missing values distinct from null.
+
+Unsupported source or Scene JSON stays refused with `STAGE-SCENE-ACTION-001` or `STAGE-SCENE-INTERACTION-001`,
+including inside sections and template slots. The Host records the capability refusal in `/stage/status` and
+returns HTTP 501 rather than executing an unconditional action. A runtime action without a data declaration or
+whose subject query fails shows `STAGE-SCENE-ACTION-001`; an unsupported predicate that reaches Scene shows
+its disabled action and `SCENE-GUARD-001`. Neither executes a command. Legacy `$guard` envelopes are not emitted
+and remain refused.
 
 ## Conversion diagnostics
 
@@ -94,7 +107,7 @@ carries only the first projection. Existing converter overloads keep their throw
 `InvalidEventModel` from `SliceConverter`, preserving its message.
 Other legacy engine admission checks still apply to both visitor entry points.
 
-`ScreenplaySceneVisitor.Convert` records arrangement conversion diagnostics in
+`StageSceneConversion.Convert` (the bridge's `ScreenplaySceneVisitor.Convert`, with the design system added) records arrangement conversion diagnostics in
 `SceneApplication.ConversionDiagnostics`. The existing `Visit` entry point uses the original throwing path,
 stopping at the first invalid arrangement with `UnknownArrangementNode`, `UnknownArrangementContainerKind`,
 `UnknownSizeClassName` or `FormatException` as appropriate. Unsupported nodes and containers lose
@@ -116,11 +129,93 @@ conversion diagnostics before creating a profile; warnings alone do not refuse i
 | `STAGE-SCENE-ARRANGEMENT-002` | Error | Unsupported container kind |
 | `STAGE-SCENE-ARRANGEMENT-003` | Render finding | Unsupported Scene arrangement type |
 | `STAGE-SCENE-ARRANGEMENT-004` | Error | Invalid placement size or unknown size class |
+| `STAGE-SCENE-LAYOUT-001` | Warning | Own layout the Stage frontend's fallback cannot draw in full |
+| `STAGE-SCENE-FORM-001` | Warning | An item action opens a form without a populate source, although the form has fields matching the screen's table row. Stage warns when it can identify one table row source. Add `populate from item` to prefill the form. Reported in the render plan and in `/stage/status` notes. |
 
 `ArrangementSelector.TrySelect` returns `false` for an unsupported arrangement type. `RenderPlanner` reports
 `ArrangementUnsupported` (value `20`) with `STAGE-SCENE-ARRANGEMENT-003` instead of throwing. A known freeform
 arrangement missing the target size-class variant remains a separate missing-variant finding. Package catalog
 failures continue to use the existing render findings.
+
+The Stage frontend draws a layout the application declares itself from its slots. A layout without an `arrangement` leaves
+placement to the renderer, and Stage stacks its slots in declaration order. A layout with a flow arrangement is drawn as
+written, including its size overrides. The default blueprint's shells (`AppShell`, `DashboardShell`, `MinimalShell`,
+`FullPage`) and a component registered under the layout's name take precedence over this fallback.
+
+The fallback draws the application's navigation in the slot an outlet of navigation names, for example
+`outlet sidebar of navigation in nav`. An outlet named `topbar` holds the topbar. The first other outlet holds the
+application's mark and the menu of screens. Breadcrumbs and the footer are not drawn in a layout of the application, nor
+is the topbar with its locale and theme switchers unless an outlet named `topbar` places it, and a layout that places no outlet of navigation has no way to reach its other screens
+(Cratis/Scene#358).
+
+The fallback shows a screen only where the flow tree in effect places the layout's primary slot:
+
+- When the default tree leaves the primary slot out, or the arrangement is not a flow, the fallback does not draw the
+  layout and the browser shows `Unresolved component: <layout>`.
+- When the winning override leaves it out, the layout is drawn without its screen at that size. An override matching both
+  dimensions wins over one matching only one; the last declared override wins among equally specific matches.
+
+Stage reports each such layout with `STAGE-SCENE-LAYOUT-001`, naming the affected width and height classes. It appears as
+a warning on the render plan and as a `layout` entry in `refusals` on `/stage/status` while the state stays `ready`.
+Only layouts the rendered profile shows a screen in are reported. That is the first `web` profile, or the first profile
+when none targets `web`; its root template for every screen except one that names `FullPage`, and each screen's own
+layout when it has no root. A layout is not reported if an approved package listed by that profile declares a component
+of the same name. A component the host registers in the browser is not known when rendering or admitting, so the
+diagnostic describes the fallback and says the report does not apply when such a component is registered.
+
+## Projection event-context mappings
+
+Generated scoped projections map supported `$eventContext` values directly from Chronicle
+metadata, including `from`, `every`/`all`, joins, children, and unconditional nested targets:
+
+| Screenplay value | Target type | Generated mapping |
+| --- | --- | --- |
+| `$eventContext.occurred` | `DateTime` | `.ToEventContextProperty(c => c.Occurred)` |
+| `$eventContext.correlationId` | `Uuid` | `.ToEventContextProperty(c => c.CorrelationId)` |
+| `$eventContext.sequenceNumber` | `Int` | `.ToEventContextProperty(c => c.SequenceNumber)` |
+| `$eventContext.eventSourceId` | `String` | `.ToEventSourceId()` |
+
+Optional leaves and unconstrained concepts over these primitives are supported. Required
+leaves remain required; Stage does not replace metadata with payload fields or defaults.
+Mappings through optional intermediate objects still degrade only where omission is safe.
+Unsupported paths such as `$eventContext.causedBy.name` are not emitted as arbitrary C#
+members. Key, child-identity, join-backfill, query-filter, and command-decision guards still
+apply; strict planning rejects unsafe or degraded output. Modeled specifications asserting
+occurrence, correlation, or sequence values without bound event metadata are not rendered.
+This renderer support does not change Screenplay's reference executor.
+
+## Model-owned static assets
+
+An application render carries regular files from the model root's `assets/` directory
+into `.frontend/public/assets/` as binary artifacts, even without identity providers,
+personas or onboarding. Nested paths and bytes are preserved. The artifacts participate
+in the ordinary plan digest and publication checks; Vite copies them into the built
+application's static web root. See [Model assets](urls.md#model-assets) for URL, safety
+and size-limit details.
+
+Assets are an attachment, not portable semantic-model data: changing an asset changes
+the render input and application output digests, not the semantic revision. Models
+without assets retain their existing inputs and generated bytes. Legacy onboarding
+email images remain at `Emails/images/` independently of these public assets.
+
+## Passive read models
+
+An explicit `passive` directive on a Screenplay read model renders Chronicle's `[Passive]` attribute. A fluent projection also receives `builder.Passive()` immediately after `builder.NoAutoMap()`. Model-bound projections and reducers honor the attribute. The EventModel runtime registers a passive projection as inactive with sink `None`; active projections keep their `InMemory` sink.
+
+```play
+readmodel Current
+  passive
+  id String key
+  value String
+```
+
+A passive model is rebuilt on demand from the requested event source's events instead of being maintained in a sink. Commands can read it; Screenplay refuses queries and screen data that observe it with `PLAY0859`. Without the directive, the model stays active, even if only commands read it. Unannotated models retain their existing profile and output bytes.
+
+Passivity is not part of portable ESM or its revision. Source-backed planning carries the explicit semantic identities in the hashed `cratis-realization:passive-read-models` profile input. Programmatic callers can use `CratisRendering.WithRealization(profile, compilation)` or `WithPassiveReadModels(profile, compilation)` from the same compilation. A portable-ESM-only caller without this metadata retains active behavior. Malformed, duplicate, noncanonical or unknown identities fail profile admission.
+
+`STAGE-ESM-061` refuses passive projections with payload, constant, composite or context root keys, joins, or child/nested scopes. Chronicle's immediate projection replays only the requested key's event-source stream: other keys risk `CHR0046`, and cross-stream scopes can return incomplete state. Reducer-backed passive models remain supported.
+
+Passive reads are fresher, not safer: they do not capture a read position or provide optimistic-concurrency protection. Passivity does not enable protected reads or change their policy.
 
 ## Generated C# self-reducing read models
 
@@ -146,7 +241,7 @@ represented in closed analysis without allowing query or reactive-service calls 
 pure transitions. `Reduce` as a
 model, property, or query name, the replay-hook query names `BeginReplay`, `EndReplay`,
 `BeginReplayPartition`, `EndReplayPartition`, and collisions with generated
-`Transition_<suffix>` members refuse with `STAGE-ESM-019`. Rename the conflicting
+generated transition helper names (`<Event>Transition`, qualified by the reducer name when two reducers share an event) refuse with `STAGE-ESM-019`. Rename the conflicting
 member; Stage never silently switches a self model back to classic.
 Existing purity and typed-context refusals still apply.
 
@@ -239,6 +334,9 @@ Compiler diagnostics from the generated code are mapped back to the authored bod
 A reaction body declares a local for a triggering event property only when the body references it by simple name, so an unused property no longer produces an unused-variable warning. Each local is `var Name = @event.Name;`.
 A body that only reads another object's member of the same name, such as `other.Title`, does not count as a reference.
 A command handler whose generated Handle method does nothing else with the result returns the handler call directly instead of storing it in a pass-through local.
+When Handle does wrap the result, the handler result is held in one local per production, named after the event in camelCase with a numeric suffix on a clash. Several productions are deconstructed in declared order, for example `var (orderPlaced, orderEchoed) = HandlePlaceOrder(...)`.
+
+The shared policy runtime identifies concept base classes with open-generic `typeof(ConceptAs<>)` and `typeof(EventSourceId<>)` comparisons, not CLR type-name strings. Claim matching and fail-closed behavior are unchanged.
 
 ## Anonymous authorization
 
@@ -303,6 +401,12 @@ other application contracts. Any other error still refuses the entire plan, incl
 implementation-envelope errors, and `STAGE-ESM-024` attached to a reaction, trigger,
 capture, or slice. Specification admission guards, including the constraint-target guard,
 remain unchanged; skipping a specification does not prove that it passes.
+
+`STAGE-ESM-051` identifies a sourceless given that a projection needs the event source identity of.
+The reference runner retains a null destination for that fact; a given shares the stream of the
+specification's action (Screenplay decision 0101), so only a projection that reads the identity
+cannot be proven and Stage refuses it rather than inventing one. State `for` on the given to
+supply it. A condition that reads a view and could append to different sources is refused too.
 
 Event-triggered native reaction specifications can run the rendered reactor through Chronicle's
 reactor scenario helper, for both inline C# and file bodies. The generated tests await the handler
@@ -382,6 +486,13 @@ recorded warning to an Error, so `Success` becomes false while `Outcome` remains
 safe publication. Strict acceptance is not a request to discard safe artifacts or reports;
 planning itself never publishes files.
 
+An unknown validation rule kind or undefined severity on a command records one
+`STAGE-DEGRADE-002` warning and degradation evidence for that command. Its inventory uses
+`DenyEnclosingOperation`: an always-failing Error-severity validator rejects every invocation
+before argument resolution, the handler, or any append. Specifications invoking the denied
+command are skipped with `STAGE-ESM-011`. Strict acceptance promotes the degradation warning
+to an Error. Concept validation rules and fixable authoring errors in known rules still refuse.
+
 `WithAcceptance(plan.Degradations, strict: false)` restores the original warning evidence.
 Release-baseline warnings and source diagnostics retain that evidence across plan
 reconstruction. `WithInventory` accepts a validated construct inventory; its locations carry
@@ -413,7 +524,7 @@ five today.
 
 ### A newer ESM inside the declared range
 
-The Cratis renderer declares the range `>=32.0 <33`; exact v33.0 is also audited, so v33 minors are refused as future majors. The other exact audited pairs are unchanged. A
+The Cratis renderer declares a compatibility range and audits exact language/semantic pairs; both are listed in [ESM versions and features](esm-feature-matrix.md#audited-esm-pairs). A pair that is neither audited nor inside the range is not admitted. ESM v34 `then invokes` specification expectations outside the admitted single-hop recording subset remain refused per construct with `STAGE-ESM-016`. A
 language/semantic pair that is not audited, matches in major and minor, and lies inside that range
 (for example 32.1) renders as **Degraded** with plan-level `STAGE-DEGRADE-004` evidence in
 `ArtifactRenderPlan.PlanEvidence`, in the default and the strict mode alike (strict promotes the
@@ -421,7 +532,7 @@ warning to an error, as for any degradation, but the plan still publishes). Memb
 Stage version has not audited on selected owners add `STAGE-DEGRADE-001` evidence. A member that
 carries security meaning (policies, authorization, claims and similar masks) is never rendered
 around: the render is refused with `STAGE-ESM-016` naming the member. A future major (33.1 or any later
-version; exact v33.0 is audited),
+version, except the audited exact v34.0, v36.0 and v38.0 pairs),
 an out-of-range pair, a malformed pair and an unknown enumeration value are refused with
 `STAGE-ESM-016`; the runtime and specification executor still support only the exact audited pairs.
 
@@ -500,10 +611,19 @@ The semantic Cratis renderer maps whole-number primitives and concepts to `long`
 and to `int` for ESM v1–v7. Older models with authored whole-number literals outside the `int` range
 fail admission with `STAGE-ESM-031` rather than generating uncompilable C#.
 
-Stage uses Screenplay 4.247.3 and admits exact ESM v1–v30 and v32 language/semantic pairs, including v11's corrected Double-mode literal lowering, v15's generation strategies with atomic freshness scopes, and v20's rules on generated concepts. V21's `generate pattern` and `generate random` render Fundamentals factories and execute with reference-compatible fixture shapes; dated patterns take their UTC date from the generation context, and random values preserve the full inclusive Int64 range. The specification executor runs pinned String `generate rule` values without invoking their bodies and still checks concept rules; missing pins remain `Unsupported(IdentityAllocation)`. The Host refuses commands that generate rule values with `STAGE-ESM-028`, naming the command, property, concept and rule, by design because the interpreter never runs implementation bodies; unused rule concepts do not block the Host or executor. The semantic renderer emits verified C# rule bodies through `IGeneratableInContext<T>.New(GenerationContext context)`, compile-checked against embedded BCL and pinned Fundamentals metadata references without the pure-body walk. Fundamentals is an embedded build-only reference, not a renderer runtime or package dependency. Missing attachments fail `STAGE-ESM-020`, body SHA-256 mismatches against `ContentHash` fail `STAGE-ESM-056`, body compile errors and warnings fail `STAGE-ESM-019` at the attachment, and shadowing fails `STAGE-ESM-022`. Any concept rule requires a pin for rule generation; concepts with no validation rules may generate unpinned in rendered specifications. The legacy syntax engine still refuses `generate rule` with `STAGE-ESM-028`. `validate checksum luhn`, `mod11` and `mod97` render and execute. The legacy syntax renderer still refuses checksum and unknown validation rule kinds with `STAGE-ESM-042`. Generated values with any unproven rule require pins in rendered specifications; fully proven rules permit unpinned generation. Failing pins retain `STAGE-ESM-011`, and unpinned specifications with unproven rules retain `STAGE-ESM-038`. The generated backend uses Stage's central Arc pin, which rejects generated values failing concept rules of any severity. Runtime generation defects produce exceptions rather than input validation failures. Applications using only implicit UUID generation remain unguarded even at later schema versions. See [Generated values](generated-values-rendering.md) for factory shapes, fixtures and timing limits.
-Mixed version pairs, unaudited v31, and versions after v33 are refused with `STAGE-ESM-016`. Exact v33 renders `key <property> is event source` captures, checking the key against the delivered event source and reading only that source's inbox history (see [Capture state](translation-rendering.md)); only the specification executor runs v34 models, and it runs event-source-keyed captures over inbox events (see [A specification runs its own slice only](../docker/spec-runner.md#a-specification-runs-its-own-slice-only)). V32 and v33 preserve declared capture event-source identities for required scalar text, UUID and whole-number keys, including non-enumerated concepts over them. Inconsistent or non-convertible identity types fail with `STAGE-ESM-052`, never an implicit text fallback; see [Typed capture keys](translation-rendering.md#typed-capture-keys-esm-v32). The semantic Host and specification executor run protected command reads, read-backed requirements and produced-event mappings. The Cratis renderer renders `command reads protected`, command `reads`, read-backed requirements and read-path mappings as Arc read protection; see [Protected reads rendering](protected-reads-rendering.md). It still refuses the shapes it cannot preserve with `STAGE-ESM-044`, each naming its reason: a read path in a `produces when` condition or destination, a read-path mapping to an optional or differently typed event property, and reads combined with generated-value freshness scopes. Non-Error requirements on protected commands, including reaction-invoked commands, remain refused before execution with `STAGE-ESM-045` until Screenplay defines their severity semantics. See the [semantic Host](../docker/index.md#opt-in-to-semantic-execution) for how it commits decisions against outside appends. The legacy renderer, Host and structural specification runner also refuse the preamble with `STAGE-ESM-044`; without it, reads still fail binding with `PLAY0271` and the repair diagnostic `PLAY0786`. ESM v24's `contains`, `not contains`, `starts with` and `ends with` rules execute on the Host and specification executor and render as ordinal UTF-16 string comparisons, without regex or a Screenplay dependency in generated apps. Absence passes; an empty operand satisfies contains/starts-with/ends-with and fails not-contains for every present value. In admitted v22+ models, the semantic renderer supports `reaction batches atomic` when each generated event handler has at most one direct-production trigger: its returned event collection appends as one batch, and each selected invocation refusal branch returns its own event collection. Multiple same-event production triggers in one reaction retain `STAGE-ESM-043`, naming the unsupported shape. Screenplay rejects routes on direct and refusal-branch productions before Stage admission; Stage retains a defensive `STAGE-ESM-043` guard for routed direct productions. Atomic stream closing has no Screenplay ESM representation yet and is not rendered (Screenplay#770). Other reaction admission limits still apply, including `STAGE-ESM-037` for mixed events and invocations. The legacy syntax renderer still refuses the atomic declaration. The semantic Host and specification executor execute each batch all-or-none. See [Atomic batch rendering](reaction-rendering.md#atomic-batch-rendering) and the executor's [Atomic reaction batches](../docker/spec-runner.md#atomic-reaction-batches). The renderer refuses described command handlers without a body with `STAGE-IMPL-002`, naming the command and RequirementId. A resolved handler body in another language instead receives `STAGE-IMPL-LANGUAGE`. No stubs are emitted for either case, even in Stub mode.
+Stage admits the exact language/semantic pairs listed in [ESM versions and features](esm-feature-matrix.md#audited-esm-pairs), including v11's corrected Double-mode literal lowering, v15's generation strategies with atomic freshness scopes, and v20's rules on generated concepts. V21's `generate pattern` and `generate random` render Fundamentals factories and execute with reference-compatible fixture shapes; dated patterns take their UTC date from the generation context, and random values preserve the full inclusive Int64 range. The specification executor runs pinned String `generate rule` values without invoking their bodies and still checks concept rules; missing pins remain `Unsupported(IdentityAllocation)`. The Host refuses commands that generate rule values with `STAGE-ESM-028`, naming the command, property, concept and rule, by design because the interpreter never runs implementation bodies; unused rule concepts do not block the Host or executor. The semantic renderer emits verified C# rule bodies through `IGeneratableInContext<T>.New(GenerationContext context)`, compile-checked against embedded BCL and pinned Fundamentals metadata references without the pure-body walk. Fundamentals is an embedded build-only reference, not a renderer runtime or package dependency. Missing attachments fail `STAGE-ESM-020`, body SHA-256 mismatches against `ContentHash` fail `STAGE-ESM-056`, body compile errors and warnings fail `STAGE-ESM-019` at the attachment, and shadowing fails `STAGE-ESM-022`. Any concept rule requires a pin for rule generation; concepts with no validation rules may generate unpinned in rendered specifications. The legacy syntax engine still refuses `generate rule` with `STAGE-ESM-028`. `validate checksum luhn`, `mod11` and `mod97` render and execute. The legacy syntax renderer still refuses checksum and unknown validation rule kinds with `STAGE-ESM-042`. Generated values with any unproven rule require pins in rendered specifications; fully proven rules permit unpinned generation. Failing pins retain `STAGE-ESM-011`, and unpinned specifications with unproven rules retain `STAGE-ESM-038`. The generated backend uses Stage's central Arc pin, which rejects generated values failing concept rules of any severity. Runtime generation defects produce exceptions rather than input validation failures. Applications using only implicit UUID generation remain unguarded even at later schema versions. See [Generated values](generated-values-rendering.md) for factory shapes, fixtures and timing limits. ESM v38 adds graph declarations and graph projections, which render as Chronicle model-bound node and edge records and are refused with a named diagnostic until Stage pins a Chronicle client that carries the graph API; v38 models that also use the v37 clock and time-zone constructs, or v37.1 property order, are refused with `STAGE-ESM-016`. See [Graph rendering](graph-rendering.md).
+Mixed version pairs and pairs that are neither audited nor inside the declared render range are refused with `STAGE-ESM-016`. Exact v33 renders `key <property> is event source` captures, checking the key against the delivered event source and reading only that source's inbox history (see [Capture state](translation-rendering.md)); exact v34 models retain per-construct admission for `then invokes` expectations, and the specification executor runs v34 models, running event-source-keyed captures over inbox events (see [A specification runs its own slice only](../docker/spec-runner.md#a-specification-runs-its-own-slice-only)). V32 and v33 preserve declared capture event-source identities for required scalar text, UUID and whole-number keys, including non-enumerated concepts over them. Inconsistent or non-convertible identity types fail with `STAGE-ESM-052`, never an implicit text fallback; see [Typed capture keys](translation-rendering.md#typed-capture-keys-esm-v32). The semantic Host and specification executor run protected command reads, read-backed requirements and produced-event mappings. The Cratis renderer renders `command reads protected`, command `reads`, read-backed requirements and read-path mappings as Arc read protection; see [Protected reads rendering](protected-reads-rendering.md). It still refuses the shapes it cannot preserve with `STAGE-ESM-044`, each naming its reason: a read path in a `produces when` condition or destination, a read-path mapping to an optional or differently typed event property, and reads combined with generated-value freshness scopes. Non-Error requirements on protected commands, including reaction-invoked commands, remain refused before execution with `STAGE-ESM-045` until Screenplay defines their severity semantics. See the [semantic Host](../docker/index.md#opt-in-to-semantic-execution) for how it commits decisions against outside appends. The legacy renderer, Host and structural specification runner also refuse the preamble with `STAGE-ESM-044`; without it, reads still fail binding with `PLAY0271` and the repair diagnostic `PLAY0786`. ESM v24's `contains`, `not contains`, `starts with` and `ends with` rules execute on the Host and specification executor and render as ordinal UTF-16 string comparisons, without regex or a Screenplay dependency in generated apps. Absence passes; an empty operand satisfies contains/starts-with/ends-with and fails not-contains for every present value. In admitted v22+ models, the semantic renderer supports `reaction batches atomic` when each generated event handler has at most one direct-production trigger: its returned event collection appends as one batch, and each selected invocation refusal branch returns its own event collection. Multiple same-event production triggers in one reaction retain `STAGE-ESM-043`, naming the unsupported shape. Screenplay rejects routes on direct and refusal-branch productions before Stage admission; Stage retains a defensive `STAGE-ESM-043` guard for routed direct productions. Atomic stream closing has no Screenplay ESM representation yet and is not rendered (Screenplay#770). Other reaction admission limits still apply, including `STAGE-ESM-037` for mixed events and invocations. The legacy syntax renderer still refuses the atomic declaration. The semantic Host and specification executor execute each batch all-or-none. See [Atomic batch rendering](reaction-rendering.md#atomic-batch-rendering) and the executor's [Atomic reaction batches](../docker/spec-runner.md#atomic-reaction-batches). The renderer refuses described command handlers without a body with `STAGE-IMPL-002`, naming the command and RequirementId. A resolved handler body in another language instead receives `STAGE-IMPL-LANGUAGE`. No stubs are emitted for either case, even in Stub mode.
 
 `STAGE-IMPL-LANGUAGE` means a member has implementation bodies but none in `csharp` for the Cratis target. It is an Error in both Refuse and Stub modes, with strict mode on or off: no foreign-language fallback or stub is emitted. This applies to command handlers, query performers, reaction effects, reducer transitions, value generation, code validations, rule predicates and policy predicates. The diagnostic names the member, requirement and authored language. Add a `csharp` body to render the member with the Cratis target. Missing or malformed attachments retain their existing diagnostics.
+
+For a `may produce` handler (ESM v35, result contract v2), a C# body reads the same immutable
+`context.Command` snapshot but calls the typed `result.Add(@event)` instead of returning a payload.
+An event uses its declared scalar destination or the command destination by default. A `for one of`
+entry uses `result.Add(destination, @event)` and checks that the destination belongs to the snapshot
+collection. The app accepts zero through 1,000 items and appends them in one batch in body order,
+including across event sources. A contract violation appends nothing. The app also refuses the
+command without appending if Arc's effective read protection is not `On`, including when the host's
+`Cratis:Arc:ReadProtection:MaximumMode` lowers it. The semantic runtime does not execute these handlers.
 
 Several same-event production triggers in one atomic reaction stay refused with `STAGE-ESM-043` until Chronicle can return ordered per-trigger append batches from one reactor handler ([Chronicle#5248](https://github.com/Cratis/Chronicle/issues/5248)). A reactor appends what it returns as one batch, so rendering the triggers into one handler would merge their batch boundaries.
 
@@ -513,13 +633,19 @@ normal outcomes. Only a reached handler body reports `Unsupported(Implementation
 reaction-invoked handler. Its declarative `produces` clauses are not executed and no handler facts are appended.
 An unsupported body cannot select an invocation refusal branch. The Host lists the handler command as unsupported
 without blocking the live model. Executor details use `STAGE-IMPL-002:`; live Host details retain Screenplay's
-message without that prefix. Both name the command and RequirementId.
+message without that prefix. Both name the command and RequirementId. `STAGE-IMPL-002` explains that Stage
+never executes a prose handler: use a verified C# body in the generated app, or remove the handler and use
+declarative `produces` mappings.
 
 Generated application specifications execute verified synchronous C# command handlers through the command
 scenario and assert the authored `then` outcomes, not the declarative `produces` mappings. These specifications
 no longer receive `STAGE-ESM-011` merely because they reach a C# handler. Existing body admission still applies:
-only the immutable `Command` snapshot is available; ambient context reads remain refused with `STAGE-ESM-015`.
-Specifications reaching unsupported handler kinds retain `STAGE-ESM-011`. This does not enable handler-body
+handlers can read only the immutable `context.Command` snapshot. Stage does not supply the `CommandContext`
+members `Tenant`, `Identity`, `Occurred`, `CausedBy`, or `Causation`, or declared `provide` values.
+`STAGE-ESM-015` and `STAGE-ESM-019` show the expected C# handler shape where a body is supported: the
+context parameter and snapshot properties, and either one event instance or a tuple in `produces` order.
+Commands with conditional or undeclared outputs or composite snapshots must use declarative `produces`
+mappings instead. Specifications reaching unsupported handler kinds retain `STAGE-ESM-011`. This does not enable handler-body
 execution in the semantic Host or reference specification executor.
 
 The `stage-spec-run/1` report schema is unchanged, but its capability names now include `ImplementationBody`.
@@ -581,8 +707,21 @@ exception fails validation rather than escaping the command.
 wall-clock fallback. Generated specifications for these rules require `given clock`; without it the
 specification is omitted with `STAGE-ESM-011`. Rule-dependent specifications otherwise use their `then`
 blocks as the oracle and execute the rendered validators, including named-rule rejection assertions.
-`Tenant` and `CausedBy` remain refused with `STAGE-ESM-015`. Authored messages and severities are preserved,
-and every failed rule blocks the command regardless of severity. Missing bodies fail
+`context.Tenant` and `context.CausedBy` are supplied only when read, from Arc's validation operation
+snapshot: the resolved tenant (membership checked when configured) and the causing identity captured
+for the operation. `CausedBy.NotSet` represents an anonymous caller; the trusted system actor keeps its
+identity. These values are never read from command fields or request headers by the validator. A read
+outside an Arc operation throws `OperationSnapshotUnavailable`. A tenant membership denial fails the
+operation closed when membership is strict or the snapshot's own read was denied; otherwise the command
+is rejected because the validator failed. Delegated calls map to the acting identity. Standalone
+`cratis run` still refuses these reads with `STAGE-ESM-015`. Generated command specifications
+that reach `Tenant` are omitted with `STAGE-ESM-011` because there is no given-tenant fixture. To run a
+specification that reaches `CausedBy`, supply an authenticated `given caller` with a `claim "sub" = "…"`
+entry. `given identity` sets Chronicle's audit identity, not Arc's caller principal. A reaction invokes its commands as
+the reactor, so the append specification's `given caller` never reaches them: generated refusal
+scenarios whose invoked command reaches a `Tenant` or `CausedBy` rule read are omitted with `STAGE-ESM-011`.
+
+Authored messages and severities are preserved, and every failed rule blocks the command regardless of severity. Missing bodies fail
 `STAGE-ESM-020`, envelope or compile errors `STAGE-ESM-019`, descriptor mismatches
 `STAGE-ESM-021`, and forbidden pure-body symbols `STAGE-ESM-022`. Optional validated concepts
 with body rules remain refused. Iterator bodies emit `IEnumerable<string>` methods wired through `.Custom(...)`,
@@ -606,11 +745,10 @@ conformance covers `DateComparisonsCorpus` in all four source forms.
 
 Divergences and refusals (`STAGE-ESM-046`, naming the property):
 
-- A compared DateTime property typed through a concept binds as a plain `DateTimeOffset`, because Arc's marker
-  supports only `DateTime` and `DateTimeOffset`; it converts to the concept where an event or rule uses it. A concept
-  with compliance, an optional concept-typed compared DateTime (an absent `DateTimeOffset` has no conversion back to
-  an absent concept), or a property whose name is not camel case (Arc names the member in camel case), is refused.
-  Pending Arc ask: a marker for concept-wrapped dates (Cratis/Arc#3350).
+- A compared DateTime property typed through a concept, required or optional and with or without compliance, binds
+  as its concept type and carries the same `[property: ExplicitOffset]` marker, which Arc applies to concept-wrapped
+  dates (Cratis/Arc#3556). Events and rules use the concept directly. A property whose name is not camel case is
+  refused, because Arc names the failing member in camel case.
 - For a command with an authorization policy, an unauthorized caller sending an unbindable date body gets
   `Validation`, not 403. Stage renders native named Arc policies, and Arc's resource-free evaluation covers only
   ASP.NET requirements. See [command input binding](https://github.com/Cratis/Arc/blob/main/Documentation/backend/csharp/commands/input-binding.md)
@@ -638,7 +776,7 @@ ESM v29 (Screenplay decision 0098) adds three constructs the semantic engines ha
 - `add`/`subtract <property> by <a> * <b>` in a projection is run by the executor and the Host (Play) with exact decimal arithmetic, then converted to the type of the total like any operand. The renderer lowers it, because Chronicle's projection engine adds one event property: the event record carries the product as a computed, serialized member (`public decimal UnitPriceTimesQuantity { get; init; } = (decimal)UnitPrice.Value * (decimal)Quantity.Value;`, whole numbers multiply `checked`) and the projection adds or subtracts that member. It is admitted in a `from` block when both factors are required whole or decimal properties of the event and the total holds the same kind of number (a decimal total for a decimal product, a whole total when both factors are whole); anything else (a `join` or `every` block, an optional factor, a literal factor, a total of another number type, a member name the event already has) is refused with `STAGE-ESM-050`, naming the projection and the reason. Events must be appended through the generated event types for the member to be present. Converting such a projection for Chronicle (`ProjectionConverter`) still reports `STAGE-PROJECTION-004` at the mapping instead of converting the sum of one factor, and the specification runner's per-run Chronicle projection does not run it.
 - A concept mapped to another concept over the same primitive needs no special handling: both are the same primitive at run time and in generated code.
 
-An application toolbar button declared in a layout's or module's `navigation topbar` region (decision 0098) is carried as Scene's `NavigationButton` (Cratis/Scene#215): its slice as the qualified id the structure knows, its emphasis and icon, and its `authorize` requirement as the policy expression it was written as. The region draws it after the items and opens the slice's task dialog over the current page; a module's buttons follow the items' inherit, extend and override rules. The converter no longer reports `STAGE-SCENE-NAV-001`.
+An application toolbar button declared in a layout's `topbarActions` outlet or a module's refinement of it (decision 0098) is carried as an `OutletButton` of the `topbarButtons` outlet Scene draws beside the topbar (Cratis/Scene#215): its slice as the qualified id the structure knows, its emphasis and icon, and its `authorize` requirement as the policy expression it was written as. The region draws it after the items and opens the slice's task dialog over the current page; a module's buttons follow the items' inherit, extend and override rules. The converter no longer reports `STAGE-SCENE-NAV-001`.
 
 ESM v30 adds two more: a command whose `produces ... for <property>` names a required scalar property other than its identifier appends to several event sources (run and rendered like any command), and `given generated <Command>.<property> = <value>` pins the generated value of a command a reaction invokes. The executor feeds each invocation the next value pinned for its command and property in authored order, and the generated reaction specification carries the pinned value as the generated fixture of the invoked command. An invocation with nothing pinned stays `Unsupported`.
 
@@ -672,6 +810,33 @@ Moving an existing model from v7 to v8 widens stored event schemas from int32 to
 that change within the same generation; plan a new event generation before upgrading
 ([Stage #204](https://github.com/Cratis/Stage/issues/204)). TypeScript properties remain `number`.
 
+## Root joins with an explicit key
+
+Root projection joins can correlate a required scalar event property with a read-model property of the same type.
+For example, a variant can retain the latest title for an issue even when the retitle event's source is a different issue:
+
+```play
+projection WorkItem
+  from IssueRetitled key issueId
+    title = title
+  variant Filed
+    enters on IssueFiled
+```
+
+Here `Filed` is a read model with an `id String key` and `title String`; `IssueRetitled` supplies `issueId String`
+and `title String`. Stage renders the root join with `join.On(model => model.Id)` and
+`join.UsingKey(evt => evt.IssueId)`. The specification executor uses the same key, rather than the event source id.
+Omitting the key, or using `$eventSourceId`, retains event-source correlation. Literal, optional, mismatched,
+composite, event-context and child or nested join keys remain unsupported.
+
+The Chronicle server must be **19.112.4 or later**. Chronicle still backfills joins by event source id rather than
+by the explicit key ([Chronicle#5439](https://github.com/Cratis/Chronicle/issues/5439)). Stage refuses a specification
+if a differently keyed join fact is followed by any root `from` event, including a later update to the event-source
+instance rather than the keyed instance. A subsequent command is conservatively refused too. This check applies
+across the given history and the action; it does not prevent the issue at runtime in a rendered application.
+Until Chronicle resolves the issue, append the root facts before differently keyed join events. Backfill with a key
+that equals the event source id remains admitted.
+
 ## Generated C# global usings
 
 An application render writes `GlobalUsings.cs` at the backend root with `global using` directives for
@@ -681,6 +846,20 @@ it is qualified only as far as needed to resolve the collision. A scoped render 
 
 `GlobalUsings.cs` is owned by Stage, like `Program.cs`, and is regenerated on every application render, so
 edits to it are overwritten. Put application-specific global usings in a separate file, for example `Usings.cs`.
+
+## Generated application silo
+
+A rendered application hosts an Orleans silo through `Cratis.Choreography`, so jobs, event-sourced state machines and workflows have
+grains to run on. `Program.cs` calls `AddCratisChoreography` with the local configuration (localhost clustering and
+in-memory grain storage) and the workflow engine turned on, then registers `AddEventSourcedStateMachines()` and
+`AddEventSourcedWorkflows()`. `Directory.Packages.props` pins `Cratis.Choreography` and `Cratis.Choreography.Chronicle` to the
+versions Stage itself uses, and the project references them.
+
+Choreography 2.x is wire-incompatible with 1.x silos: upgrade the entire cluster together; do not run a mixed cluster.
+
+The local configuration starts with the application and needs no extra service, but jobs and workflow runs
+live in the application's memory and do not survive a restart. Configure durable storage in `Program.cs` when runs
+must survive restarts.
 
 ## Generated C# member names
 
@@ -856,13 +1035,13 @@ The renderer also retains .NET's non-backtracking automaton-size limit rather th
 ## Chrome
 
 The topbar, sidebar, breadcrumb, footer and settings panel are the blueprint's own. The Stage fills them: the breadcrumb shows
-where the current screen is, the topbar carries the blueprint's theme switcher and, when the model declares more than one locale,
+where the current screen is, the topbar carries the blueprint's theme switcher (unless `option showThemeSwitcher false` or a pinned colour scheme removes it) and, when the model declares more than one locale,
 a locale picker, and the menu is one of two things.
 
-### Navigation regions
+### Navigation outlets
 
-A model that declares `navigation topbar` and `navigation sidebar` (in the layout, and per module with `inherits`, `extends` or
-`overrides`) gets the shell's own regions: the blueprint's topbar and sidebar draw the **effective navigation** of the module
+A model that declares `outlet topbar of navigation` and `outlet sidebar of navigation` (in the layout, and per module with
+`outlet <name> inherits|extends|overrides`) gets the shell's own regions: the blueprint's topbar and sidebar draw the **effective navigation** of the module
 the user is in (Scene's `effectiveNavigation`; the Stage keeps no navigation tree of its own). Going to another module swaps the
 sidebar, the item of the page is marked (`aria-current`) in both regions, an item renders into the slot it names, and an item
 that targets a module opens the module's first feature. The Stage tells Scene which screen each feature opened (`screenFor`: the
@@ -878,12 +1057,21 @@ was before slice buttons existed.
 
 ### Toolbar slice buttons
 
-A toolbar button that names a State Change slice opens the slice as a task dialog over the page - Scene's `SliceDialogView`, the
-same one the Studio preview shows. Its fields are what the command's schema declares, read the way the native command form reads
+A toolbar button that names a State Change slice opens the slice as a task dialog over the page through Scene's `SliceDialogView`. Its fields are what the command's schema declares, read the way the native command form reads
 it (a property the form cannot present, such as a collection, is left out rather than shown as a field that cannot be filled).
 Submitting posts the command to the route the Stage registered for it, through the Stage's slice invoker, exactly as an action or a
 form posts it: the application's own validation results come back to the dialog against the fields they name, a rejected command
 keeps the dialog open, and a successful one closes it and refreshes what the screen shows.
+
+When the slice declares its own dialog screen - a screen written inside the slice that fits a dialog (`fits dialog`) or fills a dialog
+template such as `QuickCreateDialog` - the button opens that screen instead of a form made from the schema: the fields and labels of the
+form the screen declares for the command, without the identity the command creates, and the screen its action names with `navigate to`
+once the command succeeded. A dialog screen that declares neither a form nor a `navigate to` opens the task dialog above.
+
+A toolbar the screen places acts `for item` on the row selected in the screen's table: a button that `runs` its slice waits until one row is
+selected, reads that row in its `enabled when`, and sends the command's inputs from it.
+
+Creation intent (`x-creates`) classifies a command as creating a row in some listed read model, not necessarily on the current screen; `STAGE-INTENT-001` reports only guarded or ambiguous creation candidates, not ordinary updates.
 
 ### Root template, options and appearance
 
@@ -894,23 +1082,72 @@ ui profile Web
   root template blueprint Cratis.Blueprint.Default AppShell version "^4.5"
     option navigationMode slim
     option showFooter false
+    option showThemeSwitcher false
   appearance
     color scheme dark
     accent "#4f46e5"
   new screens use template MasterDetail
 ```
 
-* The shell is chosen by Scene's `resolveEffectiveShell` (in .NET `ShellResolver`, through `RootShell.Resolve`) - the function the Studio preview
-  calls, so the Stage and the preview start in the same shell: `root`, then the legacy `layout`, then the default blueprint's layout,
+* The shell is chosen by Scene's `resolveEffectiveShell` (in .NET `ShellResolver`, through `RootShell.Resolve`), so the Stage uses Scene's shell selection order: `root`, then the legacy `layout`, then the default blueprint's layout,
   then the bare shell. Nothing in the Stage re-implements the order.
-* `option navigationMode` (`static`, `overlay`, `slim`, `slim-plus`, `compact`, `horizontal`, `reveal`, `drawer`), `option menuTheme` and `option showFooter` are applied to the shell; an option or
+* `option navigationMode` (`static`, `overlay`, `slim`, `slim-plus`, `compact`, `horizontal`, `reveal`, `drawer`), `option menuTheme`, `option showFooter` and `option showThemeSwitcher` (both flags, default `true`) are applied to the shell. The theme switcher is also left out when `color scheme` is `light` or `dark`, because the scheme is then pinned and there is nothing to switch, and when the blueprint offers only one theme. `option showFooter false` leaves out the footer, whose default text is the application's name; an option or
   value the shell does not understand is reported, never silently dropped.
-* `color scheme` (`light`, `dark`, `system`) selects the dark or light theme (a `system` scheme follows the operating system), and `accent`
-  becomes the theme's primary colour.
+* `color scheme` (`light`, `dark`, `system`) selects the dark or light mode of the design (a `system` scheme follows the operating system), and `accent`
+  replaces the theme's primary colour (see [Design system](#design-system)).
 * A root template the application cannot start with - unknown, blueprint not installed, version pin not satisfied, no `content` outlet - is
   a **build-time finding** when planning (`cratis render`, the render plan) and, in a running Stage, an explicit start-up message that names
   the cause. The Stage never falls back to a different shell, and never shows a blank page.
 * The runtime scene carries `root`, `appearance` and `defaults` and, as always, no sample data (see below).
+
+### Design system
+
+A model that declares a `design system` and the `theme` that implements it reaches the rendered application, live and generated, through one path.
+
+- **Where it is resolved.** Scene's Screenplay bridge (`Cratis.Scene.Screenplay`, `DesignSystemConverter`) resolves the design system: its tokens, the parts of
+  each component and, per theme and mode, the value of every token and component part. Stage's `StageSceneConversion` puts the result on
+  `UiProfile.DesignSystem` of every ui profile that draws from it - a profile that selects no theme, or selects one the design system declares. Every
+  conversion entry point (the live Stage, `cratis render` and the generated application's Scene) goes through `StageSceneConversion`, so none of them can
+  disagree about what the model says.
+- **How it is drawn.** The runtime resolves the design with Scene's `resolveDesign`, the function Studio's preview shares, for the theme the profile selects in the
+  mode the colour scheme selects, and writes it onto the application's root as the `--ds-*` custom properties the components read their look from
+  (`SceneThemeProvider`). Switching between the light and dark mode re-resolves in place. A profile with no design system is drawn from the default one
+  that the default blueprint ships, so an application that declares none looks as it always did.
+- **Accent, corners and font.** The profile's `appearance` replaces the token roles the design system binds them to (`appearance` of the design system;
+  the default design system binds the accent to `color.primary`). The accent is no longer carried as a hand-set `--scene-primary-color`: a model can drop
+  the deprecated `accent` and set `color.primary` in its theme without changing how the application looks (Cratis/Stage#1081).
+- **A theme that cannot give a value.** A token role a theme leaves out in a mode, or a component part that refers to such a token, is reported by the plan
+  as `DesignSystemUnresolved` (naming the design system, theme and mode) rather than drawn from nothing.
+
+### Free screens
+
+A screen declared outside a slice (at the application, in a module or in a feature, `screen InvoiceList` with `data Invoice[]` needs) and adopted by a slice
+(`uses screen InvoiceList` with `data Invoice via query ListInvoices`) is admitted from ESM v56 and rendered as one Scene screen:
+
+- The need becomes a `core:data` element bound to the query the adopting slice provides, with the field mapping it states. A screen several slices adopt is
+  owned by the first, and lists every adoption.
+- A partial render of the adopting slice carries the screen in that slice's `Screens.scene.json`; a render of slices that do not adopt it leaves it out.
+- An adopted screen with a need nobody provides is refused by Screenplay's executable screen admission with a reason naming the screen and the shape; Stage renders
+  nothing for it. A free screen no slice adopts is design-only: it never reaches the model Stage renders and is not part of the Scene.
+- The backend target renders no part of a free screen, and an adoption changes no command, query or event, so the audit ledger classifies the new members as
+  ignored.
+
+### Default labels and values
+
+With no extra authoring the Stage reads like a product, not a debug view:
+
+* **Navigation and breadcrumb.** A screen is listed by an explicit navigation label when there is one; otherwise by the text of the first
+  `core:title` at the top of the screen's body (a title inside a section names that section, not the screen); otherwise by its name
+  humanized. The breadcrumb's last item uses the same text.
+* **Humanized names.** PascalCase and camelCase are split into words and written in sentence case, and a run of capitals stays as written:
+  `RegisterOpportunity` is "Register opportunity", `RegisterSKU` is "Register SKU". A screen name also loses a trailing `Screen`, `Page` or
+  `Dialog`: `PipelineScreen` is "Pipeline".
+* **Actions.** An action's label is its authored label, else the humanized command name. A command dialog is titled with that label and
+  is submitted with the themed Button, labelled the same way (there is no "Execute" prefix) and, inside a dialog, a Cancel button beside it.
+  Adjacent actions sit on one row; the first is primary and the next ones secondary, unless an action authors its `emphasis`
+  (`primary`, `secondary` or `quiet`), which always wins.
+* **Table values.** A boolean reads Yes or No, and an ISO date or date-time reads in the locale of the user. Any other value, including
+  text that only looks like a date, is shown as it is.
 
 ### Navigation items that render into a shell slot
 
@@ -918,7 +1155,7 @@ A navigation item authored with `slot <name>` renders its target into that outle
 `layout AppShell ... side`, not a `core:outlet` some screen draws - the Stage hosts it: the page stays in the primary outlet, the target
 is drawn in a closable pane beside it, both items are marked active (`aria-current`), `Close` empties the pane, the pane stays when another
 page is opened and is restored from the address after a reload or a deep link. A shell without that slot opens the target in the primary
-outlet, as an item with no `slot` does. The Studio preview and a rendered application behave the same: Scene's `ApplicationHost` composes them all, and `navigationParity.spec.tsx` clicks the same items in the Stage and in the preview host and requires the same pages, panes and marked items.
+outlet, as an item with no `slot` does. The Scene preview host and the Stage share Scene's `ApplicationHost`, and `navigationParity.spec.tsx` clicks the same items in the Stage and in the preview host and requires the same pages, panes and marked items.
 
 ### No sample data in production
 
@@ -928,14 +1165,14 @@ it on the live Stage and on the generated application.
 
 ### One composition for the Stage and the preview
 
-The Stage composes and hosts a screen with the same functions the Studio preview does - `composeApplicationScreen` and
+The Stage composes and hosts a screen through Scene's `composeApplicationScreen` and
 `ApplicationHost` from `@cratis/scene.blueprint.default`. The Stage decides only what is its own: the chrome around the shell, its
 command form, its status line, its data sources, and the data and command scope it provides around the screen and the dialogs. The
 template wrapper and the flow arrangement view the Stage used to keep are Scene's.
 
 ### Authored navigation hierarchy
 
-A model that declares no navigation regions keeps what it always had. When a feature declares `contribute to Navigation` entries, the menu is the application hierarchy the model wrote
+A model that declares no navigation outlets keeps what it always had. When a feature declares `contribute to Navigation` entries, the menu is the application hierarchy the model wrote
 instead of a flat list of screen names: a group for the module and for each feature, nested as deep as the model
 nests features, with each entry under the feature that contributed it and ordered by its `order`. An entry links to
 the screen it opens; the current screen is marked, and the breadcrumb shows the groups leading to it. A feature's
@@ -945,7 +1182,7 @@ the flat list of screens.
 A navigation entry carries everything it was authored with. Its `id`, `icon`, `presentation` and `group` reach the
 runtime. The `id` is the entry's stable identity, so there is one entry per `id`. Entries that share a `group` are listed
 under a section heading of that name within their feature, and the breadcrumb leaves the section out. A `destination outlet|dialog|external` composes with its `navigate to` into one Scene destination: the
-entry opens in the named outlet, opens the named dialog, or leaves the application. The `presentation` hint decides
+entry opens in the named outlet, opens the named dialog, or opens its external web address (http or https only) in a new browser tab. The `presentation` hint decides
 what the menu shows - `icon`, `text` or `both` (the default) - and an icon-only entry keeps its label as its accessible
 name. An entry that opens somewhere a plain link does not reach is executed by the Scene navigation host, the same as a
 toolbar item.
@@ -960,16 +1197,30 @@ has no place to be under and goes under "Other screens".
 ### Navigation host, outlets, dialogs and toolbars
 
 The Stage does not keep a navigation state of its own. Where the user is - the screen in the primary region, the screens
-in nested outlets, the dialog on top - and the address (`#/Screen?parameter=value`) that reaches it belong to the Scene
-navigation host (`useSceneHistoryNavigation` over `createHashSceneHistory`), the same way a generated or embedded host
-runs them. Destinations resolve through Scene: a `core:outlet` renders the screen placed in it inside the Stage's data
+in nested outlets, the dialog on top - belong to the Scene navigation host (`ApplicationHost`), the same way a generated or
+embedded host runs them. The address that reaches it belongs to the Stage's own scene router (`createStageSceneRouting`),
+which gives the navigation host its history and keeps routed slots, chosen tabs and filter values in the same address.
+Moving to another screen adds a history entry. Within a screen, only routed slot changes and chosen tabs are history entries; a filter replaces the current entry, and a dialog or drawer
+opened over the page leaves the address unchanged.
+
+The `App` component's `routing` option decides how screens are addressed:
+
+| `routing` | Address | Requirement |
+| --- | --- | --- |
+| `hash` (default) | `#/Screen?parameter=value` | None: the page is served from one path. |
+| `path` | `/Screen?parameter=value` | The host answers every path with the page. |
+
+The Stage's own frontend uses `path` when it is served from the root and `hash` when it is hosted under a base path
+(behind a reverse-proxy prefix). Under `path`, an address written the earlier way (`/#/Screen`) is rewritten to the
+route it stands for. Destinations resolve through Scene: a `core:outlet` renders the screen placed in it inside the Stage's data
 scope, a dialog destination opens the authored dialog template and closing it goes back, and an address that stands for an
 outlet destination restores the whole composition (the list with its details beside it), not just the details.
 
-A `toolbar` renders as `core:toolbar` with a `core:toolbarItem` for each item. An `action` item announces its command with
-its parameters read from the screen; a `navigate` or `dialog` item carries the destination it opens (`navigate` to the screen,
-or the dialog template) and executes it through the host. An item's `presentation` is honoured: `mode` is `icon`, `text` or
-`both`, and every other hint (`placement`, `density`, ...) is exposed to themes as a `data-scene-presentation-<name>` attribute.
+A `toolbar` renders as the outlet of actions it places (`core:outletItems`), with an outlet button for each item and button. A
+`navigate` or `dialog` item opens the destination it carries (`navigate` to the screen, or the dialog template) through the host,
+and Scene draws it. A button that names a slice opens the slice's task dialog and an `action` item opens its command's form; the
+Stage draws those. An item's `presentation` hints are not carried: Scene 5's outlet buttons have none. Opening a toolbar
+button's destination does not yet change the address; routed slots and URL state are the next step (Cratis/Stage#1007).
 
 Themes are the blueprint's (`Scene Default Light` and `Scene Default Dark`). The active theme's colour scheme is
 mirrored onto the document root so PrimeReact overlays, which are portalled to `body`, follow it.
@@ -980,7 +1231,7 @@ A `ui profile` that activates a package the target does not render, selects a la
 exist, or names packages that cannot be used together would publish an application with a different shell or unstyled
 components. `CratisRendering.ResolveProfileInputs(scene, approvedPackages)` resolves every profile with the Scene engine's own
 `RenderPlanner` and returns one `CratisProfileInputFinding` for each input the target cannot honor, so a renderer consumer
-refuses before it writes or generates anything. The CLI and Studio call it, so a changed profile input is refused the same way in both.
+refuses before it writes or generates anything. Consumers must call this check before publication; the API alone does not enforce a publisher's refusal policy.
 
 | Code | A profile input that |
 | --- | --- |

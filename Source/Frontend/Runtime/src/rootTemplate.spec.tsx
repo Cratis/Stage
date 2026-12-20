@@ -101,13 +101,42 @@ describe('when the profile roots the application on a template', () => {
         expect(document.querySelector('footer')).not.toBeNull();
     });
 
-    it('should apply a dark colour scheme and the accent as the theme\'s primary colour', async () => {
+    it('should offer the theme switcher unless the showThemeSwitcher option is false or the profile pins a colour scheme', async () => {
+        const switcher = () => document.querySelector('[data-scene-id="topbar-theme"]');
+        const { unmount } = show(baseScene(blueprintRoot()));
+        await screen.findByRole('heading', { name: 'Invoices' });
+        expect(switcher()).not.toBeNull();
+        unmount();
+
+        const { unmount: unmountOption } = show(baseScene(blueprintRoot({ showThemeSwitcher: false })));
+        await screen.findByRole('heading', { name: 'Invoices' });
+        expect(switcher()).toBeNull();
+        unmountOption();
+
+        show(baseScene({ ...blueprintRoot(), appearance: { colorScheme: 'Light' } }));
+        await screen.findByRole('heading', { name: 'Invoices' });
+        expect(switcher()).toBeNull();
+    });
+
+    it('should apply a dark colour scheme and the accent as the design\'s primary colour', async () => {
         show(baseScene({ ...blueprintRoot(), appearance: { colorScheme: 'Dark', accent: '#e11d48' } }));
 
         await screen.findByRole('heading', { name: 'Invoices' });
         await waitFor(() => expect(document.documentElement.getAttribute('data-scene-color-scheme')).toBe('dark'));
-        const themed = document.querySelector('[style*="--scene-primary-color"]') as HTMLElement | null;
-        expect(themed?.style.getPropertyValue('--scene-primary-color')).toBe('#e11d48');
+        const themed = document.querySelector('[data-scene-theme-root]') as HTMLElement | null;
+        expect(themed?.style.getPropertyValue('--ds-token-color-primary')).toBe('#e11d48');
+    });
+
+    it('should draw the application from the design system its profile carries', async () => {
+        const designSystem = {
+            name: 'Brand', modes: ['light', 'dark'], tokens: [], components: [],
+            themes: [{ name: 'Brand', isDefault: true, modes: [{ mode: 'light', tokens: { 'color.primary': '#0a7d33', 'color.background': '#ffffff', 'color.text': '#111111' } }, { mode: 'dark', tokens: {} }] }],
+        };
+        show(baseScene({ ...blueprintRoot(), designSystem }));
+
+        await screen.findByRole('heading', { name: 'Invoices' });
+        const themed = document.querySelector('[data-scene-theme-root]') as HTMLElement | null;
+        expect(themed?.style.getPropertyValue('--ds-token-color-primary')).toBe('#0a7d33');
     });
 
     it('should follow the system colour scheme when the profile says system', async () => {

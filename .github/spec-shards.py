@@ -7,13 +7,14 @@
 Refresh measured prefix weights from directories of successful runs:
     python3 .github/spec-shards.py refresh-timings .ai-work/318/trx
 Each immediate child of the TRX root is one run. A sharded project is refreshed from
-the runs that contain its TRX files, which must be one per shard (four Rendering,
-three Conformance); a project without TRX files keeps its stored weights.
-A Rendering prefix weighs the summed wall-clock span of its test classes: xUnit's
-per-test duration omits the Establish/Because a class shares, so it cannot be used.
-A Conformance prefix weighs its wall-attributed seconds: the class span plus the idle
-time before the class starts, which is where its shared fixture runs.
-`estimate` reports those sums per shard.
+the runs that contain its TRX files, which must be one per shard (ten Rendering,
+six Conformance); a project without TRX files keeps its stored weights.
+A Rendering prefix weighs its share of the shard's test wall time (concurrent classes split the
+time they overlap; idle time before a class starts, where its shared fixture runs, goes to that class), so a
+shard's weights sum to its wall time. A Conformance prefix weighs its wall-attributed seconds: the class span
+plus that idle time. xUnit's per-test duration omits the Establish/Because a class shares, so it cannot be
+used. `estimate` reports those sums per shard.
+Each shard artifact also carries a per-project generated-app-timings.tsv of process slot timings.
 """
 
 import argparse
@@ -34,14 +35,17 @@ NAMESPACE = "Cratis.Stage.Rendering.Cratis"
 PLANNER = NAMESPACE + ".for_CratisArtifactRenderPlanner"
 # Each fixture runs in exactly one dedicated workflow job (dotnet-build.yml) and in no shard.
 STANDALONE_APPLICATION_FIXTURE = "when_verifying_a_standalone_generated_application"
+# Opt-in real builds of a rendered application and its event contracts project; they skip unless the lane enables them.
+EVENT_CONTRACTS_FIXTURE = "when_building_rendered_event_contracts"
 DEDICATED_FIXTURES = (
     "when_compiling_generated_name_matrix",
     "when_building_the_generated_screen_composition_application",
     STANDALONE_APPLICATION_FIXTURE,
+    EVENT_CONTRACTS_FIXTURE,
 )
 EXCLUSIONS = "&".join("FullyQualifiedName!~" + fixture for fixture in DEDICATED_FIXTURES)
 BLUEPRINT_TEMPLATES_FIXTURE = "when_building_the_blueprint_templates_application"
-RENDERING_SHARDS = 4
+RENDERING_SHARDS = 10
 TIMINGS = ROOT / ".github/spec-shard-timings.json"
 TRX_NAMESPACE = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 CONFORMANCE = "Source/Conformance.Specs/Conformance.Specs.csproj"
@@ -57,14 +61,14 @@ class Sharding(NamedTuple):
     split: tuple       # Namespaces split per test class; every other for_* namespace stays together.
     every_class: bool  # Split every top-level test class in a file, not only the first declaration.
     assembly: str      # Identifies the project's TRX files; namespaces overlap between projects.
-    measure: str       # "class-span" or "wall-attributed".
+    measure: str       # "class-span", "wall-attributed" or "wall-share".
 
 
 RENDERING_SHARDING = Sharding("rendering", RENDERING, "Source/Rendering.Cratis", RENDERING_SHARDS, (PLANNER,),
-                              False, "Cratis.Stage.Rendering.Cratis.dll", "class-span")
+                              False, "Cratis.Stage.Rendering.Cratis.dll", "wall-share")
 # Conformance runs the planner namespace too (its RootNamespace is Rendering.Cratis), against its own assembly.
 # Its shared class fixtures run before the first test starts, so plain class spans undercount it.
-CONFORMANCE_SHARDING = Sharding("conformance", CONFORMANCE, "Source/Conformance.Specs", 3, (PLANNER, THREE_WAY),
+CONFORMANCE_SHARDING = Sharding("conformance", CONFORMANCE, "Source/Conformance.Specs", 6, (PLANNER, THREE_WAY),
                                 True, "Cratis.Stage.Conformance.Specs.dll", "wall-attributed")
 SHARDED = (RENDERING_SHARDING, CONFORMANCE_SHARDING)
 FACT = re.compile(r"\[(?:Fact|Theory)(?:\(|\])")
@@ -75,12 +79,14 @@ PROJECT_SHARDS = {
         "Source/Host/Host.csproj",
         "Source/Specifications/Specifications.csproj",
         "Source/Contracts/Contracts.csproj",
+        "Source/Extensions/DotNET/Cratis.Stage.Extensions.csproj",
         "Source/Rendering.Kits/Rendering.Kits.csproj",
         "Source/Rendering.Templates/Rendering.Templates.csproj",
         "Source/Rendering.Declarative/Rendering.Declarative.csproj",
         "Source/Stage/Stage.csproj",
         "Source/SpecRunner/SpecRunner.csproj",
         "Source/Rendering.Cratis.Scaffolding/Rendering.Cratis.Scaffolding.csproj",
+        "Source/ReferencePacks.Specs/ReferencePacks.Specs.csproj",
     ],
 }
 
@@ -143,7 +149,13 @@ def weights(sharding, groups):
     return {prefix: measured.get(prefix, count) for prefix, count in groups.items()}
 
 
-def partitions(sharding):
+# Measured moves out of a shard the greedy packing overloads. A move names the shard the packing placed the prefix in
+# and the shard it goes to, and leaves every other prefix where the packing put it. Retire a move when a timings
+# refresh reflects it: the refresh of Stage #1088 weighs the classes #1098 moved by their measured cost, so none remain.
+PREFIX_MOVES = {}
+
+
+def base_partitions(sharding):
     prefix_weights = weights(sharding, source_groups(sharding))
     parts = [[] for _ in range(sharding.shards)]
     loads = [0.0] * sharding.shards
@@ -153,6 +165,17 @@ def partitions(sharding):
         loads[index] += prefix_weights[prefix]
     if any(not part for part in parts):
         raise SystemExit(f"{sharding.name} spec discovery must populate all {sharding.shards} partitions.")
+    return parts
+
+
+def partitions(sharding):
+    parts = base_partitions(sharding)
+    for prefix, (source, target) in PREFIX_MOVES.get(sharding.name, {}).items():
+        # A stale move (renamed class, repacked shard) is dropped rather than failing: balance is advisory,
+        # coverage is not, and discovery still places every prefix exactly once.
+        if prefix in parts[source - 1]:
+            parts[source - 1].remove(prefix)
+            parts[target - 1].append(prefix)
     return parts
 
 
@@ -184,6 +207,15 @@ def matrix(blueprint_templates_lane=False):
     for sharding in SHARDED:
         shards.extend(sharded_entries(sharding, exclusions))
     return {"include": shards}
+
+
+def narrow(shards, affected=None):
+    """Keep only the projects in `affected` and drop shards left with none; None keeps everything."""
+    if affected is None:
+        return shards
+    wanted = set(affected)
+    return {**shards, "include": [{**shard, "projects": [project for project in shard["projects"] if project in wanted]}
+                                for shard in shards["include"] if wanted.intersection(shard["projects"])]}
 
 
 def guard_solution(shards):
@@ -231,10 +263,13 @@ def run_shard(shard):
         results.mkdir(parents=True, exist_ok=True)
         trx = results / "specs.trx"
         trx.unlink(missing_ok=True)  # A stale result must not satisfy an empty invocation.
+        timings = results / "generated-app-timings.tsv"
+        timings.unlink(missing_ok=True)
         completed = subprocess.run(
             ["dotnet", "test", project, "--no-build", "--configuration", "Debug",
              "--filter", shard["filter"], "--logger", "trx;LogFileName=specs.trx",
              "--results-directory", str(results)], cwd=ROOT,
+            env={**os.environ, "STAGE_GENERATED_APP_TIMINGS": str(timings)},
         )
         if completed.returncode != 0:
             failures.append(f"{name}: dotnet test exited {completed.returncode}")
@@ -291,12 +326,43 @@ def wall_attributed(root):
     return seconds
 
 
-MEASURES = {"class-span": class_spans, "wall-attributed": wall_attributed}
+def wall_share(root):
+    """Each class's share of the TRX's test wall time, so one TRX sums exactly to its wall time.
+
+    Concurrent classes overlap, so class spans (and the idle time wall-attributed adds) sum to far more than
+    the shard's wall time, and shards that overlap more look heavier than they are. Here the time between
+    two consecutive class start/end boundaries is divided equally among the classes running in it, and idle
+    time with no class running goes to the class that ends it (a class fixture runs before its first test).
+    """
+    bounds = class_bounds(root)
+    boundaries = sorted({moment for first, last in bounds.values() for moment in (first, last)})
+    seconds = dict.fromkeys(bounds, 0.0)
+    idle = 0.0
+    for start, end in zip(boundaries, boundaries[1:]):
+        running = [name for name, (first, last) in bounds.items() if first <= start and end <= last]
+        elapsed = (end - start).total_seconds()
+        if not running:
+            idle += elapsed
+            continue
+        for name in running:
+            seconds[name] += elapsed / len(running)
+        if idle:
+            starting = min(running, key=lambda name: (bounds[name][0], name))
+            seconds[starting] += idle
+            idle = 0.0
+    return seconds
+
+
+MEASURES = {"class-span": class_spans, "wall-attributed": wall_attributed, "wall-share": wall_share}
 MEASUREMENTS = {
     "class-span": "Mean per-run sum of test-class wall-clock spans (first startTime to last endTime) in "
                   "seconds; includes shared class setup. Dedicated-lane fixtures are excluded. Concurrent "
                   "classes overlap, so this is test work, not job wall time. Unmeasured prefixes use one "
                   "second per source file.",
+    "wall-share": "Mean per-run sum of each test class's share of its TRX's test wall time: the time between "
+                  "consecutive class boundaries is divided among the classes running in it, and idle time goes to "
+                  "the class that ends it, which is where shared class fixtures run. Each TRX sums to its test "
+                  "wall time. Dedicated-lane fixtures are excluded. Unmeasured prefixes use one second per test class.",
     "wall-attributed": "Mean per-run sum of wall-attributed seconds per test class: the class span (first "
                        "startTime to last endTime) plus the idle time before its first test starts while no "
                        "other class in the same TRX was running, which is where shared class fixtures run. "
@@ -364,14 +430,15 @@ def refresh_timings(directory):
         refreshed.append(f"{len(measured)} {sharding.name} prefixes from {len(project_runs)} runs")
     if not refreshed:
         raise SystemExit("Provide one directory per successful run, each containing every TRX file of a "
-                         "sharded project (four Rendering, three Conformance).")
+                         "sharded project (ten Rendering, six Conformance).")
     TIMINGS.write_text(json.dumps(data, indent=2) + "\n")
     print(f"Wrote {'; '.join(refreshed)} to {TIMINGS}.")
 
 
 def estimate():
     units = {"class-span": "class-span seconds (not parallel job wall time)",
-             "wall-attributed": "wall-attributed seconds (about the shard's test wall time)"}
+             "wall-attributed": "wall-attributed seconds (about the shard's test wall time)",
+             "wall-share": "wall-share seconds (the shard's test wall time)"}
     for sharding in SHARDED:
         prefix_weights = weights(sharding, source_groups(sharding))
         loads = [sum(prefix_weights[prefix] for prefix in part) for part in partitions(sharding)]
@@ -386,6 +453,8 @@ def main():
     parser.add_argument("argument", nargs="?")
     parser.add_argument("--blueprint-templates-lane", action="store_true",
                         help="Exclude blueprint template specs only when their dedicated lane runs")
+    parser.add_argument("--affected", default="",
+                        help="guard: JSON list of affected projects; only shards covering them are emitted (empty: all)")
     args = parser.parse_args()
     if args.command in ("run", "require-executed", "refresh-timings") and args.argument is None:
         parser.error(args.command + " requires a shard name/JSON entry or TRX path")
@@ -402,9 +471,11 @@ def main():
     if args.command == "matrix":
         print(json.dumps(shards))
     elif args.command == "guard":
-        guard_solution(shards)
+        guard_solution(shards)  # Always sees the full matrix, so every test project must stay sharded.
+        selected = narrow(shards, json.loads(args.affected) if args.affected else None)
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-            output.write("matrix=" + json.dumps(shards) + "\n")
+            output.write("matrix=" + json.dumps(selected) + "\n")
+            output.write("has-specs=" + str(bool(selected["include"])).lower() + "\n")
     else:
         # CI passes the exact guarded matrix entry; local runs can select it by stable name.
         shard = (json.loads(args.argument) if args.argument.startswith("{") else

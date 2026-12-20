@@ -12,6 +12,7 @@ internal static class SemanticDependencyDiscriminators
         AffectedInstanceCardinality:One ZeroOrOne Many
         SemanticQueryCardinality:One ZeroOrOne Many
         SemanticQueryDelivery:Snapshot Live
+        SemanticQueryArgumentSource:IdentityId IdentityUserName
         SemanticCaptureMapKind:Value Template Split
         SemanticCaptureConditionKind:AnyChanged AllChanged Transition Added Removed Expression
         SemanticCaptureFieldKind:Value Record Records
@@ -28,8 +29,9 @@ internal static class SemanticDependencyDiscriminators
         SemanticAttachmentResolution:Resolved UnresolvedFile Pending
         SemanticSliceKind:StateChange StateView Automation Translate
         SemanticPerformedQueryArgumentKind:Key Filter
+        SemanticAgentOperationKind:Query
         SemanticClaimTargetKind:Artifact Literal Subject
-        SemanticProjectionValueKind:Literal EventProperty EventSourceIdentity EventContext
+        SemanticProjectionValueKind:Literal EventProperty EventSourceIdentity EventContext Template
         SemanticProjectionKeyKind:Value Composite Parts
         SemanticProjectionOperation:Set Clear Add Subtract Increment Decrement
         SemanticEventVisibility:Private Public
@@ -43,12 +45,18 @@ internal static class SemanticDependencyDiscriminators
         SemanticRuleStatus:NotEvaluable Satisfied Failed
         SemanticValidationSeverity:Error Information Warning
         SemanticPrimitiveType:Uuid Text WholeNumber DecimalNumber Boolean Date DateTime
-        SemanticTypeReferenceKind:Primitive Concept CompositeType
+        SemanticTypeReferenceKind:Primitive Concept CompositeType IdentityReadModel
         SemanticValueKind:Null Text Number Boolean Array Composite
-        SemanticExpressionKind:Value Resolved EventContext Refusal ReadPath
+        SemanticExpressionKind:Value Resolved EventContext Refusal ReadPath IdentityDetail
         SemanticEventContextValueKind:EventSourceIdentity Occurred CausedBySubject CausedByName CausedByUserName
         SemanticExpressionRootKind:Command Event Trigger
         SemanticExpressionSourceKind:Property
+        SemanticStateEntryKind:SendCommand StartWorkflow
+        SemanticWorkflowNodeKind:Trigger Action Decision Wait Approval ForEach Join
+        SemanticWorkflowTriggerKind:Event StateEntered Schedule Manual
+        SemanticJoinMode:All Any AtLeast
+        SemanticApproverKind:Persona Policy
+        SemanticLifecycleExpectationKind:State Sends Starts Completes Fails Waits
         SemanticValidationRuleKind:NotEmpty Maximum Minimum Equal NotEqual GreaterThan GreaterThanOrEqual LessThan LessThanOrEqual Length AllGreaterThan AllGreaterThanOrEqual Matches RulePredicate CodeValidation Checksum Contains NotContains StartsWith EndsWith DecimalPlaces
         """;
 

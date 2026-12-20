@@ -72,10 +72,10 @@ public class when_executing_protected_query_specifications : a_generated_applica
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("queries"), "queries", "Queries.play", source);
         var compilation = new SemanticModelCompiler().Compile("Projects", SemanticDocumentSet.Create([document], catalog));
         Assert.True(compilation.Success, string.Join(Environment.NewLine, compilation.Diagnostics));
-        var model = compilation.Value!.Model;
+        var model = compilation.Value.Model;
         var execution = SemanticExecutionPlan.Compile(model);
         Assert.True(execution.Success, string.Join(Environment.NewLine, execution.Issues));
-        var plan = CratisRendering.Plan(model, execution.Plan!, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("Projects", "Projects"));
+        var plan = CratisRendering.Plan(model, execution.Plan, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("Projects", "Projects"));
         Assert.True(plan.Success, string.Join(Environment.NewLine, plan.Diagnostics));
         return plan;
     }
@@ -86,13 +86,18 @@ public class when_executing_protected_query_specifications : a_generated_applica
 
     async Task Because()
     {
+        // Rendered output, including the generated policy's module-initializer directives, needs no format pass.
+        await Run("format-whitespace.log", "format", "whitespace", "--folder", "--verify-no-changes");
         AddGeneratedSpecification("StreamingQueryProbe.cs", StreamingProbe);
         _debug = await Run("query-debug.log", "build", "-c", "Debug", "-warnaserror");
         _release = await Run("query-release.log", "build", "-c", "Release", "-warnaserror");
         _results = await Run("query-tests.log", "test", "-c", "Debug", "--no-build");
     }
 
-    [Fact] void should_build_and_pass_allowed_and_denied_query_specifications()
+    [Fact] void should_render_a_policy_whose_directives_start_at_column_zero() => Assert.Contains(GeneratedFiles("*Policy.cs").Select(ReadGeneratedFile), content => content.Contains("\n#pragma warning disable CA2255", StringComparison.Ordinal));
+
+    [Fact]
+    void should_build_and_pass_allowed_and_denied_query_specifications()
     {
         BuildWarnings(_debug).ShouldEqual(string.Empty);
         BuildWarnings(_release).ShouldEqual(string.Empty);

@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
 using Cratis.Chronicle.Events;
+using Cratis.Chronicle.Identities;
 using Cratis.Chronicle.Projections;
 using Cratis.Chronicle.Properties;
 using Cratis.Chronicle.Testing;
@@ -161,6 +162,8 @@ internal static partial class SemanticRunProjections
     static void CollectEvents<TReadModel>(ReadModelScenario<TReadModel> scenario, SemanticProjection projection, SemanticRunContext context, SemanticRuntimeTypes types)
         where TReadModel : class
     {
+        var readsActor = projection.Scope is { } projectionScope && SemanticProjectionTemplates.ReadsActor(projectionScope);
+        var historyIdentity = HistoryAuditIdentity(context.WorldFixture);
         for (var index = 0; index < context.Facts.Count; index++)
         {
             var fact = context.Facts[index];
@@ -178,15 +181,8 @@ internal static partial class SemanticRunProjections
             {
                 continue;
             }
-            var key = destination switch
-            {
-                // Match the private log key used for an unsourced semantic append.
-                SemanticNullValue => "stage:semantic-null",
-                SemanticTextValue text => text.Value,
-                SemanticNumberValue number => number.Value.ToString(CultureInfo.InvariantCulture),
-                SemanticBooleanValue boolean => boolean.Value.ToString(CultureInfo.InvariantCulture),
-                _ => throw new UnsupportedSemanticMapping()
-            };
+
+            var source = context.StorageSources[index];
             if (projection.Scope is { } scope && !scope.From.Any(from => from.EventContract == fact.EventContract))
             {
                 var observing = 0;
@@ -218,9 +214,32 @@ internal static partial class SemanticRunProjections
                     continue;
                 }
             }
-            scenario.CollectEventsFor(new EventSourceId(key), [types.Materialize(fact)]);
+            var payload = types.Materialize(fact);
+            if (readsActor)
+            {
+                var metadata = EventContext.EmptyWithEventSourceId(source) with
+                {
+                    EventType = context.Plan.Events[fact.EventContract].ContractId.ToString(),
+                    SequenceNumber = new((ulong)index),
+                    Occurred = context.Occurrences[index] ?? context.Occurred,
+
+                    CausedBy = AuditIdentity(context, index, historyIdentity)
+                };
+                _ = scenario.ProcessAppendedEvents([new(metadata, payload)]);
+            }
+            else
+            {
+                scenario.CollectEventsFor(source, [payload]);
+            }
         }
     }
+
+    // Clocked history retains its synthetic actor independently of the action's identity.
+    static Identity? HistoryAuditIdentity(SemanticSpecification fixture) =>
+        SemanticRunContext.OccurrenceOf(fixture) is not null ? new("specification", "specification", "specification") : null;
+
+    static Identity AuditIdentity(SemanticRunContext context, int index, Identity? historyIdentity) =>
+        context.AuditIdentities[index] ?? (index < context.WorldFixture.GivenEvents.Length ? historyIdentity : null) ?? new(string.Empty, string.Empty, string.Empty);
 
     // Direct child from/remove is the only operation an orphan drop may cover; everything else on the event must stay.
     static bool HasOperationsBesidesDirectChildren(SemanticProjection projection, SemanticProjectionScope scope, SemanticId contract) =>

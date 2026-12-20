@@ -5,20 +5,23 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CratisComponentsProvider } from '@cratis/components';
 import { Arc } from '@cratis/arc.react';
+import { notesDialogHeaderActions } from '@cratis/showrunner.notes.react';
 import { cratisComponentsRuntimePackage } from '@cratis/scene.components/runtime';
-import { App, StageSourceProvider, hostedBasePath, type StageRoutes } from '@cratis/stage.runtime';
+import { App, StageSourceProvider, createStageDictionaryLocale, hostedBasePath, type StageRoutes } from '@cratis/stage.runtime';
 import { StagePackagesFailed, loadStagePackages } from './stagePackages';
 import { registerSharedModules } from './sharedModules';
 import { loadProfileProvider } from './loadProfileProvider';
 import { Browser } from './read-models/Browser';
 import { isBrowserPath } from './read-models/path';
-import { httpStageSource } from './httpStageSource';
+import { httpStageSource, stageDictionary, stageLocales } from './httpStageSource';
 import { registerStageCommands } from './host/commandRegistration';
 import { registerStageQueries } from './host/queryRegistration';
+import { installFeedbackPointing } from './pointFeedback';
 
 const root = document.getElementById('root')!;
 
 async function start() {
+    installFeedbackPointing(window);
     // The Stage's own React is what an approved custom package loaded below renders with: register it for the
     // import map's shim modules before any package is imported.
     registerSharedModules();
@@ -51,12 +54,21 @@ async function start() {
     const scene = await sceneRequest?.catch(() => undefined);
     const source = { ...httpStageSource, scene: async (signal: AbortSignal) => sceneRequest ?? httpStageSource.scene(signal), routes: async () => routes };
     const primeReact = await loadProfileProvider(scene?.uiProfiles);
+    // The previewed model's strings are served by this host, so the language is Arc's to hold: one locale store at the
+    // Arc root, which the locale switcher changes and every `$strings.` reference is formatted through.
+    const locale = isBrowserPath(window.location.pathname)
+        ? undefined
+        : createStageDictionaryLocale(
+            await stageLocales(abort.signal).catch(() => []),
+            stageDictionary,
+            new URLSearchParams(window.location.search).get('locale'),
+        );
 
     const application = (<>
         {isBrowserPath(window.location.pathname) ? (
             <CratisComponentsProvider><Browser /></CratisComponentsProvider>
         ) : (
-            <CratisComponentsProvider>
+            <CratisComponentsProvider dialogHeaderActions={notesDialogHeaderActions}>
                 {/*
                   The runtime entry of the Cratis components package - its components, descriptors and manifest,
                   without designers, property editors or design-time actions - is what a scene naming
@@ -67,7 +79,7 @@ async function start() {
                   Arc's own requests - its identity at /.cratis/me among them - use its API base path. Under a
                   reverse proxy prefix (Studio's Play at /api/play/{id}/) an empty one would reach the proxy's root.
                 */}
-                <Arc queryDirectMode apiBasePath={hostedBasePath()}>
+                <Arc queryDirectMode sliceMarkers apiBasePath={hostedBasePath()} locale={locale}>
                     <StageSourceProvider source={source}>
                         <App components={{ ...approved.components, ...cratisComponentsRuntimePackage.components }} packageCatalog={approved.catalog} screenTemplates={approved.screenTemplates} dialogTemplates={approved.dialogTemplates} routing={hostedBasePath() === '' ? 'path' : 'hash'} />
                     </StageSourceProvider>

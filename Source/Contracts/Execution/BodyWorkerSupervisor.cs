@@ -34,13 +34,24 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
     /// <param name="applicationName">The optional application identity name.</param>
     /// <param name="cancellationToken">The caller cancellation.</param>
     /// <returns>The immutable compilation manifest.</returns>
-    public async Task<BodyUnitManifest> CompileAsync(string modelPath, string? catalogPath, string? applicationName, CancellationToken cancellationToken = default)
+    public Task<BodyUnitManifest> CompileAsync(string modelPath, string? catalogPath, string? applicationName, CancellationToken cancellationToken = default) => CompileAsync(modelPath, catalogPath, applicationName, null, cancellationToken);
+
+    /// <summary>Compiles for the target framework of the given scaffold profile version.</summary>
+    /// <param name="modelPath">The source model path.</param>
+    /// <param name="catalogPath">The optional catalog path.</param>
+    /// <param name="applicationName">The optional application identity name.</param>
+    /// <param name="profileVersion">The scaffold profile version, or null for the default version 3.</param>
+    /// <param name="cancellationToken">The caller cancellation.</param>
+    /// <returns>The immutable compilation manifest.</returns>
+    public async Task<BodyUnitManifest> CompileAsync(string modelPath, string? catalogPath, string? applicationName, string? profileVersion, CancellationToken cancellationToken = default)
     {
         var request = new BodyWorkerRequest(Guid.NewGuid().ToString("N"), "compile")
         {
             ModelPath = Path.GetFullPath(modelPath),
             CatalogPath = catalogPath is null ? null : Path.GetFullPath(catalogPath),
             ApplicationName = applicationName,
+            ProfileVersion = profileVersion,
+            AllowRefusedSpecifications = options.AllowRefusedSpecifications,
             CacheDirectory = Path.GetFullPath(options.CacheDirectory)
         };
         var response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -70,11 +81,18 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         if (linked is null) return Failure(request.Id, BodyDiagnostics.WorkerFailed, "Body worker is disposed.");
         await _gate.WaitAsync(linked.Token).ConfigureAwait(false);
         BodyWorkerProcess? active = null;
+        var phase = "startup";
         try
         {
             linked.Token.ThrowIfCancellationRequested();
             active = Worker(request.Kind);
-            return await ExchangeAsync(active, request, linked.Token).ConfigureAwait(false);
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(linked.Token);
+            deadline.CancelAfter(request.Kind == "compile" ? options.CompileTimeoutMs : options.TimeoutMs);
+            await active.StartAsync(deadline.Token).ConfigureAwait(false);
+            phase = "exchange";
+            var response = await active.ExchangeAsync(request, deadline.Token).ConfigureAwait(false);
+            phase = "response validation";
+            return ValidateResponse(request, response);
         }
         catch (OperationCanceledException)
         {
@@ -87,7 +105,7 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         catch (Exception exception) when (exception is IOException or JsonException or InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or ArgumentException)
         {
             await KillAsync(active).ConfigureAwait(false);
-            return WorkerFailure(request.Id, active);
+            return WorkerFailure(request.Id, active, exception, phase);
         }
         finally
         {
@@ -106,6 +124,12 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
     {
         Evaluation = new(code switch { BodyDiagnostics.ExceededTime => "exceeded-time", BodyDiagnostics.ExceededMemory => "exceeded-memory", _ => "faulted" }, Diagnostic: BodyDiagnostics.Format(code, message))
     };
+
+    static BodyWorkerResponse ValidateResponse(BodyWorkerRequest request, BodyWorkerResponse response)
+    {
+        if (!ValidResponse(request, response)) throw new IOException("Worker response did not match the request.");
+        return response;
+    }
 
     static bool ValidResponse(BodyWorkerRequest request, BodyWorkerResponse response) => response.Id == request.Id && request.Kind switch
     {
@@ -137,9 +161,9 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         _ => FailureOutcome(reduction.Outcome)
     };
 
-    static bool HandlerOutcome(BodyEvaluation handler) => handler.Outcome == "produced"
-        ? handler.Messages.IsDefaultOrEmpty && handler.Value is { } value && IsCompositeArray(value)
-        : FailureOutcome(handler.Outcome);
+    static bool HandlerOutcome(BodyEvaluation handler) => handler.Messages.IsDefaultOrEmpty && (handler.Outcome == "produced"
+        ? handler.Value is { } value && IsCompositeArray(value)
+        : handler.Value is null && FailureOutcome(handler.Outcome));
 
     // Produced payloads are accepted only when the whole portable structure decodes; anything malformed fails closed.
     static bool IsCompositeArray(JsonElement wire)
@@ -148,7 +172,7 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         {
             return SemanticValueWire.Read(wire) is SemanticArrayValue array && array.Values.All(item => item is SemanticCompositeValue);
         }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException or KeyNotFoundException or FormatException or ArgumentException or OverflowException or InvalidSemanticContract)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             return false;
         }
@@ -157,9 +181,9 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
     static bool FailureOutcome(string outcome) =>
         outcome == "refused" || outcome == "faulted" || outcome == "exceeded-time" || outcome == "exceeded-memory";
 
-    static BodyWorkerResponse WorkerFailure(string id, BodyWorkerProcess? process) => process?.ExceededMemory == true
+    static BodyWorkerResponse WorkerFailure(string id, BodyWorkerProcess? process, Exception exception, string phase) => process?.ExceededMemory == true
         ? Failure(id, BodyDiagnostics.ExceededMemory, "Body worker exhausted its memory limit.")
-        : Failure(id, BodyDiagnostics.WorkerFailed, "Body worker failed or returned an invalid response.");
+        : Failure(id, BodyDiagnostics.WorkerFailed, $"Body worker failed or returned an invalid response. Exception: {exception.GetType().Name}; phase: {phase}.");
 
     async Task<BodyEvaluation> InvokeAsync(string kind, BodyEvaluationRequest request, CancellationToken cancellationToken)
     {
@@ -175,16 +199,6 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
     CancellationTokenSource? Link(CancellationToken caller)
     {
         lock (_disposeLock) return _disposeTask is null ? CancellationTokenSource.CreateLinkedTokenSource(caller, _lifetime.Token) : null;
-    }
-
-    async Task<BodyWorkerResponse> ExchangeAsync(BodyWorkerProcess process, BodyWorkerRequest request, CancellationToken token)
-    {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(request.Kind == "compile" ? options.CompileTimeoutMs : options.TimeoutMs);
-        await process.StartAsync(deadline.Token).ConfigureAwait(false);
-        var response = await process.ExchangeAsync(request, deadline.Token).ConfigureAwait(false);
-        if (!ValidResponse(request, response)) throw new IOException("Worker response did not match the request.");
-        return response;
     }
 
     async Task DisposeCoreAsync()

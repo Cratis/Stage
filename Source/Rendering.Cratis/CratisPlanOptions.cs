@@ -58,6 +58,21 @@ public sealed record CratisPlanOptions(string ApplicationName, string ProjectNam
     public ImmutableArray<string> FileHeader { get; init; } = [];
 
     /// <summary>
+    /// Gets a value indicating whether an application with authentication verifies the identity AuthProxy forwards by its
+    /// signature. When true, appsettings.json also configures Arc's signed forwarded identity (its audience and key id; the
+    /// secret comes from the environment and is declared in .runtime/environment.json) and the plan no longer reports
+    /// STAGE-AUTH-003. The default, false, keeps every byte of the output: the application trusts the unsigned identity headers.
+    /// An application without authentication is not affected. The caller's profile must not carry the option's input as well.
+    /// </summary>
+    public bool SignedForwardedIdentity { get; init; }
+
+    /// <summary>
+    /// Gets whether to opt in to an agents allowlist suggestion. This adds at most one Information diagnostic
+    /// (STAGE-AGENTS-001) without changing any artifact, the underlying plan, or its digest. The default is false.
+    /// </summary>
+    public bool SuggestAgents { get; init; }
+
+    /// <summary>
     /// Gets the modules, features or slices, beyond the plan's own selection, whose generated code - and with it their
     /// Arc proxies - is already present in the application, or null, the default, for a plan without shared UI.
     /// When set, a scoped plan also emits the application's shared UI (scene.json, src/bindings.ts, src/stage-scene.json
@@ -85,4 +100,10 @@ public sealed record CratisPlanOptions(string ApplicationName, string ProjectNam
     /// Scaffold-only planning includes its strings catalog but reports Scene output as application-scope only.
     /// </summary>
     public ArtifactRenderProfile? Profile { get; init; }
+
+    /// <summary>
+    /// Gets the recorded scaffold profile version of an existing application. Null selects version 3 (net10.0); version 4 (net11.0) is used only when "4" is passed explicitly.
+    /// An unknown version is refused with STAGE-PLAN-032 rather than silently planned with another profile.
+    /// </summary>
+    public string? ProfileVersion { get; init; }
 }

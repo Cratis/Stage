@@ -4,11 +4,15 @@
 using System.Collections.Immutable;
 using Cratis.Scene.Engine.Packages;
 using Cratis.Scene.Model.Packages;
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Screenplay.Syntax;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Scene;
+using Cratis.Stage.Contracts.Semantics;
+using Cratis.Stage.Rendering.Cratis.Realization;
 using Cratis.Stage.Rendering.Cratis.Scaffolding;
 using Cratis.Stage.Rendering.Cratis.Scene;
 using Cratis.Stage.Rendering.Cratis.Semantics;
@@ -48,6 +52,12 @@ public sealed record CratisRenderingOptions(string ProjectName, string RootNames
     /// <see cref="CratisPlanOptions.ServiceLayout"/>.
     /// </summary>
     public bool ServiceLayout { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether an application with authentication verifies the identity AuthProxy forwards by its
+    /// signature. It is carried by the hashed profile. See <see cref="CratisPlanOptions.SignedForwardedIdentity"/>.
+    /// </summary>
+    public bool SignedForwardedIdentity { get; init; }
 
     /// <summary>
     /// Gets the plain-text lines every generated code file starts with, carried by the hashed profile. Empty, the
@@ -115,7 +125,7 @@ public static partial class CratisRendering
     /// <summary>
     /// Gets the exact dependency and runtime pins carried by the current profile.
     /// </summary>
-    public static CratisBackendApplicationScaffoldProfile Dependencies => CratisBackendApplicationScaffoldProfile.Current;
+    public static CratisBackendApplicationScaffoldProfile Dependencies => CratisBackendApplicationScaffoldProfile.Version3;
 
     /// <summary>
     /// Gets the catalog a <c language="csharp">ui profile</c> resolves against: the shipped packages and the approved ones.
@@ -237,6 +247,70 @@ public static partial class CratisRendering
     }
 
     /// <summary>
+    /// Adds what the executable model does not carry - the identity providers, personas and onboarding of the application, with the files
+    /// onboarding refers to - so the rendered application trusts the identity AuthProxy forwards and provisions from Ante's outcomes.
+    /// </summary>
+    /// <param name="profile">The resolved profile.</param>
+    /// <param name="compilation">The compilation whose documents declare the authentication and onboarding.</param>
+    /// <param name="physicalModelRoot">The folder holding the <c language="text">.play</c> files on disk, which the images of the onboarding emails are read from; omitted, there are none.</param>
+    /// <returns>The profile carrying realization, explicit passive identities, named sinks and rehearsals, or unchanged when none are declared.</returns>
+    public static ArtifactRenderProfile WithRealization(ArtifactRenderProfile profile, SemanticCompilation compilation, string? physicalModelRoot = null)
+    {
+        var realization = ApplicationRealization.From(compilation, physicalModelRoot);
+        return ExcludedReadModelsInput.With(
+            WithRehearsals(WithSinks(WithPassiveReadModels(WithRealization(profile, realization), compilation), compilation), realization.Rehearsals),
+            compilation);
+    }
+
+    /// <summary>
+    /// Attaches binary assets independently of identity providers, personas and onboarding.
+    /// </summary>
+    /// <param name="profile">The resolved profile.</param>
+    /// <param name="physicalModelRoot">The model directory, or a single model file whose directory contains assets.</param>
+    /// <returns>The profile carrying canonical assets, replacing any existing attachment.</returns>
+    public static ArtifactRenderProfile WithModelAssets(ArtifactRenderProfile profile, string physicalModelRoot) => ModelAssetsInput.With(profile, ModelAssets.Read(physicalModelRoot));
+
+    /// <summary>
+    /// Adds the named sinks of the same compilation, and the read models and graphs that choose one, to the hashed render profile.
+    /// Portable ESM bytes do not carry sinks; profiles without this input store everything in the default sinks.
+    /// </summary>
+    /// <param name="profile">The resolved profile.</param>
+    /// <param name="compilation">The compilation carrying the sink declarations and directives.</param>
+    /// <returns>The profile with canonical sink metadata, or unchanged when none was authored.</returns>
+    public static ArtifactRenderProfile WithSinks(ArtifactRenderProfile profile, SemanticCompilation compilation) =>
+        SinksInput.With(profile, RealizedSinks.From(compilation));
+
+    /// <summary>
+    /// Adds the rehearsals of the application, and the system settings that have their own value in one of them, to the hashed render profile.
+    /// The generated application declares each rehearsal with its preset through Arc and binds the rehearsal values under
+    /// <c language="text">rehearsals:&lt;Name&gt;</c>; profiles without this input declare no rehearsal.
+    /// </summary>
+    /// <param name="profile">The resolved profile.</param>
+    /// <param name="rehearsals">The <see cref="RealizedRehearsals"/>, for example from <see cref="RealizedRehearsals.From"/>.</param>
+    /// <returns>The profile with canonical rehearsal metadata, or unchanged when none was declared.</returns>
+    public static ArtifactRenderProfile WithRehearsals(ArtifactRenderProfile profile, RealizedRehearsals rehearsals) =>
+        RehearsalsInput.With(profile, rehearsals);
+
+    /// <summary>
+    /// Adds explicitly passive read-model identities from the same compilation to the hashed render profile.
+    /// Portable ESM bytes do not carry passivity; profiles without this input retain active behavior.
+    /// </summary>
+    /// <param name="profile">The resolved profile.</param>
+    /// <param name="compilation">The compilation carrying the explicit passive declarations.</param>
+    /// <returns>The profile with canonical passive metadata, or unchanged when none was authored.</returns>
+    public static ArtifactRenderProfile WithPassiveReadModels(ArtifactRenderProfile profile, SemanticCompilation compilation) =>
+        PassiveReadModelsInput.With(profile, compilation.PassiveReadModels);
+
+    /// <summary>
+    /// Adds the realization of the application to the profile.
+    /// </summary>
+    /// <param name="profile">The resolved profile.</param>
+    /// <param name="realization">The <see cref="ApplicationRealization"/>, for example from <c language="csharp">ApplicationRealization.From</c>.</param>
+    /// <returns>The profile carrying the realization input, replacing any existing one.</returns>
+    public static ArtifactRenderProfile WithRealization(ArtifactRenderProfile profile, ApplicationRealization realization) =>
+        ApplicationRealizationInput.With(profile, realization);
+
+    /// <summary>
     /// Maps spliced inline authored bodies back to their <c language="text">.play</c> lines with <c language="csharp">#line</c> directives.
     /// </summary>
     /// <param name="profile">The resolved profile.</param>
@@ -275,7 +349,7 @@ public static partial class CratisRendering
     /// <param name="options">The explicit project and root namespace choices.</param>
     /// <returns>The complete deterministic artifact plan.</returns>
     /// <remarks>
-    /// A caller that authored screens passes its own composition to <see cref="CreateProfile(string, CratisRenderingOptions, Contracts.Scene.SceneApplication?)"/>.
+    /// A caller that authored screens passes its own composition to <see cref="CreateProfile(string, CratisRenderingOptions, SceneApplication?)"/>.
     /// A caller that did not gets a default screen composed from the model itself, so a generated application
     /// is usable without hand-writing one first.
     /// </remarks>
@@ -391,7 +465,85 @@ public static partial class CratisRendering
         IReadOnlyDictionary<string, string>? stringsFiles,
         string? defaultLocale,
         ApprovedPackageSet? approvedPackages,
-        bool usesPrimeReact)
+        bool usesPrimeReact) =>
+        CreateProfile(applicationName, options, scene, stringsFiles, defaultLocale, approvedPackages, usesPrimeReact, Dependencies);
+
+    /// <summary>
+    /// Creates the complete immutable target profile for an explicit scaffold profile version.
+    /// </summary>
+    /// <param name="applicationName">The semantic application name used for persistent stores.</param>
+    /// <param name="options">The explicit project and root namespace choices.</param>
+    /// <param name="scene">The optional composed Scene.</param>
+    /// <param name="stringsFiles">Relative file names and original contents of companion .strings files, or null for no catalog.</param>
+    /// <param name="defaultLocale">The locale required to contain every referenced message key.</param>
+    /// <param name="approvedPackages">The custom runtime packages the application approved, or null for none.</param>
+    /// <param name="usesPrimeReact">Whether the ui profile lists <c language="text">PrimeReact</c>.</param>
+    /// <param name="scaffoldProfileVersion">The scaffold profile version, "3" or "4", or null for the version 3 default.</param>
+    /// <returns>The immutable Cratis render profile.</returns>
+    /// <remarks>
+    /// Version 3 targets net10.0 and stays the default. Version 4 targets net11.0 and is used only when "4" is passed.
+    /// The created profile records its version, so the artifact render planner admits it and a plan requesting the same version accepts it.
+    /// </remarks>
+    /// <exception cref="InvalidCratisBackendApplicationScaffold">Thrown when the scaffold profile version is not supported, or the options, strings input or approved packages are invalid.</exception>
+    /// <exception cref="InvalidArtifactRenderContract">The Scene contains conversion errors.</exception>
+    public static ArtifactRenderProfile CreateProfile(
+        string applicationName,
+        CratisRenderingOptions options,
+        SceneApplication? scene,
+        IReadOnlyDictionary<string, string>? stringsFiles,
+        string? defaultLocale,
+        ApprovedPackageSet? approvedPackages,
+        bool usesPrimeReact,
+        string? scaffoldProfileVersion)
+        => CreateProfile(applicationName, options, scene, stringsFiles, defaultLocale, approvedPackages, usesPrimeReact, RequireScaffoldProfile(scaffoldProfileVersion));
+
+    /// <summary>
+    /// Creates a render profile whose catalog honors the compiled source's default locale declaration, if any.
+    /// </summary>
+    /// <param name="application">The merged syntax from the same model compilation.</param>
+    /// <param name="applicationName">The semantic application name used for persistent stores.</param>
+    /// <param name="options">The explicit project and root namespace choices.</param>
+    /// <param name="scene">The optional composed Scene.</param>
+    /// <param name="stringsFiles">Relative file names and original contents of companion .strings files, or null for no catalog.</param>
+    /// <param name="defaultLocale">The host default, if supplied. It must agree with any model declaration.</param>
+    /// <param name="approvedPackages">The custom runtime packages the application approved, or null for none.</param>
+    /// <param name="usesPrimeReact">Whether the ui profile lists PrimeReact, inferred from the Scene when omitted.</param>
+    /// <param name="scaffoldProfileVersion">The scaffold profile version, or null for the default.</param>
+    /// <returns>The immutable Cratis render profile.</returns>
+    /// <exception cref="ModelDefaultLocaleRefused">The declared locale has no catalog or conflicts with the host default.</exception>
+    /// <exception cref="InvalidCratisBackendApplicationScaffold">The scaffold options, strings input or approved packages are invalid.</exception>
+    /// <exception cref="InvalidArtifactRenderContract">The Scene contains conversion errors.</exception>
+    public static ArtifactRenderProfile CreateProfile(
+        ApplicationSyntax application,
+        string applicationName,
+        CratisRenderingOptions options,
+        SceneApplication? scene = null,
+        IReadOnlyDictionary<string, string>? stringsFiles = null,
+        string? defaultLocale = null,
+        ApprovedPackageSet? approvedPackages = null,
+        bool? usesPrimeReact = null,
+        string? scaffoldProfileVersion = null) =>
+        CreateProfile(
+            applicationName,
+            options,
+            scene,
+            stringsFiles,
+            defaultLocale,
+            approvedPackages,
+            usesPrimeReact ?? ListsPrimeReact(scene?.UiProfiles.SelectMany(profile => profile.Packages)),
+            RequireScaffoldProfile(scaffoldProfileVersion),
+            application);
+
+    internal static ArtifactRenderProfile CreateProfile(
+        string applicationName,
+        CratisRenderingOptions options,
+        SceneApplication? scene,
+        IReadOnlyDictionary<string, string>? stringsFiles,
+        string? defaultLocale,
+        ApprovedPackageSet? approvedPackages,
+        bool usesPrimeReact,
+        CratisBackendApplicationScaffoldProfile scaffoldProfile,
+        ApplicationSyntax? application = null)
     {
         if (options is null)
         {
@@ -403,21 +555,13 @@ public static partial class CratisRendering
             throw new InvalidCratisBackendApplicationScaffold("Every file header line must be non-null plain text without line breaks, control, private-use or bidirectional formatting characters.");
         }
 
-        if (scene is not null)
-        {
-            var errors = scene.ConversionDiagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToArray();
-            if (errors.Length > 0)
-            {
-                throw new InvalidArtifactRenderContract(string.Join(Environment.NewLine, errors.Select(error => $"{error.Code}: {error.Message}")));
-            }
-            SceneRuntimeAdmission.RequireSupported(scene);
-        }
+        RequireValidScene(scene);
 
         var request = CratisBackendApplicationScaffoldRequest.Create(
             applicationName,
             options.ProjectName,
             options.RootNamespace,
-            Dependencies);
+            scaffoldProfile);
         if (approvedPackages is { IsEmpty: false })
         {
             request = request.WithApprovedPackages(approvedPackages);
@@ -435,22 +579,14 @@ public static partial class CratisRendering
 
         var backend = new CratisBackendApplicationScaffold().Create(request);
         var frontend = new CratisFrontendApplicationScaffold().Create(request);
-        var composed = scene is null
-            ? []
-            : new[]
-            {
-                CratisArtifactRenderInput.CreateText(
-                    SceneCompositionInput.RelativePath,
-                    Dependencies.CratisPackageVersion,
-                    CanonicalSceneJson.Serialize(scene))
-            };
-        if ((stringsFiles is null) != (defaultLocale is null))
+        var composed = ComposedSceneInputs(scene, scaffoldProfile);
+        if (application?.DefaultLocale is null && (stringsFiles is null) != (defaultLocale is null))
         {
             throw new InvalidCratisBackendApplicationScaffold("Both strings files and a default locale are required together.");
         }
 
-        var strings = stringsFiles is null ? Enumerable.Empty<ArtifactRenderInput>() :
-            [StringsCatalogInput.Create(stringsFiles, defaultLocale!)];
+        var strings = stringsFiles is null && application?.DefaultLocale is null ? Enumerable.Empty<ArtifactRenderInput>() :
+            [StringsCatalogInput.Create(stringsFiles ?? ImmutableDictionary<string, string>.Empty, defaultLocale, application)];
         var inputs = backend
             .Concat(frontend)
             .Concat(composed)
@@ -458,6 +594,38 @@ public static partial class CratisRendering
             .OrderBy(input => input.Name, StringComparer.Ordinal)
             .ToImmutableArray();
 
-        return FileHeaderInput.With(ServiceLayoutInput.With(ArtifactRenderProfile.Create(TargetId, TargetVersion, RendererId, RendererVersion, inputs), options), options.FileHeader);
+        var profile = SignedForwardedIdentityInput.With(ArtifactRenderProfile.Create(TargetId, TargetVersion, RendererId, RendererVersion, inputs), options.SignedForwardedIdentity);
+        return FileHeaderInput.With(ServiceLayoutInput.With(profile, options), options.FileHeader);
     }
+
+    static CratisBackendApplicationScaffoldProfile RequireScaffoldProfile(string? version) =>
+        CratisBackendApplicationScaffoldProfile.ForVersion(version) ?? throw new InvalidCratisBackendApplicationScaffold(
+            $"The scaffold profile version '{version}' is not supported. Supported versions are {string.Join(", ", CratisBackendApplicationScaffoldProfile.SupportedVersions.Select(version => $"'{version}'"))}.");
+
+    static void RequireValidScene(SceneApplication? scene)
+    {
+        if (scene is null)
+        {
+            return;
+        }
+
+        var errors = scene.ConversionDiagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToArray();
+        if (errors.Length > 0)
+        {
+            throw new InvalidArtifactRenderContract(string.Join(Environment.NewLine, errors.Select(error => $"{error.Code}: {error.Message}")));
+        }
+
+        SceneRuntimeAdmission.RequireSupported(scene);
+    }
+
+    static ArtifactRenderInput[] ComposedSceneInputs(SceneApplication? scene, CratisBackendApplicationScaffoldProfile scaffoldProfile)
+        => scene is null
+            ? []
+            :
+            [
+                CratisArtifactRenderInput.CreateText(
+                    SceneCompositionInput.RelativePath,
+                    scaffoldProfile.CratisPackageVersion,
+                    CanonicalSceneJson.Serialize(scene))
+            ];
 }

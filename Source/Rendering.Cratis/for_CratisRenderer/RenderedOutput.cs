@@ -54,6 +54,7 @@ internal static class RenderedOutput
         new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable)
             .WithSpecificDiagnosticOptions(
             [
+
                 // The SDK suppresses these by default: a package built against an older framework assembly version
                 // (MongoDB.Driver against System.Linq.Expressions 6.0) binds to the one the host provides.
                 new KeyValuePair<string, ReportDiagnostic>("CS1701", ReportDiagnostic.Suppress),
@@ -115,7 +116,7 @@ internal static class RenderedOutput
         // DEBUG has to be defined or a rendered specification compiles to nothing: the whole file sits inside
         // '#if DEBUG', and a parse without the symbol drops it silently — the assertion would then pass on an
         // empty compilation unit and prove nothing about the spec it was written for.
-        var trees = files.Select(file => CSharpSyntaxTree.ParseText(file.Content, _parseOptions, path: file.RelativePath));
+        var trees = files.Where(file => file.RelativePath.EndsWith(".cs", StringComparison.Ordinal)).Select(file => CSharpSyntaxTree.ParseText(file.Content, _parseOptions, path: file.RelativePath));
 
         return _template.WithAssemblyName($"RenderedApplication_{Guid.NewGuid():N}").AddSyntaxTrees(trees);
     }

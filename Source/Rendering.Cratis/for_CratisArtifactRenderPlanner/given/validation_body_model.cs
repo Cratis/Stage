@@ -89,6 +89,17 @@ internal static class validation_body_model
         """,
         StringComparison.Ordinal);
 
+    internal static string AcceptingSpecification(bool givenIdentity = false) =>
+        "\n      specification Accepting\n" +
+        (givenIdentity ? "        given identity\n          subject \"clerk-1\"\n          name \"Clerk\"\n          userName \"clerk\"\n" : string.Empty) + """
+                when PlaceOrder
+                  orderId = "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                  amount = 5
+                then OrderPlaced
+                  for "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                  amount = 5
+        """;
+
     internal static LoadedSemanticModel Load(string source) => opaque_policy_model.Load(source);
 
     internal static LoadedSemanticModel LoadWholeNumbers(string source) =>
@@ -97,9 +108,9 @@ internal static class validation_body_model
     internal static ValidationResult Validate(Assembly assembly, string typeName, params object[] arguments)
     {
         var type = assembly.GetTypes().Single(type => type.Name == typeName);
-        var instance = Activator.CreateInstance(type, arguments)!;
-        var validator = (IValidator)Activator.CreateInstance(assembly.GetTypes().Single(type => type.Name == typeName + "Validator"))!;
-        var validation = (IValidationContext)Activator.CreateInstance(typeof(ValidationContext<>).MakeGenericType(type), instance)!;
+        var instance = Activator.CreateInstance(type, arguments);
+        var validator = (IValidator)Activator.CreateInstance(assembly.GetTypes().Single(type => type.Name == typeName + "Validator"));
+        var validation = (IValidationContext)Activator.CreateInstance(typeof(ValidationContext<>).MakeGenericType(type), instance);
         return validator.Validate(validation);
     }
 }

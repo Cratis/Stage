@@ -44,7 +44,9 @@ public class when_comparing_described_command_handlers : Specification
             {
                 unsupported.Capability.ShouldEqual(SemanticExecutionCapability.ImplementationBody);
                 stage.Unsupported!.Capability.ShouldEqual(StageExecutionCapability.ImplementationBody);
-                stage.Unsupported.Details.ShouldEqual("STAGE-IMPL-002: Command 'ApplyLateFee' is described but not implemented (requirement 3cb555f44dfd593cdbca266c2fa79fcde1604de451ae50b0c233d7ab9420f671); its handler body requires a target.");
+                stage.Unsupported.Details.ShouldContain("STAGE-IMPL-002: Command 'ApplyLateFee'");
+                stage.Unsupported.Details.ShouldContain("3cb555f44dfd593cdbca266c2fa79fcde1604de451ae50b0c233d7ab9420f671");
+                stage.Unsupported.Details.ShouldContain("declarative produces mappings");
             }
             else if (reference.Execution is SemanticRejected rejected)
             {
@@ -77,7 +79,7 @@ public class when_comparing_described_command_handlers : Specification
         var documents = form.Documents.Select(document => SemanticSourceDocument.Create(catalog.ResolveDocument(document.StableKey), document.StableKey, document.DisplayPath, document.Text));
         var compiled = new SemanticModelCompiler().Compile(corpus.ApplicationName, SemanticDocumentSet.Create([.. documents], catalog));
         Assert.True(compiled.Success, string.Join(';', compiled.Diagnostics));
-        compiled.Value!.Model.Revision.ShouldEqual(corpus.SemanticRevision);
+        compiled.Value.Model.Revision.ShouldEqual(corpus.SemanticRevision);
         byte[] expected = [.. corpus.EsmBytes];
         byte[] actual = [.. SemanticModelSerializer.Serialize(compiled.Value.Model)];
         Assert.Equal(expected, actual);

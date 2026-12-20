@@ -1,6 +1,6 @@
 ---
 name: platform-detection
-description: 'Identifies a .NET project''s test platform, framework, command mode, and SDK-style versus classic project system, resolving global.json, project, packages.config, Directory.Build.props, and Directory.Packages.props precedence for MSTest, xUnit, NUnit, and TUnit. Use when asking "which test platform or framework?", "VSTest or MTP?", or "what runner does this project use?", including bridge settings, UseVSTest opt-outs, and conflicting VSTest/MTP configuration. Not for running or filtering tests, commands, flags, TRX, dumps, or test-command errors (use run-tests), or for hot-reload or migration requests.'
+description: Use when identifying a .NET test framework, VSTest versus MTP or conflicting runner configuration. Not for executing or filtering tests, command errors, dumps or migration; use run-tests for execution.
 license: MIT
 ---
 <!-- cratis-ai-managed: skills/platform-detection/SKILL.md -->
@@ -9,7 +9,7 @@ license: MIT
 
 # Test Platform and Framework Detection
 
-Cratis rules in `.cratis/ai/rules/` (including `csharp.md`, `specs.csharp.md`, and `orleans.md`) and the `cratis-*` skills win where they differ. Specification authoring belongs to **cratis-specifications-csharp**; Cratis core repositories run xUnit v2 on VSTest.
+Cratis rules in `.cratis/ai/rules/` (including `csharp.md`, `specs.csharp.md`, and `orleans.md`) and the `cratis-*` skills win where they differ. Specification conventions belong to the `specs.csharp` rule; Cratis core repositories run xUnit v2 on VSTest.
 
 Determine **which test platform** (VSTest or Microsoft.Testing.Platform) and **which test framework** (MSTest, xUnit, NUnit, TUnit) a project uses.
 

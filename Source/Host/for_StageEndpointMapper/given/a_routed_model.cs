@@ -38,7 +38,7 @@ public class a_routed_model : Specification
     protected readonly List<CommandContext> _commands = [];
     protected readonly List<QueryContext> _queries = [];
     protected readonly List<string> _readModelRequests = [];
-    protected readonly Dictionary<string, IReadOnlyList<string>> _readModelDocuments = new(StringComparer.Ordinal);
+    protected readonly Dictionary<string, IReadOnlyList<string>> _readModelDocuments = [with(comparer: StringComparer.Ordinal)];
     protected bool _rejectQueries;
     protected ISemanticRuntime? _semanticRuntime;
     protected readonly List<(Type BoundType, string EventSourceId, IReadOnlyList<ProducedEventPayload> Events)> _appends = [];
@@ -100,10 +100,10 @@ public class a_routed_model : Specification
         }
         var commands = semanticRuntime is null
             ? (ICommandHandlerProvider)new StageCommandHandlerProvider([model], [types], [appender], [identity], [tenant])
-            : new SemanticRuntimeCommandHandlerProvider([semanticRuntime], [types], [_httpContext!]);
+            : new SemanticRuntimeCommandHandlerProvider([semanticRuntime], [types], [_httpContext]);
         IQueryPerformerProvider queries = semanticRuntime is null
             ? new StageQueryPerformerProvider([model], [types])
-            : new SemanticRuntimeQueryPerformerProvider([semanticRuntime], [types], [_httpContext!]);
+            : new SemanticRuntimeQueryPerformerProvider([semanticRuntime], [types], [_httpContext]);
         _commandProviders = new CommandHandlerProviders(Instances<ICommandHandlerProvider>(commands));
         _queryProviders = new QueryPerformerProviders(Instances<IQueryPerformerProvider>(queries));
         builder.Services.AddSingleton(_commandProviders);
@@ -183,7 +183,7 @@ public class a_routed_model : Specification
     void ConfigureCommandPipeline(IServiceCollection services, ICorrelationIdAccessor correlation, ISemanticRuntime? semanticRuntime)
     {
         var filters = Substitute.For<ICommandFilters>();
-        var semanticFilter = semanticRuntime is null ? null : new SemanticRuntimeCommandFilter([semanticRuntime], [_httpContext!]);
+        var semanticFilter = semanticRuntime is null ? null : new SemanticRuntimeCommandFilter([semanticRuntime], [_httpContext]);
         filters.OnExecution(Arg.Any<CommandContext>()).Returns(async call =>
         {
             var context = call.Arg<CommandContext>();
@@ -191,7 +191,7 @@ public class a_routed_model : Specification
             return semanticFilter is null ? CommandResult.Success(context.CorrelationId) : await semanticFilter.OnExecution(context);
         });
         var values = Substitute.For<ICommandContextValuesBuilder>();
-        values.Build(Arg.Any<object>()).Returns(CommandContextValues.Empty);
+        values.Build(Arg.Any<object>()).Returns(CommandContextValues (_) => []);
         var resolver = Substitute.For<ICommandHandlerArgumentResolver>();
         resolver.Resolve(Arg.Any<ICommandHandler>(), Arg.Any<CommandContext>(), Arg.Any<IServiceProvider>(), Arg.Any<ValidationResultSeverity?>())
             .Returns(call => new CommandHandlerArgumentResolution([], CommandResult.Success(call.Arg<CommandContext>().CorrelationId)));
@@ -232,7 +232,7 @@ public class a_routed_model : Specification
                 null => 0,
                 _ => 1
             };
-            return new QueryRendererResult(count, data!);
+            return new QueryRendererResult(count, data);
         });
         var interceptors = Substitute.For<IReadModelInterceptors>();
         interceptors.Intercept(Arg.Any<Type>(), Arg.Any<IEnumerable<object>>(), Arg.Any<IServiceProvider>())
@@ -252,7 +252,7 @@ public class a_routed_model : Specification
     {
         var documents = StageModelWalker.Slices(model)
             .Where(located => located.Slice.ReadModel is not null)
-            .Select(located => located.Slice.ReadModel!.Id.ToString())
+            .Select(located => located.Slice.ReadModel.Id.ToString())
             .Distinct(StringComparer.Ordinal)
             .ToDictionary(id => id, id => JsonSerializer.Serialize(new { Id = "11111111-1111-1111-1111-111111111111", owner = id }), StringComparer.Ordinal);
         var connection = Substitute.For<IChronicleConnection, IChronicleServicesAccessor>();

@@ -15,7 +15,7 @@ public class when_verifying_reaction_filters_in_generated_scenarios : a_generate
     {
         var model = an_observer_filter_model.Create();
 
-        return CratisRendering.Plan(model, SemanticExecutionPlan.Compile(model).Plan!, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("ObserverFilters", "ObserverFilters"));
+        return CratisRendering.Plan(model, SemanticExecutionPlan.Compile(model).Plan, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("ObserverFilters", "ObserverFilters"));
     }
 
     [Fact]
@@ -61,6 +61,8 @@ public class when_verifying_reaction_filters_in_generated_scenarios : a_generate
             Assert.Equal(string.Empty, BuildWarnings(build));
             var test = await Run("observer-filters-probe.log", "test", "ObserverFilters.csproj", "-c", "Debug", "--no-build", "--no-restore", "--filter", "FullyQualifiedName~ObserverFilterProbe.should_apply_filters_without_routing_output", "--nologo");
             Assert.Contains("Passed!", test, StringComparison.Ordinal);
+            var generated = await Run("observer-filters-generated.log", "test", "ObserverFilters.csproj", "-c", "Debug", "--no-build", "--no-restore", "--filter", "FullyQualifiedName~when_routed_reaction", "--nologo");
+            Assert.Contains("Passed!", generated, StringComparison.Ordinal);
         }
         finally
         {

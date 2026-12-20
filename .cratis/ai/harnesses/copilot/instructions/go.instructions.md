@@ -1,117 +1,28 @@
 ---
-applyTo: "**/*.go,go.mod,go.sum,**/go.mod,**/go.sum"
+applyTo: "**/*.go,**/go.mod,**/go.sum"
 paths:
   - "**/*.go"
-  - "go.mod"
-  - "go.sum"
   - "**/go.mod"
   - "**/go.sum"
+audience: public
 ---
 <!-- cratis-ai-managed: harnesses/copilot/instructions/go.instructions.md -->
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 
-<!-- Copyright (c) Cratis. All rights reserved. -->
-<!-- Licensed under the MIT license. See LICENSE file in the project root for full license information. -->
-
 # Go conventions
 
-Use Go's own packages, constructors, explicit registration and standard `testing`.
-Do not import C# namespace layouts, one-type-per-file rules, `I` interface prefixes,
-`Async` suffixes or .NET specification mechanics. Product APIs belong in the
-matching Go skill; repository-owned context supplies module paths, layout and
-exact commands.
+Write idiomatic Go with explicit registration, constructors and standard `testing`; never carry over C# layouts (one type per file, `I` prefixes, `Async` suffixes, specification base classes). Repository context supplies module paths, layout and exact commands.
 
-## Minimum version and dependencies
-
-- Read the `go` directive, build constraints and CI before choosing a feature.
-  The minimum is not the newest locally installed compiler; a `toolchain`
-  preference does not replace minimum-version testing. Do not raise it incidentally.
-- Iterators require Go 1.23; `T.Context` and `B.Loop` require 1.24;
-  stable `testing/synctest` and `WaitGroup.Go` require 1.25.
-- Prefer the standard library when it meets the contract. Review dependency
-  capability, license and compatibility before adding one.
-- Change module files only for authorized dependency work. Review tidy changes,
-  including indirect minimum-version changes; keep sums consistent. A consumer
-  must not need a developer's workspace or local replacement.
-- Never edit generated code; change its authoritative inputs and pinned generator.
-
-## Names, public APIs and values
-
-- Format handwritten Go with `gofmt`; use its tabs and the repository's import grouping.
-- Use MixedCaps and preserve `ID`, `HTTP`, `URL`, `JSON` and `RPC` initialisms.
-  Avoid package stuttering and catch-all packages. Use American English.
-- Keep public surfaces small and caller-oriented. Define interfaces at consuming
-  boundaries or where public substitution is a supported contract, not for every type.
-- Document exported declarations with comments beginning with their names.
-  Explain nil/zero semantics, concurrency, ownership, cancellation, error identities
-  and cleanup. Add executable examples for important public workflows.
-- Make zero values useful where possible; reject invalid construction early.
-  Document option defaults, validation, ordering and duplicates.
-- Use named domain values instead of interchangeable primitives. Defined types
-  do not inherit codec methods; explicitly forward text/JSON codecs and test wire
-  formats. See `cratis-fundamentals-concept-go` when using Fundamentals.Go.
-- Document whether slices, maps, config and results are owned, copied or borrowed.
-  Copying a slice/map header is not a detached copy. Do not copy a used mutex,
-  wait group or atomic value, or expose pooled bytes after returning their buffer.
-
-## Errors, context and diagnostics
-
-- Return ordinary failures as the final `error`; inspect errors, including cleanup.
-  Libraries must not exit the process or panic for expected failures.
-- Preserve documented error identity with `errors.Is`/`errors.As`, not strings.
-  Wrapping with `%w` exposes that identity as API; do it deliberately. Do not
-  return an `error` interface containing a typed nil.
-- Add useful operation context. Handle/log an error at one boundary rather than
-  repeatedly logging and returning it. A partial or ambiguous write is not success
-  and must not trigger a blind retry.
-- Put `context.Context` first for blocking/cancelable work and propagate it through
-  RPCs, HTTP, storage and callbacks. Never escape caller cancellation by replacing
-  it with `Background`. Do not retain request contexts in long-lived clients.
-- Call acquired cancel functions. Context values carry request metadata, not
-  dependencies or configuration; use private keys with typed accessors.
-- Prefer injectable `log/slog` at a supported minimum. Do not mutate global logging
-  from a library. Redact credentials and sensitive payloads.
-
-## Goroutines, streams and iterators
-
-- Each goroutine needs an owner, termination condition and observable join path.
-  Cancellation requests termination; it does not join workers.
-- Bound workers, queues, subscriptions, buffers and retries; define backpressure.
-  Make blocking operations cancellation-aware. Close channels only after senders stop.
-- Do not hold locks while calling user code or performing slow I/O. Call
-  `WaitGroup.Add` before launching work when not using version-supported `Go`.
-- Stop immediately when iterator `yield` returns false. Release resources on
-  exhaustion, early exit, failure and cancellation; call `iter.Pull`'s stop function.
-  Specify ordering, errors and whether a stream can be consumed more than once.
-- Preserve protocol metadata, tenancy, checkpoints and duplicate-delivery semantics.
-  No generic retry or stream helper may promise exactly-once effects.
-- Validate remote TLS identities. Development exceptions must be explicit.
-  Use cryptographic randomness for secrets, never `math/rand`.
-
-## Specifications and checks
-
-- Use standard `testing`, meaningful subtests, useful got/want diagnostics and
-  table-driven cases where setup/assertions actually match. Use external `_test`
-  packages to exercise public contracts where practical.
-- Use `t.Helper`, `t.Cleanup` and `t.TempDir`. Isolate state before `t.Parallel`.
-  Synchronize with channels/joins, not guessed sleeps. Fake-time tests do not
-  establish real-network behavior.
-- Cover error identity, nil/zero input, cancellation/deadlines, partial outcomes,
-  early stream exit and resource ownership. Bound fuzz duration and preserve
-  failing seeds. Use race checks where supported; race-free does not mean leak-free.
-- Run the repository's build, tests, formatting, vet and pinned golangci-lint gates,
-  with race and vulnerability scanning as separate checks. Respect the declared
-  minimum without silent toolchain upgrades. Report absent tools honestly.
-
-## Adaptation and attribution
-
-This condensed rule adapts the repository-owned Go baseline at
-[Chronicle.Go v0.9.1](https://github.com/Cratis/Chronicle.Go/blob/v0.9.1/.cratis/ai/rules/go.md)
-and [Arc.Go v0.1.1](https://github.com/Cratis/Arc.Go/blob/v0.1.1/.cratis/ai/rules/go.md),
-not their project paths or commands. The baseline's adapted readability,
-error-boundary, public-option and goroutine recommendations retain attribution:
-[Google Go style](https://google.github.io/styleguide/go/guide.html), Google,
-[CC-BY-3.0](https://creativecommons.org/licenses/by/3.0/); and
-[Uber Go style](https://github.com/uber-go/guide/blob/master/style.md), Uber
-Technologies, Inc., [Apache-2.0](https://github.com/uber-go/guide/blob/master/LICENSE).
-No community code snippets are reproduced here.
+- Treat the `go` directive as the supported minimum, not your local compiler: verify every API against it and never raise it incidentally. Change `go.mod` only for authorized dependency work, review every tidy change and never leave a `replace` or workspace dependency a consumer would need.
+- Never edit generated code; change its inputs and pinned generator.
+- Keep public packages small and caller-oriented, implementation in `internal/`, and package initialization free of I/O, goroutines and global mutation. Document exported declarations, including nil and zero semantics, ownership, concurrency, cancellation, error identities and close behavior.
+- A defined type over a UUID or struct does not inherit its codecs: forward its text and JSON codecs so the concept stays a bare scalar on the wire (`cratis-fundamentals-concept`, profile `cratis/application`).
+- Return expected failures as the final `error`; a library never panics or exits for them. Expose error identity through `errors.Is` and `errors.As`, never strings, and never return a typed nil inside an `error`. Wrap with `%w` only deliberately: it makes the wrapped error's identity part of your API.
+- Handle or log an error once, at one boundary. A partial or ambiguous write is not success and must not trigger a blind retry.
+- Take `context.Context` first for blocking work, propagate it, call every cancel function and never replace caller cancellation with `context.Background()`. Context values carry request metadata, never dependencies.
+- Inject `log/slog` rather than mutating global logging, and redact credentials and sensitive payloads.
+- Give each goroutine an owner, a termination condition and a join; cancellation does not join it. Call `WaitGroup.Add` before starting the goroutine, never inside it, or `Wait` can return early. Bound workers, queues, buffers and retries; an `errgroup` at its `SetLimit` blocks `Go` until a worker finishes, so use it only where the caller may block.
+- Never hold a lock while calling user code or doing slow I/O, and close a channel only after its senders stop. Stop when an iterator's `yield` returns false and release resources on every exit path.
+- Preserve tenancy, checkpoints and duplicate delivery; never promise exactly-once effects. Validate remote TLS identities and use `crypto/rand` for secrets.
+- Use standard `testing` with subtests and got/want messages. Mark helpers with `t.Helper`, keep files in `t.TempDir` and isolate shared state before `t.Parallel`. Synchronize with channels and joins, never sleeps; tie contexts to the test and cancel and join in `t.Cleanup`. Add a regression test for every fix.
+- Run the repository's build, test, `gofmt`, vet and pinned golangci-lint gates, with race checks where supported, and report any tool that is missing.

@@ -73,8 +73,16 @@ internal static class SemanticRunScopedMappings
         where TBuilder : class, IReadModelPropertiesBuilder<TReadModel, TEvent, TBuilder>
     {
         var property = Property<TReadModel, TValue>(target);
+        mapping = SemanticScopedProjectionSupport.LowerUnitTotal(mapping);
         try
         {
+            if (mapping.Source is SemanticProjectionTemplate)
+            {
+                var setter = mapping.Operation == SemanticProjectionOperation.SetOnce ? from.SetOnce(property) : from.Set(property);
+                setter.ToTemplate(source!);
+                return;
+            }
+
             switch (mapping.Operation)
             {
                 case SemanticProjectionOperation.Set:
@@ -89,6 +97,20 @@ internal static class SemanticRunScopedMappings
                     else if (mapping.Source is SemanticProjectionEventSourceIdentity)
                     {
                         from.Set(new PropertyPath(target)).ToEventSourceId();
+                    }
+                    else
+                    {
+                        throw Refused(mapping);
+                    }
+                    break;
+                case SemanticProjectionOperation.SetOnce:
+                    if (mapping.Source is SemanticProjectionLiteral onceLiteral)
+                    {
+                        from.SetOnce(property).ToValue((TValue)SemanticRuntimeTypes.ConvertValue(onceLiteral.Value, typeof(TValue))!);
+                    }
+                    else if (source is not null)
+                    {
+                        from.SetOnce(property).To(new PropertyPath(source));
                     }
                     else
                     {
@@ -127,6 +149,10 @@ internal static class SemanticRunScopedMappings
         {
             children.NoAutoMap();
             children.IdentifiedBy(new PropertyPath(properties.Single(property => property.Id == child.IdentifiedBy).Name));
+            if (child.Ordering is { } ordering)
+            {
+                ApplyOrdering(children, ordering, properties);
+            }
             foreach (var from in child.Scope.From)
             {
                 typeof(SemanticRunScopedMappings).GetMethod(nameof(DefineChildEvent), BindingFlags.NonPublic | BindingFlags.Static)!
@@ -178,7 +204,14 @@ internal static class SemanticRunScopedMappings
 #pragma warning disable CHR0002
         builder.Join<TEvent>(join =>
         {
-            if (!child) join.On(Property<TReadModel, object>(properties.Single(property => property.Id == definition.On).Name));
+            if (!child)
+            {
+                join.On(Property<TReadModel, object>(properties.Single(property => property.Id == definition.On).Name));
+                if (definition.Key is SemanticProjectionValueKey { Value: SemanticProjectionEventProperty { Path: [var id] } })
+                {
+                    join.UsingKey(Property<TEvent, object>(plan.Events[definition.EventContract].Properties.Single(property => property.Id == id).Name));
+                }
+            }
             ApplyMappings(join, definition.Mappings, properties, plan.Events[definition.EventContract], plan);
         });
 #pragma warning restore CHR0002
@@ -190,7 +223,7 @@ internal static class SemanticRunScopedMappings
         foreach (var mapping in mappings)
         {
             var target = properties.Single(property => property.Id == mapping.Target[0]);
-            var source = mapping.Source is SemanticProjectionEventProperty property ? SourceName(plan, @event, property.Path) : null;
+            var source = MappingSource(plan, @event, properties, mapping);
             typeof(SemanticRunScopedMappings).GetMethod(nameof(Apply), BindingFlags.NonPublic | BindingFlags.Static)!
                 .MakeGenericMethod(typeof(TReadModel), typeof(TEvent), typeof(TReadModel).GetProperty(target.Name)!.PropertyType, typeof(TBuilder))
                 .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [builder, mapping, target.Name, source], null);
@@ -200,7 +233,12 @@ internal static class SemanticRunScopedMappings
     static string? MappingSource(SemanticExecutionPlan plan, SemanticEventContract @event, ImmutableArray<SemanticProperty> targets, SemanticProjectionMapping mapping)
     {
         if (mapping.Factor is not null) return ProductSource(plan, @event, targets, mapping);
-        return mapping.Source is SemanticProjectionEventProperty property ? SourceName(plan, @event, property.Path) : null;
+        return mapping.Source switch
+        {
+            SemanticProjectionTemplate template => SemanticProjectionTemplates.Build(template, @event, new(plan), static name => name),
+            SemanticProjectionEventProperty property => SourceName(plan, @event, property.Path),
+            _ => null
+        };
     }
 
     // The member a product is carried in: the event holds the multiplied value, which Chronicle's Add and Subtract then read as one property.
@@ -220,6 +258,27 @@ internal static class SemanticRunScopedMappings
 
     static SemanticProjectionLoweringRefused Refused(SemanticProjectionMapping mapping, Exception? cause = null) =>
         new(new NotSupportedException($"Scoped {mapping.Operation} mapping with source kind '{mapping.Source?.GetType().Name ?? "none"}' is not admitted.", cause));
+
+    // Chronicle's ordering takes a typed property expression, so the sort property of the element type is read by reflection.
+    static void ApplyOrdering<TParent, TChild>(IChildrenBuilder<TParent, TChild> children, SemanticProjectionChildrenOrdering ordering, IReadOnlyList<SemanticProperty> properties)
+    {
+        if (ordering.Placement == SemanticChildrenPlacement.Prepend)
+        {
+            children.Prepend();
+            return;
+        }
+
+        var name = properties.Single(property => property.Id == ordering.SortBy[0]).Name;
+        var type = typeof(TChild).GetProperty(name)!.PropertyType;
+        var method = typeof(SemanticRunScopedMappings).GetMethod(nameof(Sort), BindingFlags.NonPublic | BindingFlags.Static)!.MakeGenericMethod(typeof(TParent), typeof(TChild), type);
+        method.Invoke(null, BindingFlags.DoNotWrapExceptions, null, [children, name, ordering.Direction == SemanticSortDirection.Descending], null);
+    }
+
+    static void Sort<TParent, TChild, TValue>(IChildrenBuilder<TParent, TChild> children, string name, bool descending)
+    {
+        if (descending) children.OrderByDescending(Property<TChild, TValue>(name));
+        else children.OrderBy(Property<TChild, TValue>(name));
+    }
 
     static Expression<Func<T, TValue>> Property<T, TValue>(string name)
     {

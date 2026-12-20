@@ -35,7 +35,7 @@ internal static partial class SemanticCratisAdmission
                     Check(value.Value, destination.Type, command.Id);
                 }
 
-                foreach (var produced in command.Produces.Where(produced => context.Events.ContainsKey(produced.EventContract)))
+                foreach (var produced in SemanticCommandEventEntries.For(command).Where(produced => context.Events.ContainsKey(produced.EventContract)))
                 {
                     var properties = context.Events[produced.EventContract].Properties;
                     foreach (var mapping in produced.Mappings.Where(mapping => mapping.Source is SemanticValueExpression))

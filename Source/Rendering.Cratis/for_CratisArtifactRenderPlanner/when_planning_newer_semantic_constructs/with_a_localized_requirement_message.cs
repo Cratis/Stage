@@ -14,5 +14,5 @@ public class with_a_localized_requirement_message : given.an_invoice_model
         StringComparison.Ordinal));
 
     [Fact] void should_not_plan_any_artifacts() => _plan.Artifacts.ShouldBeEmpty();
-    [Fact] void should_reject_the_unresolved_string_key() => ErrorCodes.ShouldContainOnly(["STAGE-ESM-005"]);
+    [Fact] void should_reject_the_unresolved_string_key() => ErrorCodes.ShouldContainOnly(["STAGE-ESM-005", "STAGE-ESM-082"]);
 }

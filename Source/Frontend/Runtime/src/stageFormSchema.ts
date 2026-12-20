@@ -1,6 +1,15 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { humanize } from './humanize';
+
+/** A modeled list query whose rows supply a reference key and display text; StageRoutes supplies its URL. */
+export interface SchemaReference {
+    query: string;
+    value: string;
+    label: string;
+}
+
 /**
  * What a command's presentation schema says about one property, in the terms a form needs: its scalar type, the
  * values an enumeration declares, the members of a record and the element of a collection.
@@ -10,12 +19,19 @@ export interface SchemaProperty {
 
     /** The identifier concept of a uuid property (`x-concept`) - `BasketId`; what a session holds one value of. */
     identifier?: string;
+    reference?: SchemaReference;
 
     /**
      * Whether this is the identifier the command acts on (`x-identity`) - the basket an add to basket appends to - rather than a reference to
      * another entity, such as the product it adds. Only the schema a task dialog is built from says so.
      */
     identity?: boolean;
+
+    /**
+     * Set when the schema marks the identifier the command acts on and this identifier is not it - the company a link-to-company command assigns. A row
+     * that happens to carry a value of this name does not bind it: the field stays visible and editable.
+     */
+    otherEntity?: boolean;
     type?: 'text' | 'number' | 'boolean' | 'date';
     required: boolean;
     unsupportedReason?: string;
@@ -42,18 +58,37 @@ interface JsonSchemaDefinition {
     required?: unknown;
     'x-concept'?: unknown;
     'x-identity'?: unknown;
+    'x-reference'?: unknown;
 }
 
 const maximumDepth = 8;
 
+/** Whether the command creates an entity whose identity the runtime allocates, rather than acting on a selected row. */
+export function createsEntity(schema: string): boolean {
+    if (!schema) return false;
+    try {
+        const parsed: unknown = JSON.parse(schema);
+        return isRecord(parsed) && parsed['x-creates'] === true;
+    } catch {
+        return false;
+    }
+}
+
 /**
  * The properties a command's JSON schema declares, with the type the native form gives each and whether it is required. A toolbar
  * slice's task dialog is built from the same reading, so a command is the same fields wherever it is presented.
+ *
+ * @param schema The schema to read.
+ * @param identitySchema The schema the host serves for the command, which marks the identifier it acts on (`x-identity`) when the schema a
+ * rendered scene carries on an action does not.
  */
-export function schemaPropertiesOf(schema: string): SchemaProperty[] {
+export function schemaPropertiesOf(schema: string, identitySchema?: string): SchemaProperty[] {
     if (!schema) return [];
     try {
-        return membersOf(JSON.parse(schema) as JsonSchemaDefinition, 0);
+        const properties = membersOf(JSON.parse(schema) as JsonSchemaDefinition, 0);
+        const identities = new Set(properties.filter(property => property.identity).map(property => property.name));
+        if (identitySchema) membersOf(JSON.parse(identitySchema) as JsonSchemaDefinition, 0).filter(property => property.identity).forEach(property => identities.add(property.name));
+        return identities.size > 0 ? properties.map(property => property.identifier && !identities.has(property.name) ? { ...property, otherEntity: true } : property) : properties;
     } catch {
         return [];
     }
@@ -67,13 +102,22 @@ function membersOf(parsed: JsonSchemaDefinition, depth: number): SchemaProperty[
 }
 
 function describe(name: string, definition: JsonSchemaDefinition | undefined, required: boolean, depth: number): SchemaProperty {
+    const reference = referenceOf(definition?.['x-reference']);
     return {
         name,
-        identifier: definition?.format === 'uuid' && typeof definition['x-concept'] === 'string' ? definition['x-concept'] : undefined,
+        identifier: (definition?.format === 'uuid' || reference) && typeof definition?.['x-concept'] === 'string' ? definition['x-concept'] : undefined,
+        ...(reference ? { reference } : {}),
         ...(definition?.['x-identity'] === true ? { identity: true } : {}),
         required,
         ...propertyType(definition, depth),
     };
+}
+
+function referenceOf(value: unknown): SchemaReference | undefined {
+    if (!isRecord(value)) return undefined;
+    const { query, value: key, label } = value;
+    return typeof query === 'string' && query.length > 0 && typeof key === 'string' && key.length > 0 && typeof label === 'string' && label.length > 0
+        ? { query, value: key, label } : undefined;
 }
 
 function propertyType(definition: JsonSchemaDefinition | undefined, depth: number): Partial<SchemaProperty> {
@@ -117,10 +161,7 @@ function recordType(definition: JsonSchemaDefinition | undefined, depth: number)
 }
 
 /** Humanizes a member name the way a field label reads: `postalCode` is “Postal code”. */
-export function humanize(name: string): string {
-    const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
-    return words.charAt(0).toUpperCase() + words.slice(1);
-}
+export { humanize };
 
 /**
  * What is missing from a record or collection a form is about to submit: a member the schema requires that holds nothing.

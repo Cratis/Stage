@@ -1,10 +1,14 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text.Json;
+using Cratis.Scene.Model;
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts;
 using Cratis.Stage.Contracts.Scene;
+using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Semantics;
 using SceneElements = Cratis.Scene.Model.Elements;
 using SceneScreens = Cratis.Scene.Model.Screens;
@@ -36,6 +40,8 @@ public static class SceneSynthesizer
     /// The property a command element carries its JSON schema in, so a frontend can build its form.
     /// </summary>
     public const string SchemaProperty = SceneElementProperties.Schema;
+
+    static readonly JsonSerializerOptions _responseContractJson = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     /// <summary>
     /// Synthesizes the screens an event model implies.
@@ -78,16 +84,37 @@ public static class SceneSynthesizer
     {
         var slices = SemanticModelWalker.Slices(model).ToArray();
         var readModels = slices.SelectMany(located => located.Slice.ReadModels).ToDictionary(readModel => readModel.Id);
-        var diagnostics = new ConversionDiagnostics();
-        var commands = slices
+        var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
+        var choices = CommandFieldChoices.Read(scene);
+        var commandKeys = CommandSceneKeys.Allocate(model.Application);
+        var keys = commandKeys.Keys;
+
+        // Each command's form metadata carries the field choices of its own key, so commands sharing a name across modules keep
+        // their own pickers. Diagnostics are reported once per name, as the scene's forms reference commands by name.
+        var forms = slices
             .SelectMany(located => located.Slice.Commands)
             .GroupBy(command => command.Name, StringComparer.Ordinal)
-            .Select(group => (Name: group.Key, Schema: CommandFormSchemas.For(model.Application, group.First().Properties.Where(property => !property.IsGenerated), diagnostics, group.Key, SourceLocation.Start)))
+            .SelectMany(group => group.Select((command, index) => (Command: command, Schema: CommandFormSchemas.For(
+                model.Application,
+                command.Properties.Where(property => !property.IsGenerated),
+                index == 0 ? diagnostics : new global::Cratis.Scene.Screenplay.ConversionDiagnostics(),
+                group.Key,
+                SourceLocation.Start,
+                choices.GetValueOrDefault(keys[command.Id])))))
             .Where(entry => entry.Schema is not null)
-            .ToDictionary(entry => entry.Name, entry => CommandFormRuntimeMetadata.FromSchema(entry.Name, entry.Schema!), StringComparer.Ordinal);
-        var enriched = CommandFormRuntimeMetadata.Apply(scene, commands) with
+            .Select(entry => (entry.Command, Metadata: CommandFormRuntimeMetadata.FromSchema(entry.Command.Name, entry.Schema!)))
+            .ToArray();
+        var commandForms = forms.ToDictionary(entry => entry.Command.Id, entry => entry.Metadata);
+        var commands = forms.DistinctBy(entry => entry.Command.Name, StringComparer.Ordinal).ToDictionary(entry => entry.Command.Name, entry => entry.Metadata, StringComparer.Ordinal);
+        scene = ResponseMemberNames.Apply(scene, ResponseMember);
+        var enriched = CommandFormRuntimeMetadata.Apply(scene, forms.ToDictionary(entry => keys[entry.Command.Id], entry => entry.Metadata, StringComparer.Ordinal), commandKeys);
+        enriched = enriched with { CommandSchemas = scene.ReferencesSlices ? commands.OrderBy(command => command.Key, StringComparer.Ordinal).ToDictionary(command => command.Key, command => command.Value.Schema, StringComparer.Ordinal) : null };
+        var schemas = ToolbarSchemas(enriched, model.Application, slices.SelectMany(located => located.Slice.Commands), commands, diagnostics);
+        enriched = enriched with
         {
-            ConversionDiagnostics = [.. scene.ConversionDiagnostics, .. diagnostics.All]
+            CommandSchemas = schemas,
+            ConversionDiagnostics = [.. scene.ConversionDiagnostics, .. diagnostics.All],
+            ResponseContracts = new CommandResponseContracts(model.Application).FromScreens(JsonSerializer.SerializeToNode(scene.Screens, _responseContractJson)!.AsArray(), ResponseMember, property => property.Name)
         };
 
         return Synthesize(enriched, slices.Select(located =>
@@ -103,9 +130,32 @@ public static class SceneSynthesizer
                 readModel?.Name,
                 readModel is null ? null : SemanticSchemas.Schema(readModel.Properties, model.Application),
                 command?.Name,
-                command is null ? null : commands.GetValueOrDefault(command.Name),
+                command is null ? null : commandForms.GetValueOrDefault(command.Id),
                 ColumnOptions(model.Application, readModel?.Properties ?? [])));
         }));
+    }
+
+    static IReadOnlyDictionary<string, string>? ToolbarSchemas(
+        SceneApplication scene,
+        SemanticApplication application,
+        IEnumerable<SemanticCommand> commands,
+        IReadOnlyDictionary<string, CommandFormRuntimeCommand> forms,
+        global::Cratis.Scene.Screenplay.ConversionDiagnostics diagnostics)
+    {
+        var actions = ToolbarChoiceSchemas.ItemActions(JsonSerializer.SerializeToNode(scene, SceneJson.Options)!).ToArray();
+        if (actions.Length == 0) return scene.CommandSchemas;
+
+        var properties = commands.GroupBy(command => command.Name, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First().Properties, StringComparer.Ordinal);
+        var schemas = forms.ToDictionary(entry => entry.Key, entry => entry.Value.Schema, StringComparer.Ordinal);
+        foreach (var (action, command) in actions)
+        {
+            if (properties.TryGetValue(command, out var inputs) && ToolbarChoiceSchemas.For(application, command, action["choices"], inputs, diagnostics) is { } choice)
+            {
+                schemas[choice.Key] = choice.Value;
+            }
+        }
+
+        return schemas;
     }
 
     static Dictionary<string, IReadOnlyList<string>> ColumnOptions(SemanticApplication application, IEnumerable<SemanticProperty> properties) => properties
@@ -140,6 +190,8 @@ public static class SceneSynthesizer
 
         return scene with { Screens = screens };
     }
+
+    static string ResponseMember(string name) => JsonNamingPolicy.CamelCase.ConvertName(GeneratedPascalCase.From(name));
 
     static string UniqueName(SynthesizedSlice slice, HashSet<string> taken)
     {

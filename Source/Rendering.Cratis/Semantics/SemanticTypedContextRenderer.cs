@@ -6,6 +6,7 @@ using System.Text;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
+using Cratis.Stage.Rendering.Cratis.Semantics.Validation;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
@@ -14,7 +15,7 @@ internal static class SemanticTypedContextRenderer
 {
     internal static RenderedFile Render(SemanticTypedContextDescriptor descriptor, SemanticApplicationContext context)
     {
-        var name = WrapperName(descriptor);
+        var name = context.ContextNames.ContextWrapper(descriptor);
         var builder = context.CodeBuilder().Namespace(context.TypedContextsNamespace);
         var definitions = descriptor.Types.ToDictionary(definition => definition.Id);
         foreach (var definition in definitions.Values)
@@ -69,10 +70,13 @@ internal static class SemanticTypedContextRenderer
             Sources = descriptor.OperationId is { } operation ? [operation] : []
         };
 
-        string RuntimeForDescriptor(string? token) => token == SemanticContextRuntimeTokens.TenantId &&
-            descriptor.Role == SemanticImplementationRole.ReducerTransition
-                ? $"global::{context.RootNamespace}.TypedContexts.TenantId"
-                : Runtime(token);
+        string RuntimeForDescriptor(string? token) => token switch
+        {
+            SemanticContextRuntimeTokens.TenantId when descriptor.Role == SemanticImplementationRole.ReducerTransition => $"global::{context.RootNamespace}.TypedContexts.TenantId",
+            SemanticContextRuntimeTokens.TenantId or SemanticContextRuntimeTokens.CausedBy when SemanticValidationContextRuntime.IsValidationRole(descriptor.Role) =>
+                SemanticRuleContextRuntime.RuntimeType(context.RootNamespace, token),
+            _ => Runtime(token)
+        };
 
         string Resolve(SemanticContextType type, string memberName)
         {
@@ -93,7 +97,7 @@ internal static class SemanticTypedContextRenderer
         {
             if (context.Commands.TryGetValue(id, out var command))
             {
-                if (!SameProperties(properties, descriptor.Role is SemanticImplementationRole.RulePredicate or SemanticImplementationRole.CommandValidation or SemanticImplementationRole.ConceptValidation ? [.. command.Properties.Where(property => !property.IsGenerated)] : command.Properties)) throw Rejected($"Shape '{id}' differs from command properties.");
+                if (!SameProperties(properties, descriptor.Role is SemanticImplementationRole.RulePredicate or SemanticImplementationRole.CommandValidation or SemanticImplementationRole.ConceptValidation or SemanticImplementationRole.PolicyPredicate ? [.. command.Properties.Where(property => !property.IsGenerated)] : command.Properties)) throw Rejected($"Shape '{id}' differs from command properties.");
                 return SliceType(id, command.Name);
             }
             if (context.Events.TryGetValue(id, out var @event))
@@ -111,7 +115,7 @@ internal static class SemanticTypedContextRenderer
                 if (query.Argument is null) throw Rejected($"Shape '{id}' names a query without arguments.");
                 var expected = new SemanticContextProperty(query.Argument.Name, query.Argument.Id, query.Argument.Type);
                 if (properties.Length != 1 || properties[0] != expected) throw Rejected($"Shape '{id}' differs from query arguments.");
-                var localName = LocalShapeName(descriptor, memberName);
+                var localName = context.ContextNames.ContextShape(descriptor, memberName);
                 localShapes.Add(id, (localName, [.. properties]));
                 return localName;
             }
@@ -145,13 +149,6 @@ internal static class SemanticTypedContextRenderer
         }
     }
 
-    internal static string WrapperName(SemanticTypedContextDescriptor descriptor) => $"TypedContext_{Suffix(descriptor)}";
-
-    internal static string LocalShapeName(SemanticTypedContextDescriptor descriptor, string memberName) => $"{WrapperName(descriptor)}_{Identifiers.ToPascalCase(memberName)}Shape";
-
-    internal static string Suffix(SemanticTypedContextDescriptor descriptor) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{descriptor.RequirementId}:{descriptor.OperationId}")))[..16];
-
     static bool SameProperties(System.Collections.Immutable.ImmutableArray<SemanticContextProperty> actual, System.Collections.Immutable.ImmutableArray<SemanticProperty> expected) =>
         !actual.IsDefault && actual.Length == expected.Length && actual.Zip(expected).All(pair =>
             pair.First.Id == pair.Second.Id && pair.First.Name == pair.Second.Name && pair.First.Type == pair.Second.Type);
@@ -175,7 +172,7 @@ internal static class SemanticTypedContextRenderer
         SemanticContextSourceKinds.ReadModel, SemanticContextSourceKinds.CurrentEvent, SemanticContextSourceKinds.EventSourceId,
         SemanticContextSourceKinds.ModelProperty, SemanticContextSourceKinds.ConceptValue, SemanticContextSourceKinds.ValidatedProperty,
         SemanticContextSourceKinds.ValidatedArtifact, SemanticContextSourceKinds.AuthorizedOperation,
-        SemanticContextSourceKinds.CommandIdentifier, SemanticContextSourceKinds.QueryKey, SemanticContextSourceKinds.Unavailable
+        SemanticContextSourceKinds.CommandIdentifier, SemanticContextSourceKinds.QueryKey, SemanticContextSourceKinds.Provided, SemanticContextSourceKinds.Unavailable
     }.Contains(kind, StringComparer.Ordinal);
 
     static InvalidTypedContext Rejected(string reason) => new($"Typed context cannot be rendered: {reason}");

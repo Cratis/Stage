@@ -27,7 +27,7 @@ internal static class SemanticQuerySpecificationRenderer
         SemanticApplicationContext context)
     {
         var query = context.Queries[expected.Query];
-        if (SemanticAnonymousAccess.RequiresCaller(query.Authorization, context.Application.Policies))
+        if (query.Argument?.Source is not null || SemanticAnonymousAccess.RequiresCaller(query.Authorization, context.Application.Policies))
         {
             return SemanticProtectedQuerySpecificationRenderer.Render(specification, expected, context);
         }
@@ -84,17 +84,12 @@ internal static class SemanticQuerySpecificationRenderer
             var givenEvent = context.Events[given.EventContract];
             var givenArguments = givenEvent.Properties.Select(property =>
                 types.Value(given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            builder.Line(SeedEvent(query, SemanticSpecificationEventSources.Expression(context, types, given), $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})", given.Route, context, types));
+            builder.Line(SeedEvent(query, SemanticSpecificationEventSources.Expression(context, types, given, specification), $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})", given.Route, context, types));
         }
 
-        foreach (var (produced, expectedEvent) in replay)
-        {
-            var @event = context.Events[produced.EventContract];
-            var source = SemanticDestinations.ForSpecification(specification, command!, produced);
-            var arguments = @event.Properties.Select(property =>
-                types.Value(expectedEvent.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            builder.Line(SeedEvent(query, types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type), $"new {types.EventType(@event)}({string.Join(", ", arguments)})", SemanticSpecificationRouteRendering.ForCommand(specification, context, produced), context, types));
-        }
+        // Live queries read the real scenario log; apply the identity only while appending action facts.
+        var appendIdentity = IsLive(query) && replay.Count > 0 ? specification.GivenIdentity : null;
+        SemanticSpecificationIdentityRendering.RenderAction(builder, appendIdentity, ReplayEvents(specification, query, context, types, replay));
 
         if (query.Cardinality == SemanticQueryCardinality.Many)
         {
@@ -141,6 +136,11 @@ internal static class SemanticQuerySpecificationRenderer
     {
         var query = context.Queries[expected.Query];
         var readModel = context.ReadModels[query.ReadModel];
+        if (query.Argument?.Source is not null)
+        {
+            return SemanticProtectedQuerySpecificationRenderer.Render(specification, expected, context);
+        }
+
         var argument = query.Argument ?? throw UnsupportedSemanticRendering.For("seeded query argument", query.Name);
         var given = specification.GivenReadModels.Single();
         var result = expected.Results.Single();
@@ -239,6 +239,31 @@ internal static class SemanticQuerySpecificationRenderer
         builder.Line("public void Dispose() => _scenario.Dispose();").EndBlock();
     }
 
+    static IEnumerable<string> ReplayEvents(
+        SemanticSpecification specification,
+        SemanticKeyedQuery query,
+        SemanticApplicationContext context,
+        SemanticTypeSystem types,
+        IReadOnlyList<(SemanticProducedEvent Produced, SemanticSpecificationEvent Expected)> replay)
+    {
+        if (specification.When is not { } action) yield break;
+        var command = context.Commands[action.Command];
+        var sequence = specification.GivenEvents.Length;
+        foreach (var (produced, expectedEvent) in replay)
+        {
+            var @event = context.Events[produced.EventContract];
+            var source = SemanticDestinations.ForSpecification(specification, command, produced);
+            var eventSource = types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type);
+            var route = SemanticSpecificationRouteRendering.ForCommand(specification, context, produced);
+            var arguments = @event.Properties.Select(property =>
+                types.Value(expectedEvent.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
+            var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+            yield return !IsLive(query) && specification.GivenIdentity is { } identity
+                ? SemanticSpecificationIdentityRendering.Replay(context, types, "_scenario", identity, new(eventSource, route, @event, payload, sequence++))
+                : SeedEvent(query, eventSource, payload, route, context, types);
+        }
+    }
+
     static bool IsLive(SemanticKeyedQuery query) => query.Delivery == SemanticQueryDelivery.Live;
 
     static string SeedEvent(SemanticKeyedQuery query, string source, string @event, SemanticFixtureRoute? route, SemanticApplicationContext context, SemanticTypeSystem types) =>
@@ -262,7 +287,10 @@ internal static class SemanticQuerySpecificationRenderer
     {
         var value = expected.Filters.SingleOrDefault(value => value.Filter == filter.Id)?.Value ?? SemanticValue.Null;
 
-        return $"{Identifiers.EscapeKeyword(Identifiers.ToCamelCase(filter.Name))}: {types.Value(value, filter.Type)}";
+        // A search argument is plain text, never the concept its read-model property carries.
+        var type = filter.Match is null ? filter.Type : SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.Text) with { IsOptional = filter.Type.IsOptional };
+
+        return $"{Identifiers.EscapeKeyword(Identifiers.ToCamelCase(filter.Name))}: {types.Value(value, type)}";
     }
 
     static void RenderProperties(CSharpCodeBuilder builder, IEnumerable<SemanticPropertyValue> values, SemanticReadModel readModel, SemanticTypeSystem types, SemanticApplicationContext context)

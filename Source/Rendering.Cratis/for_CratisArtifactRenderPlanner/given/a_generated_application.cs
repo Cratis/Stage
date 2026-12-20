@@ -13,18 +13,40 @@ using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 
+[PerFactSpecificationLifecycle]
 public class a_generated_application : a_register_project_render_request
 {
+    static readonly TimeSpan StaleGeneratedApplicationAge = TimeSpan.FromHours(6);
     protected DirectoryInfo _evidence = null!;
-    readonly Dictionary<string, string> _artifactHashes = new(StringComparer.Ordinal);
+    readonly Dictionary<string, string> _artifactHashes = [with(comparer: StringComparer.Ordinal)];
     DirectoryInfo? _application;
+
+    // A killed or timed-out run skips Cleanup and leaks its generated-* folder; remove the ones too old to belong to a live run.
+    static void PruneStaleGeneratedApplications(string output)
+    {
+        if (!Directory.Exists(output)) return;
+        var cutoff = DateTime.UtcNow - StaleGeneratedApplicationAge;
+        foreach (var stale in new DirectoryInfo(output).EnumerateDirectories("generated-*").Where(directory => directory.LastWriteTimeUtc < cutoff))
+        {
+            try
+            {
+                stale.Delete(recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Another run may still hold it; the next fixture retries.
+            }
+        }
+    }
 
     void Establish()
     {
         var invocation = Guid.NewGuid().ToString("N");
         var workspace = Path.Combine(WorktreeRoot(), ".ai-work", "stage-namespace");
         _evidence = Directory.CreateDirectory(Path.Combine(Environment.GetEnvironmentVariable("AI_WORK_KEEP") ?? workspace, $"verification-{invocation}"));
-        _application = new DirectoryInfo(Path.Combine(Environment.GetEnvironmentVariable("AI_WORK_OUTPUT") ?? workspace, $"generated-{invocation}"));
+        var output = Environment.GetEnvironmentVariable("AI_WORK_OUTPUT") ?? workspace;
+        PruneStaleGeneratedApplications(output);
+        _application = new DirectoryInfo(Path.Combine(output, $"generated-{invocation}"));
         try
         {
             _application.Create();
@@ -50,8 +72,8 @@ public class a_generated_application : a_register_project_render_request
         }
         foreach (var artifact in plan.Artifacts)
         {
-            var path = Path.Combine(_application!.FullName, artifact.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var path = Path.Combine(_application.FullName, artifact.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllBytes(path, [.. artifact.Bytes]);
             _artifactHashes.Add(artifact.RelativePath, artifact.Sha256);
         }
@@ -90,7 +112,7 @@ public class a_generated_application : a_register_project_render_request
                 }
 
                 var path = GeneratedPath(artifact.RelativePath);
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllBytes(path, [.. artifact.Bytes]);
             }
 
@@ -124,7 +146,7 @@ public class a_generated_application : a_register_project_render_request
 
     protected bool GeneratedFileExists(string relativePath) => File.Exists(GeneratedPath(relativePath));
 
-    string GeneratedPath(string relativePath) => Path.Combine(_application!.FullName, relativePath.Replace('/', Path.DirectorySeparatorChar));
+    string GeneratedPath(string relativePath) => Path.Combine(_application.FullName, relativePath.Replace('/', Path.DirectorySeparatorChar));
 
     protected virtual ArtifactRenderPlan CreatePlan() =>
         CratisRendering.Plan(_model, _executionPlan, _request.Scope, new("BackendHost", "Acme.projectAPI"));
@@ -141,9 +163,9 @@ public class a_generated_application : a_register_project_render_request
         }
     }
 
-    protected string ReadGeneratedFile(string relativePath) => File.ReadAllText(Path.Combine(_application!.FullName, relativePath));
+    protected string ReadGeneratedFile(string relativePath) => File.ReadAllText(Path.Combine(_application.FullName, relativePath));
 
-    protected string[] GeneratedFiles(string pattern) => [.. Directory.GetFiles(_application!.FullName, pattern, SearchOption.AllDirectories).Select(path => Path.GetRelativePath(_application.FullName, path))];
+    protected string[] GeneratedFiles(string pattern) => [.. Directory.GetFiles(_application.FullName, pattern, SearchOption.AllDirectories).Select(path => Path.GetRelativePath(_application.FullName, path))];
 
     // Specifications compile into the application in Debug; a for_ folder keeps them out of its Release build.
     protected void AddGeneratedSpecification(string name, string content) => WriteGeneratedSupport(Path.Combine("for_GeneratedApplication", name), content);
@@ -151,10 +173,10 @@ public class a_generated_application : a_register_project_render_request
     // Partial Program hooks are application code, compiled in every configuration.
     protected void AddGeneratedHostSupport(string name, string content) => WriteGeneratedSupport(Path.Combine("Customizations", name), content);
 
-    void WriteGeneratedSupport(string relativePath, string content)
+    protected void WriteGeneratedSupport(string relativePath, string content)
     {
-        var path = Path.Combine(_application!.FullName, relativePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var path = Path.Combine(_application.FullName, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
         File.WriteAllText(path, content);
     }
 
@@ -164,11 +186,12 @@ public class a_generated_application : a_register_project_render_request
     protected async Task<string> Run(string logName, bool allowFailedTests, params string[] arguments)
     {
         // Bounded so a local run does not start every generated application's build at once.
-        using var slot = await GeneratedApplicationBuilds.Enter();
+        using var slot = await GeneratedApplicationBuilds.Enter(new GeneratedApplicationProcess(GetType().FullName, "dotnet", arguments));
         arguments = GeneratedApplicationBuilds.Capped("dotnet", SpecificationsArguments(arguments));
+        arguments = GeneratedApplicationBuilds.WithBinlog(arguments, Environment.GetEnvironmentVariable(GeneratedApplicationBuilds.BinlogVariable), _evidence.FullName, logName);
         var startInfo = new ProcessStartInfo("dotnet")
         {
-            WorkingDirectory = _application!.FullName,
+            WorkingDirectory = _application.FullName,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false

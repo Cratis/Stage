@@ -30,7 +30,7 @@ internal static class SemanticPolicyNames
     static readonly ConditionalWeakTable<SemanticApplicationContext, IReadOnlyDictionary<SemanticId, PolicyName>> _cache = [];
 
     /// <summary>
-    /// Gets the generated name of every protected operation of the application.
+    /// Gets the generated name of every explicitly authorized operation of the application.
     /// </summary>
     /// <param name="context">The semantic application.</param>
     /// <returns>The policy names by operation identity.</returns>
@@ -46,36 +46,80 @@ internal static class SemanticPolicyNames
     [
         .. For(context).Values.GroupBy(name => name.ClassName, StringComparer.Ordinal)
             .Where(group => group.Select(name => name.Sources).Distinct().Count() > 1)
-            .Select(group => new ConflictingPolicyBindings([.. group.SelectMany(name => name.Sources).Distinct()], group.First().Name))
+            .Select(group => new ConflictingPolicyBindings([.. group.SelectMany(name => Owners(context, name)).Distinct()], group.First().Name))
     ];
 
     /// <summary>
     /// Gets the policy name Arc knows an operation's policy by, including the domain placement.
     /// </summary>
     /// <param name="context">The semantic application.</param>
-    /// <param name="operation">The protected operation.</param>
+    /// <param name="operation">The explicitly authorized operation.</param>
     /// <returns>The policy name used in the authorize attribute and the registration.</returns>
     public static string PolicyNameOf(SemanticApplicationContext context, SemanticId operation) =>
         string.Join('.', context.Domain.Append(For(context)[operation].Name));
 
     /// <summary>
-    /// Gets the protected operations of the slices.
+    /// Gets the policy name Arc knows the policy of a rehearsal by: the one a caller satisfies to select it, or to override availability in it.
+    /// </summary>
+    /// <param name="context">The semantic application.</param>
+    /// <param name="rehearsal">The name of the rehearsal.</param>
+    /// <param name="overrides">Whether the policy is the one of the rehearsal's availability overrides.</param>
+    /// <returns>The policy name used in the rehearsal registration and the policy registration.</returns>
+    public static string PolicyNameOfRehearsal(SemanticApplicationContext context, string rehearsal, bool overrides) =>
+        PolicyNameOf(context, RehearsalOperationId(rehearsal, overrides));
+
+    /// <summary>
+    /// Gets the semantic owners of a generated policy: the authorized commands and queries, and the application for a rehearsal.
+    /// </summary>
+    /// <param name="context">The semantic application.</param>
+    /// <param name="name">The generated policy name.</param>
+    /// <returns>The owners, in ordinal order without repeats.</returns>
+    public static IReadOnlyList<SemanticId> Owners(SemanticApplicationContext context, PolicyName name)
+    {
+        var rehearsals = RehearsalOperations(context).Select(operation => operation.Id).ToHashSet();
+        return [.. name.Sources.Select(source => rehearsals.Contains(source) ? context.Application.Id : source).Distinct()];
+    }
+
+    /// <summary>
+    /// Gets the policies the rehearsals of the application name: the one a caller satisfies to select a rehearsal, and the one
+    /// to override availability in it. They render like the policy of a command or query, over the caller alone.
+    /// </summary>
+    /// <param name="context">The semantic application.</param>
+    /// <returns>The policy operations of the rehearsals, in operation identity order.</returns>
+    public static IReadOnlyList<PolicyOperation> RehearsalOperations(SemanticApplicationContext context) =>
+    [
+        .. (context.Application.Rehearsals.IsDefault ? [] : context.Application.Rehearsals)
+            .SelectMany(rehearsal => new[]
+            {
+                (rehearsal.Name, rehearsal.Policy, Overrides: false),
+                (rehearsal.Name, rehearsal.Overrides?.Policy, Overrides: true)
+            })
+            .Where(access => access.Policy is not null)
+            .Select(access => new PolicyOperation(RehearsalOperationId(access.Name, access.Overrides), access.Name, new SemanticPolicyReference(access.Policy!), null, null, null)
+            {
+                Rehearsal = new(access.Name, access.Overrides)
+            })
+            .OrderBy(operation => operation.Id.ToString(), StringComparer.Ordinal)
+    ];
+
+    /// <summary>
+    /// Gets the explicitly authorized operations of the slices.
     /// </summary>
     /// <param name="slices">The slices.</param>
     /// <param name="policies">The application's policies.</param>
-    /// <returns>The protected operations, in operation identity order.</returns>
+    /// <returns>The explicitly authorized operations, in operation identity order.</returns>
     public static IReadOnlyList<PolicyOperation> Operations(IEnumerable<LocatedSemanticSlice> slices, IEnumerable<SemanticPolicy> policies) =>
     [
-        .. slices.SelectMany(located => located.Slice.Commands.Where(command => SemanticAnonymousAccess.RequiresCaller(command.Authorization, policies))
-                .Select(command => new PolicyOperation(command.Id, command.Name, command.Authorization!, located, command, null)))
-            .Concat(slices.SelectMany(located => located.Slice.Queries.Where(query => SemanticAnonymousAccess.RequiresCaller(query.Authorization, policies))
-                .Select(query => new PolicyOperation(query.Id, query.Name, query.Authorization!, located, null, query))))
+        .. slices.SelectMany(located => located.Slice.Commands.Where(command => command.Authorization is not null)
+                .Select(command => new PolicyOperation(command.Id, command.Name, command.Authorization, located, command, null)))
+            .Concat(slices.SelectMany(located => located.Slice.Queries.Where(query => query.Authorization is not null || query.Argument?.Source is not null)
+                .Select(query => new PolicyOperation(query.Id, query.Name, query.Authorization, located, null, query))))
             .OrderBy(operation => operation.Id.ToString(), StringComparer.Ordinal)
     ];
 
     static IReadOnlyDictionary<SemanticId, PolicyName> Compute(SemanticApplicationContext context)
     {
-        var operations = Operations(context.AllSlices, context.Application.Policies);
+        var operations = Operations(context.AllSlices, context.Application.Policies).Concat(RehearsalOperations(context)).ToArray();
         var bases = operations.ToDictionary(operation => operation.Id, operation => Base(operation.Authorization));
         var signatures = operations.ToDictionary(operation => operation.Id, operation => Signature(context, operation));
         var result = new Dictionary<SemanticId, PolicyName>();
@@ -127,11 +171,21 @@ internal static class SemanticPolicyNames
 
     // Levels 1 to the feature count add outer features, the next adds the module, the next the slice, and the last
     // says whether the operation is a command or a query.
-    static int MaximumLevel(PolicyOperation operation) => operation.Located.FeaturePath.Count + 3;
+    // A rehearsal's policy is qualified once, by the rehearsal it guards.
+    static int MaximumLevel(PolicyOperation operation) => operation.Located is { } located ? located.FeaturePath.Count + 3 : 1;
+
+    // The identity a rehearsal's policy is named by. A rehearsal is not a semantic part of its own, so the identity is derived from its name.
+    static SemanticId RehearsalOperationId(string rehearsal, bool overrides) =>
+        SemanticId.Create(SemanticKind.Application, $"rehearsal:{rehearsal}{(overrides ? ":overrides" : string.Empty)}");
 
     // Level 0 is the operation name; each further level qualifies it further, see MaximumLevel.
     static string Qualified(string name, PolicyOperation operation, int level)
     {
+        if (operation.Rehearsal is { } rehearsal)
+        {
+            return level == 0 ? name : $"{name}For{GeneratedPascalCase.From(rehearsal.Name)}Rehearsal{(rehearsal.Overrides ? "Overrides" : string.Empty)}";
+        }
+
         var segments = Segments(operation, level);
         var kind = level >= MaximumLevel(operation) ? Kind(operation) : string.Empty;
 
@@ -142,7 +196,8 @@ internal static class SemanticPolicyNames
 
     static IEnumerable<string> Segments(PolicyOperation operation, int level)
     {
-        var features = operation.Located.FeaturePath;
+        var located = operation.Located!;
+        var features = located.FeaturePath;
         if (level == 0)
         {
             return [];
@@ -154,15 +209,16 @@ internal static class SemanticPolicyNames
         }
 
         return level == features.Count + 1
-            ? [operation.Located.Module.Name, .. features.Select(feature => feature.Name)]
-            : [operation.Located.Module.Name, .. features.Select(feature => feature.Name), operation.Located.Slice.Name];
+            ? [located.Module.Name, .. features.Select(feature => feature.Name)]
+            : [located.Module.Name, .. features.Select(feature => feature.Name), located.Slice.Name];
     }
 
-    static string Base(SemanticAuthorization authorization) => authorization switch
+    static string Base(SemanticAuthorization? authorization) => authorization switch
     {
         SemanticPolicyReference reference => GeneratedPascalCase.From(reference.Name),
         SemanticLogicalAuthorization { Operator: SemanticLogicalOperator.And } logical => $"{Base(logical.Left)}And{Base(logical.Right)}",
         SemanticLogicalAuthorization { Operator: SemanticLogicalOperator.Or } logical => $"{Base(logical.Left)}Or{Base(logical.Right)}",
+        null => "CallerQueryKey",
         _ => "Authorization"
     };
 
@@ -173,10 +229,13 @@ internal static class SemanticPolicyNames
     {
         try
         {
-            var (properties, isCommand, argument, subject) = operation.Inputs();
-            var expression = SemanticPolicyArtifactRenderer.Authorization(operation.Authorization, context, properties, isCommand, argument, subject, operation.Id, naming: true);
-            var guest = SemanticPolicyArtifactRenderer.AllowsGuest(operation.Authorization, context, properties, subject);
-            return $"{expression}|{guest}";
+            var (properties, isCommand, argument, subject) = operation.Inputs(context);
+            var expression = operation.Authorization is { } authorization
+                ? SemanticPolicyArtifactRenderer.Authorization(authorization, context, properties, isCommand, argument, subject, operation.Id, naming: true)
+                : "true";
+            var guest = operation.Authorization is { } policy && SemanticPolicyArtifactRenderer.AllowsGuest(policy, context, properties, subject);
+            var source = operation.Query?.Argument?.Source;
+            return source is null ? $"{expression}|{guest}" : $"{expression}|caller:{source}";
         }
         catch (Exception exception) when (exception is InvalidOperationException or KeyNotFoundException or ArgumentException or UnsupportedSemanticRendering or InvalidTypedContext)
         {
@@ -194,31 +253,53 @@ internal static class SemanticPolicyNames
 internal sealed record PolicyName(string ClassName, string Name, IReadOnlyList<SemanticId> Sources);
 
 /// <summary>
-/// A protected command or query and what its policy is rendered from.
+/// The rehearsal a policy operation guards.
+/// </summary>
+/// <param name="Name">The name of the rehearsal.</param>
+/// <param name="Overrides">Whether the policy guards the rehearsal's availability overrides rather than selecting it.</param>
+internal sealed record PolicyRehearsal(string Name, bool Overrides);
+
+/// <summary>
+/// An explicitly authorized command, query or rehearsal and what its policy is rendered from.
 /// </summary>
 /// <param name="Id">The operation identity.</param>
 /// <param name="Name">The modeled operation name.</param>
 /// <param name="Authorization">The effective authorization.</param>
-/// <param name="Located">The slice that declares the operation.</param>
+/// <param name="Located">The slice that declares the operation, or <see langword="null"/> for a rehearsal.</param>
 /// <param name="Command">The command, when the operation is one.</param>
 /// <param name="Query">The query, when the operation is one.</param>
 internal sealed record PolicyOperation(
     SemanticId Id,
     string Name,
-    SemanticAuthorization Authorization,
-    LocatedSemanticSlice Located,
+    SemanticAuthorization? Authorization,
+    LocatedSemanticSlice? Located,
     SemanticCommand? Command,
     SemanticKeyedQuery? Query)
 {
     /// <summary>
+    /// Gets the rehearsal the policy guards, or <see langword="null"/> for a command or query.
+    /// </summary>
+    public PolicyRehearsal? Rehearsal { get; init; }
+
+    /// <summary>
     /// Gets what the authorization expression reads from the operation.
     /// </summary>
+    /// <param name="context">The application declaring the policy.</param>
     /// <returns>The properties, whether it is a command, the query argument variable and the subject name.</returns>
-    public (IReadOnlyList<SemanticProperty> Properties, bool IsCommand, string Argument, string Subject) Inputs()
+    /// <remarks>A rehearsal supplies nothing: its policy decides over the caller alone.</remarks>
+    public (IReadOnlyList<SemanticProperty> Properties, bool IsCommand, string Argument, string Subject) Inputs(SemanticApplicationContext context)
     {
+        if (Rehearsal is not null)
+        {
+            return ([], false, string.Empty, string.Empty);
+        }
+
         if (Command is not null)
         {
-            return (Command.Properties, true, string.Empty, Command.Properties.Single(property => property.IsIdentifier).Name);
+            var subject = SemanticAnonymousAccess.IsAnonymous(Authorization, context.Application.Policies)
+                ? string.Empty
+                : Command.Properties.Single(property => property.IsIdentifier).Name;
+            return (Command.Properties, true, string.Empty, subject);
         }
 
         var argument = Query!.Argument;

@@ -5,6 +5,8 @@
         <AssemblyName>Cratis.Stage</AssemblyName>
         <RootNamespace>Cratis.Stage</RootNamespace>
         <IsPackable>true</IsPackable>
+        <TargetFramework></TargetFramework>
+        <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
         <CratisEmbeddedScreenplayEnabled>false</CratisEmbeddedScreenplayEnabled>
         <!-- Type discovery emits references to the deprecated structural types; retain them through the next major. -->
         <NoWarn>$(NoWarn);CS0618</NoWarn>
@@ -21,6 +23,9 @@
         <PackageReference Include="Cratis" />
         <PackageReference Include="Cratis.Fundamentals" />
         <PackageReference Include="Cratis.Arc.MongoDB" />
+        <PackageReference Include="Cratis.Arc.Neo4j" />
+        <!-- A graph query that collects nested rows (ESM v54) is read as a Chronicle graph view through Arc's graph session. -->
+        <PackageReference Include="Cratis.Arc.Neo4j.Chronicle" />
         <!--
             The Chronicle client packages are referenced directly, not left to arrive transitively through the Cratis
             meta-package: central package management only pins direct references, so without these the client ships at
@@ -36,7 +41,16 @@
         <ProjectReference Include="../Contracts/Contracts.csproj" />
         <!-- Share the executor's value-shape rule and renderer predicates without referencing the Testing executor. -->
         <Compile Include="../Specifications/Commands/SemanticValueShapeAdmission.cs" Link="Semantics/Admission/SemanticValueShapeAdmission.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticClockValueOffset.cs" Link="Semantics/Admission/SemanticClockValueOffset.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticConditionArithmetic.cs" Link="Semantics/Admission/SemanticConditionArithmetic.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/InvalidConditionArithmetic.cs" Link="Semantics/Admission/InvalidConditionArithmetic.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticCommandClockSupport.cs" Link="Semantics/Admission/SemanticCommandClockSupport.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticQueryCalendarSupport.cs" Link="Semantics/Admission/SemanticQueryCalendarSupport.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticCommandClockAdmission.cs" Link="Semantics/Admission/SemanticCommandClockAdmission.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticQueryToneAdmission.cs" Link="Semantics/Admission/SemanticQueryToneAdmission.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticScopedProjectionSupport.cs" Link="Semantics/Admission/SemanticScopedProjectionSupport.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticProjectionTemplates.cs" Link="Semantics/Admission/SemanticProjectionTemplates.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticKeyedRootJoinOrdering.cs" Link="Semantics/Admission/SemanticKeyedRootJoinOrdering.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticProjectionProducts.cs" Link="Semantics/Admission/SemanticProjectionProducts.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticFlatProjectionSupport.cs" Link="Semantics/Admission/SemanticFlatProjectionSupport.cs" />
         <Compile Include="../Rendering.Cratis/Naming/GeneratedPascalCase.cs" Link="Semantics/Admission/GeneratedPascalCase.cs" />
@@ -45,6 +59,7 @@
         <Compile Include="../Rendering.Cratis/Semantics/Projections/ChronicleEventPropertyNameIsSafe.cs" Link="Semantics/Admission/ChronicleEventPropertyNameIsSafe.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/ChronicleReadModelPropertyNamesAreSafe.cs" Link="Semantics/Admission/ChronicleReadModelPropertyNamesAreSafe.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/ProjectionReferencedEventNamesAreUnique.cs" Link="Semantics/Admission/ProjectionReferencedEventNamesAreUnique.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticCommandEventEntries.cs" Link="Semantics/Admission/SemanticCommandEventEntries.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticDestinations.cs" Link="Semantics/Admission/SemanticDestinations.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticReactionProductions.cs" Link="Semantics/Admission/SemanticReactionProductions.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticTranslationSupport.cs" Link="Semantics/Admission/SemanticTranslationSupport.cs" />
@@ -62,6 +77,7 @@
         <Compile Include="../Rendering.Cratis/Semantics/EsmSupportStanding.cs" Link="Semantics/Admission/EsmSupportStanding.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/EsmRangeSurface.cs" Link="Semantics/Admission/EsmRangeSurface.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticSpecificationClock.cs" Link="Semantics/Admission/SemanticSpecificationClock.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticSourcelessGivens.cs" Link="Semantics/Admission/SemanticSourcelessGivens.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticGenerationShapes.cs" Link="Semantics/Admission/SemanticGenerationShapes.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticPatternShape.cs" Link="Semantics/Admission/SemanticPatternShape.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticProductionComparison.cs" Link="Semantics/Admission/SemanticProductionComparison.cs" />

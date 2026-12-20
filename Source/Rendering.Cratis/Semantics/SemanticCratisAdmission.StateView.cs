@@ -18,6 +18,9 @@ internal static partial class SemanticCratisAdmission
         SemanticSlice slice,
         List<ArtifactRenderDiagnostic> diagnostics)
     {
+        // A state view that only hosts a graph has no read model: the graph is application-level and rendered with the application.
+        if (Graphs.SemanticGraphAdmission.HostsOnlyGraphs(context.Application, slice)) return;
+
         if ((slice.ReadModels.Length == 0 && slice.Reducers.IsEmpty) ||
             slice.Projections.Any(projection => !slice.ReadModels.Any(model => model.Id == projection.ReadModel)) ||
             slice.Reducers.Any(reducer => !slice.ReadModels.Any(model => model.Id == reducer.ReadModel)) ||
@@ -93,7 +96,10 @@ internal static partial class SemanticCratisAdmission
                 continue;
             }
 
-            if (projection.Scope is { } scope)
+            var loweredScope = GeneratedPascalCase.ProjectionNameMatchesReadModel(projection.Name, readModel.Name)
+                ? null
+                : SemanticFlatProjectionScopes.RenderableScope(projection, readModel, context);
+            if ((projection.Scope ?? loweredScope) is { } scope)
             {
                 if (!GeneratedPascalCase.ProjectionTypeNameIsSafe(projection.Name))
                 {
@@ -102,9 +108,10 @@ internal static partial class SemanticCratisAdmission
                 }
 
                 var rejection = SemanticScopedProjectionSupport.Rejection(scope, context, readModel.Properties);
-                if (rejection is not null || !projection.Transitions.IsEmpty)
+                var reason = rejection ?? (projection.Scope is not null && !projection.Transitions.IsEmpty ? "A scope cannot also have flat transitions." : null);
+                if (reason is not null)
                 {
-                    diagnostics.Add(Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: {rejection ?? "A scope cannot also have flat transitions."}", projection.Id));
+                    diagnostics.Add(Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: {reason}", projection.Id));
                 }
 
                 continue;
@@ -124,28 +131,45 @@ internal static partial class SemanticCratisAdmission
                 continue;
             }
 
-            if (!context.Events.TryGetValue(transition.EventContract, out var @event) ||
-                transition.AffectedInstance.Cardinality != AffectedInstanceCardinality.One ||
-                !IsProperty(transition.AffectedInstance.Key, SemanticExpressionRootKind.Event, @event.Properties.Select(_ => _.Id)) ||
-                !SemanticFlatProjectionSupport.MappingsMatch(transition.Mappings, readModel.Properties, @event.Properties, SemanticExpressionRootKind.Event) ||
-                !UsesEventSourceIdentity(context, transition, @event, readModel))
+            if (!FlatProjectionRenders(context, projection, readModel))
             {
                 diagnostics.Add(Error("STAGE-ESM-009", $"Projection '{projection.Name}' cannot preserve its affected instance with model-bound Cratis projection semantics.", projection.Id));
             }
         }
 
-        foreach (var query in slice.Queries.Where(query => ValidateQueryAuthorization(context, query, diagnostics)))
+        foreach (var query in slice.Queries.Where(query => ValidateQueryAuthorization(context, query, diagnostics) && Policies.SemanticQueryNarrowingRendering.Admits(context, query, diagnostics)))
         {
             var readModel = slice.ReadModels.SingleOrDefault(_ => _.Id == query.ReadModel);
+            if (SemanticQueryWhereRendering.Rejection(context, query, readModel) is { } whereRejection)
+            {
+                diagnostics.Add(Error("STAGE-ESM-016", SemanticQueryCalendarRendering.Describe(query, whereRejection), query.Id));
+                continue;
+            }
+
+            if (SemanticQueryToneRendering.Rejection(context, query, readModel) is { } toneRejection)
+            {
+                diagnostics.Add(Error("STAGE-ESM-016", SemanticQueryCalendarRendering.Describe(query, toneRejection), query.Id));
+                continue;
+            }
+
             if (context.PerformedQueries.Contains(query.Id))
             {
                 continue;
             }
 
-            if (!QueryFiltersAreRenderable(context, query, readModel, diagnostics))
-            {
-                diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' is neither an optional snapshot or live lookup by identifier nor a collection query the renderer can preserve.", query.Id));
-            }
+            ValidateGeneratedQuery(context, query, readModel, diagnostics);
+        }
+    }
+
+    static void ValidateGeneratedQuery(SemanticApplicationContext context, SemanticKeyedQuery query, SemanticReadModel? readModel, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        if (query.Filters.FirstOrDefault(filter => EsmRangeSurface.UsesMembership(filter.Match, readModel)) is { } membership)
+        {
+            diagnostics.Add(Error("STAGE-ESM-016", $"Query '{query.Name}' filter '{membership.Name}' uses collection membership. Chronicle exposes no server-side predicate for collection membership; filtering after GetInstances would fetch all rows.", query.Id));
+        }
+        else if (!QueryFiltersAreRenderable(context, query, readModel, diagnostics))
+        {
+            diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' is neither an optional snapshot or live lookup by identifier nor a collection query the renderer can preserve.", query.Id));
         }
     }
 
@@ -224,9 +248,12 @@ internal static partial class SemanticCratisAdmission
         var optionalSeen = false;
         foreach (var filter in query.Filters)
         {
-            if (!FilterHasMatchingScalarProperty(context, filter, readModel!) || !FilterPreservesParameterOrder(filter, optionalSeen))
+            var preserved = filter.Match is { } match
+                ? FilterMatchIsRenderable(context, filter, match, readModel!)
+                : FilterHasMatchingScalarProperty(context, filter, readModel!);
+            if (!preserved || !FilterPreservesParameterOrder(filter, optionalSeen))
             {
-                diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' cannot preserve equality filter '{filter.Name}' as a scalar parameter in declaration order.", query.Id));
+                diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' cannot preserve {(filter.Match is null ? "equality" : "search")} filter '{filter.Name}' as a scalar parameter in declaration order.", query.Id));
                 return false;
             }
 
@@ -255,6 +282,24 @@ internal static partial class SemanticCratisAdmission
     static bool FilterHasMatchingScalarProperty(SemanticApplicationContext context, SemanticQueryFilter filter, SemanticReadModel readModel) =>
         readModel.Properties.SingleOrDefault(property => property.Id == filter.Property) is { } property &&
         FilterTypeIsRenderable(context, filter.Type) && property.Type with { IsOptional = false } == filter.Type with { IsOptional = false };
+
+    // A search filter renders as an optional text argument matched by contains/startsWith leaves joined with and/or over text properties of the read model.
+    static bool FilterMatchIsRenderable(SemanticApplicationContext context, SemanticQueryFilter filter, SemanticCondition match, SemanticReadModel readModel) =>
+        FilterTypeIsRenderable(context, filter.Type) && SemanticValidationRendering.UnderlyingPrimitive(filter.Type, context) == SemanticPrimitiveType.Text &&
+        MatchConditionIsRenderable(context, filter, match, readModel);
+
+    static bool MatchConditionIsRenderable(SemanticApplicationContext context, SemanticQueryFilter filter, SemanticCondition condition, SemanticReadModel readModel) => condition switch
+    {
+        SemanticLogicalCondition logical => MatchConditionIsRenderable(context, filter, logical.Left, readModel) && MatchConditionIsRenderable(context, filter, logical.Right, readModel),
+        SemanticComparison { Operator: SemanticComparisonOperator.Contains or SemanticComparisonOperator.StartsWith } comparison =>
+            IsPlainPropertyOperand(comparison.Right) && comparison.Right.Property == filter.Id &&
+            IsPlainPropertyOperand(comparison.Left) && readModel.Properties.SingleOrDefault(property => property.Id == comparison.Left.Property) is { } property &&
+            FilterTypeIsRenderable(context, property.Type) && SemanticValidationRendering.UnderlyingPrimitive(property.Type, context) == SemanticPrimitiveType.Text,
+        _ => false
+    };
+
+    static bool IsPlainPropertyOperand(SemanticConditionOperand operand) =>
+        operand is { Value: null, Read: null, Clock: null, DateOf: false, CallerId: false };
 
     static bool FilterTypeIsRenderable(SemanticApplicationContext context, SemanticTypeReference type) =>
         TypeExists(context, type) && !IsNested(type) && SemanticValidationRendering.UnderlyingPrimitive(type, context) != SemanticPrimitiveType.DateTime;

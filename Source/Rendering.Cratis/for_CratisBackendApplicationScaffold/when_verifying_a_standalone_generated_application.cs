@@ -29,7 +29,7 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
     [Fact] void should_reference_no_test_packages_in_release() => fixture.ReleaseAssets.Contains("\"xunit/", StringComparison.Ordinal).ShouldBeFalse();
     [Fact] void should_accept_the_long_match_and_reject_the_near_miss() => fixture.AssertLongMatchPassed("generated.trx");
     [Fact] void should_record_docker_availability_explicitly() => fixture.DockerEvidence.ShouldNotBeEmpty();
-    [Fact] void should_pass_health_when_docker_is_available() => (fixture.DockerAvailable ? fixture.HealthEvidence : fixture.DockerEvidence).ShouldEqual(fixture.DockerAvailable ? "GET /healthz returned 200." : fixture.DockerEvidence);
+    [Fact] void should_pass_health_when_docker_is_available() => (fixture.DockerAvailable ? fixture.HealthEvidence : fixture.DockerEvidence).ShouldEqual(fixture.DockerAvailable ? context.Healthy : fixture.DockerEvidence);
     [Fact] void should_serve_a_read_model_query_immediately_after_the_first_healthy_response_when_docker_is_available() => (fixture.DockerAvailable ? fixture.FirstQueryStatus : HttpStatusCode.OK).ShouldEqual(HttpStatusCode.OK);
 
     internal static ExecutableSemanticModel CreateLongMatchModel() => context.CreateLongMatchModel();
@@ -41,6 +41,8 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
     {
         readonly List<string> _timings = [];
         DirectoryInfo _application = null!;
+        GeneratedApplicationContainer? _container;
+        EventHandler? _exitHandler;
         internal ProcessResult DebugBuild { get; private set; } = null!;
         internal ProcessResult DebugTest { get; private set; } = null!;
         internal ProcessResult ReleaseBuild { get; private set; } = null!;
@@ -50,6 +52,8 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
         internal string[] SpecSources { get; private set; } = null!;
         internal bool DockerAvailable { get; private set; }
         internal string DockerEvidence { get; private set; } = null!;
+        internal const string Healthy = "GET /healthz returned 200.";
+
         internal string HealthEvidence { get; private set; } = null!;
         internal HttpStatusCode FirstQueryStatus { get; private set; }
 
@@ -57,7 +61,7 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
         {
             var rendering = Stopwatch.StartNew();
             _model = CreateLongMatchModel();
-            _executionPlan = SemanticExecutionPlan.Compile(_model).Plan!;
+            _executionPlan = SemanticExecutionPlan.Compile(_model).Plan;
             _application = Directory.CreateDirectory(SpecTemporaryRoot.NewPath("stage-generated-application"));
             var plan = CratisRendering.Plan(_model, _executionPlan, new(ArtifactRenderScopeKind.Application, _model.Application.Id), _options);
             if (!plan.Success)
@@ -70,7 +74,7 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
             foreach (var artifact in plan.Artifacts)
             {
                 var path = Path.Combine(_application.FullName, artifact.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
                 File.WriteAllBytes(path, [.. artifact.Bytes]);
             }
 
@@ -153,9 +157,19 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
         {
             try
             {
-                if (DockerAvailable)
+                try
                 {
-                    await Run("docker", "rm", "--force", "--volumes", DockerContainerName());
+                    if (_container is not null)
+                    {
+                        await _container.Remove();
+                    }
+                }
+                finally
+                {
+                    if (_exitHandler is not null)
+                    {
+                        AppDomain.CurrentDomain.ProcessExit -= _exitHandler;
+                    }
                 }
             }
             finally
@@ -174,12 +188,11 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
 
         internal void AssertLongMatchPassed(string fileName)
         {
-            var results = System.Xml.Linq.XDocument.Load(Path.Combine(_application.FullName, fileName));
-            foreach (var name in new[] { "when_accepting_a_long_match.should_return_the_expected_response", "when_rejecting_a_long_match.should_report_the_expected_first_error" })
+            var results = GeneratedTestResults.Read(System.Xml.Linq.XDocument.Load(Path.Combine(_application.FullName, fileName)));
+            foreach (var (className, methodName) in new[] { ("when_accepting_a_long_match", "should_return_the_expected_response"), ("when_rejecting_a_long_match", "should_report_the_expected_first_error") })
             {
-                var result = results.Descendants().Single(element => element.Name.LocalName == "UnitTestResult" &&
-                    element.Attribute("testName")!.Value.EndsWith($".{name}", StringComparison.Ordinal));
-                result.Attribute("outcome")!.Value.ShouldEqual("Passed");
+                var result = results.Single(result => result.Matches(className: className, methodName: methodName));
+                result.Outcome.ShouldEqual("Passed");
             }
         }
 
@@ -188,7 +201,7 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
             result.ExitCode.ShouldEqual(0);
             using var document = System.Text.Json.JsonDocument.Parse(result.Output);
             return [.. document.RootElement.GetProperty("Items").GetProperty("Compile").EnumerateArray()
-            .Select(item => Path.GetRelativePath(_application.FullName, item.GetProperty("FullPath").GetString()!).Replace('\\', '/'))];
+            .Select(item => Path.GetRelativePath(_application.FullName, item.GetProperty("FullPath").GetString()).Replace('\\', '/'))];
         }
 
         internal int ExecutedSpecifications(string fileName = "generated.trx") => SpecificationCount(fileName, "executed");
@@ -199,67 +212,108 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
         {
             var results = System.Xml.Linq.XDocument.Load(Path.Combine(_application.FullName, fileName));
             var counters = results.Descendants().Single(element => element.Name.LocalName == "Counters");
-            return int.Parse(counters.Attribute(counter)!.Value, System.Globalization.CultureInfo.InvariantCulture);
+            return int.Parse(counters.Attribute(counter).Value, System.Globalization.CultureInfo.InvariantCulture);
         }
 
         async Task<string> VerifyHealth()
         {
-            var containerName = DockerContainerName();
-            var image = $"cratis/chronicle:{CratisRendering.Dependencies.ChronicleImageVersion}-development";
-            var start = await Run(
-                "docker",
-                "run",
-                "--detach",
-                "--name",
-                containerName,
-                "--publish",
-                "127.0.0.1::27017",
-                "--publish",
-                "127.0.0.1::35000",
-                image);
-            if (start.ExitCode != 0)
+            var container = CreateContainer();
+            _container = container;
+            _exitHandler = (_, _) => container.RemoveWhenExiting();
+            AppDomain.CurrentDomain.ProcessExit += _exitHandler;
+            WriteReaping(await Timed("docker-reap", () => container.ReapStale()));
+            var started = await container.Create();
+            if (started.Succeeded)
             {
-                await Run("docker", "rm", "--force", "--volumes", containerName);
-                return $"Docker is available, but the pinned Chronicle image failed to pull or start: {start.Output}";
+                started = await container.Start();
+            }
+
+            if (!started.Succeeded)
+            {
+                await container.Remove();
+                return $"Docker is available, but the pinned Chronicle image failed to pull or start: {started.Detail}";
             }
 
             var evidence = string.Empty;
-            ProcessResult removal;
+            ContainerRemovalResult removal;
             try
             {
-                evidence = await VerifyChronicleContainer(containerName);
+                evidence = await VerifyChronicleContainer(container);
             }
             finally
             {
-                removal = await Run("docker", "rm", "--force", "--volumes", containerName);
+                removal = await container.Remove();
             }
 
-            return removal.ExitCode == 0
+            return removal.Succeeded
                 ? evidence
-                : $"The pinned Chronicle container could not be removed: {removal.Output}";
+                : $"The pinned Chronicle container could not be removed: {removal.Outcome}: {removal.Detail}";
         }
 
-        async Task<string> VerifyChronicleContainer(string containerName)
+        GeneratedApplicationContainer CreateContainer()
         {
-            var mongoDBPort = await MappedPort(containerName, "27017/tcp");
+            var clock = TimeProvider.System;
+            var owner = GeneratedApplicationContainerOwner.ForCurrentProcess(clock);
+            return new(
+                new DockerCommands(),
+                new OwnerProcesses(),
+                clock,
+                owner,
+                new(
+                    $"stage-generated-{_application.Name[^12..]}-{owner.RunToken[..8]}",
+                    $"cratis/chronicle:{CratisRendering.Dependencies.ChronicleImageVersion}-development",
+                    Path.Combine(_application.FullName, ".stage-container.cid")));
+        }
+
+        void WriteReaping(ContainerReapReport report)
+        {
+            var directory = Environment.GetEnvironmentVariable("AI_WORK_KEEP");
+            if (string.IsNullOrEmpty(directory))
+            {
+                return;
+            }
+
+            try
+            {
+                Directory.CreateDirectory(directory);
+                File.WriteAllLines(Path.Combine(directory, "standalone-container-reaping.txt"), [$"host\t{Environment.MachineName}\tremoved\t{report.Removed}", .. report.Lines]);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The reaping report is diagnostics only; an unwritable evidence directory must not fail the verification.
+            }
+        }
+
+        async Task<string> VerifyChronicleContainer(GeneratedApplicationContainer container)
+        {
+            var mongoDBPort = await MappedPort(container, "27017/tcp");
             if (mongoDBPort.Port == 0)
             {
                 return mongoDBPort.Failure;
             }
 
-            var chroniclePort = await MappedPort(containerName, "35000/tcp");
+            var chroniclePort = await MappedPort(container, "35000/tcp");
             if (chroniclePort.Port == 0)
             {
                 return chroniclePort.Failure;
             }
 
-            if (!await WaitForInfrastructure(mongoDBPort.Port, chroniclePort.Port))
+            var infrastructure = await WaitForInfrastructure(mongoDBPort.Port, chroniclePort.Port);
+            if (infrastructure.Length > 0)
             {
-                var logs = await Run("docker", "logs", containerName);
-                return $"The pinned Chronicle container did not expose ready MongoDB and Chronicle endpoints. {logs.Output}";
+                var logs = await container.Logs();
+                return $"The pinned Chronicle container did not become ready: {infrastructure} {logs.Output}";
             }
 
-            return await VerifyGeneratedHost(mongoDBPort.Port, chroniclePort.Port);
+            var evidence = await VerifyGeneratedHost(mongoDBPort.Port, chroniclePort.Port);
+            if (evidence != Healthy)
+            {
+                // The generated host reports only that it could not reach the kernel; the kernel's own log says why.
+                var logs = await container.Logs();
+                return $"{evidence}{Environment.NewLine}Chronicle container log:{Environment.NewLine}{logs.Output}";
+            }
+
+            return evidence;
         }
 
         async Task<string> VerifyGeneratedHost(int mongoDBPort, int chroniclePort)
@@ -313,7 +367,7 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
                         new Uri($"http://127.0.0.1:{port}/api/projects/registration/project-lookup/project-by-id?projectId=4fa85f64-5717-4562-b3fc-2c963f66afa7"),
                         timeout.Token);
                     FirstQueryStatus = query.StatusCode;
-                    return "GET /healthz returned 200.";
+                    return Healthy;
                 }
 
                 if (!host.HasExited)
@@ -334,15 +388,15 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
             }
         }
 
-        async Task<(int Port, string Failure)> MappedPort(string containerName, string containerPort)
+        static async Task<(int Port, string Failure)> MappedPort(GeneratedApplicationContainer container, string containerPort)
         {
-            var result = await Run("docker", "port", containerName, containerPort);
+            var result = await container.Port(containerPort);
             if (result.ExitCode != 0)
             {
                 return (0, $"Docker could not query the mapped host port for container port {containerPort}: {result.Output}");
             }
 
-            var endpoints = result.Output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var endpoints = result.StandardOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var separator = endpoints.Length == 1 ? endpoints[0].LastIndexOf(':') : -1;
             if (separator < 0 || !int.TryParse(endpoints[0][(separator + 1)..], out var port))
             {
@@ -352,21 +406,46 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
             return (port, string.Empty);
         }
 
-        static async Task<bool> WaitForInfrastructure(int mongoDBPort, int chroniclePort)
+        // An open port is not a ready kernel: the development container accepts connections before the kernel answers the client
+        // handshake. The kernel's own /health reports ready only once it does, so the generated host starts against a ready kernel.
+        // Returns why the infrastructure is not ready, or an empty string when it is.
+        static async Task<string> WaitForInfrastructure(int mongoDBPort, int chroniclePort)
         {
+            using var handler = new HttpClientHandler { AllowAutoRedirect = false, CheckCertificateRevocationList = true };
+#pragma warning disable MA0039 // The local development kernel on loopback uses a self-signed certificate
+            handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
+#pragma warning restore MA0039
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
+            var health = new Uri($"https://127.0.0.1:{chroniclePort}/health");
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            var last = "MongoDB and Chronicle did not accept connections.";
             while (!timeout.IsCancellationRequested)
             {
                 if (await AcceptsConnections(mongoDBPort, timeout.Token) &&
                     await AcceptsConnections(chroniclePort, timeout.Token))
                 {
-                    return true;
+                    last = await KernelReadiness(client, health, timeout.Token);
+                    if (last.Length == 0) return string.Empty;
                 }
 
+                // Infrastructure readiness backoff, not an observer-completion wait.
                 await Task.Delay(TimeSpan.FromMilliseconds(500), timeout.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
 
-            return false;
+            return $"{last} (within 2 minutes)";
+        }
+
+        static async Task<string> KernelReadiness(HttpClient client, Uri health, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using var response = await client.GetAsync(health, cancellationToken);
+                return response.IsSuccessStatusCode ? string.Empty : $"The Chronicle kernel health returned HTTP {(int)response.StatusCode}.";
+            }
+            catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
+            {
+                return $"The Chronicle kernel health did not answer: {exception.GetType().Name}.";
+            }
         }
 
         static async Task<bool> AcceptsConnections(int port, CancellationToken cancellationToken)
@@ -435,8 +514,6 @@ public class when_verifying_a_standalone_generated_application(when_verifying_a_
 
             return startInfo;
         }
-
-        string DockerContainerName() => $"stage-generated-{_application.Name[^12..]}";
 
         internal static string FailureOutput(ProcessResult result) =>
             result.ExitCode == 0 &&

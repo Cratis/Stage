@@ -22,27 +22,31 @@
     "./styles.css": "./dist/src/app.css"
   },
   "scripts": {
-    "build": "vite build --config vite.library.config.ts && tsc -b --force tsconfig.json tsconfig.specs.json",
+    "build": "node ../scripts/build.mjs --runtime",
+    "build:clean": "node ../scripts/build.mjs --runtime --clean",
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@cratis/arc": "22.146.0",
-    "@cratis/arc.react": "22.146.0",
-    "@cratis/components": "4.34.0",
-    "@cratis/fundamentals": "7.27.0",
-    "@cratis/scene.blueprint.default": "4.80.2",
-    "@cratis/scene.components": "4.80.2",
-    "@cratis/scene.engine": "4.80.2",
-    "@cratis/scene.model": "4.80.2",
-    "@cratis/scene.primereact": "4.80.2",
-    "@cratis/scene.react": "4.80.2",
-    "@primereact/ui": "11.2.0",
-    "@primeuix/themes": "3.0.1",
-    "lucide-react": "1.52.0",
-    "primereact": "11.2.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "vite": "8.3.5"
+    "@cratis/arc": "25.72.2",
+    "@cratis/arc.react": "25.72.2",
+    "@cratis/components": "4.85.7",
+    "@cratis/fundamentals": "7.39.1",
+    "@cratis/scene.blueprint.default": "6.11.0",
+    "@cratis/scene.components": "6.11.0",
+    "@cratis/scene.engine": "6.11.0",
+    "@cratis/scene.extensions": "6.11.0",
+    "@cratis/scene.model": "6.11.0",
+    "@cratis/scene.primereact": "6.11.0",
+    "@cratis/scene.react": "6.11.0",
+    "@cratis/showrunner.notes": "4.8.3",
+    "@cratis/showrunner.notes.react": "4.8.3",
+    "@primereact/ui": "11.2.2",
+    "@primeuix/themes": "3.1.0",
+    "lucide-react": "1.68.0",
+    "primereact": "11.2.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.4"
   },
   "peerDependenciesMeta": {
     "@cratis/scene.primereact": { "optional": true },
@@ -51,15 +55,15 @@
     "primereact": { "optional": true }
   },
   "devDependencies": {
-    "@primereact/core": "11.2.0",
+    "@primereact/core": "11.2.2",
     "@testing-library/react": "16.3.3",
-    "@types/node": "26.6.4",
+    "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.1.1",
-    "jsdom": "30.1.2",
-    "react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.2.1",
+    "jsdom": "30.1.3",
+    "react-dom": "19.3.1",
     "typescript": "6.0.3",
-    "vitest": "5.0.3"
+    "vitest": "5.1.0"
   }
 }

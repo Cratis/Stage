@@ -1,6 +1,6 @@
 ---
 name: cratis-technical-examples
-description: Design and verify developer-facing code samples, tutorial projects, and documentation snippets against real Cratis APIs. Use when adding or reviewing a runnable example, multi-client snippet, sample app, command/output pair, or migration before/after code. Do not invent API shapes or treat rendering as a compilation check.
+description: Use when writing, changing or reviewing a Cratis code example, client snippet, sample, tutorial step or command-and-output pair that must compile, run and match the latest released API. For application or operations code, use the owning feature skill instead. Not for a page's structure, frontmatter, links or tab-macro placement (use cratis-engineering-docs-authoring) or for planning a reader journey or series (use cratis-documentation-writing).
 license: MIT
 metadata:
   cratis-hint-paths: "**/Samples/**/*.{cs,ts,tsx}"
@@ -9,125 +9,238 @@ metadata:
 
 # Technical examples readers can trust
 
-A reader will paste the example before they read its explanation. Make that
-first attempt work, and show how to tell. A substantial tutorial should have a
-real project behind it; a five-line illustration need not become a new sample
-repository. This skill owns the example workflow, not the owning product's
-language-tab layout or documentation site implementation.
+## Contents
 
-## Choose the right source
+- How example verification works
+- Choose the form
+- Default path
+- Capability catalog
+- SDK specifics
+- Stop conditions
 
-- **Short illustration:** use the smallest self-contained block that proves one
-  point. Verify every framework type, import, signature, and option against
-  first-party source at the supported version. State any domain types or setup
-  the excerpt assumes; do not present a partial excerpt as a standalone app.
-- **Multi-step tutorial or long example:** write or find a buildable sample or
-  spec maintained with the product. Extract the displayed snippet from that
-  source when tooling supports it. Otherwise keep a reproducible extraction or
-  snippet-equality check beside the sample and run it with the sample build in
-  CI. Manual comparison alone is a one-time review, not a drift guard; name
-  that limitation when automation is unavailable. Do not copy once and let
-  the page drift. Link each extracted block to its source file so a reader
-  can follow it to the fuller example; that link is navigation, not a
-  verification receipt. The Cratis site adds these links automatically to
-  client-language tabs, so don't add them by hand there.
-- **Multi-language client example:** keep one explanation; use the established
-  client-owned snippet mechanism, compile each client against its own SDK, and
-  offer only implementations that exist. Do not translate a C# call by guess.
-  Use the same domain type names in every tab; if the prose has to explain
-  which name each tab uses, fix the snippets instead. State each backend's id
-  and command-response wire type (for example `Guid` versus `string`) and keep
-  one id type per concept across every page of a series. Shared frontend code
-  that depends on those types must be backend-neutral or tabbed per backend.
-- **Sample application:** one realistic domain, explicit prerequisites and
-  package versions, a documented run command, a reproducible state to start
-  from, and a visible result. Keep it minimal enough for a new reader to finish.
-  Link from the documentation step to the precise sample file, not just the
-  repository root. State how to reset sample state safely, what resources the
-  example creates, and any costs or security shortcuts that make it unsuitable
-  for production. Never use real credentials or personal data.
+A reader pastes an example before reading the explanation around it. Every
+example claims that this API, called this way, in this setup, produces this
+result. This skill makes that claim true against the latest release and keeps
+an honest record of how far it was checked. Snippet ids and domain names here
+are illustrative.
 
-For Cratis-specific API traps and source-location guidance, read
-[Writing Correct Code Examples](../../rules/writing-correct-examples.md).
-A local Chronicle client documentation workflow takes precedence for shared
-language tabs. Never hand-edit a generated proxy or a synchronized docs copy.
+## How example verification works
 
-## Build the example as a reader would
+Code reaches Cratis readers by four routes, each with its own gate:
 
-1. Decide what the example demonstrates and what it deliberately omits. Check
-   the version the page targets, not an arbitrary sibling checkout at HEAD.
-2. Start with a working program, spec, or focused use of the public API. Model
-   the product's intended idioms, not just a way that happens to compile. Name
-   a common non-idiomatic trap where it helps the reader avoid a likely mistake.
-   Check
-   packages, imports, namespaces, required attributes, method receivers and
-   overloads against product source. Invented *domain* names are fine;
-   invented framework APIs are not.
-3. Show enough context to paste and run: required setup, the file or project
-   location, a language-tagged fence, commands in execution order, and expected
-   output or resulting state. Do not hide essential steps behind `// ...`.
-4. Run the owning build/spec or snippet extractor and the sample command where
-   feasible. Make the expected result an assertion or inspectable output, not
-   just 'the command exited 0'. A rendered code fence proves syntax highlighting,
-   not compilation or behavior.
-5. Check documentation links, accessibility of diagrams/images, and that the
-   extracted block still matches the compiled source. For a sample that uses
-   external services, name their setup and the check that could not run.
-6. Record the source revision and verification scope in the change summary,
-   not as a permanent receipt embedded in the page.
+- **Inline fence on a page.** Markdown lint checks style; the site build checks
+  rendering and tab expansion. Neither compiles the fence. An SDK's
+  page-example checker only covers fences it selects (see Page examples in
+  your language reference).
+- **Client snippet.** Each client repository keeps one file per example at
+  `<docs>/client-snippets/<id>.md`, where `<docs>` here and below is that
+  repository's `Documentation` folder. A shared product page names the id
+  in a tab macro. The site sync then expands it into one tab for each client
+  that has the file and adds a link to that snippet's source. Each client
+  repository's snippet validator compiles its own snippets in CI.
+- **Extract from a maintained sample or spec.** The page shows part of it.
+  Check extract equality separately from building the sample or running its specs.
+- **Runnable tutorial.** Assemble and run the steps as published, then assert
+  or inspect the promised result.
 
-## Version constraints belong in the page; the test log does not
+Behavior that changes what you can claim:
 
-A reader needs the versions that change what they install or write. Published
-prose can say that a feature needs a minimum release ("This needs Chronicle
-<version> or later"), pin packages and images in the commands a reader runs, and
-name the one release where behavior changed.
+- A snippet validator compiles against the client repository's own source, not
+  the published package. Some validators only compile. Where one also runs
+  snippets, your language reference says what it runs. A snippet can compile
+  there and still fail for a reader when the API is internal or not exported,
+  so packaged APIs need a separate package check.
+- When a client has no file for an id, its tab is dropped with a sync warning.
+  An id that no client has fails the sync. A missing tab never proves that a
+  client lacks the capability.
+- The site's aggregate variant check runs the validators configured for its
+  variants. A recognized missing-toolchain result is reported as blocked; the
+  CI form also fails on those results. Count only validators that actually ran.
+- Report lint, rendering, source equality, compilation, runtime observations
+  and deployment separately.
 
-Keep the author's verification record out of the page. Exact SDK builds, image
-digests or commit SHAs recorded for provenance, the date it was run, "tested
-with X on Y", "also checked against a development server", counts of passing
-specifications and a list of which tabs were not run are all a log of what
-the author did. A reader cannot act on them, they are stale by the next
-release, and a page that ends in an audit trail reads as generated, not
-written. Put them in the change summary, the pull request comment or
-`.ai-work/`, per the step above.
+## Choose the form
 
-Test each version sentence: would a reader install or write something
-different because of it? If not, remove it. A real limitation stays, stated as
-a fact about the product ("the Kotlin client has no equivalent yet"), not as a
-record of what was and was not run. A digest in a command the reader runs is
-part of the command, not a note, and stays.
+| Form | Choose when | What proves it |
+|---|---|---|
+| Short verified illustration (default) | One point in a few lines on an SDK's own page | Released-source and compile checks; use the page-example checker if it selects the fence |
+| Client snippet | Code on a shared product page, where each client's API differs | The owning client's snippet validator, for the changed id |
+| Maintained sample or spec extract | A multi-step tutorial, a long example or a claim about runtime behavior | Extraction or equality check and a sample build; run and check the result for a behavior claim |
 
-## Know what the owning gate actually checks
+A whole sample application or a tutorial assembled from snippets is an
+off-path choice. Use one only when the reader must run an application end to
+end. Read [source and format](references/source-and-format.md) when choosing
+between these forms or writing tabs for several clients.
 
-Look for a snippet validator before designing another checker. Arc and
-Chronicle's .NET repositories use `Documentation/validate-client-snippets.py`
-for supported **C#** fences in `Documentation/client-snippets/**`; Arc's
-validator has a `--self-test` that plants a failing snippet. Other client
-repositories own their own validators and toolchains. Check the validator's
-reported count and exclusions: unsupported markers or legacy snippets are not
-proved compilable just because the run passed. Run the owning validator for
-every changed client snippet, or name a missing toolchain and rely on its
-required CI gate. These checks **do not** compile ordinary Markdown/MDX fences
-elsewhere in product documentation. For those, verify against real source and
-a runnable sample/spec or an explicit snippet comparison; do not claim
-coverage from a site build or a validator that never scans the page.
+## Default path
 
-A compiling tab is not a working tab. For each backend, confirm that the
-artifact is discovered and registered, that proxy generation emits the file
-and types the page names, and that any runtime behavior the page claims (live
-updates, constraint rejection) was observed against a real kernel and sink. If
-a tab's code compiles but fails at runtime, don't publish it with a workaround
-in the prose after it. Put working code in the tab and reference the tracking
-issue in a code comment.
+1. State the single behavior the example demonstrates and what it leaves out.
+   Done when it fits in one sentence.
+2. Resolve each product's actual published release, not the highest local
+   tag. Follow Read released source in [verification scope](references/verification-scope.md).
+   Check the declaration, its receiver, required attributes or decorators,
+   imports, overloads and one real call. Done when every framework symbol in
+   the example matches a released declaration and a real use.
+3. Write the product's idiom. Lead with the conventional pattern and omit
+   arguments whose value equals the default. Keep real package ids, import
+   paths, namespaces and wire types. Use domain concepts instead of primitives
+   for domain values, and show every essential step instead of hiding required
+   code behind an ellipsis. Invented domain names are fine; invented framework
+   APIs are not. Name a non-idiomatic trap only where a reader is likely to
+   fall into it.
+4. Make it reproducible. Give the prerequisites, the file or project location,
+   a language-tagged fence, commands in execution order, the expected output or
+   resulting state, and what to do when that result does not appear.
+5. Run the gate for this form (see the catalog). Confirm the exact example
+   was selected by checking the selection rule and any count or listing.
+   For a runtime claim, assert or inspect the expected output, state change
+   or failure. Exit 0 alone does not prove any of these results.
+6. For a packaged API, run the package check from your language reference.
+   Done when the documented import, namespace or type resolves from the
+   published package.
+7. In the private change note, map each changed fence, command and output to
+   the release tag and the gate or sample that covers it. Mark blocks no gate
+   covers and checks you did not run. Never put that record in the page.
 
-A simple process beats a large unmaintained examples gallery: give the reader
-one small success first, then link to a fuller sample when they need it. Update
-examples alongside public API changes and incoming reports of copy/paste failure.
+## Capability catalog
+
+### Example forms
+
+- **Inline fence:** a short illustration on any page. Verify it by reading
+  released source, and compile it in a scratch consumer when the API is
+  packaged.
+- **Titled whole-file fence:** give a complete file a file-name title; title
+  a partial block as an excerpt. A title selects compilation only where
+  the page-example checker uses titles (see Page examples in your language
+  reference).
+- **Client snippet:** code for a shared product page. See Client snippet
+  contract below.
+- **Sample or spec extract:** use this for long or multi-step examples. Keep
+  an extraction or snippet-equality check next to the sample and run it in the
+  sample's CI. A manual comparison is a one-time review, so say that when it is
+  the only check.
+- **Sample application:** use this when the reader must run a whole
+  application. Use one realistic domain and give the prerequisites, a run
+  command, a starting state, a way to reset it and a visible result. List the
+  resources and costs it creates and any security shortcuts that make it
+  unsuitable for production. Never use real credentials or personal data.
+- **Tutorial assembled from snippets:** where the SDK has one, CI builds the
+  tutorial in an empty folder from the published snippet files, then runs it
+  against real infrastructure (see Tutorial check in your language reference).
+- **Command and output pair:** verify the command, flags and output shape
+  against the released tool. Run it and inspect its output when claiming a
+  result; do not infer that Markdown checks ran the command.
+
+### Client snippet contract
+
+- **File and id:** `<docs>/client-snippets/<id>.md`, or `.mdx` only
+  when the file itself needs MDX. The id is the path without its extension and
+  is the same in every client repository. A `.md` file and an `.mdx` file with
+  the same id fail as duplicates.
+- **Fences:** most validators require exactly one fence in the client's
+  language; some accept several. The site renders the whole file body as the
+  tab, so prose outside a fence shows there too (see Snippet contract in your
+  language reference).
+- **Unsupported snippet:** use a `text` fence containing `does not support this
+  workflow yet` only if the owning validator accepts it. An accepted marker
+  is skipped, not compiled. If it is rejected, follow the omission and
+  reporting procedure in your language reference.
+- **No absence claims in shared prose:** never state on a shared page that a
+  client cannot do something, because the claim goes stale when the client
+  gains the capability. Describing a different shape for the same capability
+  is fine. Chronicle's authoring check counts absence phrases against a
+  baseline that may only go down.
+- **Consistent tabs:** use the same domain type names in every tab and one id
+  type per concept across a series. Scope any sentence about a single client to
+  that client's tab.
+- **No `legacy/` snippets:** the site check allows none, and some validators
+  skip that folder, so code there would publish uncompiled.
+- **Referenced ids:** an unreferenced snippet, or a validator inventory or
+  context entry without a file, fails wherever the repository checks for it.
+  Delete the snippet or reference it.
+- **Compile context:** a fragment such as statements or class members, rather
+  than declarations or a whole file, needs the context entry its validator
+  expects, such as wrapping kind, prelude, fixtures or host. See Snippet
+  contexts in your language reference.
+- **Placement:** macro syntax, the `variants` and `syncKey` attributes, and
+  where tabs may appear belong to `cratis-engineering-docs-authoring`.
+
+### Gates
+
+- **Snippet validator:** run `python3 <docs>/validate-client-snippets.py`
+  from the owning repository root when changing its snippets, where provided.
+  A pass covers only ids selected for compilation (see Gates in your language
+  reference).
+- **Validator self-test:** where supported, `--self-test` plants a defect and
+  fails unless the validator catches it. Run it after changing the validator,
+  its contexts or its fixtures.
+- **Repository docs check:** `bash <docs>/verify-markdown.sh`, where
+  present, runs markdownlint plus checks that differ by repository, such as
+  links, authoring rules or snippet compilation. Never assume it compiled
+  anything.
+- **Site checks**, run from the site repository's `web/` folder:
+  - `npm run variant-docs:check` runs the shared-page audit, the legacy and
+    overlap ratchets and configured validators. Recognized blocked toolchains
+    only warn.
+  - `npm run variant-docs:check:ci` also fails on blocked validators.
+  - `npm run audit:variant-docs:strict` audits shared pages without the
+    baseline.
+  - `npm run build` checks rendering and macro expansion, not compilation.
+  - `npm run check` runs the build, the variant check, docs, SEO,
+    Markdown and prose lint, and internal and external link checks.
+- **Fresh-context reader review:** for a new or materially changed journey,
+  use `cratis-documentation-writing`. The review does not replace any gate,
+  and an unavailable review must not be reported as done.
+
+### Source, package and runtime evidence
+
+- **Released source read:** see step 2. Use the coverage table in
+  [verification scope](references/verification-scope.md) to report what each
+  gate actually proved.
+- **Chronicle kernel grain example (C# only):** check silo-to-silo method and
+  serialized payload compatibility, not just snippet compilation (see Grain
+  contract examples in your language reference).
+- **Screenplay CLI example:** distinguish source validation from executable
+  binding and a running application (see Screenplay examples in
+  [verification scope](references/verification-scope.md)).
+- **Components example:** use a Storybook story for interactive behavior and
+  check it in the browser (see Components Storybook examples in
+  [verification scope](references/verification-scope.md)).
+- **Package check:** confirm a packaged API resolves from the published
+  artifact (see Package checks in your language reference).
+- **Runtime claim:** exercise the relevant application and infrastructure,
+  directly or through the SDK's runtime snippet or tutorial check. Assert or
+  inspect the promised live update, rejected operation, registration, generated
+  file or other result.
+- **Compiles but fails at runtime:** keep broken code out of the published
+  tab. Publish working code, and link the tracking issue in a comment beside
+  that code and at the maintained sample or its regression test.
+- **Workaround:** when an example works around a defect, check whether the
+  latest release has fixed it, and retire the workaround if so.
+- **Generated or synchronized copy:** never hand-edit a generated proxy or a
+  synchronized docs copy. Change the source it comes from.
+
+## SDK specifics
+
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+
+For snippet work, the project is the client repository that owns the snippet.
+When no reference is installed for that client's language, use that
+repository's own snippet validator and published artifact. Never adapt another
+language's checks.
+
+Python applications use Arc for Python and the Chronicle Python client (`cratis-arc-select-backend-sdk`); this skill has no Python reference, so apply its steps to those APIs and name any gap.
 
 ## Stop conditions
 
-Do not claim a sample is runnable when a dependency, runtime, credential,
-external service, supported client, or version needed to reproduce it is
-unknown. Do not silently replace a source-verified example with plausible
-looking pseudo-code. Identify the missing check or narrow the claim instead.
+- **Unknown reproduction requirement:** a dependency, runtime, credential,
+  external service, supported client or version is unknown. Do not call the
+  example runnable. Name the missing check or narrow the claim.
+- **Unverifiable API:** a framework API cannot be found in the latest release.
+  Remove it or ask; never replace a verified example with plausible-looking
+  pseudo-code.
+- **Missing client implementation:** use its unsupported marker only where
+  accepted; otherwise omit the snippet and report the gap as described in your
+  language reference. Never guess a translation.
+- **Version-specific migration:** a release-specific migration guide is a
+  separate artifact. Use `cratis-release-notes`.

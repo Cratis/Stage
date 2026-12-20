@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Globalization;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 
@@ -8,76 +9,68 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 internal static class SemanticSpecificationEventSources
 {
-    internal const string Placeholder = "when-append";
+    /// <summary>
+    /// Gets the event source the specification's action appends to, which a sourceless given shares.
+    /// </summary>
+    /// <param name="application">The application.</param>
+    /// <param name="specification">The specification.</param>
+    /// <param name="command">The command the specification executes, when it has one.</param>
+    /// <returns>The action's source, or none when the specification has no action source.</returns>
+    /// <exception cref="UnsupportedSemanticRendering">The action's source cannot be decided before the facts it depends on exist.</exception>
+    internal static SemanticEventSourceIdentity? ActionSource(SemanticApplication application, SemanticSpecification specification, SemanticCommand? command)
+    {
+        var (source, ambiguous) = SemanticSourcelessGivens.ActionSource(
+            specification,
+            command,
+            () => SemanticProductionPlacement.Taken(application, command!, specification, () => SemanticProductionSelection.Taken(application, command!, specification)));
 
-    internal static bool RequiresSource(SemanticApplicationContext context, SemanticId contract, bool routed = false) =>
-        routed || context.Reducers.Any(reducer => reducer.Transitions.Any(transition => transition.EventContract == contract)) ||
-        SemanticSpecificationAdmission.IsReactionConstraintTarget(context, contract) ||
-        ReactionObservesSource(context, contract) || RoutedProductionObservesSource(context, contract) ||
-        context.Projections.Values.Any(projection => ObservesSource(projection, contract));
+        return ambiguous
+            ? throw UnsupportedSemanticRendering.For(nameof(SemanticSpecification), "a sourceless given whose action event source depends on a view")
+            : source;
+    }
 
-    internal static string Expression(SemanticApplicationContext context, SemanticTypeSystem types, SemanticSpecificationEvent fact)
+    // Match the scalar conversions used by the generated scenario when comparing concrete streams.
+    internal static string? StorageKey(SemanticApplicationContext context, SemanticEventSourceIdentity source)
+    {
+        var primitive = SemanticValidationRendering.UnderlyingPrimitive(source.Type, context);
+        return (source.Value, primitive) switch
+        {
+            (SemanticTextValue text, SemanticPrimitiveType.Uuid) when Guid.TryParse(text.Value, out var uuid) => uuid.ToString(),
+            (SemanticTextValue text, SemanticPrimitiveType.Text) => text.Value,
+            (SemanticTextValue text, SemanticPrimitiveType.Date) when DateOnly.TryParse(text.Value, CultureInfo.InvariantCulture, out var date) => date.ToString(CultureInfo.CurrentCulture),
+            (SemanticTextValue text, SemanticPrimitiveType.DateTime) when DateTimeOffset.TryParse(text.Value, CultureInfo.InvariantCulture, out var instant) => instant.ToString(CultureInfo.CurrentCulture),
+            (SemanticNumberValue number, SemanticPrimitiveType.WholeNumber) => number.Value.ToString("0", CultureInfo.CurrentCulture),
+            (SemanticNumberValue number, SemanticPrimitiveType.DecimalNumber) => number.Value.ToString(CultureInfo.CurrentCulture),
+            (SemanticBooleanValue boolean, SemanticPrimitiveType.Boolean) => boolean.Value.ToString(),
+            _ => null
+        };
+    }
+
+    internal static string Expression(SemanticApplicationContext context, SemanticTypeSystem types, SemanticSpecificationEvent fact, SemanticSpecification specification)
+    {
+        if (fact.EventSource is not null) return Expression(context, types, fact, null, string.Empty);
+
+        return Expression(
+            context,
+            types,
+            fact,
+            ActionSource(context.Application, specification, specification.When is { } when ? context.Commands[when.Command] : null),
+            SemanticSourcelessGivens.NoActionSource(specification));
+    }
+
+    internal static string Expression(SemanticApplicationContext context, SemanticTypeSystem types, SemanticSpecificationEvent fact, SemanticEventSourceIdentity? action, string fallback)
     {
         if (fact.EventSource is { } source)
         {
             return types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type);
         }
-        if (RequiresSource(context, fact.EventContract, fact.Route is not null))
+        if (SemanticSourcelessGivens.NeedsProjectedIdentity(context.Application, fact))
         {
             throw new InvalidOperationException("An observable event source must be supplied before rendering a specification.");
         }
 
-        // A transport fixture only, never an authored identity or a guessed payload property.
-        return CSharpCodeBuilder.StringLiteral(Placeholder);
+        return action is not null
+            ? types.EventSourceExpression(types.Value(action.Value, action.Type), action.Type)
+            : CSharpCodeBuilder.StringLiteral(fallback);
     }
-
-    static bool ReactionObservesSource(SemanticApplicationContext context, SemanticId contract) =>
-        SemanticVersionFeatures.Slices(context.Request.Model.Application)
-            .SelectMany(slice => slice.Reactions)
-            .SelectMany(reaction => reaction.Triggers)
-            .Any(trigger => trigger.Kind == SemanticReactionTriggerKind.Event && trigger.Source == contract);
-
-    static bool RoutedProductionObservesSource(SemanticApplicationContext context, SemanticId contract) =>
-        context.Commands.Values.Any(command => command.Produces.Any(produced => produced.EventContract == contract &&
-            (command.Route is not null || produced.Route is not null)));
-
-    static bool ObservesSource(SemanticProjection projection, SemanticId contract) => projection.Scope is { } scope
-        ? ObservesSource(scope, contract, false)
-        : projection.Transitions.Any(transition => transition.EventContract == contract);
-
-    static bool ObservesSource(SemanticProjectionScope scope, SemanticId contract, bool child) =>
-        EveryObservesSource(scope, contract) ||
-        scope.From.Any(contribution => ObservesSource(contribution, contract, child)) ||
-        scope.Removals.Any(removal => ObservesSource(removal, contract, child)) ||
-        scope.Joins.Any(join => join.EventContract == contract) ||
-        scope.JoinRemovals.Any(removal => removal.EventContract == contract && ObservesSource(removal.Key)) ||
-        scope.Children.Any(nested => ObservesSource(nested.Scope, contract, true)) ||
-        scope.Nested.Any(nested => ObservesSource(nested.Scope, contract, child));
-
-    static bool EveryObservesSource(SemanticProjectionScope scope, SemanticId contract) =>
-        scope.Every is { SubscribesToAllEvents: true } ||
-        (scope.Every is { } every && Projections.ProjectionReferencedEventNamesAreUnique.ScopeEvents(scope).Contains(contract) &&
-            every.Mappings.Any(ReadsSource));
-
-    static bool ObservesSource(SemanticProjectionFrom contribution, SemanticId contract, bool child) =>
-        contribution.EventContract == contract &&
-        (ObservesSource(contribution.Key) || ObservesParent(contribution.ParentKey, child) || contribution.Mappings.Any(ReadsSource));
-
-    static bool ObservesSource(SemanticProjectionRemoval removal, SemanticId contract, bool child) =>
-        removal.EventContract == contract && (ObservesSource(removal.Key) || ObservesParent(removal.ParentKey, child));
-
-    static bool ObservesParent(SemanticProjectionKey? key, bool child) => key is null ? child : ObservesSource(key);
-
-    static bool ObservesSource(SemanticProjectionKey key) => key switch
-    {
-        SemanticProjectionValueKey value => !Independent(value.Value),
-        SemanticProjectionPartsKey parts => parts.Parts.Any(part => !Independent(part.Value)),
-        SemanticProjectionCompositeKey composite => composite.Parts.Any(part => !Independent(part.Value)),
-        _ => true
-    };
-
-    static bool ReadsSource(SemanticProjectionMapping mapping) =>
-        (mapping.Source is { } source && !Independent(source)) || (mapping.Factor is { } factor && !Independent(factor));
-
-    static bool Independent(SemanticProjectionValue value) => value is SemanticProjectionEventProperty or SemanticProjectionLiteral;
 }

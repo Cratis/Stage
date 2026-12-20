@@ -16,14 +16,14 @@ namespace Cratis.Stage.Rendering.Cratis.Execution;
 
 public static partial class BodyUnitCompiler
 {
-    static BodyUnitEntry CompileHandler(SemanticApplicationContext context, SemanticImplementationRequirement requirement, string cacheDirectory, Action emitting)
+    internal static BodyUnitEntry CompileHandler(SemanticApplicationContext context, SemanticImplementationRequirement requirement, string cacheDirectory, (Action Emitting, Func<SemanticApplicationContext, SemanticCommand, BodyUnitSources.HandlerSources> Render) compilation)
     {
         try
         {
             var (command, refusal) = BodyUnitAdmission.AdmitHandler(context, requirement);
             if (refusal is not null) return refusal;
-            var unit = BodyUnitSources.RenderHandler(context, command!);
-            return BuildHandler(new(context, requirement, command!), unit, cacheDirectory, emitting);
+            var unit = compilation.Render(context, command!);
+            return BuildHandler(new(context, requirement, command!), unit, cacheDirectory, compilation.Emitting);
         }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or IOException)
         {
@@ -31,17 +31,24 @@ public static partial class BodyUnitCompiler
         }
     }
 
+    static BodyUnitEntry CompileHandler(SemanticApplicationContext context, SemanticImplementationRequirement requirement, string cacheDirectory, Action emitting) =>
+        CompileHandler(context, requirement, cacheDirectory, (emitting, BodyUnitSources.RenderHandler));
+
     static BodyUnitEntry BuildHandler(HandlerBuild build, BodyUnitSources.HandlerSources unit, string cacheDirectory, Action emitting)
     {
         var (context, requirement, command) = build;
 
         // The worker compiles with the very references render admission analyzed the handler against.
-        var references = PureTransitionAdmission.AnalysisReferences().ToArray();
+        var references = PureTransitionAdmission.AnalysisReferences(context.TargetFramework);
         var hash = Hash(context, "retained-handler-v2:" + command.Id, new([unit.Source, unit.Path, unit.EntryType, unit.EntryMethod, "retained-handler-v2"], references, nameof(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Preview)));
+        var tree = CSharpSyntaxTree.ParseText(unit.Source, new CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Preview), context.WorkerTree(0, unit.Path));
+        var compilation = CSharpCompilation.Create($"BodyUnit_{hash}", [tree], references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release, generalDiagnosticOption: ReportDiagnostic.Error, deterministic: true, nullableContextOptions: NullableContextOptions.Enable));
+        var descriptor = context.Request.TypedContextDescriptors.Single(item => item.RequirementId == requirement.RequirementId && item.OperationId == command.Id);
+        var verdict = PureTransitionAdmission.AnalyzeRenderedHandler(compilation, unit.EntryMethod, descriptor, context);
+        if (!verdict.Accepted) return BodyUnitAdmission.Refuse(requirement, verdict.Code!, verdict.Reason!, verdict.WorkerDiagnostic);
         var cached = BodyUnitCache.Read(cacheDirectory, hash);
         if (cached is not null) return cached;
-        var tree = CSharpSyntaxTree.ParseText(unit.Source, new CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Preview), unit.Path);
-        var compilation = CSharpCompilation.Create($"BodyUnit_{hash}", [tree], references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release, generalDiagnosticOption: ReportDiagnostic.Error, deterministic: true, nullableContextOptions: NullableContextOptions.Enable));
+
         using var stream = new MemoryStream();
         emitting();
         var emitted = compilation.Emit(stream);
@@ -53,7 +60,8 @@ public static partial class BodyUnitCompiler
             PropertyNames = HandlerProperties(context, command),
             StateMembers = StateProperties(context).ToImmutableDictionary(member => $"{member.Type}.{Identifiers.ToPascalCase(member.Property.Name)}", member => member.Property.Id.ToString()),
             EnumValues = EnumValues(context),
-            EventTypes = [.. context.Events.Values.Select(@event => SliceType(context, @event.Id, @event.Name)).Distinct(StringComparer.Ordinal)]
+            EventTypes = [.. command.Produces.Select(produced => context.Events[produced.EventContract])
+                .Select(@event => SliceType(context, @event.Id, @event.Name)).Distinct(StringComparer.Ordinal)]
         };
         BodyUnitCache.Write(cacheDirectory, entry, pe);
         return entry;

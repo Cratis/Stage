@@ -24,14 +24,17 @@ internal static class SemanticScopedProjectionRenderer
     {
         var builder = new CSharpCodeBuilder();
         var modelName = Identifiers.ToPascalCase(readModel.Name);
-        var projectionName = Identifiers.ToPascalCase(projection.Name);
-        var implementationName = projectionName == modelName ? $"{projectionName}Projection" : projectionName;
+        var implementationName = GeneratedPascalCase.ProjectionImplementation(projection.Name, readModel.Name);
         builder.Summary($"Projects events onto {modelName}.")
             .OpenBlock($"public class {implementationName} : global::Cratis.Chronicle.Projections.IProjectionFor<{modelName}>")
             .Summary("Defines the event transitions for this projection.")
             .Line("/// <param name=\"builder\">The projection builder.</param>")
             .OpenBlock($"public void Define(global::Cratis.Chronicle.Projections.IProjectionBuilderFor<{modelName}> builder)")
             .Line("builder.NoAutoMap();");
+        if (context.IsPassive(readModel.Id))
+        {
+            builder.Line("builder.Passive();");
+        }
         var identifiers = readModel.Properties.Where(property => property.IsIdentifier).ToArray();
         CompositeKey? composite = identifiers.Length > 1 ? new(SemanticCompositeKeyAdmission.KeyTypeName(readModel), identifiers) : null;
         RenderScope(builder, scope, context, readModel.Properties, "builder", identifiers.Length == 1 ? identifiers[0] : null, composite);
@@ -104,6 +107,7 @@ internal static class SemanticScopedProjectionRenderer
             {
                 // Chronicle rejects On for a child join: the join always matches the elements' own identity.
                 code.Line($"join.On(model => model.{Identifiers.ToPascalCase(on.Name)});");
+                RenderKey(code, join.Key, @event, context, "join", "UsingKey");
             }
 
             RenderMappings(code, join.Mappings, properties, @event, context, "join");
@@ -152,6 +156,7 @@ internal static class SemanticScopedProjectionRenderer
             code.OpenBlock($"{receiver}.Children<{elementName}>(model => model.{Identifiers.ToPascalCase(property.Name)}, children =>")
                 .Line("children.NoAutoMap();")
                 .Line($"children.IdentifiedBy(item => item.{Identifiers.ToPascalCase(identity.Name)});");
+            RenderOrdering(code, children.Ordering, type.Properties);
             RenderScope(code, children.Scope, context, type.Properties, "children");
             code.EndBlock().Line(");");
         }
@@ -172,7 +177,7 @@ internal static class SemanticScopedProjectionRenderer
 
     static void RenderKey(
         CSharpCodeBuilder code,
-        SemanticProjectionKey key,
+        SemanticProjectionKey? key,
         SemanticEventContract @event,
         SemanticApplicationContext context,
         string receiver,
@@ -211,8 +216,9 @@ internal static class SemanticScopedProjectionRenderer
         SemanticApplicationContext context,
         string receiver)
     {
-        foreach (var mapping in mappings)
+        foreach (var original in mappings)
         {
+            var mapping = SemanticScopedProjectionSupport.LowerUnitTotal(original);
             if (SemanticScopedProjectionSupport.IsZeroTotalStart(mapping, SemanticScopedProjectionSupport.Target(mapping.Target, targets, context), context))
             {
                 continue;
@@ -229,11 +235,22 @@ internal static class SemanticScopedProjectionRenderer
                 source = $"evt => evt.{product.Name}";
             }
 
+            if (mapping.Source is SemanticProjectionTemplate template)
+            {
+                var text = CSharpCodeBuilder.StringLiteral(SemanticProjectionTemplates.Build(template, @event, context, Identifiers.ToPascalCase));
+                code.Line($"{receiver}.{mapping.Operation}(model => model.{target}).ToTemplate({text});");
+                continue;
+            }
+
             var expression = mapping.Operation switch
             {
+                SemanticProjectionOperation.Set when mapping.Source is SemanticProjectionEventContextValue value => $"Set(model => model.{target}).ToEventContextProperty(c => c.{SemanticScopedProjectionSupport.EventContextProperty(value)})",
                 SemanticProjectionOperation.Set when mapping.Source is SemanticProjectionEventSourceIdentity => $"Set(model => model.{target}).ToEventSourceId()",
                 SemanticProjectionOperation.Set when mapping.Source is SemanticProjectionLiteral literal => $"Set(model => model.{target}).ToValue({Literal(literal, mapping.Target, targets, context)})",
                 SemanticProjectionOperation.Set => $"Set(model => model.{target}).To({source})",
+                SemanticProjectionOperation.SetOnce when mapping.Source is SemanticProjectionEventContextValue value => $"SetOnce(model => model.{target}).ToEventContextProperty(c => c.{SemanticScopedProjectionSupport.EventContextProperty(value)})",
+                SemanticProjectionOperation.SetOnce when mapping.Source is SemanticProjectionLiteral literal => $"SetOnce(model => model.{target}).ToValue({Literal(literal, mapping.Target, targets, context)})",
+                SemanticProjectionOperation.SetOnce => $"SetOnce(model => model.{target}).To({source})",
                 SemanticProjectionOperation.Add => $"Add(model => model.{target}).With({source})",
                 SemanticProjectionOperation.Subtract => $"Subtract(model => model.{target}).With({source})",
                 SemanticProjectionOperation.Increment => $"Increment(model => model.{target})",
@@ -242,6 +259,21 @@ internal static class SemanticScopedProjectionRenderer
                 _ => throw UnsupportedSemanticRendering.For(nameof(SemanticProjectionOperation), mapping.Operation)
             };
             code.Line($"{receiver}.{expression};");
+        }
+    }
+
+    // Where a new child is placed: Chronicle keeps the order when a child is added and never moves an existing one.
+    static void RenderOrdering(CSharpCodeBuilder code, SemanticProjectionChildrenOrdering? ordering, IReadOnlyList<SemanticProperty> elementProperties)
+    {
+        switch (ordering?.Placement)
+        {
+            case SemanticChildrenPlacement.Prepend:
+                code.Line("children.Prepend();");
+                break;
+            case SemanticChildrenPlacement.Sorted:
+                var path = string.Join('.', ordering.SortBy.Select(id => Identifiers.ToPascalCase(elementProperties.Single(property => property.Id == id).Name)));
+                code.Line($"children.{(ordering.Direction == SemanticSortDirection.Descending ? "OrderByDescending" : "OrderBy")}(item => item.{path});");
+                break;
         }
     }
 
@@ -311,7 +343,12 @@ internal static class SemanticScopedProjectionRenderer
             foreach (var mapping in mappings)
             {
                 var target = Path(mapping.Target, properties, context);
-                var value = mapping.Source is SemanticProjectionLiteral literal ? NativeToValue(literal, mapping.Target, properties, context) : "ToEventSourceId()";
+                var value = mapping.Source switch
+                {
+                    SemanticProjectionLiteral literal => NativeToValue(literal, mapping.Target, properties, context),
+                    SemanticProjectionEventContextValue contextValue => $"ToEventContextProperty(c => c.{SemanticScopedProjectionSupport.EventContextProperty(contextValue)})",
+                    _ => "ToEventSourceId()"
+                };
                 code.Line($"every.Set(model => model.{target}).{value};");
             }
 

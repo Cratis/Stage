@@ -9,7 +9,7 @@ internal static partial class SemanticOccurrenceAdmission
 {
     static string? InvocationsReason(SemanticReaction reaction, SemanticReactionTrigger trigger, SemanticApplicationTrigger source, SemanticApplicationContext context)
     {
-        foreach (var invocation in trigger.Invokes)
+        foreach (var invocation in trigger.Invokes.Where(invocation => invocation.Ability is null))
         {
             if (InvocationReason(reaction, invocation, source, context) is { } reason) return reason;
         }

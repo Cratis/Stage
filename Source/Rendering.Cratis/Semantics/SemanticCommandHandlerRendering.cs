@@ -15,6 +15,9 @@ internal static class SemanticCommandHandlerRendering
     internal static string Suffix(SemanticCommand command) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(command.Handler!.RequirementId)))[..12];
     internal static string Method(SemanticCommand command, SemanticApplicationContext context) => context.InlineNames.HandlerBody(command);
     internal static string ContextType(SemanticCommand command, SemanticApplicationContext context) => context.InlineNames.HandlerContext(command);
+    internal static string ContextParameter(SemanticCommand command, SemanticApplicationContext context) => $"{ContextType(command, context)} context";
+    internal static string SnapshotPropertyType(SemanticProperty property, SemanticTypeSystem types) => types.Type(property.Type, reducerInput: true);
+
     internal static string ReturnType(SemanticCommand command, SemanticApplicationContext context)
     {
         var types = new SemanticTypeSystem(context);
@@ -22,13 +25,21 @@ internal static class SemanticCommandHandlerRendering
         return events.Length == 1 ? events[0] : $"({string.Join(", ", events)})";
     }
 
-    internal static void Render(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context)
+    internal static void Render(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context, bool probe = false)
     {
         if (command.Handler is null) return;
         RenderContext(builder, command, context);
         var inline = SemanticInlineCodeRendering.CommandBody(command, context);
         if (inline.Refused) throw UnsupportedSemanticRendering.For("command handler", string.Join(Environment.NewLine, inline.Diagnostics.Select(diagnostic => diagnostic.Message)));
-        builder.OpenBlock($"private static {ReturnType(command, context)} {Method(command, context)}({ContextType(command, context)} context)")
+        var parameters = ContextParameter(command, context);
+        var v2 = SemanticCommandEventEntries.IsResultV2(command);
+        if (v2)
+        {
+            SemanticCommandHandlerResultRendering.Render(builder, command, context, probe);
+            parameters += $", {SemanticCommandHandlerResultRendering.Type(command)} result";
+        }
+
+        builder.OpenBlock($"private static {(v2 ? "void" : ReturnType(command, context))} {Method(command, context)}({parameters})")
             .Inline(context.RetainInlineInput(inline), inline.Placement, reportDegradation: diagnostic => context.InlineDiagnostics.Add(new(diagnostic.Code, Contracts.Rendering.ArtifactRenderDiagnosticSeverity.Warning, diagnostic.Message, command.Id)))
             .EndBlock().BlankLine();
     }
@@ -36,12 +47,11 @@ internal static class SemanticCommandHandlerRendering
     internal static void RenderContext(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context)
     {
         var types = new SemanticTypeSystem(context);
-        string PropertyType(SemanticProperty property) => types.Type(property.Type, reducerInput: true);
-        var parameters = string.Join(", ", command.Properties.Select(property => $"{PropertyType(property)} {Identifiers.EscapeKeyword(Identifiers.ToCamelCase(property.Name))}"));
+        var parameters = string.Join(", ", command.Properties.Select(property => $"{SnapshotPropertyType(property, types)} {Identifiers.EscapeKeyword(Identifiers.ToCamelCase(property.Name))}"));
         builder.OpenBlock($"private sealed class {SnapshotType(command, context)}({parameters})");
         foreach (var property in command.Properties)
         {
-            builder.Line($"public {PropertyType(property)} {context.MemberNames.Property(property)} {{ get; }} = {Identifiers.EscapeKeyword(Identifiers.ToCamelCase(property.Name))};");
+            builder.Line($"public {SnapshotPropertyType(property, types)} {context.MemberNames.Property(property)} {{ get; }} = {Identifiers.EscapeKeyword(Identifiers.ToCamelCase(property.Name))};");
         }
         builder.EndBlock().BlankLine()
             .OpenBlock($"private sealed class {ContextType(command, context)}({SnapshotType(command, context)} command)")
@@ -52,39 +62,39 @@ internal static class SemanticCommandHandlerRendering
     internal static void Prepare(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context, SemanticHandleLocals locals)
     {
         if (command.Handler is null) return;
-        builder.Line($"var {locals.Name("handlerPayloads")} = {Call(command, context)};");
+        var names = Enumerable.Range(0, command.Produces.Length).Select(index => PayloadLocal(command, index, context, locals)).ToArray();
+        var target = names.Length == 1 ? names[0] : $"({string.Join(", ", names)})";
+        builder.Line($"var {target} = {Call(command, context)};");
     }
 
     /// <summary>Renders the call that runs the authored handler body against the command snapshot.</summary>
     /// <param name="command">Command owning the payload handler.</param>
     /// <param name="context">Semantic application and generated type context.</param>
     /// <returns>The call expression.</returns>
-    internal static string Call(SemanticCommand command, SemanticApplicationContext context)
+    internal static string Call(SemanticCommand command, SemanticApplicationContext context) => $"{Method(command, context)}({Snapshot(command, context)})";
+
+    internal static string Snapshot(SemanticCommand command, SemanticApplicationContext context)
     {
         var values = command.Properties.Select(property =>
         {
             var value = SemanticCommandResultRendering.PropertyValue(property, context);
             if (!property.Type.IsCollection) return value;
             var snapshot = $"global::System.Collections.Immutable.ImmutableArray.ToImmutableArray({value})";
-            return property.Type.IsOptional ? $"{value} is null ? null : {snapshot}" : snapshot;
+            if (property.Type.IsOptional) return $"{value} is null ? null : {snapshot}";
+            return SemanticCommandEventEntries.IsResultV2(command) ? $"{value} is null ? [] : {snapshot}" : snapshot;
         });
-        return $"{Method(command, context)}(new {ContextType(command, context)}(new {SnapshotType(command, context)}({string.Join(", ", values)})))";
+        return $"new {ContextType(command, context)}(new {SnapshotType(command, context)}({string.Join(", ", values)}))";
     }
 
-    internal static string Payload(SemanticCommand command, SemanticProducedEvent produced, SemanticHandleLocals locals)
+    internal static string Payload(SemanticCommand command, SemanticProducedEvent produced, SemanticApplicationContext context, SemanticHandleLocals locals)
     {
-        var value = locals.Name("handlerPayloads");
-        if (command.Produces.Length == 1) return value;
-
         // Productions have positional meaning even when their event type and mappings are equal.
         var index = Enumerable.Range(0, command.Produces.Length).Single(index => ReferenceEquals(command.Produces[index], produced));
-        while (index >= 7)
-        {
-            value += ".Rest";
-            index -= 7;
-        }
-        return $"{value}.Item{index + 1}";
+        return PayloadLocal(command, index, context, locals);
     }
 
     internal static string SnapshotType(SemanticCommand command, SemanticApplicationContext context) => context.InlineNames.HandlerCommand(command);
+
+    static string PayloadLocal(SemanticCommand command, int index, SemanticApplicationContext context, SemanticHandleLocals locals) =>
+        Identifiers.EscapeKeyword(locals.Production(index, Identifiers.ToCamelCase(context.Events[command.Produces[index].EventContract].Name)));
 }

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Strings;
+using Cratis.Screenplay.Syntax;
 
 namespace Cratis.Stage.Host;
 
@@ -20,16 +21,19 @@ namespace Cratis.Stage.Host;
 public class StageStrings(string root)
 {
     readonly StringsFiles _files = new();
+    string? _defaultLocale;
+
+    string CatalogDirectory { get; set; } = root;
 
     /// <summary>
     /// Gets every locale at least one discovered <c language="csharp">.strings</c> file declares.
     /// </summary>
-    /// <returns>The distinct locales, in no particular order.</returns>
-    public IEnumerable<string> Locales() =>
-        _files.FindIn(root)
-            .Select(file => file.Locale)
-            .Where(locale => locale is not null)
-            .Distinct(StringComparer.Ordinal)!;
+    /// <returns>The distinct locales, with the admitted model default first when declared.</returns>
+    public IEnumerable<string> Locales()
+    {
+        var locales = _files.FindIn(CatalogDirectory).Select(file => file.Locale).OfType<string>().Distinct(StringComparer.Ordinal);
+        return _defaultLocale is null ? locales : locales.Prepend(_defaultLocale).Distinct(StringComparer.Ordinal);
+    }
 
     /// <summary>
     /// Builds the merged dictionary for one locale, from every <c language="csharp">.strings</c> file that declares it.
@@ -46,7 +50,7 @@ public class StageStrings(string root)
     public IReadOnlyDictionary<string, string> Dictionary(string locale)
     {
         var entries = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var file in _files.FindIn(root).Where(file => file.Locale == locale))
+        foreach (var file in _files.FindIn(CatalogDirectory).Where(file => file.Locale == locale))
         {
             var parsed = StringsFile.Parse(_files.ReadContent(file));
             foreach (var entry in parsed.Entries)
@@ -56,5 +60,22 @@ public class StageStrings(string root)
         }
 
         return entries;
+    }
+
+    internal bool Admit(ApplicationSyntax? application, List<StageUnsupportedIssue> issues)
+    {
+        if (application?.DefaultLocale is null) return true;
+
+        if (File.Exists(CatalogDirectory)) CatalogDirectory = Path.GetDirectoryName(Path.GetFullPath(CatalogDirectory))!;
+        var resolution = ModelDefaultLocale.Resolve(application, _files.FindIn(CatalogDirectory));
+        _defaultLocale = resolution.Locale;
+        foreach (var diagnostic in resolution.Diagnostics)
+        {
+            var location = diagnostic.Location;
+            var source = $"{location.Path}({location.Line},{location.Column})";
+            issues.Add(new StageUnsupportedIssue("Locale", source, $"{source}: {diagnostic.Code}: {diagnostic.Message}"));
+        }
+
+        return resolution.Success;
     }
 }

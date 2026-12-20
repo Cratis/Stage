@@ -1,9 +1,9 @@
 ---
 title: Plan artifacts from Screenplay sources
-description: Compile Screenplay files and plan named scopes or an application-root scaffold without publishing.
+description: Use Cratis Stage to plan artifacts from Screenplay files by module, feature or slice, with scaffold options and publication safety checks.
 ---
 
-Use the experimental `CratisRendering.PlanFrom` facade to turn files and authored
+Use the `CratisRendering.PlanFrom` facade to turn files and authored
 names into a deterministic Cratis artifact plan. It compiles every supplied source,
 then renders only the selected scopes. It does not publish files or run the application.
 If you already hold semantic identities, the existing `CratisRendering.Plan` API
@@ -64,18 +64,54 @@ var scoped = CratisRendering.PlanFrom(loaded, selection, options with { Profile 
 For the same compiled model, attachments, names, profile inputs, and domain, every
 artifact in a successful scoped plan is byte-identical to the artifact at the same
 path in a full application plan. Scoped plans still exclude application scaffolding
-and application-only Scene and strings artifacts. A null `Profile` keeps the existing
-defaults and bytes; Stage does not automatically add authored documentation or strings.
+and application-only Scene and strings artifacts. A null `Profile` never adds authored
+documentation. For a model without a `default locale` declaration, it also leaves strings
+unchanged: Stage uses a catalog only when the caller supplied one.
+
+For a model with a declaration, both source-backed overloads honor it. If the caller's
+profile carries a valid catalog, the catalog must contain the declared locale and its
+default must agree with the declaration. Otherwise Stage uses the companion `.strings`
+files captured under the selected model root (the parent directory for a single `.play`
+file load). Planning an already loaded model does not re-read the files. A missing declared
+catalog (`PLAY1174`) or a conflicting default (`PLAY1175`) returns no artifacts and a
+`path(line,column)` diagnostic at the declaration. Planning an executable model without
+its source, or planning only a scaffold, cannot infer the declaration.
 
 The caller profile uses the same admission as the public artifact planner. Invalid,
 stale, duplicate, or unrecognized inputs and mismatched project or namespace names
 produce `STAGE-CRATIS-001`, not a planning exception. The package-owned scaffold roster
 cannot be replaced. Omit domain placement from the supplied profile and use `Domain`
 instead: `PlanFrom` owns that input and refuses a caller-supplied domain input.
-Pass the same `Profile` to `PlanScaffold` and `PlanFrom`. The scaffold supplies
+Pass the same `Profile` to `PlanScaffold` and `PlanFrom`. For a model with a
+`default locale` declaration, build this shared profile using the
+[syntax-aware `CreateProfile` overload](../guides/build-renderer-target.md#localized-cratis-validation-messages)
+with the merged `ApplicationSyntax` and companion catalog. The scaffold supplies
 `GeneratedStrings.cs` and configures `Program.cs` for its strings catalog, so scoped
 code that references localized messages compiles with that scaffold. Documentation
 is checked against the model by `PlanFrom`; scaffold planning does not consume it.
+
+## Model asset attachment
+
+`SemanticModelLoader.LoadAsync` reads `<modelRoot>/assets/` into
+`LoadedSemanticModel.ModelAssets`; a single-file root uses the file's directory.
+Source-backed `PlanFrom` carries this immutable attachment in the hashed
+`cratis-realization:model-assets` profile input. The loaded-model overload uses the
+attachment without further file I/O. As with all scaffold artifacts, scoped plans do
+not emit these files; application-scope planning emits binary artifacts under
+`.frontend/public/assets/`.
+
+A caller that compiles sources itself must explicitly attach assets to the profile
+used for application planning:
+
+```csharp
+profile = CratisRendering.WithModelAssets(profile, physicalModelRoot);
+```
+
+This API is independent of `WithRealization`; it does not require authentication or
+onboarding metadata. No input is added for an empty attachment. Asset bytes affect
+the render digests, never portable ESM bytes or its semantic revision. Loader warnings
+identify omitted oversized files or Vite bundle-name collisions; see
+[Model assets](urls.md#model-assets).
 
 ## Reducer rendering convention
 
@@ -98,7 +134,7 @@ var scaffold = CratisRendering.PlanScaffold(options);
 The scaffold includes application configuration at `.cratis/stage/rendering.json`:
 
 ```json
-{"version":3,"application":"Shop","reducerConvention":"self","projectionConvention":"model-bound"}
+{"version":4,"application":"Shop","reducerConvention":"self","projectionConvention":"model-bound"}
 ```
 
 On subsequent renders, the host reads that file and resolves it back into the profile:
@@ -117,10 +153,12 @@ overloads through `CratisPlanOptions.Profile`, and to scaffold planning.
 The canonical input is named `cratis-rendering:reducer-convention`.
 Its application name must match; its reducer convention must be `classic` or `self`.
 Versions `1` and `2` retain fluent scoped projections and their existing bytes.
-Version `3` requires `projectionConvention: "model-bound"`. It optionally carries the
+Versions `3` and `4` require `projectionConvention: "model-bound"`. They optionally carry the
 same non-empty, sorted `readModels` overrides as version `2`; the canonical property
 order is `version`, `application`, `reducerConvention`, `projectionConvention`, then
-`readModels` when present.
+`readModels` when present. Version `4` has the same properties as version `3`; only
+the version number differs, and it selects model-bound running totals and clears.
+Older Stage versions refuse version `4` instead of silently rendering fluent projections.
 `ReducerConventionInput.Read` refuses malformed, duplicate-field, unknown-version,
 and unsupported configuration with `InvalidArtifactRenderContract`. Invalid inputs
 submitted directly to planning produce `STAGE-CRATIS-001` and no artifacts.
@@ -136,21 +174,69 @@ that do not pass the input continue to render classic models.
 
 ### Model-bound scoped projections
 
-New applications select version `3`. A From-only scoped projection with flat property
-or event-source-id assignments renders `[FromEvent<T>]`, `[NoAutoMap]`, and explicit
-`[SetFrom<T>]` or `[SetFromContext<T>]` attributes on its read model instead of a separate
-`IProjectionFor<T>` class. Shapes not expressible by these attributes—including joins,
-children, removals, every/all mappings, counters, nested paths, and composite keys—keep
-the fluent renderer. Selecting this convention does not turn projections into reducers.
+New applications select version `5`. Version `3` renders a From-only scoped projection
+with flat property or event-source-id assignments as `[FromEvent<T>]`, `[NoAutoMap]`, and
+explicit `[SetFrom<T>]` or `[SetFromContext<T>]` attributes on its read model instead of a
+separate `IProjectionFor<T>` class. Version `4` adds running totals and clears to that
+shape: `add` and `subtract` by one event property render `[AddFrom<T>]` and
+`[SubtractFrom<T>]`, `increment` and `decrement` render `[Increment<T>]` and
+`[Decrement<T>]`, and `add` and `subtract` by `1` or `-1` render the same counter
+attributes according to the direction of the change. `clear` of an optional property
+renders `[ClearWith<T>]`, and a zero start (`add total by 0`) renders nothing. Sandbox
+and Cratis target admission refuse other constant amounts. Use an event property to
+supply another amount, or write `increment total` or `decrement total` for a unit change.
+The generated application then carries no
+`#pragma warning disable` for these projections. A version `4` source that uses none of
+these operators renders exactly as version `3` does.
+
+Some shapes stay fluent permanently because the attributes cannot express them: composite
+keys; `every` with literals or `exclude children`; and two `from` blocks for the same
+event. Joins, children, removals, `every`/`all` mappings, nested paths, products of two event
+values, literal assignments, constant keys and a `clear` of a property nothing else sets also keep
+the fluent renderer in version `4`. Selecting this convention does not turn projections
+into reducers.
+
+Version `5` expands flat scopes using the model-bound attribute API in the pinned
+Chronicle **19.162.0** package. It admits the whole projection or leaves the whole
+projection fluent; it never drops an unrepresentable mapping. Versions `1`–`4` retain
+their existing output and observer identities.
+
+| Flat shape in version `5` | Output or reason for retaining fluent output |
+| --- | --- |
+| Ordinary payload sets, including dotted source paths | `[SetFrom<T>]`; dotted CLR paths are strings, not dotted `nameof` expressions. Dotted **targets** remain structural and fluent. |
+| Event context, including explicit context assignments | `[SetFromContext<T>]`. |
+| Text, whole-number and Boolean literals | `[SetValue<T>]` with a primitive compile-time constant, including for matching `ConceptAs<T>` targets. Nullable targets can receive a null constant when another mapping supplies their source. |
+| Other literals | Fluent: decimal, UUID, date/time, closed concepts and structured values cannot be passed as the required primitive attribute constant without changing their conversion contract. |
+| Set once from a payload property | `[SetFrom<T>(SetOnce = true)]`. Literal set-once stays fluent: `SetValue<T>` has no set-once switch. Context set-once also stays fluent: the pinned classic pipeline leaves an `Occurred` assignment unset in the differential execution vector, so equivalent initialization cannot be promised. |
+| Text constant `from` key | `[FromEvent<T>(ConstantKey = "...")]`, with a literal identity assignment; counters also carry `ConstantKey` so different event sources route to the same instance. |
+| Payload keys | `[FromEvent<T>]` constructor paths, including dotted payload paths. Parent keys are admitted only inside child scopes by Stage's existing semantic guard; those shared-type structural scopes remain fluent. A parent key on a root scope is refused before target selection. |
+| Add/subtract by a product of two event values | The existing serialized derived event member is retained and selected by `[AddFrom<T>]` or `[SubtractFrom<T>]`. No multiplication is moved to query time. |
+| Root removal | `[RemovedWith<T>]` with default/payload key. Parent paths belong to child scopes and stay fluent. Constant/composite removal keys stay fluent: the removal attributes do not expose a constant/composite-key slot. |
+| Removal through a join | Stage's existing semantic guard permits this only inside a children scope, which remains fluent. A root join-removal is refused before target selection; v5 does not relax that guard. |
+| Disjoint flat join with the default event-source-id key | Property-level `[Join<T>(on: ..., eventPropertyName: ...)]`. Its on-property must have a source. |
+| Join with a custom payload/constant key, dotted target, or competing local/every write | Fluent: `Join<T>` has no event-key override, and competing writes need the fluent join precedence and CHR0042 behavior. Joins are not rewritten as `FromEvent` subscriptions. |
+| Context/event-source-id `every` and `all` | Property-level `[FromEvery(contextProperty: ...)]` / `[FromAll(contextProperty: ...)]`; `all` retains event-source identity initialization and `[NotRewindable]`. No new payload-every semantic form is invented. |
+| Literal-every, exclude-children every, composite keys, duplicate same-event `from` blocks | Fluent: their scope/key behavior has no equivalent in the pinned attribute API. |
+| Standalone clear, zero start, or otherwise unmapped non-key property | Fluent unless every non-key property has another real source (from, join or every/all). A clear/null/zero start does not manufacture a source; Stage does not add `[NotProjected]` to bypass the source guard. |
+| Removal-only or every/all-only scope | Fluent: source/subscription equivalence without an ordinary `from` is not established. |
+| Nested objects and children, including ordered, nested and joined children | Fluent: Stage emits one shared composite CLR type, while these mappings are occurrence-local. Annotating the shared type would mix scopes; specializing the CLR type would change the generated contract. The same limitation covers nested target paths. |
+| Several keys, or a competing reducer for the read model | Fluent: a model-bound flat projection needs one identifier and an unambiguous projection source. |
+
+The attribute contract is described in Chronicle's
+[model-bound projection documentation](https://www.cratis.io/chronicle/projections/model-bound/).
+A capability in that API is not permission to change a shared Screenplay type's contract.
 
 Existing applications can opt in by editing `.cratis/stage/rendering.json`: set
-`version` to `3`, add `"projectionConvention":"model-bound"`, and keep their existing
-`reducerConvention` and any `readModels` overrides. This changes eligible projections'
-observer identity from the fluent projection type to the read model's full type name.
-Plan a rebuild/replay and remove obsolete generated fluent projection files before
-using the new output; Stage does not migrate projection observer state or remove those
-files automatically. Keep version `1` or `2` to preserve existing projection identity.
-Older Stage versions refuse version `3` configuration rather than silently ignoring it.
+`version` to `3` (flat assignments), `4` (also running totals and clears), or `5`
+(the flat capability table above), add `"projectionConvention":"model-bound"`, and
+keep the existing `reducerConvention` and any `readModels` overrides. Moving to a newer
+version changes newly eligible projections' observer identity from the fluent projection
+type to the read model's full type name, just as opting in from `1` or `2` does. Plan a
+rebuild/replay and remove obsolete generated fluent projection files before using the
+new output; Stage does not migrate projection observer state or remove those files
+automatically. Keep an existing version `1`–`4` to preserve that version's output and
+identities. Older Stage versions refuse newer configuration rather than silently
+ignoring it. Selecting this convention does not turn projections into reducers.
 
 ### Migrating a classic read model
 
@@ -359,6 +445,11 @@ new event-type identities or an isolation boundary. Domains must still avoid dup
 event-type ids; identity evolution is tracked by
 [Screenplay #71](https://github.com/Cratis/Screenplay/issues/71).
 
+### Agents allowlist suggestion
+
+Set `SuggestAgents` to `true` to receive an advisory diagnostic with a starting `agents`
+block. This does not apply the block or change the plan. See [Agents allowlist suggestion](agents-allowlist-suggestion.md).
+
 ## Scaffold-only mode
 
 `PlanScaffold(options)` needs no sources. It emits the backend and frontend scaffold
@@ -500,7 +591,7 @@ A scaffold profile carrying a Scene emits no Scene artifacts and reports the
 `STAGE-PLAN-031` information diagnostic. This mode does not compose a default Scene.
 
 Plan the scaffold once per application. Every subsequent source or loaded-model scoped
-plan excludes it, regardless of selection size. Studio can scaffold in one session,
+plan excludes it, regardless of selection size. A host can scaffold in one session,
 then request feature plans in later sessions using the same application names and
 Screenplay root. Scaffold files belong to the user after first run; an application-scope
 plan includes them again, so publishers must preserve that ownership before overwriting.
@@ -588,10 +679,13 @@ planned content (after newline normalization) is compatible. Otherwise the check
 recognizes the split registry and shared C# declarations, rejecting aggregate
 `StagePolicy_*` classes, per-site bodies, `TypedContext_*` wrappers and unrecognized
 content. Application-scope plans skip this policy-layout check, but still read event destinations.
-`STAGE-EVENT-002` is enforced only by publishers that refuse every non-`Compatible`
-result before writing any artifacts. Existing `cratis render` versions check only scoped
-plans and refuse only `RequiresApplicationScope`; they do not enforce `STAGE-EVENT-002`.
-The CLI integration is tracked in [Cratis/cli#354](https://github.com/Cratis/cli/issues/354).
+Publishers must refuse every non-`Compatible` result before writing any artifacts.
+The `cratis render` publisher runs this gate at every scope: it refuses incompatible policy
+layouts with `CLI-RENDER-013`, unsafe reducer migration removals with `CLI-RENDER-025`, and
+changed or indeterminate stored event type IDs with `CLI-RENDER-016`, including the
+`STAGE-EVENT-002` diagnostics. An unrecognized compatibility result also refuses publication;
+these results are not informational. The CLI integration is tracked in
+[Cratis/cli#354](https://github.com/Cratis/cli/issues/354).
 
 A scaffold-only plan never contains event or policy files, so there is nothing to check.
 `PlanScaffold` has no underlying `ArtifactRenderPlan`. Publication checks do not
@@ -652,6 +746,7 @@ carries `Code`, `Message`, `Source` (root-relative path, line and column) and `S
 | `STAGE-PLAN-029` | Invalid `PlanRepository` options. |
 | `STAGE-PLAN-030` | Invalid application, project, or namespace options. |
 | `STAGE-PLAN-031` | Information: a scaffold profile carries Scene input; Scene artifacts are produced only by application-scope plans. |
+| `STAGE-AGENTS-001` | Information: with `SuggestAgents`, a model without an `agents` block gets a suggested read-only block. See [Agents allowlist suggestion](agents-allowlist-suggestion.md). |
 
 Existing renderer `STAGE-CRATIS`, `STAGE-ESM`, and authorization diagnostics pass through
 unchanged. See [How the Stage renders a model](stage-rendering.md) for renderer admission.

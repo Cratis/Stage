@@ -58,7 +58,7 @@ internal static class SemanticReadModelSpecificationRenderer
             replay = absentIndex is not null || !specification.GivenReadModels.IsEmpty ? SemanticReadModelSpecificationReplay.ForAbsence(context, specification, command)
                 : SemanticReadModelSpecificationReplay.For(context.Application, specification, expected, new(projection, reducer, command));
         }
-        var givenEvents = reducer is null ? SemanticProjectionSpecificationSeeds.Given(specification, projection!) : SemanticReducerSpecificationEvents.Given(specification, expected, reducer);
+        var (givenEvents, appendIdentity) = SpecificationFacts(specification, expected, projection, reducer);
         var located = context.DeclaringSlice(specification.Id);
         var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, specification) };
         var thenIndex = absentIndex is null ? specification.ThenReadModels.IndexOf(expected) : -1;
@@ -66,40 +66,45 @@ internal static class SemanticReadModelSpecificationRenderer
         var builder = Builder(behavior, located, readModel, context);
         var scope = new SemanticReadModelSpecificationScope(builder, types, context, located);
         var seeds = SemanticProjectionSpecificationSeeds.For(specification, readModel.Id).ToArray();
-        var needsCommon = seeds.Any(seed => readModel.Properties.Any(property => SemanticTypeSystem.ValueNeedsCommon(
-            seed.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type)));
         var readModelName = types.SliceType(readModel.Id, readModel.Name);
 
-        context.Docs(specification.Id).Render(builder)
+        context.Docs(specification.Id).Render(builder, $"Specifies {Identifiers.ToWords(specification.Name)}.")
             .OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable")
             .Line($"readonly global::Cratis.Chronicle.Testing.ReadModels.ReadModelScenario<{readModelName}> _scenario = new();")
             .Line(SemanticSpecificationValuesRenderer.Declarations)
             .BlankLine()
             .OpenBlock(givenEvents.Count == 0 && replay.Count == 0 && seeds.Length == 0 ? "void Establish()" : "async global::System.Threading.Tasks.Task Establish()");
         if (seeds.Length > 0) SemanticProjectionSpecificationSeeds.Render(builder, specification, readModel, types);
-        needsCommon |= SemanticReadModelSpecificationGivens.Render(scope, givenEvents);
-        needsCommon |= SemanticReadModelSpecificationReplay.Render(scope, specification, command, replay);
+        SemanticReadModelSpecificationGivens.Render(scope, specification, givenEvents, appendIdentity);
+        SemanticReadModelSpecificationReplay.Render(scope, specification, command, new(replay, givenEvents.Count));
 
         builder.EndBlock()
             .BlankLine();
-        needsCommon |= SemanticReadModelSpecificationExpectations.Render(scope, new(readModel, expected, reducer is not null, absentIndex));
+        SemanticReadModelSpecificationExpectations.Render(scope, new(readModel, expected, reducer is not null, absentIndex));
 
-        builder.Line("public void Dispose() => _scenario.Dispose();").EndBlock();
-        if (needsCommon)
-        {
-            builder.Using(context.CommonNamespace);
-        }
+        builder.Line("/// <inheritdoc/>").Line("public void Dispose() => _scenario.Dispose();").EndBlock();
         var path = Path.Combine([.. SliceNaming.FolderPath(located.Path), $"{behavior}.cs"]);
 
-        // Decided from the rendered content, as the non-semantic renderer does: only a culture-invariant
-        // parse needs the namespace, and emitting it regardless leaves an unused using in every file.
-        var content = types.SpecificationContent(builder);
-        if (SpecificationValues.NeedsGlobalization(content))
+        return new(path, types.SpecificationContent(builder));
+    }
+
+    static (IReadOnlyList<SemanticSpecificationEvent> Facts, SemanticSpecificationIdentity? AppendIdentity) SpecificationFacts(
+        SemanticSpecification specification, SemanticSpecificationReadModel expected, SemanticProjection? projection, SemanticReducer? reducer)
+    {
+        var appendIdentity = specification.WhenAppended is not null ? specification.GivenIdentity : null;
+        if (reducer is null) return (SemanticProjectionSpecificationSeeds.Given(specification, projection!), appendIdentity);
+
+        if (appendIdentity is null && specification.GivenReadModels.IsEmpty)
         {
-            content = types.SpecificationContent(builder.Using("System.Globalization"));
+            // Select the final fact for the reducer without removing the action used to place sourceless history.
+            return (SemanticReducerSpecificationEvents.Given(SemanticProjectionFactSpecification.WithAppendedFact(specification), expected, reducer), null);
         }
 
-        return new(path, content);
+        var givens = SemanticReducerSpecificationEvents.Given(specification, expected, reducer);
+        if (appendIdentity is null) return (givens, null);
+
+        var includingAppend = SemanticReducerSpecificationEvents.Given(SemanticProjectionFactSpecification.WithAppendedFact(specification), expected, reducer);
+        return (includingAppend, includingAppend.Count > givens.Count ? appendIdentity : null);
     }
 
     static CSharpCodeBuilder Builder(
@@ -111,8 +116,6 @@ internal static class SemanticReadModelSpecificationRenderer
         return context.SpecificationBuilder()
             .Namespace($"{SliceNaming.Namespace(context.RootNamespace, located.Path)}.{behavior}")
             .Using("Cratis.Chronicle.Testing.ReadModels")
-            .Using("Cratis.Specifications")
-            .Using("Xunit")
-            .Using(SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(readModel.Id).Path));
+            .Using("Cratis.Specifications");
     }
 }

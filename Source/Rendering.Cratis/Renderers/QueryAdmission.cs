@@ -21,6 +21,13 @@ internal static class QueryAdmission
                 throw new UnsupportedQueryIntent(query.Name, query.ReturnType.Name, filter.Location, UnsupportedQueryIntentReason.FilterContract, slicePath);
             }
 
+            // A fixed query row filter is an executable condition on every returned row. Rendering the query
+            // without it would widen what callers can read, so refuse it by name.
+            if (query.RowFilters.FirstOrDefault() is { } rowFilter)
+            {
+                throw new UnsupportedQueryIntent(query.Name, query.ReturnType.Name, rowFilter.Location, UnsupportedQueryIntentReason.FixedRowFilter, slicePath);
+            }
+
             if (query.Performer is not { } performer)
             {
                 continue;

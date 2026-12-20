@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text.Json;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
@@ -15,10 +16,18 @@ internal static partial class SemanticReactionSpecificationRenderer
     internal static RenderedFile Render(SemanticSpecification specification, SemanticApplicationContext context)
     {
         var selected = SemanticSpecificationAdmission.SelectReaction(context, specification);
-        var prelude = new SemanticReactionSpecificationPrelude(selected, SemanticReactionSpecification.Input(specification), specification.WhenRedelivered is null ? null : specification);
-        if (selected.Trigger.Invokes.Any(invocation => !invocation.OnRefused.IsEmpty))
+        var prelude = new SemanticReactionSpecificationPrelude(selected, SemanticReactionSpecification.Input(specification), specification.WhenRedelivered is null ? null : specification)
         {
-            return RenderRefusals(specification, context, prelude);
+            AppendIdentity = specification.GivenIdentity,
+            Origin = specification
+        };
+        if (SemanticSpecificationAdmission.UsesRefusalScenario(specification, selected))
+        {
+            return RenderRefusals(specification, context, prelude, false);
+        }
+        if (SemanticSpecificationAdmission.UsesRecordingAppendScenario(context, specification, selected))
+        {
+            return RenderRefusals(specification, context, prelude, true);
         }
         if (!selected.Trigger.Invokes.IsEmpty)
         {
@@ -30,21 +39,48 @@ internal static partial class SemanticReactionSpecificationRenderer
         return RenderProductions(specification, context, prelude);
     }
 
-    internal static void RenderHeader(CSharpCodeBuilder builder, SemanticReactionSpecificationPrelude prelude, SemanticApplicationContext context) =>
-        builder.Using("Cratis.Chronicle.Testing.Reactors")
-            .Line($"readonly global::Cratis.Chronicle.Testing.Reactors.ReactorScenario<{ReactorType(prelude, context)}> _reactor = new();");
+    internal static void OpenSpecificationClass(CSharpCodeBuilder builder, string behavior, SemanticCaller? caller)
+    {
+        builder.OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable");
+
+        // The class-local marker describes the authored append fixture, not the reactor's runtime identity.
+        if (caller is not null)
+        {
+            builder.Line($"// STAGE-REACTION-CALLER: {JsonSerializer.Serialize(caller, JsonSerializerOptions.Web)}");
+        }
+    }
+
+    internal static void RenderHeader(CSharpCodeBuilder builder, SemanticReactionSpecificationPrelude prelude, SemanticApplicationContext context, string behavior)
+    {
+        const string defaults = "global::Cratis.Chronicle.Testing.Defaults";
+
+        // xUnit requires a single public constructor; in-process hosts can use the factory instead.
+        builder.Line($"readonly global::Cratis.Chronicle.Testing.Reactors.ReactorScenario<{ReactorType(prelude, context)}> _reactor;")
+            .BlankLine()
+            .ExpressionMember($"public {behavior}()", "_reactor = new()")
+            .ExpressionMember($"public static {behavior} WithReactorDefaults({defaults} defaults)", "new(defaults)")
+            .ExpressionMember($"{behavior}({defaults} defaults)", "_reactor = new(defaults: defaults)");
+    }
+
+    /// <summary>
+    /// The recorded reactor effects as commands: a reaction with refusal branches returns an Arc command invocation wrapper, which is unwrapped to the command it carries.
+    /// </summary>
+    /// <param name="prelude">The selected reaction.</param>
+    /// <returns>The C# expression listing what the reactor produced.</returns>
+    internal static string Recorded(SemanticReactionSpecificationPrelude prelude) =>
+        prelude.Selection.Trigger.Invokes.Any(invocation => !invocation.OnRefused.IsDefaultOrEmpty)
+            ? $"{RecordedEffects("_reactor.Produced")}.ToList()"
+            : "_reactor.Produced";
 
     internal static void RenderBecause(SpecificationScope scope)
     {
         var builder = scope.Builder;
         var prelude = scope.ReactionPrelude!;
         builder.Using("System.Reflection")
-            .Using("Cratis.Arc.Authorization")
-            .Using("Cratis.Arc.Chronicle.Reactors")
-            .Using("Cratis.Arc.Http")
             .OpenBlock("async global::System.Threading.Tasks.Task Because()");
         RenderAppend(builder, prelude, scope.Context, scope.Types);
-        builder.Line($"var command = _reactor.Produced.OfType<{scope.CommandName}>().Single();")
+        var recorded = Recorded(prelude);
+        builder.Line($"var command = {recorded}.OfType<{scope.CommandName}>().Single();")
             .Line("// Mirrors Arc's CommandSideEffectExecutor: identity comes from the reactor's own attribute.")
             .Line($"var identity = typeof({ReactorType(prelude, scope.Context)}).GetCustomAttribute<global::Cratis.Arc.Chronicle.Reactors.ExecuteCommandsAsSystemAttribute>();")
             .Line("var accessor = new global::Cratis.Arc.Authorization.CurrentPrincipalAccessor(new global::Cratis.Arc.Http.HttpRequestContextAccessor());")
@@ -55,17 +91,21 @@ internal static partial class SemanticReactionSpecificationRenderer
         var fields = scope.Command.Properties.Where(property => !property.IsGenerated).Select(property =>
             (property, scope.Specification.When!.Values.Single(value => value.TargetProperty == property.Id).Value)).ToArray();
         RenderExpectedCollections(builder, fields, values);
-        builder.Line("[global::Xunit.FactAttribute] void should_invoke_exactly_one_command() => _reactor.Produced.Count.ShouldEqual(1);")
-            .Line($"[global::Xunit.FactAttribute] void should_invoke_the_expected_command() => (_reactor.Produced.Single() is {scope.CommandName}).ShouldBeTrue();");
+        builder.Line($"[global::Xunit.FactAttribute] void should_invoke_exactly_one_command() => {recorded}.Count.ShouldEqual(1);")
+            .Line($"[global::Xunit.FactAttribute] void should_invoke_the_expected_command() => ({recorded}.Single() is {scope.CommandName}).ShouldBeTrue();");
         foreach (var (property, value) in fields)
         {
-            builder.Line($"[global::Xunit.FactAttribute] void should_invoke_with_{Identifiers.ToSnakeCase(property.Name)}() => (_reactor.Produced.Single() is {scope.CommandName} command && {ValuePredicate(property, value, values)}).ShouldBeTrue();");
+            builder.Line($"[global::Xunit.FactAttribute] void should_invoke_with_{Identifiers.ToSnakeCase(property.Name)}() => ({recorded}.Single() is {scope.CommandName} command && {ValuePredicate(property, value, values)}).ShouldBeTrue();");
         }
+        RenderInvocationExpectations(scope);
         builder.BlankLine();
     }
 
     internal static void RenderDispose(CSharpCodeBuilder builder) => builder.OpenBlock("public void Dispose()")
         .Line("_reactor.Dispose();").Line("_scenario.Dispose();").EndBlock();
+
+    static string RecordedEffects(string effects) =>
+        $"{effects}.Select(produced => produced is global::Cratis.Arc.Chronicle.Reactors.CommandInvocation invocation ? invocation.Command : produced)";
 
     static string ReactorType(SemanticReactionSpecificationPrelude prelude, SemanticApplicationContext context)
     {
@@ -86,13 +126,23 @@ internal static partial class SemanticReactionSpecificationRenderer
         var @event = context.Events[append.EventContract];
         var arguments = @event.Properties.Select(property => types.Value(append.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
         var source = append.EventSource is { } identity
-            ? types.EventSourceExpression(types.Value(identity.Value, identity.Type), identity.Type) : CSharpCodeBuilder.StringLiteral(SemanticSpecificationEventSources.Placeholder);
+            ? types.EventSourceExpression(types.Value(identity.Value, identity.Type), identity.Type) : CSharpCodeBuilder.StringLiteral(SemanticSourcelessGivens.NoActionSource(prelude.Origin!));
         if (append.EventSource is null)
         {
             builder.Line("// The model has no append source; this reaction never uses the trigger destination.");
         }
-        builder.Line("// Given facts establish history; reactions only observe the append.")
-            .Line($"await _reactor.Given.ForEventSource({source}){SemanticSpecificationRouteRendering.Seed(append.Route, context, types)}.Events(new {types.EventType(@event)}({string.Join(", ", arguments)}));");
+        var input = $"_reactor.Given.ForEventSource({source}){SemanticSpecificationRouteRendering.Seed(append.Route, context, types)}";
+        var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+        builder.Line("// Given facts establish history; reactions only observe the append.");
+        if (prelude.AppendIdentity is not { } auditIdentity)
+        {
+            builder.Line($"await {input}.Events({payload});");
+        }
+        else
+        {
+            builder.Line($"var appendedOccurrence = await {input}.History({payload});")
+                .Line($"await _reactor.Redeliver(appendedOccurrence with {{ Context = appendedOccurrence.Context with {{ CausedBy = {SemanticSpecificationIdentityRendering.Identity(auditIdentity)} }} }});");
+        }
     }
 
     static void RenderRedelivery(CSharpCodeBuilder builder, SemanticSpecification specification, SemanticApplicationContext context, SemanticTypeSystem types)
@@ -102,7 +152,7 @@ internal static partial class SemanticReactionSpecificationRenderer
         {
             var contract = context.Events[given.EventContract];
             var arguments = contract.Properties.Select(property => types.Value(given.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
-            var source = SemanticSpecificationEventSources.Expression(context, types, given);
+            var source = SemanticSpecificationEventSources.Expression(context, types, given, specification);
             builder.Line($"var occurrence{index} = await _reactor.Given.ForEventSource({source}){SemanticSpecificationRouteRendering.Seed(given.Route, context, types)}.History(new {types.EventType(contract)}({string.Join(", ", arguments)}));");
         }
         builder.Line($"await _reactor.Redeliver(occurrence{specification.WhenRedelivered!.Given});");
@@ -114,15 +164,15 @@ internal static partial class SemanticReactionSpecificationRenderer
         var behavior = SemanticSpecificationClassNames.Behavior(specification);
         var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, specification) };
         var builder = context.SpecificationBuilder().Namespace($"{SliceNaming.Namespace(context.RootNamespace, located.Path)}.{behavior}")
-            .Using("Cratis.Specifications").Using("Xunit");
-        context.Docs(specification.Id).Render(builder)
-            .OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable");
-        RenderHeader(builder, prelude, context);
+            .Using("Cratis.Specifications");
+        context.Docs(specification.Id).Render(builder, $"Specifies {Identifiers.ToWords(specification.Name)}.");
+        OpenSpecificationClass(builder, behavior, specification.GivenCaller);
+        RenderHeader(builder, prelude, context, behavior);
         builder.Line(SemanticSpecificationValuesRenderer.Declarations).BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Because()");
         RenderAppend(builder, prelude, context, types);
         builder.EndBlock().BlankLine();
         RenderProductionExpectations(builder, specification, prelude, context, types);
-        builder.BlankLine().ExpressionMember("public void Dispose()", "_reactor.Dispose()").EndBlock();
+        builder.BlankLine().Line("/// <inheritdoc/>").ExpressionMember("public void Dispose()", "_reactor.Dispose()").EndBlock();
 
         return new(Path.Combine([.. SliceNaming.FolderPath(located.Path), $"{behavior}.cs"]), types.SpecificationContent(builder));
     }
@@ -165,4 +215,11 @@ internal sealed record SemanticReactionSpecificationPrelude(SemanticReactionSpec
     /// Gets a value indicating whether the invoked command belongs to another slice, so it is decided but its facts are not asserted.
     /// </summary>
     public bool DecidedOnly { get; init; }
+
+    internal SemanticSpecificationIdentity? AppendIdentity { get; init; }
+
+    /// <summary>
+    /// Gets the specification the fixture belongs to, whose stated sources a sourceless append must not collide with.
+    /// </summary>
+    internal SemanticSpecification? Origin { get; init; }
 }

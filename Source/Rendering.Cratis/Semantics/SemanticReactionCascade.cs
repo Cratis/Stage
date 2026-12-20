@@ -60,7 +60,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
             ThenEvents = accepted ? [.. specification.ThenEvents.Skip(taken.Length)] : []
         };
         var trigger = accepted
-            ? specification with { Name = specification.Name + TriggerSuffix, ThenEvents = [.. specification.ThenEvents.Take(taken.Length)] }
+            ? specification with { Name = specification.Name + TriggerSuffix, ThenEvents = [.. specification.ThenEvents.Take(taken.Length)], ThenInvocations = [] }
             : null;
         cascade = new(reaction, trigger);
 
@@ -92,33 +92,68 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
         // so its rejection messages still count, even when another slice owns it.
         var own = Messages(context, command);
         var triggered = SemanticSpecificationAdmission.EventReactionTriggers(context, specification)
-            .Where(trigger => command.Produces.Any(produced => produced.EventContract == trigger.Source))
+            .Where(trigger => SemanticCommandEventEntries.For(command).Any(produced => produced.EventContract == trigger.Source))
             .SelectMany(trigger => trigger.Invokes)
+            .Where(invocation => invocation.Ability is null)
             .Select(invocation => context.Commands[invocation.Command])
             .SelectMany(invoked => Messages(context, invoked))
             .ToHashSet(StringComparer.Ordinal);
 
         var absences = ReadAbsences(context, command);
         var triggeredAbsences = SemanticSpecificationAdmission.EventReactionTriggers(context, specification)
-            .Where(trigger => command.Produces.Any(produced => produced.EventContract == trigger.Source))
+            .Where(trigger => SemanticCommandEventEntries.For(command).Any(produced => produced.EventContract == trigger.Source))
             .SelectMany(trigger => trigger.Invokes)
+            .Where(invocation => invocation.Ability is null)
             .SelectMany(invocation => ReadAbsences(context, context.Commands[invocation.Command]))
-            .ToHashSet();
+            .ToHashSet(StringComparer.Ordinal);
 
         return specification.ThenErrors.All(error =>
-            (own.Contains(error.Message!) && !triggered.Contains(error.Message!)) ||
-            absences.Any(read => IsAbsence(error.Message!, read) && !triggeredAbsences.Contains(read)) ||
-            IsOwnKeyedAbsence(context, command, specification, error.Message!) ||
-            ViolatesOwnConcept(context, command, specification, error.Message!));
+        {
+            var message = error.Message!;
+            var ownRuleOrUnsharedRead = !triggeredAbsences.Contains(message) &&
+                (own.Contains(message) || absences.Contains(message, StringComparer.Ordinal));
+            return (!triggered.Contains(message) && (ownRuleOrUnsharedRead || IsOwnSharedReadAbsence(context, command, specification, message))) ||
+                ViolatesOwnConcept(context, command, specification, message);
+        });
     }
 
-    // A reaction's command reading the same view under the same key reads after the triggering command did. If the triggering
-    // read found the instance and nothing the cascade appends removes it, the later read finds it too, so the absence is the trigger's.
-    static bool IsOwnKeyedAbsence(SemanticApplicationContext context, SemanticCommand command, SemanticSpecification specification, string message) =>
-        !command.Reads.IsDefaultOrEmpty && command.Reads.Any(read =>
-            specification.When!.Values.FirstOrDefault(input => input.TargetProperty == read.Key)?.Value is SemanticTextValue key &&
-            message == $"{context.ReadModels[read.ReadModel].Name} '{key.Value}' does not exist." &&
-            !CascadeEvents(context, specification, command).Any(@event => CanRemove(context, read.ReadModel, @event)));
+    // The message no longer identifies the key (Screenplay decision 0170). Prove that a later read
+    // with that message uses the same key and cannot lose the instance after the initial read.
+    static bool IsOwnSharedReadAbsence(SemanticApplicationContext context, SemanticCommand command, SemanticSpecification specification, string message)
+    {
+        if (command.Reads.IsDefaultOrEmpty) return false;
+        var events = CascadeEvents(context, specification, command);
+        var triggers = SemanticSpecificationAdmission.EventReactionTriggers(context, specification).Where(trigger => events.Contains(trigger.Source)).ToArray();
+        return command.Reads.Any(read => string.Equals(message, SemanticDecisionReadRendering.AbsenceMessage(context, read), StringComparison.Ordinal) &&
+            !events.Any(@event => CanRemove(context, read.ReadModel, @event)) &&
+            UsesOnlyTheSameReadKey(context, command, specification, read, triggers));
+    }
+
+    static bool UsesOnlyTheSameReadKey(SemanticApplicationContext context, SemanticCommand command, SemanticSpecification specification, SemanticDecisionRead read, SemanticReactionTrigger[] triggers)
+    {
+        var key = specification.When!.Values.FirstOrDefault(input => input.TargetProperty == read.Key)?.Value;
+        if (key is not SemanticTextValue) return false;
+        var laterEvents = triggers.SelectMany(trigger => SemanticReactionProductions.For(trigger)
+            .Concat(trigger.Invokes.Where(invocation => invocation.Ability is null).SelectMany(invocation => SemanticCommandEventEntries.For(context.Commands[invocation.Command]))))
+            .Select(produced => produced.EventContract).ToHashSet();
+        return triggers.All(trigger => trigger.Invokes.Where(invocation => invocation.Ability is null).All(invocation =>
+        {
+            var invoked = context.Commands[invocation.Command];
+            if (invoked.Reads.IsDefaultOrEmpty) return true;
+            return invoked.Reads.Where(candidate => string.Equals(SemanticDecisionReadRendering.AbsenceMessage(context, candidate), SemanticDecisionReadRendering.AbsenceMessage(context, read), StringComparison.Ordinal)).All(candidate =>
+            {
+                if (candidate.ReadModel != read.ReadModel) return false;
+                var mapping = invocation.Mappings.FirstOrDefault(mapping => mapping.TargetProperty == candidate.Key)?.Source;
+                return mapping is SemanticValueExpression literal ? Equals(literal.Value, key)
+                    : !laterEvents.Contains(trigger.Source) && command.Produces.Where(produced => produced.EventContract == trigger.Source)
+                        .All(produced => ForwardedKey(context, specification, command, produced, mapping, key));
+            });
+        }));
+    }
+
+    static bool ForwardedKey(SemanticApplicationContext context, SemanticSpecification specification, SemanticCommand command, SemanticProducedEvent produced, SemanticExpression? mapping, SemanticValue key) =>
+        mapping is SemanticResolvedExpression { Root: SemanticExpressionRootKind.Event, Source: SemanticExpressionSourceKind.Property } property &&
+        Equals(Append(context, specification, command, produced)?.Values.FirstOrDefault(value => value.TargetProperty == property.Target)?.Value, key);
 
     // Every event the triggering command can set off: its own productions, and to a fixpoint what every reaction of the specification's
     // own slice that reacts to one of those events adds, through reaction productions, refusal-branch productions and the productions of
@@ -126,7 +161,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
     static HashSet<SemanticId> CascadeEvents(SemanticApplicationContext context, SemanticSpecification specification, SemanticCommand command)
     {
         var triggers = SemanticSpecificationAdmission.EventReactionTriggers(context, specification).ToArray();
-        var events = command.Produces.Select(produced => produced.EventContract).ToHashSet();
+        var events = SemanticCommandEventEntries.For(command).Select(produced => produced.EventContract).ToHashSet();
         var commands = new HashSet<SemanticId> { command.Id };
         var reacted = new HashSet<int>();
         bool changed;
@@ -139,11 +174,11 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
                 if (!events.Contains(trigger.Source) || !reacted.Add(index)) continue;
                 changed = true;
                 foreach (var produced in trigger.Produces) events.Add(produced.EventContract);
-                foreach (var invocation in trigger.Invokes)
+                foreach (var invocation in trigger.Invokes.Where(invocation => invocation.Ability is null))
                 {
                     foreach (var produced in invocation.OnRefused.SelectMany(refusal => refusal.Produces)) events.Add(produced.EventContract);
                     if (!SemanticSpecificationAdmission.AdoptsInvocation(context, specification, invocation.Command) || !commands.Add(invocation.Command)) continue;
-                    foreach (var produced in context.Commands[invocation.Command].Produces) events.Add(produced.EventContract);
+                    foreach (var produced in SemanticCommandEventEntries.For(context.Commands[invocation.Command])) events.Add(produced.EventContract);
                 }
             }
         }
@@ -180,12 +215,8 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
         return false;
     }
 
-    // A protected read that finds nothing refuses the command before it appends: "<ReadModel> '<key>' does not exist."
     static IEnumerable<string> ReadAbsences(SemanticApplicationContext context, SemanticCommand command) =>
-        command.Reads.IsDefaultOrEmpty ? [] : command.Reads.Select(read => context.ReadModels[read.ReadModel].Name);
-
-    static bool IsAbsence(string message, string readModel) =>
-        message.StartsWith(readModel + " '", StringComparison.Ordinal) && message.EndsWith("' does not exist.", StringComparison.Ordinal);
+        command.Reads.IsDefaultOrEmpty ? [] : command.Reads.Select(read => SemanticDecisionReadRendering.AbsenceMessage(context, read));
 
     static HashSet<string> Messages(SemanticApplicationContext context, SemanticCommand command)
     {
@@ -220,7 +251,7 @@ internal sealed record SemanticReactionCascade(SemanticSpecification Reaction, S
     static bool CanReject(SemanticApplicationContext context, SemanticCommand command) =>
         !command.Validations.IsDefaultOrEmpty || !command.Requirements.IsDefaultOrEmpty || !command.Reads.IsDefaultOrEmpty ||
         command.Route is not null || SemanticAnonymousAccess.RequiresCaller(command.Authorization, context.Application.Policies) || command.Properties.Any(property => property.IsGenerated) ||
-        command.Produces.Any(produced => produced.Route is not null || SemanticSpecificationAdmission.IsReactionConstraintTarget(context, produced.EventContract)) ||
+        SemanticCommandEventEntries.For(command).Any(produced => produced.Route is not null || SemanticSpecificationAdmission.IsReactionConstraintTarget(context, produced.EventContract)) ||
         command.Properties.Any(property => CarriesValidation(context, property.Type, []));
 
     static bool CarriesValidation(SemanticApplicationContext context, SemanticTypeReference type, HashSet<SemanticId> visited) => type.Kind switch

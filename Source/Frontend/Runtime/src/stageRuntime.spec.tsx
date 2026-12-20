@@ -18,8 +18,8 @@ const screenOf = (name: string, path: string[], content: unknown[]) => ({
     name, layout: 'AppShell', screenTemplate: null, forms: [], behaviors: [], contributions: [], path, slotContent: { content },
 });
 
-// The shape the Screenplay converter emits for a model with navigation regions: modules and features with a slice each, and
-// the application's regions with a module overriding its sidebar.
+// The shape the Screenplay converter emits for a model with navigation outlets: modules and features with a slice each, and
+// the application's navigation outlets with a module overriding its sidebar.
 const scene = {
     layouts: [],
     screenTemplates: [],
@@ -40,17 +40,17 @@ const scene = {
     navigation: {
         application: {
             logo: { image: '', title: 'Acme' },
-            regions: [
-                { region: 'topbar', items: [{ id: 'dashboard', title: 'Dashboard', target: { module: 'Dashboard' } }, { id: 'sales', title: 'Sales', target: { module: 'Sales' } }] },
-                { region: 'sidebar', items: [{ id: 'overview', title: 'Overview', target: { module: 'Dashboard', feature: 'Overview' } }] },
+            outlets: [
+                { name: 'topbar', kind: 'navigation', defaults: [{ kind: 'navigation', id: 'dashboard', title: 'Dashboard', target: { module: 'Dashboard' } }, { kind: 'navigation', id: 'sales', title: 'Sales', target: { module: 'Sales' } }] },
+                { name: 'sidebar', kind: 'navigation', defaults: [{ kind: 'navigation', id: 'overview', title: 'Overview', target: { module: 'Dashboard', feature: 'Overview' } }] },
             ],
         },
         modules: [{
             module: 'Sales',
-            regions: [{ region: 'sidebar', mode: 'override', items: [
-                { id: 'orders', title: 'Orders', target: { module: 'Sales', feature: 'Orders' } },
-                { id: 'customers', title: 'Customers', target: { module: 'Sales', feature: 'Customers' } },
-                { id: 'reports', title: 'Reports', target: { module: 'Sales', feature: 'Reports' } },
+            refinements: [{ outlet: 'sidebar', mode: 'overrides', items: [
+                { kind: 'navigation', id: 'orders', title: 'Orders', target: { module: 'Sales', feature: 'Orders' } },
+                { kind: 'navigation', id: 'customers', title: 'Customers', target: { module: 'Sales', feature: 'Customers' } },
+                { kind: 'navigation', id: 'reports', title: 'Reports', target: { module: 'Sales', feature: 'Reports' } },
             ] }],
         }],
     },
@@ -61,8 +61,8 @@ const scene = {
         screenOf('Overview', ['Dashboard', 'Overview'], [page('Overview page')]),
         screenOf('OrderList', ['Sales', 'Orders'], [
             page('Orders page'),
-            element('orders-toolbar', 'core:toolbar', { name: 'orders' }, { items: [
-                element('new-order', 'core:toolbarItem', { name: 'new', kind: 'Action', label: 'New order', slice: 'Sales.Orders.PlaceOrder', emphasis: 'primary' }),
+            element('orders-toolbar', 'core:outletItems', { name: 'orders', kind: 'actions', items: [
+                { kind: 'button', id: 'new', title: 'New order', slice: 'Sales.Orders.PlaceOrder', emphasis: 'primary' },
             ] }),
         ]),
         screenOf('CustomerList', ['Sales', 'Customers'], [page('Customers page')]),
@@ -83,7 +83,6 @@ function stubStage(sceneDocument: unknown = scene, command: (body: unknown) => P
         const url = String(input);
         if (url === 'stage/scene') return respond(sceneDocument);
         if (url === 'stage/routes') return respond({ commands: { PlaceOrder: '/api/sales/place-order' }, queries: {} });
-        if (url === 'stage/locales') return respond([]);
         if (url === 'http://localhost:3000/api/sales/place-order' && init?.method === 'POST') {
             const body = JSON.parse(String(init.body));
             posted.push({ url, body });
@@ -121,14 +120,14 @@ describe('the running Stage with navigation regions', () => {
         renderStage();
         fireEvent.click(within(await topbar()).getByText('Sales'));
 
-        await waitFor(() => expect(screen.getByText('Orders page')).toBeDefined());
+        await waitFor(() => expect(screen.getByRole('heading', { name: 'Orders page' })).toBeDefined());
         expect(labels(await sidebar())).toEqual(['Orders', 'Customers', 'Reports']);
     });
 
     it('marks the module and the feature of the page the user is on', async () => {
         renderStage();
         fireEvent.click(within(await topbar()).getByText('Sales'));
-        await screen.findByText('Orders page');
+        await screen.findByRole('heading', { name: 'Orders page' });
 
         expect(within(await topbar()).getByText('Sales').closest('[aria-current]')?.getAttribute('aria-current')).toBe('page');
         expect(within(await sidebar()).getByText('Orders').closest('[aria-current]')?.getAttribute('aria-current')).toBe('page');
@@ -138,12 +137,12 @@ describe('the running Stage with navigation regions', () => {
         renderStage();
         fireEvent.click(within(await topbar()).getByText('Sales'));
         fireEvent.click(within(await sidebar()).getByText('Customers'));
-        await screen.findByText('Customers page');
+        await screen.findByRole('heading', { name: 'Customers page' });
         expect(globalThis.location.hash).toContain('CustomerList');
         cleanup();
 
         renderStage();
-        expect(await screen.findByText('Customers page')).toBeDefined();
+        expect(await screen.findByRole('heading', { name: 'Customers page' })).toBeDefined();
         expect(labels(await sidebar())).toEqual(['Orders', 'Customers', 'Reports']);
     });
 
@@ -213,7 +212,7 @@ describe('the running Stage with a model that declares no navigation regions', (
         stubStage(plain);
         renderStage();
 
-        await screen.findByText('Overview page');
+        await screen.findByRole('heading', { name: 'Overview page' });
         expect(screen.queryByRole('navigation', { name: 'Modules' })).toBeNull();
         expect(screen.queryByRole('navigation', { name: 'Sidebar' })).toBeNull();
     });

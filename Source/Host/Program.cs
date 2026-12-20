@@ -8,17 +8,72 @@ using Cratis.Stage;
 using Cratis.Stage.Api;
 using Cratis.Stage.Contracts;
 using Cratis.Stage.Host;
+using Cratis.Stage.Host.Export;
+using Cratis.Stage.Host.Extensions;
+using Cratis.Stage.Host.Extensions.Components;
+using Cratis.Stage.Host.Published;
 using Cratis.Stage.Host.Workbench;
 using Cratis.Stage.Runtime;
 using Microsoft.AspNetCore.HttpOverrides;
 using Scalar.AspNetCore;
+
+using StageHostMode = Cratis.Stage.Host.StageHostMode;
+using StageHostModeSelection = Cratis.Stage.Host.StageHostModeSelection;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
 
+if (args.Length > 0 && args[0] == "export")
+{
+    Environment.Exit(await StageExportCommand.Run(args[1..], Console.Out, Console.Error));
+    return;
+}
+
 var engine = StageRuntimeEngineSelection.Read(args);
+var earlyConfiguration = StageHostModeSelection.EarlyConfiguration(args);
+StageHostMode hostMode;
+try
+{
+    hostMode = StageHostModeSelection.Read(args, earlyConfiguration);
+}
+catch (StageHostModeRefused refused)
+{
+    await Console.Error.WriteLineAsync(refused.Message);
+    Environment.Exit(78);
+    return;
+}
+
+if (hostMode == StageHostMode.Published)
+{
+    try
+    {
+        if (args.Contains("--warm", StringComparer.Ordinal) || (bool.TryParse(Environment.GetEnvironmentVariable("STAGE_WARM"), out var warmRequested) && warmRequested))
+        {
+            throw new PublishedModeRefused(["Warm mode is not available in published mode; a published host starts from its package."]);
+        }
+
+        if (engine != StageRuntimeEngine.Semantic)
+        {
+            throw new PublishedModeRefused(["Published mode runs the semantic engine only."]);
+        }
+
+        _ = StageHostModeSelection.Read(earlyConfiguration, args, engine);
+        var publishedOptions = PublishedOptions.From(earlyConfiguration);
+        publishedOptions.EnsureComplete();
+        var package = PublishedPackage.Read(publishedOptions.PackagePath);
+        await SemanticHost.Run(args, package.ModelPath, package, publishedOptions, hostMode);
+    }
+    catch (Exception refused) when (refused is PublishedModeRefused or StageHostModeRefused)
+    {
+        await Console.Error.WriteLineAsync(refused.Message);
+        Environment.Exit(78);
+    }
+
+    return;
+}
+
 var modelPath = args.FirstOrDefault(argument => !argument.StartsWith('-'));
 var warmMode = args.Contains("--warm", StringComparer.Ordinal) ||
                (modelPath is null && bool.TryParse(Environment.GetEnvironmentVariable("STAGE_WARM"), out var warm) && warm);
@@ -36,12 +91,13 @@ if (warmMode)
 
 if (engine == StageRuntimeEngine.Semantic)
 {
-    await SemanticHost.Run(args, modelPath!);
+    await SemanticHost.Run(args, modelPath!, hostMode: hostMode);
     return;
 }
 
 var issues = new List<StageUnsupportedIssue>();
-var stageApplication = await EventModelHost.LoadModel(modelPath!, issues);
+var stageStrings = new StageStrings(modelPath!);
+var stageApplication = await EventModelHost.LoadModel(modelPath!, issues, strings: stageStrings);
 var model = stageApplication?.EventModel;
 var scene = stageApplication?.Scene;
 if (model is not null)
@@ -52,7 +108,7 @@ if (model is not null)
     _ = StageChronicleDefinitions.Build(model, EventSequenceId.Log);
 }
 var eventStore = ContainerEventStoreName.Resolve();
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(StageHostModeSelection.ConfigurationArguments(args));
 
 builder.Configuration.AddJsonFile(
     Environment.GetEnvironmentVariable("STAGE_CONFIG") is { Length: > 0 } configuredPath
@@ -61,11 +117,14 @@ builder.Configuration.AddJsonFile(
     optional: true,
     reloadOnChange: true);
 
+_ = StageHostModeSelection.Read(builder.Configuration, args, engine);
+
 // Admit modeled ownership before AddCratis, DI/provider resolution, type emission, any endpoint mapping,
 // or Chronicle connection. Use one startup snapshot for planning, mapping, and discovery.
 var routeOptions = StageHttpRouteOptions.FromConfiguration(builder.Configuration);
 var httpSurface = model is null ? null : StageHttpSurface.Create(model, routeOptions);
 builder.AddStageCratis(eventStore, programIdentifier: $"Cratis Stage ({eventStore})", routeOptions: routeOptions);
+builder.AddStageOrleans();
 
 if (model is not null)
 {
@@ -94,12 +153,18 @@ if (engine == StageRuntimeEngine.EventModel)
     StageRuntimeEngineLogging.Deprecated(app.Logger, StageRuntimeEngineSelection.Name(engine));
 }
 app.UseForwardedHeaders();
+app.UseSandboxAuthentication();
 app.UseDefaultFiles();
 app.UseStaticFiles(StageStaticFileOptions.Create());
 app.UseRouting();
 app.UseCratisChronicle();
 
 StagePackageEndpoints.Map(app);
+if (app.Services.GetService<ExtensionConnections>() is not null)
+{
+    ExtensionHttpEndpoints.Map(app);
+    ExtensionComponentEndpoints.Map(app);
+}
 SemanticReadModelBrowser.MapEventModel(app);
 SemanticHost.MapReadModelBrowserPage(app);
 
@@ -135,7 +200,6 @@ if (!ReferenceEquals(synthesized, scene))
 // application starts, so asking for them during configuration finds an empty endpoint set and every element
 // ends up without the route it is backed by.
 var sceneRoutes = new StageSceneRoutes(synthesized, app.Services, app.Logger);
-var stageStrings = new StageStrings(modelPath!);
 
 app.MapGet("/stage/status", () => new StageStatus("ready", new StageStatusModel(model.Name), WarmStageHandoff.ReadHandoffId(modelPath!))
 {

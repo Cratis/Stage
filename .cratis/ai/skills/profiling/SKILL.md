@@ -1,6 +1,6 @@
 ---
 name: profiling
-description: 'Uses the free official .NET diagnostics CLI tools for profiling and runtime investigation in a repository: CPU, GC pressure, allocation growth, exception storms, lock contention, and slow code. Use when a .NET application needs performance or runtime profiling. Not for replacing realistic performance or load tests with ad-hoc tracing, production heap collection without a pause-risk plan, crash dumps (use dump-collect), or benchmark design (use microbenchmarking).'
+description: Use when investigating a .NET application's CPU, GC, allocation, exception or contention behavior through runtime profiling. Not for crash dumps, benchmark design or replacing realistic load tests with ad-hoc traces.
 compatibility: Requires a .NET app or process to inspect; respects the repo's `AGENTS.md` commands first.
 license: MIT
 ---
@@ -10,7 +10,7 @@ license: MIT
 
 # .NET Profiling
 
-Use only within this skill's stated task; general workflow advice does not apply to unrelated tasks. Cratis rules in `.cratis/ai/rules/` (including `csharp.md`, `specs.csharp.md`, and `orleans.md`) and the `cratis-*` skills win where they differ. Write outputs only to the task's `.ai-work/<task>/` folder; run collection commands there, not in `profile-output/`.
+Use only within this skill's stated task; general workflow advice does not apply to unrelated tasks. Cratis rules in `.cratis/ai/rules/` (including `csharp.md`, `specs.csharp.md`, and `orleans.md`) and the `cratis-*` skills win where they differ. Write outputs only to the task's folder under `.ai-work`; run collection commands there, not in `profile-output/`.
 
 ## Trigger On
 
@@ -84,7 +84,7 @@ If official .NET profiling tools are not available yet:
    - `dotnet-counters --version`
    - `dotnet-trace --version`
    - `dotnet-gcdump --version`
-4. Record the exact profiling commands in the task's `.ai-work/<task>/` notes or the final report (propose an `AGENTS.md` or project-doc change only when the user asks for one; managed corpus files are never edited by hand), for example:
+4. Record the exact profiling commands in the task notes or the final report (propose an `AGENTS.md` or project-doc change only when the user asks for one; managed corpus files are never edited by hand), for example:
    - `dotnet-counters monitor --process-id PID --counters System.Runtime`
    - `dotnet-trace collect --process-id PID --profile dotnet-common,dotnet-sampled-thread-time -o trace.nettrace`
    - `dotnet-gcdump collect --process-id PID --output heap.gcdump`

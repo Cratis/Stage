@@ -3,8 +3,10 @@
 
 import { useMemo } from 'react';
 import type { ExternalComponent, SceneElement } from '@cratis/scene.model';
-import { dataComponent } from './stageDataSources';
+import { dataComponent, fixedDataFilters, titleFromProperty } from './stageDataSources';
 import { useStageData, useStageQuery } from './stageData';
+import { useStageFilterArguments } from './stageSceneRouting';
+import { usePublishScreenTitle, useStageScreenTitleKey } from './StageScreenTitle';
 
 /**
  * The names of the queries an element tree binds property values to - `{ kind: 'queryResult', query, path }` - wherever it is
@@ -46,6 +48,8 @@ export interface StageDataSource {
     query: string;
     by?: string;
     route?: string;
+    filters?: Record<string, unknown>;
+    titleFrom?: string;
 }
 
 /**
@@ -65,7 +69,11 @@ export function dataSourcesOf(element: SceneElement): StageDataSource[] {
         if (component.componentName === dataComponent) {
             const typeName = text(component, 'typeName');
             const query = text(component, 'query');
-            if (typeName && query && !sources.has(typeName)) sources.set(typeName, { typeName, query, by: text(component, 'by'), route: text(component, 'route') });
+            if (typeName && query && !sources.has(typeName)) {
+                const filters = fixedDataFilters(component);
+                const titleFrom = titleFromProperty(component);
+                sources.set(typeName, { typeName, query, by: text(component, 'by'), route: text(component, 'route'), ...(filters && { filters }), ...(titleFrom && { titleFrom }) });
+            }
         }
 
         for (const children of Object.values(component.slots ?? {})) children.forEach(visit);
@@ -76,23 +84,37 @@ export function dataSourcesOf(element: SceneElement): StageDataSource[] {
 }
 
 /** Reads the query a `data` declaration names and publishes its rows under the read model's name, which is where a summary looks them up. */
-function BoundData({ source }: { source: StageDataSource }) {
+function BoundData({ source, titleKey }: { source: StageDataSource; titleKey?: string }) {
     const { routes, routesReady, parameters, session } = useStageData();
 
     // The key a declaration is read by is the address's parameter, or - for a screen about the session's own basket - the session's identity of that name.
-    const argument = source.by ? (parameters[source.by] || session[source.by]) : undefined;
+    const argument = source.by ? (source.filters?.[source.by] ?? (parameters[source.by] || session[source.by])) : undefined;
     // A declaration with no `by` reads the query as the session sees it: narrowed by the identities the session and the address carry, when the query filters by them.
-    const queryArguments = useMemo(() => source.by ? (argument ? { [source.by]: argument } : {}) : { ...session, ...parameters }, [argument, parameters, session, source.by]);
-    useStageQuery({
+    // The filters on the page narrow the query by the parameters they set.
+    const filters = useStageFilterArguments(source.query);
+    const queryArguments = useMemo(() => ({ ...filters, ...(source.by ? (argument !== undefined ? { [source.by]: argument } : {}) : { ...session, ...parameters }), ...source.filters }), [argument, filters, parameters, session, source.by, source.filters]);
+    const ready = routesReady && (!source.by || !!argument || source.filters?.[source.by] !== undefined);
+    const { rows, loading, error } = useStageQuery({
         scope: `data:${source.typeName}`,
         name: source.query,
         alias: source.typeName,
         route: routes?.queries?.[source.query] ?? source.route,
         arguments: queryArguments,
-        ready: routesReady && (!source.by || !!argument),
+        ready,
         list: true,
     });
+    const title = ready && !loading && !error && source.titleFrom && rows.length === 1 ? readTitle(rows[0], source.titleFrom) : undefined;
+    usePublishScreenTitle(titleKey, title);
     return null;
+}
+
+function readTitle(item: Record<string, unknown>, path: string): string | undefined {
+    let value: unknown = item;
+    for (const part of path.split('.')) {
+        if (value === null || typeof value !== 'object' || !Object.hasOwn(value, part)) return undefined;
+        value = (value as Record<string, unknown>)[part];
+    }
+    return typeof value === 'string' || typeof value === 'number' ? String(value).trim() || undefined : undefined;
 }
 
 /** Reads one query and publishes its rows, so every binding to it - wherever on the page - resolves against them. */
@@ -100,7 +122,8 @@ function BoundQuery({ name }: { name: string }) {
     const { routes, routesReady, parameters, session } = useStageData();
 
     // What the session and the address carry narrows the query - the shopper's own basket - when the query filters by it; a query that does not ignores it.
-    const queryArguments = useMemo(() => ({ ...session, ...parameters }), [parameters, session]);
+    const filters = useStageFilterArguments(name);
+    const queryArguments = useMemo(() => ({ ...filters, ...session, ...parameters }), [filters, parameters, session]);
     useStageQuery({ scope: `binding:${name}`, name, route: routes?.queries?.[name], arguments: queryArguments, ready: routesReady, list: true });
     return null;
 }
@@ -116,13 +139,17 @@ function BoundQuery({ name }: { name: string }) {
  * @param props.element The composed screen.
  * @returns Nothing visible.
  */
-export function StageQueryBindings({ element }: { element: SceneElement }) {
+export function StageQueryBindings({ element, publishTitle = false }: { element: SceneElement; publishTitle?: boolean }) {
+    const screenKey = useStageScreenTitleKey();
     const names = useMemo(() => queryBindingNames(element), [element]);
     const sources = useMemo(() => dataSourcesOf(element), [element]);
     return (
         <>
             {names.map(name => <BoundQuery key={name} name={name} />)}
-            {sources.map(source => <BoundData key={source.typeName} source={source} />)}
+            {sources.map(source => {
+                const titleKey = publishTitle && source.titleFrom ? screenKey : undefined;
+                return <BoundData key={titleKey ? JSON.stringify([source.typeName, titleKey, source.query, source.titleFrom]) : source.typeName} source={source} titleKey={titleKey} />;
+            })}
         </>
     );
 }

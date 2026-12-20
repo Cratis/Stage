@@ -61,11 +61,11 @@ public class when_refusing_generated_source_finalization
     void should_respect_suppressed_warnings_and_ignore_hidden_diagnostics_in_the_compiler_policy()
     {
         var tree = CSharpSyntaxTree.ParseText(SemanticBodyCompilation.ImplicitUsings + "using System.Text;\n#pragma warning disable CS0219\ninternal class Probe { public void Run() { int unused = 42; } }");
-        var compilation = SemanticBodyCompilation.Create("SuppressionProbe", tree);
+        var compilation = SemanticBodyCompilation.Create("SuppressionProbe", tree, "net10.0");
         Assert.Empty(compilation.GetDiagnostics().Where(SemanticBodyCompilation.IsFailure));
         Assert.Contains(compilation.GetDiagnostics(), diagnostic => diagnostic.Severity == DiagnosticSeverity.Hidden && !SemanticBodyCompilation.IsFailure(diagnostic));
         var unsuppressed = CSharpSyntaxTree.ParseText(tree.ToString().Replace("#pragma warning disable CS0219", string.Empty, StringComparison.Ordinal));
-        Assert.Contains(SemanticBodyCompilation.Create("UnsuppressedProbe", unsuppressed).GetDiagnostics(), diagnostic => diagnostic.Id == "CS0219" && SemanticBodyCompilation.IsFailure(diagnostic));
+        Assert.Contains(SemanticBodyCompilation.Create("UnsuppressedProbe", unsuppressed, "net10.0").GetDiagnostics(), diagnostic => diagnostic.Id == "CS0219" && SemanticBodyCompilation.IsFailure(diagnostic));
     }
 
     [Fact]
@@ -90,7 +90,9 @@ public class when_refusing_generated_source_finalization
         Assert.True(projectionStart >= 0);
         var projection = source[projectionStart..];
         Assert.Equal(2, projection.Split("          name = name", StringSplitOptions.None).Length);
-        source = source[..projectionStart] + projection.Replace("          name = name", "          projectName = name", StringComparison.Ordinal);
+        source = source[..projectionStart] + projection
+            .Replace("projection ProjectSummaryProjection =>", "projection ProjectSummary =>", StringComparison.Ordinal)
+            .Replace("          name = name", "          projectName = name", StringComparison.Ordinal);
         source += $"\n      query AllProjects => ProjectSummary[]\n        performer\n          ```csharp\n          {body}\n          ```\n";
         var loaded = opaque_policy_model.Load(source);
         return new(loaded.Model, loaded.Plan, CratisRendering.CreateProfile(loaded.Model.Application.Name, new("Projects", "Projects")), new(ArtifactRenderScopeKind.Application, loaded.Model.Application.Id))

@@ -18,8 +18,10 @@ public sealed class EventRouteSyntaxAdmission : ScreenplaySyntaxWalker
     /// <returns>Whether the node requires routed event execution.</returns>
     public static bool IsRouted(SyntaxNode node) => node switch
     {
-        EventSourceSyntax or EventStreamSyntax or CommandStreamSyntax or SpecificationStreamSyntax or SpecificationNoStreamSyntax => true,
+        EventSourceSyntax or EventStreamSyntax or CommandStreamSyntax or SpecificationStreamSyntax or SpecificationNoStreamSyntax or PossibleEventSyntax { Stream: not null } => true,
         CommandSyntax command => command.Stream is not null || command.StreamCandidates.Any(),
+        ReadModelSyntax model => model.Stream is not null || model.StreamCandidates.Any(),
+        ReadsSyntax reads => reads.Stream is not null || reads.AllStreams is not null,
         SpecificationExampleSyntax example => example.Stream is not null || example.NoStream is not null,
         SpecificationRedeliverySyntax redelivery => redelivery.Stream is not null || redelivery.NoStream is not null,
         SpecificationEventSyntax occurrence => occurrence.Stream is not null || occurrence.NoStream is not null,

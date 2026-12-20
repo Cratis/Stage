@@ -2,9 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 #if DEBUG
+using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
+using Cratis.Stage.Rendering.Cratis.for_CratisBackendApplicationScaffold.given;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
@@ -15,26 +17,47 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 /// </summary>
 public class when_preserving_inventory_fixture_bytes
 {
+    // Re-frozen for Cratis/Stage#1061: the shared policy runtime reads the caller's identifier, which moves only the fixtures that render policies.
+    // Re-frozen for Cratis/Stage#1061: the shared policy runtime reads the caller's identifier, which moves only the fixtures that render policies.
+    // Re-frozen for Cratis/Stage#850: only the policy runtime concept-base comparisons changed.
+    // Re-frozen for Cratis/Stage#850: owner-local validation bodies.
+    // Recaptured by the owning spec for train 11's merged pins and rendering deliveries.
+    // Recaptured for Cratis/Stage#967: Choreography Program.cs hosting and Arc's automatic typed decision reads.
+    // Re-frozen for Cratis/Stage#1116: the scaffold registers the provided value resolver, and Screenplay 6.26.0 and Choreography 2.7.0 move the pins.
+    // Re-frozen for Cratis/Stage#970: only Program.cs gains the Diagnostics import and defaults event-source id tracing to Omitted.
+    // Re-frozen for Cratis/Stage#1384: the changed fixtures preserve distinct projection names in their generated slice source.
     static readonly Dictionary<string, string> _digests = new(StringComparer.Ordinal)
     {
-        ["append refusal"] = "40162a348403e9d792101c275306a96c2834c709faca90f097769ed5321b9ad7",
-        ["cascade with trigger"] = "81d41901e41755eed0c607edc7177ee69f0ec22cfe494b583318058a612d3dda",
-        ["case table"] = "db27485845dbbc9febff590eddc648c7f78a89772afb1a789fbb61ce18654137",
-        ["composite keys"] = "f49fb3239668178da155939850a1d3140fb030ad8eba5e7a1cfa78d60e8728b0",
-        ["denied query"] = "98c4b61690f46793a8af628b0fb3ee9b52a8baf1583a356f8340763fe928bd4d",
-        ["folder"] = "472e7680397cc5554d3582e436519098dcd83fc6619281cf1d3674e399aa782b",
-        ["policy typed contexts"] = "bd03edb6a12d82341eceb3b69fdb3845af3d6cad5bcb641937ef91a4adc6063a",
-        ["query"] = "2b177e776044740057a19ddc3270b94dd9bd7fbc264fbc751160105e7548657f",
-        ["reaction production"] = "6b382ed2e6093546c233a95f1edfc0e53dd55db3b6ec29dc043cdb67ff749efd",
-        ["redelivery"] = "250bea136b3f4dceb4e0378f345d64e6e9f708519ecc5c2b8a5f5e42d4091392",
-        ["reducer typed contexts"] = "32e2f14dca8bb900eddd8a2a2791b5577209f72af09877977b8ac3ef08e4c2bd",
-        ["relocated"] = "472e7680397cc5554d3582e436519098dcd83fc6619281cf1d3674e399aa782b",
-        ["reordered"] = "472e7680397cc5554d3582e436519098dcd83fc6619281cf1d3674e399aa782b",
-        ["scoped projections"] = "dd1d283e2acd2dd3aaf27c4642045497091d5f7cadaba85c2f246ddc5c2bd485",
-        ["single"] = "472e7680397cc5554d3582e436519098dcd83fc6619281cf1d3674e399aa782b",
-        ["strings"] = "02a6a179fd5a7c2b9517be88980f361961ce0729c20b8691197f716dffa779cb",
-        ["translation specification"] = "1de4e0c30247eb94fdbd9c3b1c0fa729fbaed69711275787c9d7855be068496e",
-        ["validation typed contexts"] = "2aac89971f306eda14e3eed70316276b3864bb26812f1027f83f077c4b1504d3",
+        // Re-frozen for Cratis/Stage#120 merged with train 10: authentication artifacts and host wiring on top of the train 10 output.
+        // Re-frozen again for Cratis/Stage#850 (denied query, policy typed contexts): only the Policies.cs concept-base comparisons differ from train 10's pin; every other pin equals train 10's after restoring the hashed names.
+        ["append refusal"] = "70bcd3a8451ecd10c97c7ffbde8f95a052093fdefc3486ac3cee5afe8c9ffe00",
+        ["cascade with trigger"] = "13b19d9c29a33d0455924e5f9fef2e75b986f8673f0140876f5acdba64639e1d",
+        ["case table"] = "d852363f8f711b91f1d620389659e4a7b0c8313618b475fcbee13d6b8c112b7e",
+        ["composite keys"] = "6982f12b3e8311c3eab43eea7185635fc070ebaac435a357d6da1c7b05fcb979",
+
+        // Re-frozen for Cratis/Stage#1084 (denied query, policy typed contexts): the policy runtime's #pragma lines now render at column 0.
+        ["denied query"] = "55c6dfbf5b54d183798cfaa7b98f4b06f5383c5885fa60cf6f537a67c137803b",
+        ["folder"] = "3abfd72b9dc39341a4783ec8ff3f101cae822b88a1d7df727f1e62f6b043ad4d",
+        ["policy typed contexts"] = "660cefce83eb6dfe8401d140363043ddcaa273c07df6c57b782117dd7c1990cc",
+        ["query"] = "c18ea8e8f37f49abea4d2cac0c139849c19dfd4b26378d0f526547dc1c814a92",
+        ["reaction production"] = "6f6958d7a87d711c85bbac68d55962defa4b3c25870297e40a9bfe73c0d0ea66",
+        ["redelivery"] = "8dd248fb6f30307655b774d4775886b9f6d4e3b5e7f8ffc86a0dfa7aa5a146c4",
+        ["reducer typed contexts"] = "745c03955ce9e0e82dd36b157ef04afa414521b26dfee71a9460c231502a1b46",
+        ["relocated"] = "3abfd72b9dc39341a4783ec8ff3f101cae822b88a1d7df727f1e62f6b043ad4d",
+        ["reordered"] = "3abfd72b9dc39341a4783ec8ff3f101cae822b88a1d7df727f1e62f6b043ad4d",
+        ["scoped projections"] = "b8fae3db03c6ea113ac7464f9ab6ba30ac29c7b4c8f96596b4dedc43a4e68dd2",
+        ["single"] = "3abfd72b9dc39341a4783ec8ff3f101cae822b88a1d7df727f1e62f6b043ad4d",
+        ["strings"] = "abafb9c98934ed26848b2bda7780780f1fb9b5d7de28c7dff0b003b2bb3caf57",
+
+        // Recaptured for the .NET 11 train: capture state text now freezes the .NET 10 double-to-decimal conversion; reverting that change alone restores 0c3509e0.
+        ["translation specification"] = "cbcab49cbfaaa074e6f29a471564eec3b90180fd65f5620845f885875ae7f56b",
+        ["validation typed contexts"] = "60b1ce893a6d6956682460a6b2bf3106b9be5492e71535deb6a87cf3ea3de0ea",
+    };
+
+    static readonly Dictionary<string, string> _oldDigests = new(StringComparer.Ordinal)
+    {
+        ["reducer typed contexts"] = "37ddbdc98bfe61e2f0c32294bac2a290caa5b71e5cea2c97a0be304537dbbe1b",
+        ["validation typed contexts"] = "6fd39d0c809f1649d3eba980e5ff47af2a929e7ad7eaff5535d5ff0d5d959f20",
     };
 
     public static TheoryData<string> Fixtures
@@ -55,14 +78,32 @@ public class when_preserving_inventory_fixture_bytes
     [MemberData(nameof(Fixtures))]
     public void should_preserve_the_rendered_csharp(string name)
     {
-        var (_, request, _) = inventory_fixtures.All().Single(fixture => fixture.Name == name);
+        var (_, request, options) = inventory_fixtures.All().Single(fixture => fixture.Name == name);
         var plan = new CratisArtifactRenderPlanner().Plan(request);
         Assert.True(plan.Success, string.Join('\n', plan.Diagnostics));
-        var lines = plan.Artifacts.Where(artifact => artifact.RelativePath.EndsWith(".cs", StringComparison.Ordinal))
+
+        // Arc#3975 intentionally moves availability registration before AddCratis in Program.cs. Undo only that exact host change,
+        // retaining every historical C# digest and the inventory-only guarantee rather than accepting unrelated byte changes.
+        // Cratis/Stage#995 adds only a terminal 404 for /.cratis/on-behalf to Program.cs: undo that exact line first.
+        var historical = plan.Artifacts.Select(OnBehalfReservation.Restore).Select(artifact => AvailabilityRegistrationOrder.Restore(artifact, options.RootNamespace)).ToImmutableArray();
+
+        // Cratis/Stage#850 made typed-context names readable; restoring the hashed spelling proves the names were the only change.
+        var context = new Semantics.SemanticApplicationContext(request, options);
+        if (_oldDigests.TryGetValue(name, out var oldDigest))
+        {
+            var inverse = SharedValidationBodies.Restore(historical, context);
+            Assert.Equal(oldDigest, Digest(HashedHelperNames.Restore(inverse, context)));
+        }
+        Assert.Equal(_digests[name], Digest(HashedHelperNames.Restore(historical, context)));
+    }
+
+    static string Digest(IEnumerable<Contracts.Rendering.PlannedArtifact> artifacts)
+    {
+        var lines = artifacts.Where(artifact => artifact.RelativePath.EndsWith(".cs", StringComparison.Ordinal))
             .OrderBy(artifact => artifact.RelativePath, StringComparer.Ordinal)
             .Select(artifact => $"{artifact.RelativePath} {artifact.Sha256}");
-        var digest = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines))));
-        Assert.Equal(_digests[name], digest);
+
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines))));
     }
 }
 #endif

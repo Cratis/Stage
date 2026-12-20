@@ -52,29 +52,32 @@ public class a_composite_input : Specification
                   specification CheckingInput
                     when CheckInput
                       id = "one"
-                      value = {{value}}
+                      {{Structured("value", value, 10)}}
                     {{(error is null ? "then returns \"one\"" : $"then error \"{error}\"")}}
             """;
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("CompositeInputs"));
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("inputs"), "inputs", "Inputs.play", source);
         var compilation = new SemanticModelCompiler().Compile("CompositeInputs", SemanticDocumentSet.Create([document], catalog));
         Assert.True(compilation.Success, string.Join(';', compilation.Diagnostics));
-        SetPlan(compilation.Value!.Model);
+        SetPlan(compilation.Value.Model);
     }
 
     protected void SetPlan(ExecutableSemanticModel model)
     {
-        _plan = SemanticExecutionPlan.Compile(model).Plan!;
+        _plan = SemanticExecutionPlan.Compile(model).Plan;
         _specification = _plan.Specifications.Values.Single();
         _command = _plan.Commands.Values.Single();
     }
 
     protected void ChangeInput(SemanticValue value)
     {
-        var specification = _specification with { When = _specification.When! with
+        var specification = _specification with
         {
-            Values = [.. _specification.When.Values.Select(member => _command.Properties.Single(property => property.Id == member.TargetProperty).Name == "value" ? member with { Value = value } : member)]
-        } };
+            When = _specification.When with
+            {
+                Values = [.. _specification.When.Values.Select(member => _command.Properties.Single(property => property.Id == member.TargetProperty).Name == "value" ? member with { Value = value } : member)]
+            }
+        };
         ChangeBehavior(specification, _command);
     }
 
@@ -90,10 +93,14 @@ public class a_composite_input : Specification
         }));
     }
 
+    protected void VerifyReferenceFailures() => _failures.ShouldEqualInOrder([.. ((SemanticRejected)_reference.Execution).ValidationFailures]);
+
     protected async Task Execute()
     {
         _reference = new SemanticSpecificationRunner().Run(_plan, _specification.Id);
         _result = Assert.Single((await new SemanticSpecificationExecutor().Run(_plan, new([_specification.Id]), new())).Results);
         _failures = [.. SemanticRuleEvaluation.Failures(_command, _specification, _plan.Model.Application)];
     }
+
+    static string Structured(string property, string value, int indent) => global::Cratis.Stage.Specifications.given.StructuredValueText.Assignment(property, value, indent);
 }

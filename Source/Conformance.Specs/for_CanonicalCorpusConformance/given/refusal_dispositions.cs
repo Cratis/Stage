@@ -8,6 +8,9 @@ public static class refusal_dispositions
 {
     public static readonly refusal_fingerprint InvalidGeneration = new("STAGE-ESM-019", null, "sem1:25bdf5d2a8f97601c41d6bc30d4da1d2fd4123e1ebf894d79f96b9103b85caf4");
 
+    const string ImplementationBodyCode = "STAGE-IMPL-003";
+    const int BodyExecutionIssue = 891;
+
     // Each entry allows only the exact vector/surface/fingerprint combinations listed here.
     static readonly (string[] Vectors, conformance_surface Surface, refusal_fingerprint[] Fingerprints)[] _allowedByDesign =
     [
@@ -25,11 +28,62 @@ public static class refusal_dispositions
             new("STAGE-ESM-030", null, "sem1:0000000000000000000000000000000000000000000000000000000000002333")
         ]),
 
+        // Decision 0101 leaves projection identity unsupported in these two specification fixtures.
+        (["SourcelessGivensCorpus.V2"], conformance_surface.Host,
+        [
+            new("STAGE-ESM-051", "specification", "sem1:1b08d1d0a5daf55b4f519cac1d4d0953dae08ecde03c4aee8b73035756482fa3"),
+            new("STAGE-ESM-051", "specification", "sem1:3c7c890ec6ca1640d84591e6964b246ed36aba952e7d5b5ad49946bce3cc8d53")
+        ]),
+        (["SourcelessGivensCorpus.V2"], conformance_surface.Renderer,
+        [
+            new("STAGE-ESM-051", null, "sem1:1b08d1d0a5daf55b4f519cac1d4d0953dae08ecde03c4aee8b73035756482fa3"),
+            new("STAGE-ESM-051", null, "sem1:3c7c890ec6ca1640d84591e6964b246ed36aba952e7d5b5ad49946bce3cc8d53")
+        ]),
+
+        // Both v68 fixtures declare events in a state-change slice without a command to render.
+        (["EsmGoldenVectors.V68"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:764f553313baac364ffe0f9b11cde4f8afe19ac8a161cc5a9d729bd99748d2dd")]),
+        (["ProjectionTemplatesCorpus.V68"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:24cd1234aea7987e1c715a7ec4c46217bcdabddd2f80fca08563b52ed13ecf0b")]),
+
+        // The v74, v77 and v78 goldens declare their rehearsals and roles next to a state-change slice with events and no command to render; the rehearsals and roles themselves render.
+        (["EsmGoldenVectors.V74", "EsmGoldenVectors.V77", "EsmGoldenVectors.V78"], conformance_surface.Renderer, [new("STAGE-ESM-004", null, "sem1:7dae35fd65f84df0ac482e014bd645e8710b93bc1eb2ac8afeef809a02e16bf1")]),
+
+        // The v75 golden protects command reads by stream and from a reducer. Stage renders the strict protected-read shape only, so it
+        // refuses these reads per owner rather than render a read that ignores its stream or reducer.
+        (["EsmGoldenVectors.V75"], conformance_surface.Host,
+        [
+            new("STAGE-ESM-016", "slice", "sem1:7ef424b24199e2cec2c175909001b1a5d7997f1416a355637a87d6a843fd43c9"),
+            new("STAGE-ESM-016", "slice", "sem1:9f6f10ca6ab9e26b28db078fbec67e353b010a22863e0fc336948175fd58df98")
+        ]),
+        (["EsmGoldenVectors.V75"], conformance_surface.Renderer,
+        [
+            new("STAGE-ESM-016", null, "sem1:42d81fa191fc59ebdb5e558a0c7a90ec49c2e9b4ba66cf0ae8bf6c48005d54c3"),
+            new("STAGE-ESM-016", null, "sem1:7f8e5779abda4eae7b2326ebda3e3ed4a77f282adc5d828dea5add3200037125"),
+            new("STAGE-ESM-016", null, "sem1:a55be00486eb54c6479044e7fc77e39aa352a828ed12d92c572f4854720069df")
+        ]),
+
+        // These goldens carry a command that reads caller identity details, which Stage does not resolve per request.
+        (["EsmGoldenVectors.V81", "EsmGoldenVectors.V82", "EsmGoldenVectors.V83"], conformance_surface.Host, [new("STAGE-ESM-016", "slice", "sem1:06d12c4ffa5e8c0420191f6639e954808e0ee467ca6c073c9b1d8ba620e54cc8")]),
+        (["EsmGoldenVectors.V81", "EsmGoldenVectors.V82", "EsmGoldenVectors.V83"], conformance_surface.Renderer, [new("STAGE-ESM-016", null, "sem1:db44e0966eb7889c99761c9a217a37fa185c7fb3751b7b35fdf8dae62e2fd803")]),
+
         // A generate rule has an implementation body the interpreter never runs: the Host refuses the command by design (Stage#510).
         (["GenerationFixturesCorpus.V21", "GenerationFixturesCorpus.V21R2"], conformance_surface.Host, [new("STAGE-ESM-028", "command", "sem1:cb7e91a776653c53ea020a87d6d589bb82d105ed85303402d8081ebf9d62a964")]),
 
         // ESM v29 add/subtract by a product whose factors are not both properties of the event: Chronicle's projection engine adds one event property.
-        (["EsmGoldenVectors.V29"], conformance_surface.Renderer, [new("STAGE-ESM-050", null, "sem1:569083a6f62ce80edfc569cac4c7b0cfa3985680155539e45d7e1cfc180f5016")])
+        (["EsmGoldenVectors.V29"], conformance_surface.Renderer, [new("STAGE-ESM-050", null, "sem1:569083a6f62ce80edfc569cac4c7b0cfa3985680155539e45d7e1cfc180f5016")]),
+
+        // Original and replacement ESM v36 vectors, and the v76 golden that gives the same lifecycles identities, retain trigger, join or schedule shapes Stage does not render.
+        (["EsmGoldenVectors.V36", "EsmGoldenVectors.LifecycleV36R2", "EsmGoldenVectors.V76"], conformance_surface.Host,
+        [
+            new("STAGE-LIFECYCLE-001", "stateMachine", "InvoiceLifecycle"),
+            new("STAGE-LIFECYCLE-001", "workflow", "Collect")
+        ]),
+        (["EsmGoldenVectors.V36", "EsmGoldenVectors.LifecycleV36R2", "EsmGoldenVectors.V76"], conformance_surface.Renderer,
+        [
+            new("STAGE-LIFECYCLE-001", null, "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6"),
+            new("STAGE-LIFECYCLE-005", null, "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6"),
+            new("STAGE-LIFECYCLE-007", null, "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6"),
+            new("STAGE-LIFECYCLE-010", null, "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6")
+        ])
     ];
 
     public static IReadOnlyList<string> Problems(string vector, conformance_surface surface, expected_conformance_cell expected, conformance_observation actual)
@@ -100,6 +154,18 @@ public static class refusal_dispositions
             if (record.Issue == 500 && fingerprint.Code != "STAGE-ESM-011")
             {
                 Add($"issue-500-only-tracks-STAGE-ESM-011({fingerprint})");
+            }
+
+            // #513 is closed out as a tracking issue: bodies are tracked by #891 (execution) and #316 (rendering).
+            if (record.Issue == 513)
+            {
+                Add($"issue-513-is-not-a-tracking-issue({fingerprint})");
+            }
+
+            // Implementation bodies are refused per artifact until Stage#891 executes them; no other issue tracks that code.
+            if (fingerprint.Code == ImplementationBodyCode && record.Issue is { } issue && issue != BodyExecutionIssue)
+            {
+                Add($"issue-{issue}-tracks-STAGE-IMPL-003({fingerprint})");
             }
         }
 

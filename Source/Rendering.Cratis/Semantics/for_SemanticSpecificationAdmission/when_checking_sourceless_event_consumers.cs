@@ -5,7 +5,7 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
-using Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_requires_source;
+using Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationEventSources.when_checking_projected_identity;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticSpecificationAdmission;
@@ -54,14 +54,31 @@ public class when_checking_sourceless_event_consumers
     [InlineData("mapping")]
     [InlineData("every")]
     [InlineData("all")]
+    void should_refuse_a_given_whose_identity_a_projection_needs(string observer)
+    {
+        var diagnostics = Validate(slice => Observe(slice, observer));
+        var refusal = Assert.Single(diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-051");
+        Assert.Contains("needs its event source identity", refusal.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("#960", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData("reducer")]
     [InlineData("constraint")]
     [InlineData("release")]
-    void should_refuse_each_source_observer(string observer)
+    void should_admit_a_constraint_or_reducer_observed_sourceless_given(string observer)
     {
         var diagnostics = Validate(slice => Observe(slice, observer));
-        Assert.Contains(diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-051");
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-051");
     }
+
+    [Fact]
+    void should_admit_a_payload_only_template() =>
+        Assert.DoesNotContain(ValidateTemplate("`Payment ${invoiceId}`"), diagnostic => diagnostic.Code == "STAGE-ESM-051");
+
+    [Fact]
+    void should_refuse_a_template_that_reads_the_event_source() =>
+        Assert.Contains(ValidateTemplate("`Payment ${$eventSourceId}`"), diagnostic => diagnostic.Code == "STAGE-ESM-051");
 
     [Fact]
     void should_refuse_a_child_parent_source()
@@ -78,7 +95,7 @@ public class when_checking_sourceless_event_consumers
     }
 
     [Fact]
-    void should_refuse_a_reaction_trigger()
+    void should_admit_a_reaction_trigger()
     {
         var model = invoice_model.Compile(Source + "\n" + """
             slice Automation Notify
@@ -90,7 +107,7 @@ public class when_checking_sourceless_event_consumers
                     for invoiceId
                     invoiceId = invoiceId
         """);
-        Assert.Contains(invoice_model.Plan(model).Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-051");
+        Assert.DoesNotContain(invoice_model.Plan(model).Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-051");
     }
 
     [Fact]
@@ -106,7 +123,7 @@ public class when_checking_sourceless_event_consumers
     static SemanticSlice Observe(SemanticSlice slice, string observer)
     {
         var projection = slice.Projections.Single();
-        var scope = projection.Scope!;
+        var scope = projection.Scope;
         var fromEvent = scope.From.Single();
         var contract = slice.Events.Single().Id;
         return observer switch
@@ -135,6 +152,13 @@ public class when_checking_sourceless_event_consumers
         };
     }
 
+    static List<ArtifactRenderDiagnostic> ValidateTemplate(string template)
+    {
+        var templated = Source.Replace("invoiceId = invoiceId\n", $"invoiceId = {template}\n", StringComparison.Ordinal);
+        Assert.NotEqual(Source, templated);
+        return Validate(invoice_model.Compile(templated));
+    }
+
     static List<ArtifactRenderDiagnostic> Validate(Func<SemanticSlice, SemanticSlice> change)
     {
         var model = invoice_model.Compile(Source);
@@ -150,7 +174,7 @@ public class when_checking_sourceless_event_consumers
         var slice = model.Application.Modules.Single().Features.Single().Slices.Single();
         var options = new CratisRenderingOptions("Payments", "Payments");
         var context = new SemanticApplicationContext(
-            new(model, SemanticExecutionPlan.Compile(model).Plan!, CratisRendering.CreateProfile(model.Application.Name, options), new(ArtifactRenderScopeKind.Application, model.Application.Id)),
+            new(model, SemanticExecutionPlan.Compile(model).Plan, CratisRendering.CreateProfile(model.Application.Name, options), new(ArtifactRenderScopeKind.Application, model.Application.Id)),
             options);
         var diagnostics = new List<ArtifactRenderDiagnostic>();
         SemanticSpecificationAdmission.Validate(context, slice, diagnostics);

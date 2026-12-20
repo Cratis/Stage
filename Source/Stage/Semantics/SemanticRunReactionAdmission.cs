@@ -74,7 +74,7 @@ internal static class SemanticRunReactionAdmission
 
     static SemanticUnsupportedCapability? CommandRefusal(SemanticExecutionPlan plan, IEnumerable<SemanticId> commands)
     {
-        var planRefusal = commands.Select(id => SemanticPlanAdmission.Check(plan, id)).FirstOrDefault(refusal => refusal is not null);
+        var planRefusal = commands.Select(id => SemanticPlanAdmission.CheckSpecificationCommand(plan, id)).FirstOrDefault(refusal => refusal is not null);
 
         return planRefusal ?? ReadRequirementRefusal(plan, commands);
     }
@@ -128,7 +128,8 @@ internal static class SemanticRunReactionAdmission
             .Where(trigger => trigger.Kind == SemanticReactionTriggerKind.Event && trigger.Source == cause);
 
     static IEnumerable<SemanticId> Effects(SemanticExecutionPlan plan, SemanticReactionTrigger trigger) =>
-        trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces)))
+        trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces)
+                .Concat(invocation.Branches.SelectMany(branch => branch.Produces))))
             .Select(produced => produced.EventContract)
             .Concat(trigger.Invokes.Where(invocation => plan.Commands.ContainsKey(invocation.Command) && plan.Runs(invocation.Command))
                 .SelectMany(invocation => plan.Commands[invocation.Command].Produces.Select(produced => produced.EventContract)));

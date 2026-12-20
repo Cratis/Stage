@@ -2,18 +2,25 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Chronicle;
+using Cratis.Chronicle.Connections;
 using Cratis.Chronicle.Contracts;
 using Cratis.Chronicle.Contracts.Commands;
 using Cratis.Chronicle.Contracts.EventStores;
 using Cratis.Chronicle.Contracts.Queries;
 using Cratis.Chronicle.EventSequences;
+using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Runtime;
 using Cratis.Stage.Semantics;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using ChronicleEvents = Cratis.Chronicle.Contracts.Events;
 using ChronicleEventSources = Cratis.Chronicle.Contracts.EventSources;
 using ChronicleEventTypes = Cratis.Chronicle.Contracts.EventTypes;
+using ChronicleProjections = Cratis.Chronicle.Contracts.Projections;
+using ChronicleReadModels = Cratis.Chronicle.Contracts.ReadModels;
 using ChronicleSequences = Cratis.Chronicle.Contracts.Sequences;
 
 namespace Cratis.Stage.Host;
@@ -21,6 +28,9 @@ namespace Cratis.Stage.Host;
 internal static class SemanticChronicleRegistration
 {
     internal const string SeedSubject = "stage-seed";
+
+    /// <summary>The environment variable naming the graph sink type the kernel projects graphs to; Neo4j when unset, InMemoryGraph for a kernel with no Neo4j.</summary>
+    internal const string GraphSinkVariable = "Stage__Graph__SinkType";
 
     internal static bool IsEmpty(ulong tail) => tail == ulong.MaxValue;
 
@@ -44,16 +54,37 @@ internal static class SemanticChronicleRegistration
     /// <param name="name">The event store name.</param>
     /// <param name="replay">The execution plan and the body execution reducer transitions replay through, if any.</param>
     /// <param name="seeds">The events the model's seed blocks start the application with.</param>
+    /// <param name="graphSinks">The named sink each graph that chooses one stores to, by graph name; omitted, every graph stores to the kernel's default graph sink.</param>
     /// <returns>The world the log holds, seeds included.</returns>
-    internal static async Task<SemanticWorld> Register(IChronicleClient client, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds)
+    /// <param name="notes">Where the warnings about event types a restart will refuse are added; omitted, they are dropped.</param>
+    /// <param name="seedLogger">The logger for the startup seed appender and publication relay.</param>
+    internal static async Task<SemanticWorld> Register(IChronicleClient client, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, IReadOnlyDictionary<string, string>? graphSinks = null, List<SemanticModelLoadDiagnostic>? notes = null, ILogger<SemanticFactAppender>? seedLogger = null) =>
+        (await RegisterAndRebuild(client, name, replay, seeds, graphSinks, notes, seedLogger)).World;
+
+    /// <summary>
+    /// Registers the model's contracts with Chronicle, seeds the event sources that have no events yet, and reconstructs the world together with the record tail of the log.
+    /// </summary>
+    /// <param name="client">The Chronicle client.</param>
+    /// <param name="name">The event store name.</param>
+    /// <param name="replay">The execution plan and the body execution reducer transitions replay through, if any.</param>
+    /// <param name="seeds">The events the model's seed blocks start the application with.</param>
+    /// <param name="graphSinks">The named sink each graph that chooses one stores to, by graph name; omitted, every graph stores to the kernel's default graph sink.</param>
+    /// <param name="notes">Where the warnings about event types a restart will refuse, and about recorded dispatch intents, are added; omitted, they are dropped.</param>
+    /// <param name="seedLogger">The logger for the startup seed appender and publication relay.</param>
+    /// <returns>The world the log holds, seeds included, and the log's record tail.</returns>
+    internal static async Task<SemanticRebuiltWorld> RegisterAndRebuild(IChronicleClient client, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, IReadOnlyDictionary<string, string>? graphSinks = null, List<SemanticModelLoadDiagnostic>? notes = null, ILogger<SemanticFactAppender>? seedLogger = null)
     {
         var plan = replay.Plan;
         var store = await client.GetEventStore(name);
         await store.Connection.Connect();
         var accessor = (IChronicleServicesAccessor)store.Connection;
+
+        // The shape each event type is registered with follows what the kernel already holds for it, decided once so a reconnect re-registers the same shapes.
+        var known = await SemanticStoredSchemas.Read(accessor, name, plan);
+        notes?.AddRange(SemanticStoredSchemas.Warnings(plan, known));
         var registrations = plan.Events.Values.Select(@event =>
         {
-            var schema = SemanticSchemas.Schema(@event.Properties, plan.Model.Application);
+            var schema = SemanticStoredSchemas.Schema(@event, plan.Model.Application, known[SemanticStoredEventNames.Of(@event)]);
             return new ChronicleEvents.EventTypeRegistration
             {
                 Type = new ChronicleEvents.EventType { Id = SemanticStoredEventNames.Of(@event), Generation = 1 },
@@ -79,26 +110,53 @@ internal static class SemanticChronicleRegistration
                 })]
             }).ToArray();
 
+        // A graph is projected only by the kernel's graph sink, so its read model and projection are registered with the kernel
+        // the same way whether the kernel is the embedded one or an external Chronicle.
+        // The sink type stays the deployment's choice; a graph that names a sink carries that name, and the kernel maps it to storage.
+        var graphs = SemanticGraphMirrors.Lower(plan, Environment.GetEnvironmentVariable(GraphSinkVariable) is { Length: > 0 } sink ? sink : SemanticGraphMirrors.Neo4jSinkTypeId, graphSinks);
+
         // Only register contracts on reconnect: the published semantic world must not be rebuilt or replaced.
         store.Connection.Lifecycle.OnConnected += RegisterContracts;
         await RegisterContracts();
+
+        // Never trust what was sent: exactness is decided from the schema the kernel now holds.
+        var storedSchemas = await SemanticStoredSchemas.Read(accessor, name, plan);
+        var evidence = SemanticStorageEvidence.FromStoredSchemas(storedSchemas, seeds);
         var tail = await Tail();
+        var publicationLogger = seedLogger ?? NullLogger<SemanticFactAppender>.Instance;
         if (!seeds.IsEmpty)
         {
-            var seeded = await Seed(client, accessor, store.Name, plan, seeds);
-            if (seeded.Count > 0 && IsEmpty(tail))
+            var appender = new SemanticFactAppender(client, new StageEventStoreName(store.Name), plan, publicationLogger);
+            var (seeded, lostRace) = await Seed(appender, store.Connection, store.Name, replay, seeds, (tail, evidence));
+            if (seeded.Count > 0 && IsEmpty(tail) && !lostRace)
             {
                 // The host appended these events itself, moments ago, and holds them in memory: the world is theirs, not read back through storage.
-                return SemanticWorldRebuilder.Create(replay, SemanticSeeds.Stored(plan, seeded, 0, seeds.Occurred), (ulong)(seeded.Count - 1), exact: false);
+                return SemanticRebuiltWorld.FromFacts(SemanticWorldRebuilder.Create(replay, SemanticSeeds.Stored(plan, seeded, 0, seeds.Occurred), (ulong)(seeded.Count - 1), exact: false));
             }
 
-            if (seeded.Count > 0)
+            if (seeded.Count > 0 || lostRace)
             {
                 tail = await Tail();
             }
         }
 
-        return IsEmpty(tail) ? SemanticWorld.Empty : await Rebuild(accessor, store.Name, replay, tail);
+        if (IsEmpty(tail))
+        {
+            return new(SemanticWorld.Empty, ulong.MaxValue);
+        }
+
+        var history = await ReadHistory(accessor, store.Name, tail);
+        await SemanticPublicationRelay.Replay(store.Connection, store.Name, history, publicationLogger);
+
+        // Readers only: recorded intents are reported, never dispatched.
+        var intents = SemanticDispatchIntents.Scan(history);
+        notes?.AddRange(intents.Diagnostics);
+        if (notes is not null && !intents.Committed.IsEmpty)
+        {
+            notes.Add(new(SemanticDispatchIntents.NotDispatched, $"{intents.Committed.Length} recorded ability dispatch intents are not dispatched by this Stage version; they stay recorded for a version that does.") { Severity = DiagnosticSeverity.Warning });
+        }
+
+        return new(SemanticWorldRebuilder.Create(replay, history, tail, evidence: evidence), tail);
 
         async Task<ulong> Tail() => (await accessor.Services.Sequences.TailSequenceNumber(new ChronicleSequences.TailSequenceNumberRequest
         {
@@ -119,6 +177,22 @@ internal static class SemanticChronicleRegistration
                     Types = registrations
                 })).EnsureSuccess();
             }
+            if (graphs.Count > 0)
+            {
+                await connectedAccessor.Services.ReadModels.RegisterMany(new ChronicleReadModels.RegisterManyRequest
+                {
+                    EventStore = store.Name,
+                    Owner = ChronicleReadModels.ReadModelOwner.Client,
+                    ReadModels = [.. graphs.Select(graph => graph.ReadModel)],
+                    Source = ChronicleReadModels.ReadModelSource.User
+                });
+                await connectedAccessor.Services.Projections.Register(new ChronicleProjections.RegisterRequest
+                {
+                    EventStore = store.Name,
+                    Owner = ChronicleProjections.ProjectionOwner.Client,
+                    Projections = [.. graphs.Select(graph => graph.Projection)]
+                });
+            }
             if (sources.Length > 0)
             {
                 (await connectedAccessor.Services.EventSources.RegisterEventSources(new ChronicleEventSources.RegisterEventSourcesRequest
@@ -133,7 +207,10 @@ internal static class SemanticChronicleRegistration
     internal static Task<SemanticWorld> Rebuild(IChronicleServicesAccessor accessor, string name, SemanticExecutionPlan plan, ulong tail) =>
         Rebuild(accessor, name, new SemanticReplayPlan(plan), tail);
 
-    internal static async Task<SemanticWorld> Rebuild(IChronicleServicesAccessor accessor, string name, SemanticReplayPlan replay, ulong tail)
+    internal static async Task<SemanticWorld> Rebuild(IChronicleServicesAccessor accessor, string name, SemanticReplayPlan replay, ulong tail, SemanticStorageEvidence? evidence = null) =>
+        SemanticWorldRebuilder.Create(replay, await ReadHistory(accessor, name, tail), tail, evidence: evidence);
+
+    static async Task<ChronicleSequences.AppendedEventResponse[]> ReadHistory(IChronicleServicesAccessor accessor, string name, ulong tail)
     {
         var events = (await accessor.Services.Sequences.FromSequenceNumber(new ChronicleSequences.FromSequenceNumberRequest
         {
@@ -153,32 +230,61 @@ internal static class SemanticChronicleRegistration
             throw new SemanticWorldRebuildRefused("The Chronicle event-log tail changed during world reconstruction.");
         }
 
-        return SemanticWorldRebuilder.Create(replay, events, tail);
+        return events;
     }
 
-    // Each event source is seeded once: a source that already has events keeps them, so a restart (or a second Play over the same store) never doubles the starting data.
-    static async Task<IReadOnlyList<SemanticFact>> Seed(IChronicleClient client, IChronicleServicesAccessor accessor, string name, SemanticExecutionPlan plan, SemanticSeedPlan seeds)
+    // Each event source is seeded once. Validate the proposed history against the same tail that guards the append.
+    static async Task<(IReadOnlyList<SemanticFact> Appended, bool LostRace)> Seed(SemanticFactAppender appender, IChronicleConnection connection, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, (ulong Tail, SemanticStorageEvidence Evidence) snapshot)
     {
-        var appender = new SemanticFactAppender(client, new StageEventStoreName(name), plan);
+        var accessor = (IChronicleServicesAccessor)connection;
         var appended = new List<SemanticFact>();
+        var tail = snapshot.Tail;
+        var history = await HistoryAtTail();
+        var lostRace = false;
         foreach (var group in seeds.Groups)
         {
-            var existing = (await accessor.Services.Sequences.HasEventsForEventSourceId(new ChronicleSequences.HasEventsForEventSourceIdRequest
-            {
-                EventStore = name,
-                Namespace = EventStoreNamespaceName.Default,
-                EventSequenceId = EventSequenceId.Log,
-                EventSourceId = group.EventSourceId
-            })).EnsureSuccess();
-            if (existing.HasEvents)
+            if (InHistory(group.EventSourceId) || await SemanticFactAppender.HasCompletedSeed(connection, name, group.EventSourceId))
             {
                 continue;
             }
 
-            await appender.Append(group.Facts, SemanticSeeds.Occurrence(seeds.Occurred));
-            appended.AddRange(group.Facts);
+            var logged = group.Facts.Where(fact =>
+                !SemanticPublicEvents.IsPublished(replay.Plan.Events[fact.EventContract]) && !SemanticPublicEvents.IsForeign(replay.Plan.Events[fact.EventContract]));
+            var first = IsEmpty(tail) ? 0 : tail + 1;
+            var proposed = SemanticSeeds.Stored(replay.Plan, logged, first, seeds.Occurred).ToArray();
+            var trial = history.Concat(proposed).ToArray();
+            var nextTail = proposed.Length == 0 ? tail : proposed[^1].Context.SequenceNumber;
+            if (!IsEmpty(nextTail))
+            {
+                SemanticWorldRebuilder.Create(replay, trial, nextTail, exact: !IsEmpty(snapshot.Tail) || lostRace, evidence: snapshot.Evidence);
+            }
+
+            try
+            {
+                if (await appender.AppendSeeds(group.EventSourceId, group.Facts, SemanticSeeds.Occurrence(seeds.Occurred), tail))
+                {
+                    tail = nextTail;
+                    history = trial;
+                    appended.AddRange(group.Facts);
+                }
+            }
+            catch (SemanticFactTailChanged)
+            {
+                // If the source was filled, it no longer needs seeding. Otherwise fail closed rather than append against stale history.
+                lostRace = true;
+                tail = await appender.Tail();
+                history = await HistoryAtTail();
+                if (!InHistory(group.EventSourceId))
+                {
+                    throw new SemanticWorldRebuildRefused("The Chronicle event-log tail changed during world reconstruction.");
+                }
+            }
         }
 
-        return appended;
+        return (appended, lostRace);
+
+        bool InHistory(string source) => history.Any(@event => !SemanticDispatchIntents.IsDispatchIntent(@event.Context.EventType) && @event.Context.EventSourceId == source);
+
+        async Task<ChronicleSequences.AppendedEventResponse[]> HistoryAtTail() => IsEmpty(tail) ? [] : await ReadHistory(accessor, name, tail);
     }
 }

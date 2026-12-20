@@ -30,7 +30,7 @@ describe('validation messages of a command form', () => {
             </PrimeReactProvider>,
         );
         fireEvent.change(screen.getByLabelText('Owner id'), { target: { value: 'o-1' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add pet' }));
 
         await waitFor(() => expect(screen.getAllByText('The pet needs an owner')).toHaveLength(1));
         // Arc also gives the field a screen-reader-only copy of its error; that is not a second visible message.
@@ -55,7 +55,7 @@ describe('validation messages of a command form', () => {
             </PrimeReactProvider>,
         );
         fireEvent.change(screen.getByLabelText('Owner id'), { target: { value: 'o-1' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add pet' }));
 
         await waitFor(() => expect(screen.getAllByText('Owner id is unknown').filter(node => node.classList.contains('stage-form-error'))).toHaveLength(1));
         const inline = screen.getAllByText('Owner id is required').filter(node => !node.classList.contains('cratis-field-sr-only'));
@@ -63,7 +63,34 @@ describe('validation messages of a command form', () => {
         expect(inline[0].classList.contains('stage-form-error')).toBe(false);
     });
 
-    it('keeps only the messages that are not about a rendered field', () => {
+    it('shows each message about a reference the address supplies once, since its picker is hidden', async () => {
+        const referenceSchema = JSON.stringify({ type: 'object', required: ['ownerId', 'name'], properties: {
+            ownerId: { type: 'string', 'x-reference': { query: 'Owners', value: 'ownerId', label: 'name' } },
+            name: { type: 'string' },
+        } });
+        const validationResults = [
+            { severity: 0, message: 'Owner is archived', members: ['ownerId'] },
+            { severity: 0, message: 'Owner is not yours', members: ['ownerId'] },
+        ];
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => commandResult({ isSuccess: false, isValid: false, validationResults }) }));
+
+        render(
+            <PrimeReactProvider>
+                <StageDataProvider routes={{ commands: { AddPet: '/api/pets/add' }, queries: {} }} parameters={{ ownerId: 'o-1' }} locale='en' locales={['en']} screen='Pets'>
+                    <StageCommandForm element={element('add-pet', 'Stage:commandForm', { command: 'AddPet', label: 'Add pet', schema: referenceSchema, generationMode: FormGenerationMode.Auto })} />
+                </StageDataProvider>
+            </PrimeReactProvider>,
+        );
+        expect(screen.queryByLabelText('Owner id')).toBeNull();
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Rex' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add pet' }));
+
+        await waitFor(() => expect(screen.getAllByText('Owner is not yours')).toHaveLength(1));
+        expect(screen.getAllByText('Owner is archived')).toHaveLength(1);
+        expect(screen.queryAllByText('Owner is not yours').filter(node => node.classList.contains('stage-form-error'))).toHaveLength(0);
+    });
+
+    it('keeps only the further messages about a rendered field, since Arc lists those about no field', () => {
         const fields = [{ name: 'ownerId' }, { name: 'address', sourceProperty: 'shipTo' }];
 
         expect(unboundValidationMessages(fields, [
@@ -72,6 +99,6 @@ describe('validation messages of a command form', () => {
             { message: 'c', members: ['other'] },
             { message: 'c', members: undefined },
             { message: 'd', members: ['ownerId'] },
-        ])).toEqual(['c', 'd']);
+        ])).toEqual(['d']);
     });
 });

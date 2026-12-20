@@ -25,6 +25,15 @@ internal static partial class SemanticSpecificationAdmission
         return specification.ThenNoEvents || specification.WhenRedelivered is not null ? candidates.Single() : candidates.Single(candidate => candidate.Fires);
     }
 
+    /// <summary>
+    /// Gets whether a reaction specification runs its invoked commands for real so their refusal branches settle.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="selected">The selected reaction trigger.</param>
+    /// <returns>Whether the refusal harness renders it; invocation expectations alone stay on the recording scenario.</returns>
+    internal static bool UsesRefusalScenario(SemanticSpecification specification, SemanticReactionSpecification selected) =>
+        selected.Trigger.Invokes.Any(invocation => !invocation.OnRefused.IsDefaultOrEmpty) && (specification.ThenInvocations.IsDefaultOrEmpty || HasRefusalOutcome(specification));
+
     static IEnumerable<SemanticReactionSpecification> ReactionCandidates(SemanticApplicationContext context, SemanticSpecification specification) =>
         SemanticReactionSpecification.Candidates(context, specification, SemanticReactionSpecification.Input(specification))
             .Where(candidate => specification.WhenRedelivered is not { } redelivery || candidate.Reaction.Id == redelivery.Reaction);
@@ -71,12 +80,11 @@ internal static partial class SemanticSpecificationAdmission
                 : "The append must select one reaction trigger, not fan-out or a non-reaction append.";
         }
 
-        if (active[0].Trigger.Invokes.Any(invocation => !invocation.OnRefused.IsEmpty))
-        {
-            return specification.WhenRedelivered is not null
-                ? "Redelivery with invocation refusal branches requires a context-preserving refusal settlement harness."
-                : RefusalScenarioRejection(context, specification, active[0]);
-        }
+        if (ConstraintTargetAppendRejection(context, specification, active[0]) is { } constraintReason) return constraintReason;
+
+        // Invocation expectations alone record the invoked commands and never refuse them (ValidateInvocations has already gated them); a refusal outcome, or no invocation expectations, runs them for real.
+        if (UsesRefusalScenario(specification, active[0]))
+            return RefusalSettlementRejection(context, specification, active[0]);
 
         // Screenplay decision 0115: a command another slice owns is decided for its outcome, but its facts are not the specification's.
         var foreign = InvokesForeignCommand(context, specification, active[0]);
@@ -116,9 +124,13 @@ internal static partial class SemanticSpecificationAdmission
         if (!HasRenderableReactionRoute(context, append))
             return "The append route's stream identity cannot be formatted portably.";
 
-        return IsReactionConstraintTarget(context, append.EventContract)
-            ? "The appended event is an append-time constraint target; a reactor scenario does not enforce that append." : null;
+        return null;
     }
+
+    static string? RefusalSettlementRejection(SemanticApplicationContext context, SemanticSpecification specification, SemanticReactionSpecification selected) =>
+        specification.WhenRedelivered is not null
+            ? "Redelivery with invocation refusal branches requires a context-preserving refusal settlement harness."
+            : RefusalScenarioRejection(context, specification, selected);
 
     static string? RefusalScenarioRejection(SemanticApplicationContext context, SemanticSpecification specification, SemanticReactionSpecification selected)
     {
@@ -143,7 +155,12 @@ internal static partial class SemanticSpecificationAdmission
             return "Refusal scenarios cannot supply deterministic $context values.";
         }
 
-        var commands = trigger.Invokes.Select(invocation => context.Commands[invocation.Command]).ToArray();
+        var commands = trigger.Invokes.Where(invocation => invocation.Ability is null).Select(invocation => context.Commands[invocation.Command]).ToArray();
+        if (commands.Select(command => SemanticOpaqueBodyDependencies.InvocationRejection(context, command)).FirstOrDefault(reason => reason is not null) is { } operationReason)
+        {
+            return $"Refusal scenarios cannot settle invoked rules that read the operation context: {operationReason}.";
+        }
+
         if (commands.Any(command => command.Properties.Any(property => !IsRefusalScalarType(property.Type))))
         {
             return "Refusal scenarios require scalar commands.";
@@ -163,7 +180,7 @@ internal static partial class SemanticSpecificationAdmission
 
         // The commands the reaction invokes run through the real command pipeline, which enforces the constraints their events are targets of.
         // What a refusal branch appends does not: the reactor executor appends it straight to the log.
-        var products = SemanticReactionProductions.For(trigger).Concat(commands.SelectMany(command => command.Produces)).ToArray();
+        var products = SemanticReactionProductions.For(trigger).Concat(commands.SelectMany(command => SemanticCommandEventEntries.For(command))).ToArray();
         if (SemanticReactionProductions.For(trigger).Any(produced => IsReactionConstraintTarget(context, produced.EventContract)))
         {
             return "Refusal scenarios do not yet reproduce constraint-target branch outputs.";
@@ -171,7 +188,7 @@ internal static partial class SemanticSpecificationAdmission
 
         // A command another slice owns is decided without its facts being kept, so its events set off nothing (Screenplay decision 0115).
         var kept = SemanticReactionProductions.For(trigger)
-            .Concat(commands.Where(command => AdoptsInvocation(context, specification, command.Id)).SelectMany(command => command.Produces));
+            .Concat(commands.Where(command => AdoptsInvocation(context, specification, command.Id)).SelectMany(command => SemanticCommandEventEntries.For(command)));
         if (EventReactionTriggers(context, specification).Any(next => kept.Any(produced => produced.EventContract == next.Source)))
         {
             return "Generated refusal scenarios do not settle deeper reaction cascades.";
@@ -214,9 +231,13 @@ internal static partial class SemanticSpecificationAdmission
         if (HasDeeperReactionCascade(context, specification, selected))
             return "Generated reactor scenarios do not settle deeper reaction cascades.";
 
-        return selected.InvokedProductions(specification, context).Any(produced => IsReactionConstraintTarget(context, produced.EventContract))
+        return !RecordsOnlyHandledInvocation(specification, trigger) && selected.InvokedProductions(specification, context).Any(produced => IsReactionConstraintTarget(context, produced.EventContract))
             ? "An invoked command produces an append-time constraint target." : null;
     }
+
+    static bool RecordsOnlyHandledInvocation(SemanticSpecification specification, SemanticReactionTrigger trigger) =>
+        !specification.ThenInvocations.IsDefaultOrEmpty && !HasRefusalOutcome(specification) &&
+        trigger.Invokes.Any(invocation => !invocation.OnRefused.IsDefaultOrEmpty);
 
     static bool HasUnsupportedReactionEffects(SemanticReactionTrigger trigger) =>
         trigger.Invokes.Length > 1 || (!trigger.Invokes.IsEmpty && !trigger.Produces.IsEmpty);
@@ -240,12 +261,15 @@ internal static partial class SemanticSpecificationAdmission
     {
         if (selected.Trigger.Invokes.IsEmpty)
             return ProductionExpectationsMatch(context, specification, selected) ? null : "The production expectations cannot be represented by this reactor scenario.";
-        var lowered = selected.Lower(specification, context);
+
+        // The authored caller belongs to the append specification, not the invoked command.
+        var lowered = selected.Lower(specification, context) with { GivenCaller = null };
 
         // The original append has no command action. Apply the command generation safeguard only after lowering.
         if (!WithRenderableGeneratedValues(context, [lowered], diagnostics).Any()) return null;
 
-        return CanRenderSpecification(context, lowered, reactionInvocation: true) ? null : RejectionReason(context, lowered);
+        var foreignInvocationExpectations = AssertsForeignInvocation(context, specification, selected);
+        return CanRenderSpecification(context, lowered, reactionInvocation: true, foreignInvocationExpectations: foreignInvocationExpectations) ? null : RejectionReason(context, lowered);
     }
 
     static bool UsesReactionContext(SemanticReaction reaction, SemanticId source) => reaction.Triggers.Any(trigger => trigger.Source == source &&

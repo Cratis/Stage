@@ -20,7 +20,7 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
 
     internal bool HasChecks => _checkedParts.Count > 0;
 
-    internal bool HasOverrides => command.Produces.Any(produced => produced.Route is not null);
+    internal bool HasOverrides => SemanticCommandEventEntries.For(command).Any(produced => produced.Route is not null);
 
     string Helper => $"global::{context.RootNamespace}.GeneratedEventSources.StreamIds";
 
@@ -66,7 +66,7 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
     /// </remarks>
     internal void Collect()
     {
-        foreach (var (produced, index) in command.Produces.Select((produced, index) => (produced, index)))
+        foreach (var (produced, index) in SemanticCommandEventEntries.For(command).Select((produced, index) => (produced, index)))
         {
             _ = Override(produced, index).ToArray();
         }
@@ -80,12 +80,19 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
         {
             var method = primitive == SemanticPrimitiveType.Text ? "TryText" : "TryInteger";
             var message = primitive == SemanticPrimitiveType.Text
-                ? $"Stream id property '{member}' must be nonempty, well-formed Unicode NFC text."
-                : $"Stream id property '{member}' must be between -9007199254740991 and 9007199254740991.";
+                ? TextFailureMessage(expression, member)
+                : CSharpCodeBuilder.StringLiteral($"Stream id property '{member}' must be between -9007199254740991 and 9007199254740991.");
             builder.OpenBlock($"if (!{Helper}.{method}({expression}, out var {variable}))")
-                .Line($"return {result}.FromT1(global::Cratis.Arc.Validation.ValidationResult.Error({CSharpCodeBuilder.StringLiteral(message)}, [{CSharpCodeBuilder.StringLiteral(member)}]));")
+                .Line($"return {result}.FromT1(global::Cratis.Arc.Validation.ValidationResult.Error({message}, [{CSharpCodeBuilder.StringLiteral(member)}]));")
                 .EndBlock();
         }
+    }
+
+    static string TextFailureMessage(string expression, string member)
+    {
+        var empty = CSharpCodeBuilder.StringLiteral(SemanticStreamIdFormatter.FailureMessage(StreamIdFormatFailure.Empty));
+        var invalid = CSharpCodeBuilder.StringLiteral($"Stream id property '{member}' must be nonempty, well-formed Unicode NFC text.");
+        return $"{expression}.Length == 0 ? {empty} : {invalid}";
     }
 
     string? StreamId(SemanticCommandRoute route, string scope)

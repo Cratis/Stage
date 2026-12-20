@@ -1,0 +1,72 @@
+// ============================================================
+// Rehearsals - a stage inside the production deployment
+//
+// A rehearsal is selected per request by an authorized caller and
+// defaults to none, which is production. Stage renders each one as an
+// Arc rehearsal with who may select it, who may override availability
+// in it and its preset, and binds the settings that have their own
+// value in it under rehearsals:<Name>.
+//
+// Needs Screenplay 7.24 or later (ESM v77 for who may use a rehearsal).
+// ============================================================
+
+domain Partners
+
+audience Preview
+  description "Customers trying what comes next"
+
+audience Rehearsers
+  description "People who work in rehearsals"
+
+audience Testers
+  description "People who switch parts off to try a rehearsal without them"
+
+policy RehearsalUsers
+  require role "Tester" or role "Developer"
+
+secret PartnerKey
+  description "The API key of the partner's production system"
+
+secret PartnerSandboxKey
+  description "The API key of the partner's test system, which settles nothing"
+
+// The partner's test system has another address and another key. A rehearsal that gives
+// a setting no value of its own uses the production value.
+system PartnerApi
+  description "The partner that settles payments"
+  ability SettlePayment
+    description "Settles one payment with the partner"
+    reference String
+  setting baseUrl = "https://api.partner.example"
+  setting baseUrl in Staging = "https://sandbox.partner.example"
+  setting apiKey from secret PartnerKey
+  setting apiKey in Staging from secret PartnerSandboxKey
+
+// Who may select it: callers who hold Rehearsers or Testers in production, and then satisfy
+// RehearsalUsers. Testers who satisfy RehearsalUsers may also switch parts and audiences off
+// for their own requests while in it. Its preset applies on top of production: it grants
+// Preview and suspends settlement.
+rehearsal Staging
+  description "Against the partner's test system"
+  available for Rehearsers or Testers
+  authorize RehearsalUsers
+  overrides narrow for Testers
+    authorize RehearsalUsers
+  grants Preview
+  suspends Payments/Settlement
+
+module Payments
+  feature Settlement
+    slice StateChange SettlePayment
+      command SettlePayment
+        paymentId Uuid identifier
+        reference String
+        produces PaymentSettled
+          for paymentId
+          reference = reference
+      event PaymentSettled
+        reference String
+
+      screen SettlePaymentScreen
+        action SettlePayment
+          label "Settle payment"

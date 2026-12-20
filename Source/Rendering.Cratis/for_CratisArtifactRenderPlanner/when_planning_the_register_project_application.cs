@@ -38,7 +38,7 @@ public class when_planning_the_register_project_application : a_register_project
     [Fact] void should_include_the_resolved_scaffold() => _first.Artifacts.Any(_ => _.RelativePath == "Projects.csproj").ShouldBeTrue();
     [Fact] void should_include_the_resolved_frontend_shell() => _first.Artifacts.Any(_ => _.RelativePath == "package.json").ShouldBeTrue();
     [Fact] void should_pin_the_frontend_packages_the_shell_mounts() => Content("package.json").ShouldContain($"\"@cratis/arc\": \"{CratisBackendApplicationScaffoldProfile.Current.FrontendPackageSet.ArcPackageVersion}\"");
-    [Fact] void should_mount_the_arc_provider_in_the_planned_shell() => Content(".frontend/main.tsx").ShouldContain("<Arc>");
+    [Fact] void should_mount_the_arc_provider_in_the_planned_shell() => Content(".frontend/main.tsx").ShouldContain("<Arc locale={locale}>");
     [Fact] void should_serve_the_bundled_frontend_from_the_planned_host() => Content("Program.cs").ShouldContain("MapFallbackToFile(\"/index.html\")");
     [Fact] void should_render_the_identifier_concept() => Content("Common/ProjectId.cs").ShouldContain("EventSourceId<Guid>");
     [Fact] void should_render_the_value_concept() => Content("Common/ProjectName.cs").ShouldContain("ConceptAs<string>");
@@ -47,7 +47,7 @@ public class when_planning_the_register_project_application : a_register_project
     [Fact] void should_render_the_event_destination_as_the_identifier() => Content("Projects/Registration/RegisterProject/RegisterProject.cs").ShouldContain("public ProjectRegistered Handle() => new(ProjectId, Name);");
     [Fact] void should_explicitly_provide_the_canonical_destination() => Content("Projects/Registration/RegisterProject/RegisterProject.cs").ShouldContain("public EventSourceId GetEventSourceId() => ProjectId;");
     [Fact] void should_implement_the_event_source_provider() => Content("Projects/Registration/RegisterProject/RegisterProject.cs").ShouldContain("public record RegisterProject(ProjectId ProjectId, ProjectName Name) : ICanProvideEventSourceId");
-    [Fact] void should_render_the_one_instance_projection() => Content("Projects/Registration/ProjectLookup/ProjectLookup.cs").ShouldContain("[FromEvent<ProjectRegistered>]");
+    [Fact] void should_preserve_the_projection_name_in_an_explicit_class() => Content("Projects/Registration/ProjectLookup/ProjectLookup.cs").ShouldContain("class ProjectSummaryProjection : IProjectionFor<ProjectSummary>");
     [Fact] void should_render_the_optional_snapshot_query() => Content("Projects/Registration/ProjectLookup/ProjectLookup.cs").ShouldContain("public static async Task<ProjectSummary?> ProjectById");
     [Fact] void should_render_the_success_command_specification() => ContentEnding("when_registering_a_project.cs").ShouldContain("ShouldHaveAppendedEvent<RegisterProject, ProjectRegistered>");
     [Fact] void should_render_the_rejection_specification() => ContentEnding("when_rejecting_an_empty_project_name.cs").ShouldContain("ShouldHaveValidationErrors");

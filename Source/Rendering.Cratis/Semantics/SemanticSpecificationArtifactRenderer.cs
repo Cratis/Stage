@@ -34,6 +34,12 @@ internal static class SemanticSpecificationArtifactRenderer
         SemanticApplicationContext context) =>
         [.. Dispatch(specification, context).Select(entry => entry.Name)];
 
+    static bool IsDirectTranslation(SemanticApplicationContext context, SemanticSpecification spec)
+    {
+        var slice = context.DeclaringSlice(spec.Id).Slice;
+        return slice.Kind == SemanticSliceKind.Translate && !SemanticSpecificationAdmission.CanRenderGivenOnlyTranslationProjection(context, slice, spec);
+    }
+
     static List<(string Name, Func<RenderedFile> Render, SemanticId[] Sources)> Dispatch(
         SemanticSpecification specification,
         SemanticApplicationContext context)
@@ -44,7 +50,7 @@ internal static class SemanticSpecificationArtifactRenderer
         var spec = specification;
         void Add(string name, Func<RenderedFile> render, SemanticId[]? entrySources = null) => entries.Add((name, render, entrySources ?? sources));
 
-        if (context.DeclaringSlice(spec.Id).Slice.Kind == SemanticSliceKind.Translate)
+        if (IsDirectTranslation(context, spec))
         {
             Add(SemanticSpecificationClassNames.Behavior(spec), () => SemanticTranslationSpecificationRenderer.Render(spec, context));
         }
@@ -75,27 +81,43 @@ internal static class SemanticSpecificationArtifactRenderer
         {
             Add(SemanticSpecificationClassNames.Behavior(spec), () => SemanticReactionSpecificationRenderer.Render(spec, context));
         }
-        else if (SemanticSpecificationAdmission.CanEmptyQueryOnly(spec, context))
-        {
-            var query = context.Queries[spec.ThenQueries[0].Query];
-            Add(SemanticSpecificationClassNames.Queried(spec, query, allowThrough: false), () => SemanticEmptyQuerySpecificationRenderer.Render(spec, spec.ThenQueries[0], context), [spec.Id]);
-        }
-        else if (SemanticSpecificationAdmission.CanSeedQueryOnly(spec, context))
-        {
-            var query = context.Queries[spec.ThenQueries[0].Query];
-            Add(SemanticSpecificationClassNames.Queried(spec, query, allowThrough: false), () => SemanticQuerySpecificationRenderer.RenderSeededQuery(spec, spec.ThenQueries[0], context));
-        }
-        else if (SemanticSpecificationAdmission.CanDenyQueryOnly(spec, context) || SemanticSpecificationAdmission.CanProjectQueryOnly(spec, context))
-        {
-            var query = context.Queries[spec.ThenQueries[0].Query];
-            Add(SemanticSpecificationClassNames.Queried(spec, query, allowThrough: true), () => SemanticQuerySpecificationRenderer.Render(spec, spec.ThenQueries[0], context));
-        }
-        else
+        else if (!TryAddQueryOnly(spec, context, Add))
         {
             AddDefault(spec, context, Add);
         }
 
         return entries;
+    }
+
+    static bool TryAddQueryOnly(SemanticSpecification spec, SemanticApplicationContext context, Action<string, Func<RenderedFile>, SemanticId[]?> add)
+    {
+        if (SemanticSpecificationAdmission.CanRenderLiveCalendarQuery(spec, context))
+        {
+            Add(allowThrough: true, expected => SemanticProtectedQuerySpecificationRenderer.Render(spec, expected, context, liveCalendar: true));
+        }
+        else if (SemanticSpecificationAdmission.CanEmptyQueryOnly(spec, context))
+        {
+            Add(allowThrough: false, expected => SemanticEmptyQuerySpecificationRenderer.Render(spec, expected, context), [spec.Id]);
+        }
+        else if (SemanticSpecificationAdmission.CanSeedQueryOnly(spec, context))
+        {
+            Add(allowThrough: false, expected => SemanticQuerySpecificationRenderer.RenderSeededQuery(spec, expected, context));
+        }
+        else if (SemanticSpecificationAdmission.CanDenyQueryOnly(spec, context) || SemanticSpecificationAdmission.CanProjectQueryOnly(spec, context))
+        {
+            Add(allowThrough: true, expected => SemanticQuerySpecificationRenderer.Render(spec, expected, context));
+        }
+        else
+        {
+            return false;
+        }
+        return true;
+
+        void Add(bool allowThrough, Func<SemanticSpecificationQueryResult, RenderedFile> render, SemanticId[]? sources = null)
+        {
+            var expected = spec.ThenQueries[0];
+            add(SemanticSpecificationClassNames.Queried(spec, context.Queries[expected.Query], allowThrough), () => render(expected), sources);
+        }
     }
 
     static void AddDefault(SemanticSpecification spec, SemanticApplicationContext context, Action<string, Func<RenderedFile>, SemanticId[]?> add)

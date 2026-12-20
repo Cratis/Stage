@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using Cratis.Screenplay.Syntax;
 using Cratis.Specifications;
 using Xunit;
 
@@ -41,6 +42,87 @@ public class when_auditing_the_executable_model : given.the_executable_surface
             $"Audited {_count} semantic members. Missing ({_missing.Length}): {string.Join(", ", _missing)}; " +
             $"Stale ({_stale.Length}): {string.Join(", ", _stale)}; Invalid ({_invalid.Length}): {string.Join(", ", _invalid)}");
 
+    [Fact]
+    public void should_keep_code_provided_values_refused() =>
+        _ledger["SemanticCodeProvideSource.Implementation"].ShouldEqual(new(SemanticSurfaceDispositionKind.Rendered));
+
+    [Fact]
+    public void should_pass_action_presentation_through_the_scene_bridge_without_backend_behavior() =>
+        SemanticSurfaceLedger.RetainedSyntaxEntries[$"{nameof(ScreenActionSyntax)}.{nameof(ScreenActionSyntax.Presentation)}"].ShouldEqual(new(SemanticSurfaceDispositionKind.Ignored,
+            "Presentation is retained-source UI metadata passed through the Screenplay-to-Scene bridge; it changes no backend behavior."));
+
+    [Theory]
+    [InlineData("SemanticApplication.TimeZone")]
+    [InlineData("SemanticTimeZone.Configurable")]
+    [InlineData("SemanticTimeZone.Id")]
+    [InlineData("SemanticCommand.Calendar")]
+    [InlineData("SemanticCommandCalendar.ContextMember")]
+    [InlineData("SemanticCommandCalendar.TimeZone")]
+    [InlineData("SemanticClockOperand.Amount")]
+    [InlineData("SemanticClockOperand.DateOf")]
+    [InlineData("SemanticClockOperand.Kind")]
+    [InlineData("SemanticClockOperand.Unit")]
+    [InlineData("SemanticClockKind.Now")]
+    [InlineData("SemanticClockKind.Today")]
+    [InlineData("SemanticClockUnit.Day")]
+    [InlineData("SemanticClockUnit.Hour")]
+    [InlineData("SemanticClockUnit.Minute")]
+    [InlineData("SemanticConditionOperand.Clock")]
+    [InlineData("SemanticConditionOperand.DateOf")]
+    [InlineData("SemanticValidationRule.ClockOperand")]
+    [InlineData("SemanticSpecification.GivenTimeZone")]
+    public void should_keep_clock_and_calendar_members_outside_the_admitted_pairs(string member) =>
+        _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-ESM-016"));
+
+    [Theory]
+    [InlineData("SemanticInvocation.System")]
+    [InlineData("SemanticInvocation.Ability")]
+    [InlineData("SemanticInvocation.Inputs")]
+    [InlineData("SemanticInvocation.Branches")]
+    [InlineData("SemanticInvocationBranch.Selector")]
+    [InlineData("SemanticInvocationBranch.Produces")]
+    [InlineData("SemanticAbilityAnswer.Outcome")]
+    [InlineData("SemanticAbilityAnswerKind.Returned")]
+    [InlineData("SemanticAbilityAnswerKind.Pending")]
+    [InlineData("SemanticAbilityFieldValue.Value")]
+    [InlineData("SemanticSpecification.GivenAbilityAnswers")]
+    public void should_keep_reaction_ability_invocations_gated(string member) =>
+        _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-ESM-016"));
+
+    [Theory]
+    [InlineData("SemanticStateEntry.RequirementId")]
+    [InlineData("SemanticStateEntryKind.RunBody")]
+    public void should_refuse_state_entry_bodies_by_name(string member) =>
+        _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-LIFECYCLE-011"));
+
+    [Theory]
+    [InlineData("SemanticStateEntry.Ability")]
+    [InlineData("SemanticStateEntryKind.InvokeAbility")]
+    [InlineData("SemanticAbilityInputMapping.Source")]
+    [InlineData("SemanticInvocationValueExpression.Member")]
+    [InlineData("SemanticExpressionKind.InvocationValue")]
+    [InlineData("SemanticWorkflowNode.Ability")]
+    public void should_run_lifecycle_ability_invocations_in_the_runtime_only(string member) =>
+        _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-LIFECYCLE-010"));
+
+    [Theory]
+    [InlineData("SemanticApplication.ContextMembers")]
+    [InlineData("SemanticReadModel.PropertyOrder")]
+    public void should_keep_the_v37_members_outside_the_audited_v38_pair(string member) =>
+        _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-ESM-016"));
+
+    [Theory]
+    [InlineData("SemanticApplication.Graphs")]
+    [InlineData("SemanticApplication.GraphProjections")]
+    [InlineData("SemanticApplication.GraphSpecifications")]
+    [InlineData("SemanticGraphNode.Label")]
+    [InlineData("SemanticGraphEdge.IdentifiedBy")]
+    [InlineData("SemanticGraphHandler.Detach")]
+    [InlineData("SemanticGraphMapping.Operation")]
+    [InlineData("SemanticGraphSpecification.GivenGraphs")]
+    [InlineData("SemanticGraphElementStep.Absent")]
+    public void should_classify_graph_members_as_rendered(string member) => _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rendered));
+
     [Theory]
     [InlineData("SemanticEventContract.Visibility")]
     [InlineData("SemanticEventContract.Origin")]
@@ -61,9 +143,15 @@ public class when_auditing_the_executable_model : given.the_executable_surface
     [InlineData("SemanticCaptureConditionKind.Removed")]
     public void should_classify_translation_members_as_rendered(string member) => _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rendered));
 
+    [Theory]
+    [InlineData("SemanticApplication.StateMachines")]
+    [InlineData("SemanticApplication.Workflows")]
+    [InlineData("SemanticWorkflowNode.Kind")]
+    public void should_render_lifecycle_members(string member) => _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rendered));
+
     [Fact] void should_keep_expression_capture_guards_refused() => _ledger["SemanticCaptureConditionKind.Expression"].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-ESM-024"));
 
-    [Fact] void should_keep_event_target_reducers_refused() => _ledger["SemanticReducer.Target"].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-ESM-032"));
+    [Fact] void should_admit_event_target_reducers() => _ledger["SemanticReducer.Target"].ShouldEqual(new(SemanticSurfaceDispositionKind.Rendered));
 
     [Theory]
     [InlineData("SemanticSpecification.WhenAppended")]
@@ -117,14 +205,20 @@ public class when_auditing_the_executable_model : given.the_executable_surface
 
     [Theory]
     [InlineData("SemanticCommand.Handler")]
-    [InlineData("SemanticCommandHandler.RequirementId")]
-    [InlineData("SemanticCommandHandler.ResultVersion")]
     [InlineData("SemanticImplementationRequirement.Hints")]
     [InlineData("SemanticImplementationRequirement.IsProvisional")]
     [InlineData("SemanticImplementationRequirement.IsAmbiguous")]
     [InlineData("SemanticAttachmentResolution.Pending")]
     [InlineData("SemanticExecutionCapability.ImplementationBody")]
     public void should_keep_described_implementation_members_refused(string member) => _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rejected, "STAGE-IMPL-002"));
+
+    [Theory]
+    [InlineData("SemanticCommandHandler.RequirementId")]
+    [InlineData("SemanticCommandHandler.ResultVersion")]
+    [InlineData("SemanticCommandHandler.PossibleEvents")]
+    [InlineData("SemanticExpressionKind.OneOf")]
+    [InlineData("SemanticOneOfExpression.CollectionProperty")]
+    public void should_render_the_result_v2_members(string member) => _ledger[member].ShouldEqual(new(SemanticSurfaceDispositionKind.Rendered));
 
     [Theory]
     [InlineData("SemanticApplication.ReactionProductionMode")]
@@ -163,6 +257,7 @@ public class when_auditing_the_executable_model : given.the_executable_surface
 
     static bool IsDiagnosticCode(string code) =>
         ((code.StartsWith("STAGE-ESM-", StringComparison.Ordinal) && code.Length == 13) ||
-         (code.StartsWith("STAGE-IMPL-", StringComparison.Ordinal) && code.Length == 14)) &&
+         (code.StartsWith("STAGE-IMPL-", StringComparison.Ordinal) && code.Length == 14) ||
+         (code.StartsWith("STAGE-LIFECYCLE-", StringComparison.Ordinal) && code.Length == 19)) &&
         code.AsSpan(code.Length - 3).ToString().All(char.IsAsciiDigit);
 }

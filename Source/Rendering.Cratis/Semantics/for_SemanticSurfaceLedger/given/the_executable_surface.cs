@@ -95,7 +95,7 @@ public class the_executable_surface : Specification
         }
     }
 
-    static Type Unwrap(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ImmutableArray<>)
+    static Type Unwrap(Type type) => type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(ImmutableArray<>) || type.GetGenericTypeDefinition() == typeof(Nullable<>))
         ? type.GetGenericArguments()[0]
         : type;
 }

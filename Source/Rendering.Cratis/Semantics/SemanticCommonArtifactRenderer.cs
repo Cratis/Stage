@@ -22,12 +22,22 @@ internal static class SemanticCommonArtifactRenderer
     /// <param name="context">The indexed semantic application.</param>
     /// <param name="qualified">Whether specifications request the pre-short-name spelling oracle.</param>
     /// <param name="declarationOnly">Whether to omit compliance annotations, factory implementations and the companion validator for body analysis.</param>
+    /// <param name="placement">Which project the rendered source belongs to when the concept is part of an event contract.</param>
     /// <returns>The generated source artifact.</returns>
-    public static RenderedFile Render(SemanticConcept concept, SemanticApplicationContext context, bool qualified = false, bool declarationOnly = false)
+    public static RenderedFile Render(SemanticConcept concept, SemanticApplicationContext context, bool qualified = false, bool declarationOnly = false, ConceptPlacement placement = ConceptPlacement.Application)
     {
         qualified |= QualifiedSpelling.IsActive;
         var name = Identifiers.ToPascalCase(concept.Name);
-        var builder = Builder(context, qualified);
+        var builder = Builder(context, qualified || placement == ConceptPlacement.Contracts);
+        if (placement == ConceptPlacement.Validator)
+        {
+            builder.Pin(name, $"{name}Validator");
+            builder.Scope([], ["Value", "NotSet", "New", "context", "_", "value", "pattern"]);
+            builder.Access("Value", "Empty", "MinValue", "RuleFor", "Must", "WithMessage", "WithState", "WithSeverity", "IsMatch", "FromSeconds");
+            RenderValidator(builder, concept, name, context);
+            return new(Path.Combine(context.CommonFolder, $"{name}Validator.cs"), builder.ToString()) { Sources = [concept.Id] };
+        }
+
         builder.Pin(name, $"{name}Validator");
         builder.Scope([], ["Value", "NotSet", "New", "context", "_", "value", "pattern"]);
         builder.Access("Value", "Empty", "MinValue", "RuleFor", "Must", "WithMessage", "WithState", "WithSeverity", "IsMatch", "FromSeconds");
@@ -37,10 +47,10 @@ internal static class SemanticCommonArtifactRenderer
         }
         else
         {
-            RenderConcept(builder, concept, name, context, qualified, declarationOnly);
+            RenderConcept(builder, concept, name, context, qualified, declarationOnly, placement == ConceptPlacement.Application);
         }
 
-        return new(Path.Combine(context.CommonFolder, $"{name}.cs"), builder.ToString()) { Sources = [concept.Id] };
+        return new(Path.Combine(ContractsPrefix(context, placement), context.CommonFolder, $"{name}.cs"), builder.ToString()) { Sources = [concept.Id] };
     }
 
     /// <summary>
@@ -49,24 +59,29 @@ internal static class SemanticCommonArtifactRenderer
     /// <param name="type">The semantic composite type.</param>
     /// <param name="context">The indexed semantic application.</param>
     /// <param name="qualified">Whether specifications request the pre-short-name spelling oracle.</param>
+    /// <param name="placement">Which project the rendered source belongs to when the type is part of an event contract.</param>
     /// <returns>The generated source artifact.</returns>
-    public static RenderedFile Render(SemanticCompositeType type, SemanticApplicationContext context, bool qualified = false)
+    public static RenderedFile Render(SemanticCompositeType type, SemanticApplicationContext context, bool qualified = false, ConceptPlacement placement = ConceptPlacement.Application)
     {
         qualified |= QualifiedSpelling.IsActive;
-        var builder = Builder(context, qualified);
+        var builder = Builder(context, qualified || placement == ConceptPlacement.Contracts);
         var types = new SemanticTypeSystem(context, builder);
         var name = Identifiers.ToPascalCase(type.Name);
         builder.Pin(name);
         builder.Scope([], type.Properties.Select(property => Identifiers.ToPascalCase(property.Name)));
         var parameters = string.Join(", ", type.Properties.Select(_ => $"{types.Type(_.Type)} {Identifiers.ToPascalCase(_.Name)}"));
         context.Docs(type.Id).Render(builder, $"Represents {Identifiers.ToWords(type.Name)}.")
+            .Parameters(type.Properties)
             .Line($"public record {name}({parameters});");
-        return new(Path.Combine(context.CommonFolder, $"{name}.cs"), builder.ToString()) { Sources = [type.Id] };
+        return new(Path.Combine(ContractsPrefix(context, placement), context.CommonFolder, $"{name}.cs"), builder.ToString()) { Sources = [type.Id] };
     }
 
     internal static bool IsGeneratable(SemanticConcept concept, SemanticApplicationContext context) =>
         NeedsFactory(concept, context) && (context.Request.Model.SemanticVersion.IsAtLeast(SemanticVersion.V15)
             ? SemanticGenerationShapes.Supported(concept) : concept.Primitive == SemanticPrimitiveType.Uuid);
+
+    static string ContractsPrefix(SemanticApplicationContext context, ConceptPlacement placement) =>
+        placement == ConceptPlacement.Contracts ? context.ContractsFolder : string.Empty;
 
     static CSharpCodeBuilder Builder(SemanticApplicationContext context, bool qualified) =>
         (qualified ? new CSharpCodeBuilder() : context.CodeBuilder())
@@ -77,54 +92,70 @@ internal static class SemanticCommonArtifactRenderer
         builder.Summary($"Represents the possible values of {name}.").OpenBlock($"public enum {name}");
         foreach (var member in SemanticEnumMembers.Declarations(concept))
         {
-            builder.Line($"{member},");
+            builder.Summary($"The {Identifiers.ToWords(member)} value.").Line($"{member},");
         }
 
         builder.EndBlock();
     }
 
-    static void RenderConcept(CSharpCodeBuilder builder, SemanticConcept concept, string name, SemanticApplicationContext context, bool qualified, bool declarationOnly)
+    static void RenderConcept(CSharpCodeBuilder builder, SemanticConcept concept, string name, SemanticApplicationContext context, bool qualified, bool declarationOnly, bool withValidator)
     {
         var types = new SemanticTypeSystem(context, builder);
         var isIdentifier = context.IdentifierConcepts.Contains(concept.Id);
         var primitive = types.Primitive(concept.Primitive);
 
-        // These original type-only imports belong to the byte oracle, not to the extension-method scope.
-        if (qualified)
-        {
-            builder.Using("Cratis.Concepts");
-            if (isIdentifier) builder.Using("Cratis.Chronicle.Events");
-        }
+        RenderConceptImports(builder, qualified, isIdentifier);
 
         builder.Inherits(isIdentifier ? "Cratis.Chronicle.Events.EventSourceId`1" : "Cratis.Concepts.ConceptAs`1");
         var baseType = isIdentifier ? $"{builder.Type(new("Cratis.Chronicle.Events", "EventSourceId", 1, ReferenceContext.Type))}<{primitive}>" : $"{builder.Type(new("Cratis.Concepts", "ConceptAs", 1, ReferenceContext.Type))}<{primitive}>";
         var generationInterface = GenerationInterface(concept, context, builder);
-        builder.Summary($"Represents {Identifiers.ToWords(concept.Name)}.");
+        context.Docs(concept.Id).Render(builder, $"Represents {Identifiers.ToWords(concept.Name)}.")
+            .Parameter("Value", "The underlying value.");
         if (!declarationOnly) ConceptComplianceRendering.Render(builder, concept.Compliance);
         builder.OpenBlock($"public record {name}({primitive} Value) : {baseType}(Value){generationInterface}")
+            .Summary($"Represents an unset {Identifiers.ToWords(concept.Name)}.")
             .Line($"public static readonly {name} NotSet = new({types.NotSet(concept.Primitive)});")
             .BlankLine();
 
         RenderFactory(builder, concept, context, declarationOnly);
         if (!isIdentifier)
         {
-            builder.Line($"public static implicit operator {primitive}({name} value) => value.Value;");
+            builder.Summary("Converts the concept to its underlying value.")
+                .Parameter("value", "The concept to convert.").Returns("The underlying value.")
+                .Line($"public static implicit operator {primitive}({name} value) => value.Value;");
         }
 
-        builder.Line($"public static implicit operator {name}({primitive} value) => new(value);");
-        if (!isIdentifier)
-        {
-            foreach (var source in SemanticProjectionConversions.Into(concept, context))
-            {
-                builder.Line($"public static implicit operator {name}({types.CommonType(source.Name)} value) => new(value.Value);");
-            }
-        }
+        builder.Summary($"Converts a value to {name}.")
+            .Parameter("value", "The underlying value.").Returns("The concept wrapping the value.")
+            .Line($"public static implicit operator {name}({primitive} value) => new(value);");
+        if (!isIdentifier) RenderProjectionConversions(builder, concept, context);
 
         builder.EndBlock();
-        if (!declarationOnly) RenderValidator(builder, concept, name, context);
+        if (!declarationOnly && withValidator) RenderValidator(builder, concept, name, context);
+    }
+
+    static void RenderConceptImports(CSharpCodeBuilder builder, bool qualified, bool isIdentifier)
+    {
+        // These original type-only imports belong to the byte oracle, not to the extension-method scope.
+        if (!qualified) return;
+        builder.Using("Cratis.Concepts");
+        if (isIdentifier) builder.Using("Cratis.Chronicle.Events");
+    }
+
+    static void RenderProjectionConversions(CSharpCodeBuilder builder, SemanticConcept concept, SemanticApplicationContext context)
+    {
+        var types = new SemanticTypeSystem(context, builder);
+        var name = Identifiers.ToPascalCase(concept.Name);
+        foreach (var source in SemanticProjectionConversions.Into(concept, context))
+        {
+            builder.Summary($"Converts {Identifiers.ToWords(source.Name)} to {name}.")
+                .Parameter("value", "The concept to convert.").Returns("The concept wrapping the value.")
+                .Line($"public static implicit operator {name}({types.CommonType(source.Name)} value) => new(value.Value);");
+        }
     }
 
     static bool NeedsFactory(SemanticConcept concept, SemanticApplicationContext context) =>
+        (concept.Generation is not null && context.Request.Model.SemanticVersion.IsAtLeast(SemanticVersion.V15) && SemanticGenerationShapes.Supported(concept)) ||
         context.IdentifierConcepts.Contains(concept.Id) || context.Commands.Values.Any(command =>
             command.Properties.Any(property => property.IsGenerated && property.Type.Target == concept.Id));
 
@@ -141,21 +172,33 @@ internal static class SemanticCommonArtifactRenderer
     {
         if (!NeedsFactory(concept, context)) return;
         var usesContext = UsesGenerationContext(concept, context);
-        var value = string.Empty;
-        if (!declarationOnly)
-        {
-            value = IsGeneratable(concept, context) ? SemanticGenerationRendering.Factory(concept, usesContext ? "context" : null, context, builder) : new SemanticTypeSystem(context, builder).NotSet(concept.Primitive);
-        }
         var parameters = usesContext ? $"{builder.Type(new("Cratis.Concepts", "GenerationContext", 0, ReferenceContext.Type))} context" : string.Empty;
+        var declaration = $"{FactoryDeclaration(builder, concept, context)}({parameters})";
+        builder.Summary($"Creates a {Identifiers.ToWords(concept.Name)} using its modeled generation rule.");
+        if (usesContext) builder.Parameter("context", "The generation context.");
+        builder.Returns("The generated concept.");
+        if (declarationOnly)
+        {
+            builder.Line($"{declaration} => throw new global::System.NotImplementedException();").BlankLine();
+            return;
+        }
+
+        if (SemanticGenerationRendering.RenderFactoryBody(builder, concept, context, declaration)) return;
+        builder.Line($"{declaration} => new({FactoryValue(builder, concept, context, usesContext)});").BlankLine();
+        SemanticGenerationRendering.RenderBody(builder, concept, context);
+    }
+
+    static string FactoryDeclaration(CSharpCodeBuilder builder, SemanticConcept concept, SemanticApplicationContext context)
+    {
         var name = Identifiers.ToPascalCase(concept.Name);
 
         // A concept named New cannot declare a member named New (CS0542); Arc only reaches the factory through
         // IGeneratable, so the colliding factory implements the interface explicitly and the type keeps its name.
-        var factory = name == "New" && IsGeneratable(concept, context) ? $"static {name} {GeneratableType(concept, context, builder)}.New" : $"public static {name} New";
-        var implementation = declarationOnly ? "throw new global::System.NotImplementedException()" : $"new({value})";
-        builder.Line($"{factory}({parameters}) => {implementation};").BlankLine();
-        if (!declarationOnly) SemanticGenerationRendering.RenderBody(builder, concept, context);
+        return name == "New" && IsGeneratable(concept, context) ? $"static {name} {GeneratableType(concept, context, builder)}.New" : $"public static {name} New";
     }
+
+    static string FactoryValue(CSharpCodeBuilder builder, SemanticConcept concept, SemanticApplicationContext context, bool usesContext) =>
+        IsGeneratable(concept, context) ? SemanticGenerationRendering.Factory(concept, usesContext ? "context" : null, context, builder) : new SemanticTypeSystem(context, builder).NotSet(concept.Primitive);
 
     static void RenderValidator(CSharpCodeBuilder builder, SemanticConcept concept, string name, SemanticApplicationContext context)
     {
@@ -170,11 +213,14 @@ internal static class SemanticCommonArtifactRenderer
             .Summary($"Validates {name}.")
             .OpenBlock($"public class {name}Validator : {builder.Type(new("Cratis.Arc.Validation", "ConceptValidator", 1, ReferenceContext.Type))}<{name}>");
         SemanticValidationRendering.RenderMatchFields(builder, concept.Validations, name);
-        builder.OpenBlock($"public {name}Validator()");
+        builder.Summary($"Initializes validation rules for {name}.")
+            .OpenBlock($"public {name}Validator()");
+        var hasBodies = false;
         foreach (var rule in concept.Validations)
         {
             if (SemanticValidationContextRuntime.IsBody(rule))
             {
+                hasBodies = true;
                 SemanticValidationContextRuntime.RenderRule(builder, context, rule, concept.Id, null);
             }
             else
@@ -184,5 +230,6 @@ internal static class SemanticCommonArtifactRenderer
         }
 
         builder.EndBlock().EndBlock();
+        if (hasBodies) SemanticValidationContextRuntime.RenderOwnerBodies(builder, context, concept.Id);
     }
 }

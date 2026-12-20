@@ -23,7 +23,21 @@ set -euo pipefail
 [ "${CRATIS_HOOKS_SKIP_GATE:-0}" = "1" ] && exit 0
 
 input="$(hook_read_stdin)"
-hook_have jq || exit 0
+root="$(hook_repo_root)"
+if ! hook_have jq; then
+    # Without JSON parsing, still honor Stop re-entry and never block an unchanged tree.
+    LC_ALL=C grep -Eq '"stop_hook_active"[[:space:]]*:[[:space:]]*true' <<<"$input" && exit 0
+    git -C "$root" rev-parse --git-dir >/dev/null 2>&1 || exit 0
+    [ -n "$(git -C "$root" status --porcelain --untracked-files=normal 2>/dev/null || true)" ] || exit 0
+    {
+        printf 'BLOCKED by cratis-quality-gate: jq is not installed, so no quality gates ran on this change.\n'
+        hook_jq_install_hint
+        printf '\nA person who accepts ending turns without the gate sets CRATIS_HOOKS_SKIP_GATE=1 in the environment the agent\n'
+        printf 'harness was started from; setting it inside the command has no effect.\n'
+    } >&2
+    [ "${CRATIS_HOOKS_GATE_DRYRUN:-0}" = "1" ] && exit 0
+    exit 2
+fi
 
 # Never re-enter: Claude Code sets stop_hook_active when the previous Stop hook already
 # blocked and the model is continuing. Blocking again would loop forever.
@@ -31,8 +45,8 @@ if [ -n "$input" ] && [ "$(hook_json "$input" '.stop_hook_active')" = "true" ]; 
     exit 0
 fi
 
-root="$(hook_repo_root)"
 here="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+export CRATIS_HOOKS_SCRIPTS_DIR="$here"
 config="${CRATIS_HOOKS_GATES:-$here/quality-gates.json}"
 dryrun="${CRATIS_HOOKS_GATE_DRYRUN:-0}"
 
@@ -93,19 +107,14 @@ fi
 
 # ── What changed in the working tree ─────────────────────────────────────────
 git -C "$root" rev-parse --git-dir >/dev/null 2>&1 || exit 0
+# -z keeps non-ASCII and quote characters literal; git otherwise C-quotes such names.
 changed="$(
     {
-        git -C "$root" diff --name-only HEAD 2>/dev/null || true
-        git -C "$root" ls-files --others --exclude-standard 2>/dev/null || true
-    } | LC_ALL=C sort -u
+        git -C "$root" diff --name-only -z HEAD 2>/dev/null || true
+        git -C "$root" ls-files -z --others --exclude-standard 2>/dev/null || true
+    } | tr '\0' '\n' | LC_ALL=C sort -u
 )"
 [ -n "$changed" ] || exit 0
-
-# Scope hints are advisory, never product verification or a gate failure.
-if [ -f "$here/cratis-slice-scope-report.sh" ]; then
-    printf '%s\n' "$changed" | bash "$here/cratis-slice-scope-report.sh" "$root" ||
-        printf 'cratis-quality-gate: ADVISORY slice scope report unavailable; gates continue unchanged.\n' >&2
-fi
 
 # ── Project discovery ────────────────────────────────────────────────────────
 # A gate names *what kind of project* it builds, never a product's file. The repository's
@@ -119,9 +128,9 @@ repository_paths() {
         repo_paths_read=1
         repo_paths="$(
             {
-                git -C "$root" ls-files 2>/dev/null || true
-                git -C "$root" ls-files --others --exclude-standard 2>/dev/null || true
-            } | LC_ALL=C sort -u
+                git -C "$root" ls-files -z 2>/dev/null || true
+                git -C "$root" ls-files -z --others --exclude-standard 2>/dev/null || true
+            } | tr '\0' '\n' | LC_ALL=C sort -u
         )"
     fi
     printf '%s\n' "$repo_paths"
@@ -346,8 +355,8 @@ EOF
 # may still be running. Only configured gates use this wrapper; other gates remain unchanged.
 run_timed_gate() (
     set -m
-    local worker timer rc=0 marker="$log.timeout"
-    rm -f "$marker"
+    local worker timer rc=0 marker="$log.timeout" cancelled="$log.cancelled.$$"
+    rm -f "$marker" "$cancelled"
     stop_group() {
         kill -TERM -- "-$1" 2>/dev/null || return 0
         sleep 1
@@ -355,6 +364,7 @@ run_timed_gate() (
     }
     cleanup() {
         trap '' TERM INT
+        : >"$cancelled"
         kill -TERM -- "-$timer" 2>/dev/null || true
         stop_group "$worker"
         wait "$timer" 2>/dev/null || true
@@ -363,12 +373,15 @@ run_timed_gate() (
     (cd -P "$root/$wd" && exec "${cmd[@]}") </dev/null &
     worker=$!
     (
-        sleep "$gate_timeout"
+        # A timer that cleanup cancelled must not mark the gate timed out. Any other end of the
+        # sleep, including a failure, stops the worker and leaves the gate unverified.
+        if ! sleep "$gate_timeout" && [ -f "$cancelled" ]; then exit 0; fi
         printf 'timed out\n' >"$marker"
         stop_group "$worker"
     ) &
     timer=$!
-    trap 'cleanup; exit 2' TERM INT
+    # The cancellation flag is per invocation ($$), so an overlapping run sharing the log path never reads it.
+    trap 'cleanup; rm -f "$cancelled"; exit 2' TERM INT
     wait "$worker" || rc=$?
     if [ -f "$marker" ]; then
         wait "$timer" || true
@@ -377,6 +390,7 @@ run_timed_gate() (
         cleanup
     fi
     trap - TERM INT
+    rm -f "$cancelled"
     exit "$rc"
 )
 
@@ -428,7 +442,7 @@ while [ "$idx" -lt "$gate_count" ]; do
 $(jq -r --argjson i "$idx" '.gates[$i].command // [] | .[]' "$config")
 EOF
 
-    gate_timeout="$(jq -r --argjson i "$idx" 'if .gates[$i].timeoutSeconds == null then "" else .gates[$i].timeoutSeconds end' "$config")"
+    gate_timeout="$(jq -r --argjson i "$idx" '(.gates[$i].timeoutSeconds) as $t | if $t == null then "" elif ($t | type) == "number" then ($t | floor | tostring) else ($t | tostring) end' "$config")"
     timeout_hint="$(jq -r --argjson i "$idx" '.gates[$i].timeoutHint // empty' "$config")"
     if ! jq -e --argjson i "$idx" '
         .gates[$i].timeoutSeconds | . == null or (type == "number" and . >= 1 and . <= 86400 and floor == .)

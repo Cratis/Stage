@@ -47,7 +47,7 @@ public class and_the_vector_is_rejected : Specification
         result.Artifacts.ShouldBeEmpty();
     }
 
-    [Fact] void should_cover_every_corpus_rejection_vector() => Vectors.Count.ShouldEqual(19);
+    [Fact] void should_cover_every_corpus_rejection_vector() => Vectors.Count.ShouldEqual(24);
 
     static string[] CompilerDiagnostics(CratisPlanResult result) =>
         [.. result.Diagnostics
@@ -63,7 +63,7 @@ public class and_the_vector_is_rejected : Specification
             foreach (var document in vector.SourceForm.Documents)
             {
                 var path = Path.Combine(root, document.DisplayPath.Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
                 await File.WriteAllBytesAsync(path, [.. document.Bytes]);
             }
 

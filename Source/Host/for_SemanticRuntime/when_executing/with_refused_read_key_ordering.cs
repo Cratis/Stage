@@ -16,7 +16,7 @@ public class with_refused_read_key_ordering : Specification
     [InlineData(false, "", SemanticRejectionCategory.Unauthorized, null)]
     [InlineData(false, "target", SemanticRejectionCategory.Unauthorized, null)]
     [InlineData(true, "", SemanticRejectionCategory.Validation, "Id is required.")]
-    [InlineData(true, "target", SemanticRejectionCategory.Validation, "Current '*' does not exist.")]
+    [InlineData(true, "target", SemanticRejectionCategory.Validation, "Current does not exist.")]
     public async Task should_preserve_authorization_then_property_rules_then_reads_then_requirements(bool authenticated, string id, SemanticRejectionCategory category, string? message)
     {
         var plan = compiled_plan.From("""
@@ -57,7 +57,7 @@ public class with_refused_read_key_ordering : Specification
         var log = new a_semantic_fact_log();
         using var runtime = log.Runtime(plan, SemanticWorld.Empty);
         var principal = new ClaimsPrincipal(new ClaimsIdentity([], authenticated ? "spec" : null));
-        var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(JsonSerializer.Serialize(new { id, sourceId = "*", approved = false }))!;
+        var payload = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(JsonSerializer.Serialize(new { id, sourceId = "*", approved = false }));
         foreach (var validateOnly in new[] { false, true })
         {
             var rejected = Assert.IsType<SemanticRejected>(await runtime.Execute(plan.Commands.Values.Single(), payload, principal, new(DateTimeOffset.UnixEpoch, "owner", "Owner", "owner"), validateOnly));

@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 
@@ -19,6 +20,11 @@ internal sealed record SemanticActualRun(
     SemanticExecutionPlan? Plan = null,
     int? ActionFacts = null)
 {
+    /// <summary>
+    /// Gets the exact tag list of each appended fact, in fact order.
+    /// </summary>
+    internal IReadOnlyList<ImmutableArray<string>> FactTags { get; init; } = [];
+
     /// <summary>
     /// Gets every invocation the specification's slice's reactions made, in invocation order.
     /// </summary>

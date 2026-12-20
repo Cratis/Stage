@@ -8,6 +8,7 @@ using Cratis.Stage.Contracts.Rendering.Model;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Naming.Imports;
+using Cratis.Stage.Rendering.Cratis.Semantics.Graphs;
 using Cratis.Stage.Rendering.Cratis.Semantics.Projections;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
@@ -23,6 +24,8 @@ internal sealed partial class SemanticApplicationContext
     readonly Lazy<IReadOnlyList<GeneratedTypeName>> _generatedTypes;
     readonly Lazy<IReadOnlyDictionary<SemanticId, string>> _responseTypes;
     readonly Lazy<SemanticInlineNames> _inlineNames;
+    readonly Lazy<SemanticInlineNames> _contextNames;
+    readonly Lazy<IReadOnlySet<string>> _typedContextTypes;
     readonly Dictionary<(SemanticSlice Slice, SemanticId? Reducer), SemanticReducerBindingEnvironment> _reducerBindings = [];
     Lazy<IReadOnlyList<GeneratedTypeName>>? _admittedGeneratedTypes;
 
@@ -39,8 +42,13 @@ internal sealed partial class SemanticApplicationContext
         PerformedQueries = performed.Performed;
         PerformedQueryRejections = performed.Rejections;
         RootNamespace = options.RootNamespace;
+        ContractsFolder = $"{options.ProjectName}.Events.Contracts";
         Domain = DomainPlacementInput.From(request.Profile);
+        PassiveReadModelsInput.TryRead(request.Profile, request.Model, out var passiveReadModels);
+        PassiveReadModels = passiveReadModels;
+        Sinks = Realization.SinksInput.TryRead(request.Profile, request.Model, out var sinks) ? sinks : Contracts.Semantics.RealizedSinks.None;
         Strings = StringsCatalogInput.From(request.Profile);
+        TargetFramework = CratisRenderProfileVersions.TargetFramework(request.Profile);
         ReducerConventionInput.TryRead(request.Profile, Application.Name, out var reducerConvention);
         ReducerConvention = reducerConvention;
         var metadata = request.Profile.Inputs.SingleOrDefault(input => input.Name == AuthoringMetadataInput.Name);
@@ -71,11 +79,14 @@ internal sealed partial class SemanticApplicationContext
         [
             new(string.Empty, "Program"),
             .. CaptureSourceTypes(),
+            .. GraphTypes(),
             .. SemanticCratisAdmission.GeneratedDeclarations(this, [.. _slices.Values]).Select(type =>
                 new GeneratedTypeName(type.Namespace.Length == 0 ? RootNamespace : CatalogNames.Qualify(RootNamespace, type.Namespace), type.Name))
         ]);
         _responseTypes = new(ResolveResponseTypes);
         _inlineNames = new(() => SemanticInlineNames.Create(this));
+        _contextNames = new(() => SemanticInlineNames.CreateContexts(this));
+        _typedContextTypes = new(() => TypedContextTypes.Names(this));
         _generatedTypes = new(() =>
         [
             .. _generatedTypeSeed.Value,
@@ -93,6 +104,14 @@ internal sealed partial class SemanticApplicationContext
     /// Gets the semantic application.
     /// </summary>
     public SemanticApplication Application { get; }
+
+    /// <summary>Gets the explicitly passive identities admitted from the hashed profile input.</summary>
+    public ImmutableHashSet<SemanticId> PassiveReadModels { get; }
+
+    /// <summary>
+    /// Gets the named sinks admitted from the hashed profile input, and the read models and graphs that choose one.
+    /// </summary>
+    public Contracts.Semantics.RealizedSinks Sinks { get; }
 
     /// <summary>
     /// Gets the destination-independent application namespace.
@@ -122,7 +141,7 @@ internal sealed partial class SemanticApplicationContext
     /// <summary>
     /// Gets commands by semantic identity.
     /// </summary>
-    public IReadOnlyDictionary<SemanticId, SemanticCommand> Commands { get; }
+    public IReadOnlyDictionary<SemanticId, SemanticCommand> Commands { get; private set; }
 
     /// <summary>
     /// Gets read models by semantic identity.
@@ -162,10 +181,28 @@ internal sealed partial class SemanticApplicationContext
     /// </summary>
     public IReadOnlyList<(SemanticSlice Slice, SemanticConstraint Constraint)> Constraints { get; }
 
+    // A fluent projection selected only to preserve the name keeps the flat fixture identity check.
+    internal List<SemanticProjectionTransition> NamePreservingFlatTransitions { get; } = [];
+
     /// <summary>
     /// Gets the identities of the queries a performer answers, which the application lists beside the declared ones.
     /// </summary>
     internal IReadOnlySet<SemanticId> PerformedQueries { get; }
+
+    /// <summary>
+    /// Gets the folder and project name that carry the application's own public events.
+    /// </summary>
+    internal string ContractsFolder { get; }
+
+    /// <summary>
+    /// Gets the target framework of the selected scaffold profile, which selects the audited reference pack for pure body analysis.
+    /// </summary>
+    internal string TargetFramework { get; }
+
+    /// <summary>
+    /// Gets the own public events and the declarations they need, which render into the contracts project.
+    /// </summary>
+    internal SemanticEventContracts EventContracts => field ??= SemanticEventContracts.From(this);
 
     /// <summary>
     /// Gets why a performed query cannot render, by the identity of the read model it returns.
@@ -176,6 +213,12 @@ internal sealed partial class SemanticApplicationContext
 
     /// <summary>Gets whole-application inline names, independent of the requested render scope.</summary>
     internal SemanticInlineNames InlineNames => _inlineNames.Value;
+
+    /// <summary>Gets the typed-context wrapper and helper names, allocated without reading the generated type inventory they feed.</summary>
+    internal SemanticInlineNames ContextNames => _contextNames.Value;
+
+    /// <summary>Gets the full names of exactly the allocated typed-context wrappers and local query shapes.</summary>
+    internal IReadOnlySet<string> TypedContextTypeNames => _typedContextTypes.Value;
 
     internal List<ArtifactRenderDiagnostic> InlineDiagnostics { get; } = [];
 
@@ -196,6 +239,10 @@ internal sealed partial class SemanticApplicationContext
     /// Gets the degradations admission recorded while it kept rendering, each paired with the warning it added to the plan diagnostics.
     /// </summary>
     internal List<ArtifactRenderDegradation> Degradations { get; } = [];
+
+    internal Dictionary<SemanticId, string> DeniedOperations { get; } = [];
+
+    internal List<SemanticVersionFeature> DeniedValidationFeatures { get; } = [];
 
     /// <summary>
     /// Gets the $eventContext paths whose projection mappings were omitted, by read model.
@@ -222,7 +269,7 @@ internal sealed partial class SemanticApplicationContext
     internal AuthoringMetadataInput.Catalog? Documentation { get; }
     internal IReadOnlyDictionary<string, InlineSourceLine>? SourceLines { get; }
 
-    internal Dictionary<string, IReadOnlySet<string>> ReducerContextReads { get; } = new(StringComparer.Ordinal);
+    internal Dictionary<string, IReadOnlySet<string>> ReducerContextReads { get; } = [with(comparer: StringComparer.Ordinal)];
 
     /// <summary>Gets the admitted opaque policy bodies' context reads, by requirement and use site.</summary>
     internal Dictionary<(string RequirementId, SemanticId Operation), IReadOnlySet<string>> PolicyContextReads { get; } = [];
@@ -262,6 +309,12 @@ internal sealed partial class SemanticApplicationContext
     /// </summary>
     /// <returns>The builder.</returns>
     internal CSharpCodeBuilder CodeBuilder() => new(GeneratedProjects.Application, GeneratedTypes, Request.Scope.Kind == ArtifactRenderScopeKind.Application) { SourceLines = SourceLines };
+
+    /// <summary>
+    /// Creates a builder for a file of the contracts project, which has no scaffold global usings.
+    /// </summary>
+    /// <returns>The builder.</returns>
+    internal CSharpCodeBuilder ContractsBuilder() => new();
 
     /// <summary>
     /// Creates a builder for a generated specification file.
@@ -326,12 +379,22 @@ internal sealed partial class SemanticApplicationContext
         ]);
     }
 
+    /// <summary>Checks the explicitly admitted identity, never a read-model name or query shape.</summary>
+    /// <param name="readModelId">The read-model identity.</param>
+    /// <returns>Whether it was explicitly marked passive.</returns>
+    internal bool IsPassive(SemanticId readModelId) => PassiveReadModels.Contains(readModelId);
+
+    /// <summary>Gets the named sink a read model stores to.</summary>
+    /// <param name="readModelId">The read-model identity.</param>
+    /// <returns>The sink name, or <see langword="null"/> for the default sink.</returns>
+    internal string? SinkOf(SemanticId readModelId) => Sinks.ForReadModel(readModelId);
+
     // A flat projection the flat rendering cannot take is expressed as the scope that says the same, so one admission and one renderer decide.
     internal void ScopeFlatProjections()
     {
         foreach (var (id, located) in _slices.ToArray())
         {
-            if (located.Slice.Projections.IsDefaultOrEmpty || !located.Slice.Projections.Any(NeedsScope))
+            if (located.Slice.Projections.IsDefaultOrEmpty)
             {
                 continue;
             }
@@ -340,24 +403,63 @@ internal sealed partial class SemanticApplicationContext
             {
                 Slice = located.Slice with
                 {
-                    Projections = [.. located.Slice.Projections.Select(projection => NeedsScope(projection) && RenderableScope(projection) is { } scope
-                        ? projection with { Transitions = [], Scope = scope }
-                        : projection)]
+                    Projections = [.. located.Slice.Projections.Select(LowerFlatProjection)]
                 }
             };
         }
 
         Projections = IndexIdentities(_slices.Values.SelectMany(_ => _.Slice.Projections), _ => _.Id, "projection");
 
-        // Only a projection whose scope the scoped admission takes is converted: any other keeps its flat refusal.
-        SemanticProjectionScope? RenderableScope(SemanticProjection projection) =>
-            SemanticFlatProjectionScopes.ToScope(projection) is { } scope &&
-            SemanticScopedProjectionSupport.Rejection(scope, this, ReadModels[projection.ReadModel].Properties) is null ? scope : null;
+        SemanticProjection LowerFlatProjection(SemanticProjection projection)
+        {
+            if (!ReadModels.TryGetValue(projection.ReadModel, out var readModel) ||
+                SemanticCratisAdmission.FlatProjectionRenders(this, projection, readModel) ||
+                SemanticFlatProjectionScopes.RenderableScope(projection, readModel, this) is not { } scope)
+            {
+                return projection;
+            }
 
-        bool NeedsScope(SemanticProjection projection) =>
-            projection.Scope is null && !projection.Transitions.IsEmpty && projection.Target == SemanticProjectionTargetKind.ReadModel &&
-            ReadModels.TryGetValue(projection.ReadModel, out var readModel) && readModel.Properties.Count(property => property.IsIdentifier) == 1 &&
-            !SemanticCratisAdmission.FlatProjectionRenders(this, projection, readModel);
+            if (SemanticCratisAdmission.FlatProjectionUsesEventSource(this, projection, readModel))
+            {
+                NamePreservingFlatTransitions.AddRange(projection.Transitions);
+            }
+
+            return projection with { Transitions = [], Scope = scope };
+        }
+    }
+
+    // Validation rules the target cannot interpret (Stage#810) deny the enclosing command rather than dropping its contract.
+    // Only selected slices are rewritten, so commands outside the render neither warn nor deny.
+    internal void DenyUnsupportedValidations(List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        foreach (var located in SelectedSlices())
+        {
+            var commands = located.Slice.Commands.ToArray();
+            for (var index = 0; index < commands.Length; index++)
+            {
+                var command = commands[index];
+                if (!SemanticDeniedValidations.Denies(command))
+                {
+                    continue;
+                }
+
+                var reason = SemanticDeniedValidations.Reason(command);
+                DeniedOperations[command.Id] = reason;
+                DeniedValidationFeatures.AddRange(SemanticVersionFeatures.UnknownCommandValidationRules(command));
+                var warning = new ArtifactRenderDiagnostic(
+                    ArtifactRenderDegradationCodes.UnsupportedConstruct,
+                    ArtifactRenderDiagnosticSeverity.Warning,
+                    $"Command '{command.Name}' denies every invocation: {reason}.",
+                    command.Id);
+                diagnostics.Add(warning);
+                Degradations.Add(new(warning, "Upgrade the Cratis target to one that renders this validation rule, or replace it with a supported declarative rule."));
+                commands[index] = command with { Validations = [.. command.Validations.Where(rule => !SemanticDeniedValidations.IsDenied(rule))] };
+            }
+
+            _slices[located.Slice.Id] = located with { Slice = located.Slice with { Commands = [.. commands] } };
+        }
+
+        Commands = IndexIdentities(_slices.Values.SelectMany(_ => _.Slice.Commands), _ => _.Id, "command");
     }
 
     // Event-context mappings the renderer cannot express (Stage#876) are omitted from a read model nothing decides on, so the rest of the view still renders.
@@ -392,8 +494,8 @@ internal sealed partial class SemanticApplicationContext
                     readModel.Id);
                 diagnostics.Add(warning);
                 Degradations.Add(new(warning, result.OptionalPaths.IsEmpty
-                    ? "Render $eventContext projection mappings once Cratis/Stage#876 lands, or map the value from an event property."
-                    : "Render $eventContext projection mappings once Cratis/Stage#876 lands, map the value from an event property, or make the nested properties unconditional rather than reached through an optional property."));
+                    ? "Map unsupported event-context values from an event property instead."
+                    : "Map unsupported event-context values from an event property, or make the nested properties unconditional rather than reached through an optional property."));
                 OmittedEventContextMappings[readModel.Id] = result.EventContextPaths;
                 OmittedOptionalMappings[readModel.Id] = result.OptionalPaths;
                 projections[index] = degraded;
@@ -475,6 +577,15 @@ internal sealed partial class SemanticApplicationContext
                     .Where(append => append.EventSourceType.Kind == SemanticTypeReferenceKind.Concept)
                     .Select(append => append.EventSourceType.Target)
                 : [])];
+
+    // A graph's node and edge records are generated types that graph specifications refer to by their namespace, which is not a catalog one.
+    IEnumerable<GeneratedTypeName> GraphTypes() =>
+        Application.Graphs.IsDefaultOrEmpty ? [] : Application.Graphs.SelectMany(graph =>
+        {
+            var @namespace = SemanticGraphNaming.Namespace(this, graph);
+            return graph.Nodes.Select(node => new GeneratedTypeName(@namespace, SemanticGraphNaming.NodeRecord(node)))
+                .Concat(graph.Edges.Select(edge => new GeneratedTypeName(@namespace, SemanticGraphNaming.EdgeRecord(edge))));
+        });
 
     IEnumerable<GeneratedTypeName> CaptureSourceTypes()
     {

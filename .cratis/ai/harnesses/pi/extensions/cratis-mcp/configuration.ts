@@ -5,6 +5,13 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
+/** `mcpServers.screenplay.eager`: absent is false; a non-boolean is a configuration error. */
+function readEager(screenplay: unknown): boolean {
+    const eager = object(screenplay) ? screenplay.eager : undefined;
+    if (eager !== undefined && typeof eager !== 'boolean') throw new Error('Screenplay MCP eager must be a boolean.');
+    return eager === true;
+}
+
 export function object(value: unknown): value is Record<string, unknown> {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -49,6 +56,9 @@ export function physicalRoot(project: string, root: string): string {
     }
     return current;
 }
+
+/** Profiles whose selection enables the Screenplay MCP server; this is the descriptor's exact `profiles` list. */
+const SCREENPLAY_PROFILES = ['cratis/screenplay', 'cratis/modeling/screenplay-stage'];
 
 export interface ProfileResolution {
     configuration: Record<string, unknown>;
@@ -95,7 +105,7 @@ export function resolveProfiles(project: string, corpus: string): ProfileResolut
         if (visited.has(key)) return;
         visited.add(key);
         selected.add(id);
-        if (id === 'cratis/screenplay' && !applicationPath) nonApplicationSelection = true;
+        if (SCREENPLAY_PROFILES.includes(id) && !applicationPath) nonApplicationSelection = true;
         strings(profile.composes).forEach(child => select(child, false, applicationPath));
     };
     requested.forEach(id => select(id, true));
@@ -105,7 +115,7 @@ export function resolveProfiles(project: string, corpus: string): ProfileResolut
 /** Select only the shipped Screenplay descriptor, never project-supplied commands or environments. */
 export function selectedServer(project: string, corpus: string) {
     const resolution = resolveProfiles(project, corpus);
-    if (!resolution?.selected.has('cratis/screenplay')) return undefined;
+    if (!resolution || !SCREENPLAY_PROFILES.some(id => resolution.selected.has(id))) return undefined;
     const { configuration, nonApplicationSelection } = resolution;
     const overrides = configuration.mcpServers;
     if (overrides !== undefined && !object(overrides)) throw new Error('Invalid mcpServers configuration.');
@@ -113,6 +123,8 @@ export function selectedServer(project: string, corpus: string) {
     if (screenplay !== undefined && !object(screenplay)) throw new Error('Invalid Screenplay MCP configuration.');
     if (object(screenplay) && screenplay.enabled === false) return undefined;
     if (object(screenplay) && screenplay.enabled !== undefined && screenplay.enabled !== true) throw new Error('Screenplay MCP enabled must be a boolean.');
+    // Deferred by default: `eager: true` registers the tools at session start instead of on demand.
+    const eager = readEager(screenplay);
     const descriptor = readJson(join(corpus, 'mcp-servers.json'));
     // Any 1.x descriptor is accepted; another major loads no corpus MCP servers (the generic bridge reports it once).
     if (!supportedSchema(descriptor.schemaVersion)) return undefined;
@@ -121,7 +133,7 @@ export function selectedServer(project: string, corpus: string) {
     if (servers.length !== 1 || !object(servers[0])) throw new Error('Expected exactly one Screenplay MCP descriptor.');
     const server = servers[0];
     if (server.transport !== 'stdio' || server.command !== 'cratis' || JSON.stringify(server.args) !== '["screenplay","mcp"]' ||
-        JSON.stringify(server.profiles) !== '["cratis/screenplay"]' || server.env !== undefined) {
+        JSON.stringify(server.profiles) !== JSON.stringify(SCREENPLAY_PROFILES) || server.env !== undefined) {
         throw new Error('Only the distributed native Cratis Screenplay MCP command is supported.');
     }
     // Without an explicit root the Cratis CLI locates the model itself: the existing .play files, else Source/src, else Screenplay/.
@@ -132,5 +144,6 @@ export function selectedServer(project: string, corpus: string) {
         project: physicalProject,
         root: root === undefined ? undefined : physicalRoot(physicalProject, root),
         composedOnly: !nonApplicationSelection && root === undefined,
+        eager,
     };
 }

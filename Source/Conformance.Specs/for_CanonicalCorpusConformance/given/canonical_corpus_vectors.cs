@@ -1,9 +1,9 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-#if DEBUG
 using System.Collections.Immutable;
 using System.Reflection;
+using System.Security.Cryptography;
 using Cratis.Screenplay.CanonicalCorpus;
 using Cratis.Screenplay.Semantics.Serialization;
 
@@ -22,6 +22,15 @@ public static class canonical_corpus_vectors
 
     public static IReadOnlyList<string> TypesWithoutVectors { get; } =
         [.. CorpusTypes.Select(type => type.Name).Except(All.Select(vector => vector.Source), StringComparer.Ordinal)];
+
+    // Screenplay decision 0170 preserves the published bytes but replaces the behavioral fixtures.
+    // Map the race model rows separately from the package's race byte fixtures (Bytes / BytesV1R2).
+    public static IReadOnlyDictionary<string, string> Replacements { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [$"{nameof(ProtectedCommandReadsCorpus)}.{nameof(ProtectedCommandReadsCorpus.V25)}"] = $"{nameof(ProtectedReadReplacements)}.{nameof(ProtectedReadReplacements.V25R2)}",
+        [$"{nameof(ProtectedCommandReadRaceVectors)}.{nameof(ProtectedCommandReadRaceVectors.Model)}"] = $"{nameof(ProtectedReadReplacements)}.{nameof(ProtectedReadReplacements.RaceModelV1R3)}",
+        [$"{nameof(ProtectedCommandReadRaceVectors)}.{nameof(ProtectedCommandReadRaceVectors.ModelV1R2)}"] = $"{nameof(ProtectedReadReplacements)}.{nameof(ProtectedReadReplacements.RaceModelV1R3)}"
+    };
 
     static List<conformance_vector> Enumerate()
     {
@@ -49,11 +58,15 @@ public static class canonical_corpus_vectors
         vectors.AddRange(EsmGoldenVectors.Versions.Select(version => Golden($"{nameof(EsmGoldenVectors)}.V{version}", EsmGoldenVectors.Get(version))));
         vectors.AddRange(typeof(EsmGoldenVectors).GetProperties(PublicStatic)
             .Where(property => property.PropertyType == typeof(EsmGoldenVector))
-            .Select(property => Golden($"{nameof(EsmGoldenVectors)}.{property.Name}", (EsmGoldenVector)property.GetValue(null)!)));
+            .Select(property => Golden($"{nameof(EsmGoldenVectors)}.{property.Name}", (EsmGoldenVector)property.GetValue(null))));
         return vectors;
     }
 
     static conformance_vector Golden(string name, EsmGoldenVector golden) =>
-        new(name, nameof(EsmGoldenVectors), SemanticModelSerializer.Deserialize(golden.Bytes.AsSpan()), null);
+        new(
+            name,
+            nameof(EsmGoldenVectors),
+            SemanticModelSerializer.Deserialize(golden.Bytes.AsSpan()),
+            null,
+            Convert.ToHexStringLower(SHA256.HashData(golden.Bytes.AsSpan())));
 }
-#endif

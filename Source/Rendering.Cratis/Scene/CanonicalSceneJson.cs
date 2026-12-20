@@ -4,6 +4,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using Cratis.Scene.Model.Forms;
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Stage.Contracts.Scene;
 
 namespace Cratis.Stage.Rendering.Cratis.Scene;
@@ -29,6 +32,7 @@ public static class CanonicalSceneJson
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DictionaryKeyPolicy = null,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { PreserveFormPopulation } },
 
         // Each enumeration is spelled as the TypeScript Scene model spells it; see SceneEnumerationNaming.
         Converters = { new SceneEnumerationNaming() }
@@ -53,6 +57,7 @@ public static class CanonicalSceneJson
         var node = JsonSerializer.SerializeToNode(application, _readOptions) ?? new JsonObject();
         PreserveLiteralNullValues(node);
         OmitEmptyComposition(node);
+        CommandFieldChoices.Write(application, node.AsObject());
         return Write(node);
     }
 
@@ -92,6 +97,17 @@ public static class CanonicalSceneJson
     /// <returns>True when one does.</returns>
     internal static bool NamesSlices(JsonNode document) => UsesSlices(document);
 
+    // The form declaration types its source as the abstract base; retain the descriptor without a discriminator.
+    static void PreserveFormPopulation(JsonTypeInfo type)
+    {
+        if (type.Type != typeof(PopulateSource)) return;
+        type.PolymorphismOptions = new JsonPolymorphismOptions
+        {
+            UnknownDerivedTypeHandling = JsonUnknownDerivedTypeHandling.FallBackToBaseType,
+            DerivedTypes = { new JsonDerivedType(typeof(PopulateFromItem)), new JsonDerivedType(typeof(PopulateViaQuery)) }
+        };
+    }
+
     // An application that declares no exposures and no instance values serializes exactly as it did before the
     // composition ABI existed. Otherwise every released plan digest would move for an application that uses none of
     // it, and a digest that moves without a change to the application means nothing.
@@ -110,11 +126,11 @@ public static class CanonicalSceneJson
             }
         }
 
-        // The same holds for navigation: an application that declares no region and no module navigation serializes as it did
-        // before navigation regions existed.
+        // The same holds for navigation: an application that declares no navigation outlet and no module navigation serializes as
+        // it did before navigation existed.
         if (application[CompositionNames.Navigation] is JsonObject navigation &&
             navigation["application"] is JsonObject { } applicationNavigation &&
-            applicationNavigation["regions"] is JsonArray { Count: 0 } &&
+            applicationNavigation["outlets"] is null or JsonArray { Count: 0 } &&
             applicationNavigation["logo"] is null &&
             navigation["modules"] is JsonArray { Count: 0 })
         {
@@ -142,7 +158,7 @@ public static class CanonicalSceneJson
         switch (node)
         {
             case JsonObject o:
-                if (o.TryGetPropertyValue("kind", out var kind) && kind?.GetValue<string>() == "literal" && !o.ContainsKey("value"))
+                if (o.TryGetPropertyValue("kind", out var kind) && kind is JsonValue kindValue && kindValue.TryGetValue<string>(out var kindName) && kindName == "literal" && !o.ContainsKey("value"))
                 {
                     o["value"] = null;
                 }

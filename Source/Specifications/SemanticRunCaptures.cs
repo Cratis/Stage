@@ -110,7 +110,7 @@ internal sealed partial class SemanticRunCaptures(SemanticExecutionPlan plan, Se
 
     static SemanticCaptureRecord Overlay(SemanticCaptureRecord? previous, SemanticCaptureRecord current)
     {
-        var fields = previous?.Fields.ToDictionary(field => field.Name, StringComparer.Ordinal) ?? new(StringComparer.Ordinal);
+        var fields = previous?.Fields.ToDictionary(field => field.Name, StringComparer.Ordinal) ?? [with(comparer: StringComparer.Ordinal)];
         foreach (var field in current.Fields) fields[field.Name] = field;
         return new([.. fields.Values]);
     }
@@ -176,7 +176,7 @@ internal sealed partial class SemanticRunCaptures(SemanticExecutionPlan plan, Se
             }
             if (SemanticRunAdmission.CheckProjectionFact(plan, produced, SemanticRunRoutes.Format(plan, produced.Route)) is { } blocker) return SemanticRunReactionFailure.Refused(blocker);
             if (context.Facts.Count - _historyCount >= SemanticRunReactions.MaximumFacts) return SemanticRunReactions.FactLimit();
-            await context.Append(produced, key, context.Occurrences[index], cancellationToken);
+            await context.Append(produced, key, (context.Occurrences[index], append.Tags), cancellationToken);
             if (await settle(cancellationToken) is { } failure) return failure;
         }
         return null;

@@ -82,7 +82,7 @@ internal static class SemanticInbox
     {
         var fact = Fact(plan, origin, received);
 
-        return runtime.Receive(fact, new(received.Context.Occurred, string.Empty, origin, string.Empty));
+        return runtime.Receive(fact, new(received.Context.Occurred, string.Empty, origin, string.Empty), new(origin, received.Context.SequenceNumber.Value));
     }
 
     /// <summary>

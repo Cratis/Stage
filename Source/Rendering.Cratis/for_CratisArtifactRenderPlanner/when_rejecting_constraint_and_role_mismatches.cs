@@ -3,6 +3,7 @@
 
 using System.Security.Claims;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
+using Cratis.Stage.Rendering.Cratis.Semantics;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
@@ -48,6 +49,90 @@ public class when_rejecting_constraint_and_role_mismatches
         Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-011" && diagnostic.Message.Contains("Given events violate", StringComparison.Ordinal));
         Assert.True(plan.Success);
         Assert.DoesNotContain(plan.Artifacts, artifact => artifact.Sources.Contains(plan.Refusals.Single().Artifact));
+    }
+
+    [Fact]
+    public void should_refuse_unique_occurrences_that_collide_on_the_effective_given_source()
+    {
+        var source = invoice_model.Source("String", invoice_model.TextSource, invoice_model.OtherTextSource)
+            .Replace("      event InvoiceIssued\n", "      constraint OneInvoicePerStream\n        unique event InvoiceIssued\n      event InvoiceIssued\n", StringComparison.Ordinal)
+            .Replace(
+                "      specification IssuingSecondInvoice\n",
+                """
+                      specification DuplicatedHistory
+                        given InvoiceIssued
+                          for "invoice-one"
+                          description = "Original invoice"
+                        given InvoiceIssued
+                          description = "Earlier duplicate"
+                        when IssueInvoice
+                          description = "New invoice"
+                          streamReference = "invoice-one"
+                        then error "Constraint 'OneInvoicePerStream' is violated: the event source already has the constrained event."
+                      specification IssuingSecondInvoice
+                """ + "\n",
+                StringComparison.Ordinal);
+        AssertConstraintScenario(source, "DuplicatedHistory", admitted: false);
+    }
+
+    [Theory]
+    [InlineData("second", false, true, false)]
+    [InlineData("first", false, true, true)]
+    [InlineData("second", true, true, true)]
+    [InlineData("second", false, false, true)]
+    public void should_preserve_constraint_history_across_selected_destinations(string invoiceSource, bool explicitGiven, bool constrained, bool admitted)
+    {
+        var givenSource = explicitGiven ? "          for \"first\"\n" : string.Empty;
+        var constraint = constrained ? "      constraint OneInvoicePerStream\n        unique event InvoiceIssued\n" : string.Empty;
+        var expectation = constrained && !explicitGiven
+            ? "        then error \"Constraint 'OneInvoicePerStream' is violated: the event source already has the constrained event.\""
+            : "        then InvoiceReviewed\n          description = \"Current invoice\"\n        then InvoiceIssued\n          description = \"Current invoice\"";
+        var source = $$"""
+            module Billing
+              feature Invoices
+                slice StateChange IssueInvoice
+                  command IssueInvoice
+                    reviewSource String identifier
+                    invoiceSource String
+                    description String
+                    produces InvoiceReviewed
+                      for reviewSource
+                      description = description
+                    produces InvoiceIssued
+                      for invoiceSource
+                      description = description
+            {{constraint}}      event InvoiceReviewed
+                    description String
+                  event InvoiceIssued
+                    description String
+                  specification IssuingInvoice
+                    given InvoiceIssued
+            {{givenSource}}          description = "Earlier invoice"
+                    when IssueInvoice
+                      reviewSource = "first"
+                      invoiceSource = "{{invoiceSource}}"
+                      description = "Current invoice"
+            {{expectation}}
+            """;
+        AssertConstraintScenario(source, "IssuingInvoice", admitted);
+    }
+
+    static void AssertConstraintScenario(string source, string name, bool admitted)
+    {
+        var model = invoice_model.Compile(source);
+        var specification = SemanticVersionFeatures.Slices(model.Application).SelectMany(slice => slice.Specifications).Single(candidate => candidate.Name == name);
+        var plan = invoice_model.Plan(model);
+        Assert.True(plan.Success, string.Join('\n', plan.Diagnostics));
+        if (admitted)
+        {
+            Assert.DoesNotContain(plan.Refusals, refusal => refusal.Artifact == specification.Id);
+            Assert.Contains(plan.Artifacts, artifact => artifact.Sources.Contains(specification.Id));
+        }
+        else
+        {
+            Assert.Contains(plan.Refusals, refusal => refusal.Artifact == specification.Id && refusal.Codes.Contains("STAGE-ESM-011"));
+            Assert.DoesNotContain(plan.Artifacts, artifact => artifact.Sources.Contains(specification.Id));
+        }
     }
 
     [Theory]

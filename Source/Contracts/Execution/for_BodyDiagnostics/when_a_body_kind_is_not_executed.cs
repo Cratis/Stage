@@ -18,6 +18,11 @@ public class when_a_body_kind_is_not_executed : Specification
     [InlineData(SemanticImplementationRole.CommandHandler, "S5")]
     [InlineData(SemanticImplementationRole.ReactionEffect, "S6")]
     [InlineData(SemanticImplementationRole.QueryPerformer, "S7")]
-    void should_name_the_kind_and_its_slice(SemanticImplementationRole role, string slice) =>
-        BodyDiagnostics.NotExecuted(role).ShouldEqual($"{role} is not executed by `cratis run` yet (Stage#891 slice {slice}).");
+    void should_name_the_kind_and_its_slice(SemanticImplementationRole role, string slice)
+    {
+        var message = BodyDiagnostics.NotExecuted(role);
+        message.ShouldContain(role.ToString());
+        message.ShouldContain($"slice {slice}");
+        message.Contains("expected C# handler shape", StringComparison.OrdinalIgnoreCase).ShouldEqual(role == SemanticImplementationRole.CommandHandler);
+    }
 }

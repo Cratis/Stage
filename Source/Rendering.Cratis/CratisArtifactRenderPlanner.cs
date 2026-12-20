@@ -2,16 +2,24 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Text.Json;
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Scene;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
+using Cratis.Stage.Rendering.Cratis.Realization;
 using Cratis.Stage.Rendering.Cratis.Scaffolding;
 using Cratis.Stage.Rendering.Cratis.Scene;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 using Cratis.Stage.Rendering.Cratis.Semantics.Constraints;
+using Cratis.Stage.Rendering.Cratis.Semantics.Graphs;
+using Cratis.Stage.Rendering.Cratis.Semantics.Lifecycles;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
 using Cratis.Stage.Rendering.Cratis.Semantics.Validation;
+using UndrawnLayouts = Cratis.Stage.Contracts.Scene.UndrawnLayouts;
 
 namespace Cratis.Stage.Rendering.Cratis;
 
@@ -35,6 +43,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     /// </summary>
     public const string RendererVersion = CratisRendering.RendererVersion;
 
+    static readonly JsonSerializerOptions _indentedSceneJson = new() { WriteIndented = true, NewLine = "\n" };
+
     /// <summary>
     /// Gets the exact supported Cratis integration target version.
     /// </summary>
@@ -47,8 +57,11 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         var warnings = ReleaseBaselineWarnings.For(request);
 
         plan = warnings.IsEmpty ? plan : CratisPlanDiagnosticReconstruction.Append(request, plan, warnings);
-        return CratisArtifactRenderProfileAdmission.Matches(request, out var options, out _)
-            ? FinalizeOmission(request, plan, options, omissionAttempt)
+        if (!CratisArtifactRenderProfileAdmission.Matches(request, out var options, out _)) return plan;
+
+        plan = FinalizeOmission(request, plan, options, omissionAttempt);
+        return request.Scope.Kind != ArtifactRenderScopeKind.Application && plan.CanPublishArtifacts
+            ? plan.WithPublicationWatchPaths(LocalizationCatalogs.ScopedSourcePaths(request))
             : plan;
     }
 
@@ -86,6 +99,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         {
             diagnostics.Add(Error("STAGE-ESM-021", exception.Message, request.Model.Application.Id));
         }
+        catch (InvalidScreenDataFilter exception)
+        {
+            diagnostics.Add(Error(InvalidScreenDataFilter.Code, exception.Message, exception.Screen));
+        }
         catch (UnsupportedSemanticRendering exception)
         {
             diagnostics.Add(Error(exception.Code, exception.Message, request.Model.Application.Id));
@@ -101,13 +118,14 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) PlanAdmitted(ArtifactRenderRequest request, CratisRenderingOptions options, List<ArtifactRenderDiagnostic> diagnostics, OwnerOmissionAttempt? attempt = null)
     {
         var artifacts = new List<PlannedArtifact>();
-        var range = AdmitVersion(request, options);
+        var range = AdmitModel(request, options);
         if (!range.IsAdmitted) return (CreatePlan(request, [], [.. range.Diagnostics]), null);
         diagnostics.AddRange(range.Diagnostics);
 
         var context = new SemanticApplicationContext(request, options);
         context.ScopeFlatProjections();
         context.DegradeEventContextMappings([]);
+        context.DenyUnsupportedValidations([]);
         var slices = context.SelectedSlices();
         diagnostics.AddRange(SemanticVersionFeatureAdmission.Verify(context, slices));
         diagnostics.AddRange(SemanticImplementationAdmission.Verify(request));
@@ -127,11 +145,17 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         context = new SemanticApplicationContext(admittedRequest, options);
         context.ScopeFlatProjections();
         context.DegradeEventContextMappings(diagnostics);
+        context.DenyUnsupportedValidations(diagnostics);
 
         var omission = OmissionFor(attempt);
         context.OmittedOwners = omission.Closure;
         slices = omission.Apply(context.SelectedSlices());
         SemanticCratisAdmission.Evaluate(context, slices, diagnostics);
+        if (diagnostics.Exists(LocalizationCatalogs.BlocksRender)) return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
+
+        var lifecycleRefusals = SemanticLifecycleAdmission.Check(context);
+        diagnostics.AddRange(lifecycleRefusals.Select(refusal => Error(refusal.Code, refusal.Message, context.Application.Id)));
+        diagnostics.AddRange(GraphDiagnostics(request, context));
         var removals = SemanticCratisAdmission.AdmitReducerMigration(context, diagnostics);
         var selectedReducers = omission.Apply(SemanticReducerTypedContexts.Selected(context, slices))
             .Select(descriptor => (descriptor.RequirementId, descriptor.OperationId!.Value)).ToHashSet();
@@ -157,7 +181,13 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         ScreenPartitionsInput.TryRead(request.Profile, request.Model, out var partitions, out _);
         var userInterface = UserInterfaceSlices(request, context, slices, diagnostics) is { } interfaceSlices ? omission.Apply(interfaceSlices) : null;
+        diagnostics.AddRange(SemanticVersionFeatureAdmission.VerifyScreenDialogs(context, slices, userInterface, partitions is not null));
         var sceneJson = AdmittedScene(request, partitions, userInterface, diagnostics);
+
+        // The semantic model carries no screen, so the strings a screen uses are first known here.
+        LocalizationCatalogs.ValidateScreens(context, ScreenPartitionsInput.Carried(sceneJson, partitions, slices), diagnostics);
+        if (diagnostics.Exists(LocalizationCatalogs.BlocksRender)) return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
+
         var evidence = OmissionEvidence(attempt);
         diagnostics.AddRange(evidence.Warnings);
         var refusals = SemanticRefusalScope.Degrade(context, diagnostics);
@@ -165,20 +195,34 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         refusals = refusals.AddRange(evidence.Refusals);
         context.RefuseSpecifications([.. refusals.Select(refusal => refusal.Artifact)]);
 
-        var validations = omission.Apply(SemanticValidationContextRuntime.Selected(context, slices)).ToArray();
-        foreach (var descriptor in validations)
+        foreach (var descriptor in omission.Apply(SemanticValidationContextRuntime.Selected(context, slices)))
         {
             artifacts.Add(Artifact(SemanticValidationContextRuntime.RenderWrapper(context, descriptor)));
-        }
-        if (validations.Length > 0)
-        {
-            artifacts.Add(Artifact(SemanticValidationContextRuntime.RenderBodies(context, validations.Select(descriptor =>
-                (descriptor, context.Request.ImplementationContents[descriptor.RequirementId])))));
         }
 
         if (SemanticValidationContextRuntime.UsesCommandReceiptTime(context, slices))
         {
             artifacts.Add(Artifact(CommandReceiptTimeRendering.Render(context.RootNamespace, context.GeneratedTypes)));
+        }
+        var queryCalendar = slices.SelectMany(located => located.Slice.Queries)
+            .Any(SemanticQueryCalendarSupport.UsesContextClock);
+        if (queryCalendar || slices.Any(slice => slice.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
+        {
+            artifacts.Add(Artifact(CommandCalendarRendering.Render(context.RootNamespace)));
+        }
+        if (queryCalendar)
+        {
+            artifacts.Add(Artifact(QueryCalendarRendering.Render(context.RootNamespace)));
+        }
+
+        if (slices.SelectMany(located => located.Slice.Commands).Any(SemanticCommandClockSupport.UsesValueOffset))
+        {
+            artifacts.Add(Artifact(SemanticClockValueOffsetRendering.Render(context)));
+        }
+
+        if (slices.SelectMany(located => located.Slice.Commands).Any(SemanticConditionArithmetic.Uses))
+        {
+            artifacts.Add(Artifact(SemanticConditionArithmeticRendering.Render(context)));
         }
 
         if (GeneratedTypeNames.UsesProtectedReads(slices.SelectMany(located => located.Slice.Commands)))
@@ -186,18 +230,23 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             artifacts.Add(Artifact(SemanticProtectedReadAdmissionRenderer.Render(context, slices.SelectMany(located => located.Slice.Commands))));
         }
 
+        if (CommandReadModeRendering.Render(context.Application) is { } readMode)
+        {
+            artifacts.Add(Artifact(readMode));
+        }
+
         if (GeneratedTypeNames.UsesStreamIds(slices.Select(slice => slice.Slice)))
         {
             artifacts.Add(Artifact(StreamIdsRendering.Render(context.RootNamespace, context.GeneratedTypes)));
         }
 
-        if (selectedReducers.Count > 0)
-        {
-            artifacts.Add(Artifact(SemanticReducerContextRuntime.Render(context)));
-            artifacts.Add(Artifact(TenantTranslationSource.Render(context.RootNamespace, context.GeneratedTypes)));
-        }
+        artifacts.AddRange(ContextRuntimeArtifacts(context, slices, selectedReducers.Count > 0));
 
         AddScaffold(request, context, artifacts);
+        if (request.Scope.Kind == ArtifactRenderScopeKind.Application && ApplicationRealizationInput.From(request.Profile) is { } realization)
+        {
+            diagnostics.AddRange(RealizationDiagnostics.For(realization, context.Application.Id, SignedForwardedIdentityInput.IsCarriedBy(request.Profile)));
+        }
 
         if (partitions is not null)
         {
@@ -215,26 +264,69 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         if (userInterface is not null)
         {
-            AddUserInterface(request, context, userInterface, sceneJson, artifacts);
+            diagnostics.AddRange(AddUserInterface(request, context, userInterface, sceneJson, artifacts));
         }
 
         var shared = request.Scope.Kind == ArtifactRenderScopeKind.Application
             ? (context.Application.Concepts, context.Application.Types)
             : SemanticSharedReferences.Collect(context, slices);
-        artifacts.AddRange(shared.Concepts.Select(_ => Artifact(SemanticCommonArtifactRenderer.Render(_, context))));
-        artifacts.AddRange(shared.Types.Select(_ => Artifact(SemanticCommonArtifactRenderer.Render(_, context))));
-        artifacts.AddRange(SemanticEventSourceArtifactRenderer.Selected(context, slices).Select(source => Artifact(SemanticEventSourceArtifactRenderer.Render(source, context))));
-        if (SemanticPolicyNames.Operations(slices, context.Application.Policies).Count != 0)
+        if (context.EventContracts.Any)
+        {
+            AddEventContractCommon(context, shared, artifacts, diagnostics);
+        }
+        else
+        {
+            artifacts.AddRange(shared.Concepts.Select(_ => Artifact(SemanticCommonArtifactRenderer.Render(_, context))));
+            artifacts.AddRange(shared.Types.Select(_ => Artifact(SemanticCommonArtifactRenderer.Render(_, context))));
+        }
+
+        foreach (var source in SemanticEventSourceArtifactRenderer.Selected(context, slices))
+        {
+            artifacts.Add(Artifact(SemanticEventSourceArtifactRenderer.Render(source, context)));
+            if (SemanticEventSourceArtifactRenderer.RenderStreamIdParts(source, context) is { } parts) artifacts.Add(Artifact(parts));
+        }
+
+        if (SemanticPolicyNames.Operations(slices, context.Application.Policies).Count != 0 || SemanticPolicyNames.RehearsalOperations(context).Count != 0 || SemanticQueryNarrowingRendering.Narrowed(context, slices).Any() || ApprovalPoliciesRendered(request, context, lifecycleRefusals))
         {
             artifacts.AddRange(SemanticPolicyArtifactRenderer.Render(context, slices).Select(Artifact));
             artifacts.AddRange(SemanticPolicyArtifactRenderer.RenderOpaque(context, slices).Select(Artifact));
+            artifacts.AddRange(SemanticQueryNarrowingRendering.Render(context, slices).Select(Artifact));
         }
+
+        if (SemanticProvidedValueRendering.Render(context) is { } provided) artifacts.Add(Artifact(provided));
+        artifacts.AddRange(SemanticAvailabilityRendering.Render(context).Select(Artifact));
+        if (SemanticRoleDeclarationRendering.Render(context) is { } roles) artifacts.Add(Artifact(roles));
+        artifacts.AddRange(SemanticEventSourceArtifactRenderer.Selected(context, slices).Select(source => SemanticEventSourceIdentityTypesRenderer.Render(source, context)).OfType<RenderedFile>().Select(Artifact));
 
         foreach (var located in slices)
         {
             var renderer = SemanticSliceArtifactRenderers.Ordered.FirstOrDefault(_ => _.Handles(located)) ??
                 throw UnsupportedSemanticRendering.For(nameof(SemanticSliceKind), located.Slice.Kind);
             artifacts.AddRange(renderer.Render(located, context).Select(Artifact));
+            artifacts.AddRange(SemanticEventContractsArtifactRenderer.Render(located, context).Select(Artifact));
+            artifacts.AddRange(LocalizationCatalogs.RenderSlice(located, context));
+        }
+
+        if (request.Scope.Kind == ArtifactRenderScopeKind.Application)
+        {
+            artifacts.AddRange(LocalizationCatalogs.RenderApplication(context));
+        }
+
+        if (lifecycleRefusals.IsEmpty && request.Scope.Kind == ArtifactRenderScopeKind.Application)
+        {
+            artifacts.AddRange(SemanticLifecycleArtifactRenderer.Render(context).Select(Artifact));
+            diagnostics.AddRange(context.Application.StateMachines.Where(machine => SemanticLifecycleStateResolution.Member(machine, context.ReadModels[machine.ReadModel]) is null).Select(machine => new ArtifactRenderDiagnostic(
+                LifecycleCodes.RestartState,
+                ArtifactRenderDiagnosticSeverity.Warning,
+                $"State machine '{machine.Name}' resumes in its initial state after its grain is reactivated: Cratis.Choreography resolves the state of an event-sourced machine from the followed read model alone, and '{machine.Name}' declares no single required text member named State or Status (or the machine name, without a Lifecycle or StateMachine suffix, followed by State or Status) whose values are its state names; add one to resume from the followed read model.",
+                context.Application.Id)));
+        }
+
+        if (request.Scope.Kind == ArtifactRenderScopeKind.Application && SemanticGraphAdmission.Declares(context.Application) && SemanticGraphAdmission.Check(context, ChronicleGraphSupport.PinnedClientAdmits).IsEmpty)
+        {
+            artifacts.AddRange(SemanticGraphArtifactRenderer.Render(context)
+                .Concat(context.Application.GraphSpecifications.Select(specification => SemanticGraphSpecificationRenderer.Render(specification, context)))
+                .Select(Artifact));
         }
 
         artifacts.AddRange(SemanticCratisAdmission.SelectedConstraints(context, slices)
@@ -248,15 +340,54 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         return CompletePass(plan, range, attempt);
     }
 
+    static CratisEsmRangeVerdict AdmitModel(ArtifactRenderRequest request, CratisRenderingOptions options)
+    {
+        var range = AdmitVersion(request, options);
+        var stateEntryBodies = StateEntryBodyAdmission.Refusals(request.Model.Application)
+            .Select(refusal => Error(refusal.Code, refusal.Message, request.Model.Application.Id));
+        return range with { Diagnostics = range.Diagnostics.AddRange(stateEntryBodies) };
+    }
+
     // Only a pair inside the declared range is interpreted; every other unaudited pair is refused before any context is built.
     static CratisEsmRangeVerdict AdmitVersion(ArtifactRenderRequest request, CratisRenderingOptions options)
     {
         var standing = SemanticVersionFeatures.Supports(request.Model)
             ? EsmVersionStanding.Audited
             : CratisEsmSupport.Descriptor.Classify(request.Model.LanguageVersion, request.Model.SemanticVersion);
-        return standing == EsmVersionStanding.NewerWithinRange
+        return standing == EsmVersionStanding.NewerWithinRange || CratisEsmSupport.Descriptor.ScansMembers(request.Model.LanguageVersion, request.Model.SemanticVersion)
             ? CratisEsmRangeAdmission.Evaluate(request, new SemanticApplicationContext(request, options))
             : CratisEsmRangeAdmission.FromFindings(request, new(standing, []));
+    }
+
+    // The concepts and types an own public event needs render into the contracts project; the Arc validators of those concepts stay in the application.
+    static void AddEventContractCommon(
+        SemanticApplicationContext context,
+        (IReadOnlyList<SemanticConcept> Concepts, IReadOnlyList<SemanticCompositeType> Types) shared,
+        List<PlannedArtifact> artifacts,
+        List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var contracts = context.EventContracts;
+        var blockers = contracts.Blockers(context).ToArray();
+        foreach (var (@event, concept) in blockers)
+        {
+            diagnostics.Add(Error(
+                SemanticVersionFeatures.PublicEvents,
+                $"Public event '{@event.Name}' needs concept '{concept.Name}', which carries Arc metadata (NotAudited) the contracts project cannot reference.",
+                @event.Id));
+        }
+
+        foreach (var concept in shared.Concepts)
+        {
+            var inContracts = blockers.Length == 0 && contracts.ContainsConcept(concept.Id);
+            artifacts.Add(Artifact(SemanticCommonArtifactRenderer.Render(concept, context, placement: inContracts ? ConceptPlacement.Contracts : ConceptPlacement.Application)));
+            if (inContracts && concept.Values.IsEmpty && !concept.Validations.IsEmpty)
+            {
+                artifacts.Add(Artifact(SemanticCommonArtifactRenderer.Render(concept, context, placement: ConceptPlacement.Validator)));
+            }
+        }
+
+        artifacts.AddRange(shared.Types.Select(type =>
+            Artifact(SemanticCommonArtifactRenderer.Render(type, context, placement: blockers.Length == 0 && contracts.ContainsType(type.Id) ? ConceptPlacement.Contracts : ConceptPlacement.Application))));
     }
 
     static (List<PlannedArtifact> Artifacts, ImmutableArray<ArtifactImplementationGap> Gaps) AddPerformerGaps(ArtifactRenderRequest request, IEnumerable<PlannedArtifact> artifacts, List<ArtifactRenderDiagnostic> diagnostics)
@@ -291,6 +422,18 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         return [.. gaps.OrderBy(gap => gap.RequirementId, StringComparer.Ordinal)];
     }
 
+    // Graphs belong to the application: a scoped plan names the construct it leaves out instead of dropping it silently.
+    static bool ApprovalPoliciesRendered(ArtifactRenderRequest request, SemanticApplicationContext context, ImmutableArray<LifecycleRefusal> lifecycleRefusals) =>
+        lifecycleRefusals.IsEmpty && request.Scope.Kind == ArtifactRenderScopeKind.Application && SemanticWorkflowApprovalRenderer.Declares(context);
+
+    static ImmutableArray<ArtifactRenderDiagnostic> GraphDiagnostics(ArtifactRenderRequest request, SemanticApplicationContext context)
+    {
+        if (!SemanticGraphAdmission.Declares(context.Application)) return [];
+        return request.Scope.Kind == ArtifactRenderScopeKind.Application
+            ? SemanticGraphAdmission.Check(context, ChronicleGraphSupport.PinnedClientAdmits)
+            : [new(SemanticGraphAdmission.ScopedOut, ArtifactRenderDiagnosticSeverity.Information, "The application declares graphs, graph projections or graph specifications, which render with the application scope only; this scoped plan renders none of them.", context.Application.Id)];
+    }
+
     static void AddScaffold(
         ArtifactRenderRequest request,
         SemanticApplicationContext context,
@@ -301,14 +444,14 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             return;
         }
 
-        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id]));
+        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null, SemanticGraphAdmission.Declares(context.Application), RehearsalAccessRendering.For(context)));
     }
 
     // The application's shared UI: the Scene composition, the module binding it to the generated Arc proxies, and the
     // document and module the emitted Stage runtime renders it from. An application plan composes it over every slice;
     // a scoped plan carrying the user interface input composes it over exactly the slices whose proxies are present,
     // so the bindings never import a proxy that has not been generated.
-    static void AddUserInterface(
+    static IReadOnlyList<ArtifactRenderDiagnostic> AddUserInterface(
         ArtifactRenderRequest request,
         SemanticApplicationContext context,
         IReadOnlyList<LocatedSemanticSlice> userInterface,
@@ -326,22 +469,40 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         if (documentJson is null)
         {
-            return;
+            return [];
         }
 
-        artifacts.Add(PlannedArtifact.CreateText(SceneCompositionInput.RelativePath, documentJson, [context.Application.Id]));
+        // Every aggregate refers to a command by its key; authored references are resolved to it, and a reference or key
+        // that cannot name exactly one command refuses the shared UI rather than bind it to another slice's command.
+        var keys = SceneCommandKeys.Allocate(context);
+        var refusals = SceneCommandReferences.Collisions(keys, context).ToList();
+        if (refusals.Count == 0)
+        {
+            documentJson = SceneCommandReferences.Resolve(documentJson, keys, context, refusals);
+        }
+
+        if (refusals.Count > 0)
+        {
+            return [.. refusals];
+        }
+
+        // Keep profile and partition identity compact; indent only the published documents without reordering their members.
+        using var document = JsonDocument.Parse(documentJson);
+        artifacts.Add(PlannedArtifact.CreateText(SceneCompositionInput.RelativePath, JsonSerializer.Serialize(document.RootElement, _indentedSceneJson), [context.Application.Id]));
         artifacts.Add(PlannedArtifact.CreateText(
             SceneBindingsRenderer.RelativePath,
             SceneBindingsRenderer.Render(context, userInterface),
             [context.Application.Id]));
-        artifacts.Add(PlannedArtifact.CreateText(
-            StageSceneDocument.RelativePath,
-            StageSceneDocument.Render(documentJson, context),
-            [context.Application.Id]));
+        var diagnostics = new List<ArtifactRenderDiagnostic>();
+        using var runtimeScene = JsonDocument.Parse(StageSceneDocument.Render(documentJson, context, diagnostics));
+        artifacts.Add(PlannedArtifact.CreateText(StageSceneDocument.RelativePath, JsonSerializer.Serialize(runtimeScene.RootElement, _indentedSceneJson), [context.Application.Id]));
         artifacts.Add(PlannedArtifact.CreateText(
             StageModuleRenderer.RelativePath,
             StageModuleRenderer.Render(context, userInterface),
             [context.Application.Id]));
+
+        return [.. diagnostics, .. UnpopulatedItemForms.In(runtimeScene.RootElement, context.ReadModels.Values, context.Queries.Values, context.MemberNames.WireProperty)
+            .Select(message => new ArtifactRenderDiagnostic(UnpopulatedItemForms.DiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, message, context.Application.Id))];
     }
 
     // Application plans carry the UI of every slice. A scoped plan carries shared UI only when the caller names the
@@ -410,11 +571,25 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             : ScreenPartitionsInput.Compose(scene, partitions, userInterface.Select(slice => slice.Slice.Id.ToString()).ToHashSet(StringComparer.Ordinal));
 
         // Admission runs before rendering, even if another independent gate has already refused.
-        if (Contracts.Scene.SceneGuards.HasUnevaluableGuard(sceneJson))
+        var guardDiagnostics = SceneGuards.GuardAdmissionDiagnostics(sceneJson);
+        if (guardDiagnostics.Count != 0)
         {
-            var refusal = new Contracts.Scene.UnsupportedGuardedScreenAction("scene.json", Screenplay.Diagnostics.SourceLocation.Start);
-            diagnostics.Add(Error(Contracts.Scene.UnsupportedGuardedScreenAction.DiagnosticCode, refusal.Message, request.Model.Application.Id));
+            // Preserve the existing action diagnostic when both surfaces are refused.
+            var code = guardDiagnostics.Contains(UnsupportedGuardedScreenAction.DiagnosticCode)
+                ? UnsupportedGuardedScreenAction.DiagnosticCode
+                : UnsupportedGuardedInteraction.DiagnosticCode;
+            var location = Screenplay.Diagnostics.SourceLocation.Start;
+            Exception refusal = code == UnsupportedGuardedInteraction.DiagnosticCode
+                ? new UnsupportedGuardedInteraction("scene.json", location)
+                : new UnsupportedGuardedScreenAction("scene.json", location);
+            diagnostics.Add(Error(code, refusal.Message, request.Model.Application.Id));
         }
+
+        // The rest of the application renders; the layout is reported because the browser cannot show a screen everywhere in it.
+        using var document = System.Text.Json.JsonDocument.Parse(sceneJson);
+        CratisArtifactRenderProfileAdmission.TryGetApprovedPackages(request.Profile, out var approved, out _);
+        diagnostics.AddRange(UndrawnLayouts.In(document.RootElement, approved?.Catalog).Select(layout =>
+            new ArtifactRenderDiagnostic(UndrawnLayouts.DiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, layout.Message, request.Model.Application.Id)));
 
         return sceneJson;
     }
@@ -428,6 +603,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     {
         if (refusals.IsDefault) refusals = [];
 
+        artifacts = artifacts.Concat(SemanticExclusionComments.For(request));
         var (planned, gaps) = AddPerformerGaps(request, artifacts, diagnostics);
 
         // Successful diagnostics (and their digests) are unchanged. The contract owns sorting.
@@ -548,6 +724,17 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         var specifications = refusals.Count(refusal => refusal.Kind == "specification" && refusal.Codes.All(code => !code.StartsWith("STAGE-DEGRADE-", StringComparison.Ordinal)));
         if (specifications == 0) return;
         diagnostics.Add(new("STAGE-PLAN-007", ArtifactRenderDiagnosticSeverity.Information, $"Rendered around {specifications} refused specifications", request.Model.Application.Id));
+    }
+
+    static IEnumerable<PlannedArtifact> ContextRuntimeArtifacts(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices, bool hasReducers)
+    {
+        var reads = SemanticValidationContextRuntime.OperationReads(context, slices);
+        if (reads is not (false, false)) yield return Artifact(SemanticRuleContextRuntime.Render(context.RootNamespace, reads));
+        if (hasReducers || reads.Tenant)
+        {
+            yield return Artifact(SemanticReducerContextRuntime.Render(context, hasReducers));
+            yield return Artifact(TenantTranslationSource.Render(context.RootNamespace, context.GeneratedTypes));
+        }
     }
 
     static PlannedArtifact Artifact(RenderedFile file) => PlannedArtifact.CreateText(file.RelativePath, file.Content, file.Sources);

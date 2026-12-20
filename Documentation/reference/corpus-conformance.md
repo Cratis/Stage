@@ -1,6 +1,6 @@
 ---
 title: Canonical corpus conformance gate
-description: Look up what the corpus conformance spec compares, how to read conformance-matrix.json, and how to update it when a refusal appears or goes away.
+description: The Cratis Stage corpus conformance gate compares loader, executor, host and renderer outcomes against a matrix with tracked refusal fingerprints.
 ---
 
 `Source/Conformance.Specs/for_CanonicalCorpusConformance` runs every vector of the pinned `Cratis.Screenplay.CanonicalCorpus` package through the strict model loader and three surfaces, and compares each result with a checked-in table, `conformance-matrix.json`. The table is the conformance matrix: a vector without a row fails, a row missing a column fails, and a cell that changes fails until you update the table.
@@ -9,6 +9,15 @@ description: Look up what the corpus conformance spec compares, how to read conf
 columns. The renderer column includes a Debug C# compilation of the anonymous output
 and its specification sources; it does not substitute for a generated application or
 kernel run.
+
+`SourcelessGivensCorpus.V2` places each sourceless given on the stream of the specification's
+action (Screenplay decision 0101), in the executor and the renderer alike. Only a given that a
+projection needs the identity of (key, mapping, `every`, `all`) is refused with `STAGE-ESM-051`;
+constraints, reducers, reactions and transition projections are admitted. A guessed identity
+would change the reference runner's null identity, so the surfaces do not synthesize one for a
+projection that needs it. The matrix records are regenerated separately.
+
+`ClockOperandsCorpus.V37` and `EsmGoldenVectors.V37` pass executor and host conformance. The specification executor supplies context calendar zones from `given time zone`; host conformance checks admission, not whether the sandbox has a zone configured at startup. The renderer supports context calendars, but these vectors remain refused because they also declare a configurable application time zone. See the [ESM feature matrix](esm-feature-matrix.md) for the supported command subset and its limits.
 
 ## What each column measures
 
@@ -56,7 +65,7 @@ The executor collapses repeated refusals across specifications only when they sh
 
 Matching is ordinal and exact on `(vector, surface, code, kind, artifact)`. A record on another vector or surface grants no coverage. Changing a code, kind, or artifact reports both `unrecorded-refusal` and `stale-record`; duplicates report `duplicate-record`. Empty or wildcard record artifacts report `code-only-record`. Missing observed artifacts report `refusal-without-artifact`.
 
-Every record needs exactly one disposition. A null or non-positive issue without a reason reports `missing-disposition`; supplying both fields reports `conflicting-disposition`. Issue 500 may track only `STAGE-ESM-011`. Records on supported, n/a, gap, or expected-refusal cells fail as `records-on-unrefused-cell`.
+Every record needs exactly one disposition. A null or non-positive issue without a reason reports `missing-disposition`; supplying both fields reports `conflicting-disposition`. Issue 500 may track only `STAGE-ESM-011`, `STAGE-IMPL-003` records are tracked only by Stage#891, and no record may point at issue 513. Records on supported, n/a, gap, or expected-refusal cells fail as `records-on-unrefused-cell`.
 
 The loader rejects legacy cell-level `issue`, `issueRefusals`, and `byDesign` fields, unknown fields, duplicate fields, and non-integer issue values with schema diagnostics. There is no compatibility fallback to cell-level ownership.
 
@@ -68,12 +77,40 @@ The loader rejects legacy cell-level `issue`, `issueRefusals`, and `byDesign` fi
 | --- | --- | --- | --- |
 | `GenerationFixturesCorpus.V21` | `renderer` | `STAGE-ESM-019` | `sem1:25bdf5d2a8f97601c41d6bc30d4da1d2fd4123e1ebf894d79f96b9103b85caf4` |
 | `EsmGoldenVectors.V8`–`EsmGoldenVectors.V24` (inclusive) | `renderer` | `STAGE-ESM-030` | `sem1:000000000000000000000000000000000000000000000000000000000000232c`, `sem1:0000000000000000000000000000000000000000000000000000000000002333` |
+| `EsmGoldenVectors.V68` | `renderer` | `STAGE-ESM-004` | `sem1:764f553313baac364ffe0f9b11cde4f8afe19ac8a161cc5a9d729bd99748d2dd` |
+| `ProjectionTemplatesCorpus.V68` | `renderer` | `STAGE-ESM-004` | `sem1:24cd1234aea7987e1c715a7ec4c46217bcdabddd2f80fca08563b52ed13ecf0b` |
 
 The first entry is the intentionally invalid `TenantOrderId` generation fixture. The second entry covers exactly 34 refusals: the two listed artifacts on each of the 17 frozen golden vectors. Chronicle reserves their stored names (`All`/`Default`); [Screenplay#893](https://github.com/Cratis/Screenplay/issues/893) added authoring error `PLAY0802` to forbid those names in current models. By the decision on [Stage#536](https://github.com/Cratis/Stage/issues/536), Stage keeps refusing these frozen fixtures rather than mapping their stored names.
 
-Another artifact, vector, surface, code, or kind reports `unauthorized-by-design`, even if another part of the fingerprint is identical. Both entries require an omitted (null) kind. A new refusal on an otherwise allowed golden vector is not automatically exempt. A Stage limitation outside this allow-list still needs an issue.
+Both V68 fixtures declare events in a state-change slice with no command. Stage requires a command in every state-change slice it renders; the refusal is not about the projection template. The two separate refusals for rendering the template corpus's clock and append specifications remain tracked by [Stage#343](https://github.com/Cratis/Stage/issues/343).
+
+Another artifact, vector, surface, code, or kind reports `unauthorized-by-design`, even if another part of the fingerprint is identical. The entries above require an omitted (null) kind. A new refusal on an otherwise allowed golden vector is not automatically exempt. A Stage limitation outside this allow-list still needs an issue.
 
 When an exempt artifact no longer appears, its record becomes stale and must be removed.
+
+## Executor trace parity
+
+In Debug, `for_ThreeWayConformance.when_comparing_every_canonical_executor_trace` runs every canonical specification through both the Screenplay reference executor and Stage's `SemanticSpecificationExecutor`, on the same partial plan the matrix uses. For each specification pair it compares the verdict (passed or not), the execution kind, and then either the ordered accepted facts (event contract and route) or the rejection details. A pair is skipped when Stage reports it as unsupported, Stage produces no trace, or the reference execution is unsupported. Any difference fails the spec with the vector, specification and field. Skipped pairs are counted, not hidden, and the counts appear in the test output.
+
+## Invocation expectations
+
+The Cratis specification renderer compares authored `then invokes` expectations against the command objects returned by the reactor scenario. It checks the exact count, ordered command types and only the stated property values; omitted values remain unspecified. Screenplay does not allow `then invokes` alongside a rejection outcome; rejection specifications remain separate from invocation expectations. Existing event and outcome assertions remain separate. A foreign command contributes an invocation decision, not its foreign slice's facts.
+
+Support is bounded to one fired declarative, invoke-only reaction entered by a direct append or a lowerable command cascade. The cascade keeps invocation expectations on its reaction half, not its trigger half. Scalar and concept values, nulls and scalar collections are comparable; absent or empty expectations keep the existing output path.
+
+Other shapes remain explicit `STAGE-ESM-016` refusals on the original specification: Translate, capture and trigger entry points, redelivery, native bodies, fan-out, mixed production/invocation, context mappings, deeper effects and non-comparable expected values. A direct append whose invoked command has refusal branches renders in two ways. With invocation expectations alone, the scenario records the invocations, executes the invoked command and asserts neither its outcome nor its facts, and never exercises the branches. With an asserted refusal outcome (`then no events`, `then error`, `then denied` or events) the specification runs through the event-log refusal harness: the real command runs against the given events, the refusal branch settles it, the outcome is asserted as for any refusal scenario (`then no events` means the invocation is recorded, the refusal is settled by its branch and nothing new is appended), and the expected invocations are compared with what the reactor recorded. A direct append of a constraint-target event with invocation expectations renders through the same event-log scenario in a recording mode: the trigger and the given events are appended through the log, which enforces the constraint, so the append must be accepted; the reactor runs, its returned invocations are compared and the invoked command is not executed. A given event that conflicts with the appended one, a refusal outcome without refusal branches, a routed or sourceless append and constraint-target productions remain `STAGE-ESM-011`. The harness keeps its own limits (one scalar command, explicit unrouted source, no deeper cascades), which are refused with `STAGE-ESM-011`. Admitting the V34 version pair does not imply blanket support for V34 invocation scenarios.
+
+## Version 53 screen availability
+
+The V53 audience-and-availability vector renders screen `available` gates as exact-name marker parts instead of refusing them with `STAGE-ESM-016`. ESM v58 (`available not for`) and v59 (gates on screen actions and data elements) are admitted with the Cratis range. V58 and V59 carry the same other refusals as V54 and V56, recorded against the issues that cover them; neither vector refuses a gate. Its route map carries each gated screen's marker key, including inherited gates. The client hides unavailable navigation and refuses screen routes; server-side enforcement remains on the screen's commands and queries. See [availability rendering](availability-rendering.md).
+
+## Version 55 event tag assertions
+
+Direct specifications verify the exact ordered event tags, including duplicates and `no tags`. Generated native specifications still refuse `expectedTags` with `STAGE-ESM-095`: the pinned Arc capture omits string tags, and Chronicle de-duplicates them before persistence. The conformance matrix tracks that generated-spec gap as part of [#944](https://github.com/Cratis/Stage/issues/944).
+
+## Version 63 query tones
+
+The V63 query-tone vector renders each tone as two nullable read-model members that the generated query fills with the first matching case. Its specifications keep the `STAGE-ESM-016` refusal for `given time zone` (Cratis/Stage#1283).
 
 ## Update the table
 
@@ -88,3 +125,19 @@ When an exempt artifact no longer appears, its record becomes stale and must be 
 3. Review changed outcomes and fingerprints before replacing `conformance-matrix.json`. The writer carries a disposition only from one identical prior `(vector, surface, fingerprint)` record. A new or ambiguous fingerprint gets `"issue": null`, even if another artifact has the same code or the cell outcome is unchanged.
 4. Replace each null with the issue that covers that exact refusal, or the authorized by-design reason. Do not infer coverage from another record in the cell.
 5. Rebuild to copy the reviewed matrix into the test output directory, then rerun the specs. Removed refusals must leave no stale records.
+
+To refresh the Arc round-trip loss ledger after copying the regenerated matrix
+into the build output, run `when_round_tripping_every_fixture` with
+`CRATIS_STAGE_WRITE_ROUND_TRIP_OBSERVATIONS` set to an output JSON path. Review
+the observed differences and compiler diagnostics against the existing issues
+before changing the reviewed ledger. The observations do not approve losses.
+
+## Replay an Arc round-trip fixture
+
+The Arc round trip runs in both Debug and Release from `Source/Conformance.Specs`, using the supported cells of this table as its eligible fixtures. To reproduce one fixture's recovery, run the replay with the fixture names and an output directory:
+
+```bash
+CRATIS_STAGE_ARC_REPLAY_FIXTURES="DateComparisonsCorpus.V26" CRATIS_STAGE_ARC_REPLAY_DIRECTORY="$PWD/.ai-work/arc-replay" dotnet test Source/Conformance.Specs/Conformance.Specs.csproj --configuration Release --no-build --filter FullyQualifiedName~when_replaying_a_round_trip_fixture
+```
+
+Each fixture directory holds the emitted C# files, `Recovered.play` (the adapter's output), and `observation.json` (the comparison and diagnostics). A replay never reconciles the loss ledger and cannot satisfy the full gate, which `when_round_tripping_every_fixture` runs unconditionally.

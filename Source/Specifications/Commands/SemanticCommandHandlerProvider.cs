@@ -47,7 +47,7 @@ internal sealed class SemanticCommandHandlerProvider(IEnumerable<SemanticRunCont
             foreach (var produced in context.Command.Produces.Where(context.Holds))
             {
                 var (fact, destination) = context.Produce(produced);
-                if (adopted) await context.Append(fact, destination, commandContext.CancellationToken);
+                if (adopted) await context.Append(fact, destination, (context.AuthoredOccurrence, produced.Tags), commandContext.CancellationToken);
             }
 
             context.CompleteResponse();

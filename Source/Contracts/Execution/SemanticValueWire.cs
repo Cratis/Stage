@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text.Json;
 using Cratis.Screenplay.Semantics;
@@ -43,28 +44,25 @@ public static class SemanticValueWire
             "number" => SemanticValue.Number(RequiredNumber(wire.GetProperty("value"))),
             "text" => SemanticValue.Text(RequiredString(wire.GetProperty("value"))),
             "array" => SemanticValue.Array([.. RequiredArray(wire.GetProperty("value")).Select(Read)]),
-            "composite" => SemanticValue.Composite([.. RequiredArray(wire.GetProperty("value")).Select(ReadProperty)]),
+            "composite" => ReadComposite(wire.GetProperty("value")),
             _ => throw new JsonException("Unknown portable value kind.")
         };
     }
 
-    static SemanticPropertyValue ReadProperty(JsonElement property)
+    static SemanticValue ReadComposite(JsonElement wire)
     {
-        RequireObject(property);
-        RequireShape(property, ["property", "value"]);
-        return new(ParseId(RequiredString(property.GetProperty("property"))), Read(property.GetProperty("value")));
-    }
-
-    static SemanticId ParseId(string id)
-    {
-        try
+        var ids = new HashSet<SemanticId>();
+        var properties = ImmutableArray.CreateBuilder<SemanticPropertyValue>();
+        foreach (var property in RequiredArray(wire))
         {
-            return SemanticId.Parse(id);
+            RequireObject(property);
+            RequireShape(property, ["property", "value"]);
+            if (!SemanticId.TryParse(RequiredString(property.GetProperty("property")), out var id))
+                throw new JsonException("A portable property id is invalid.");
+            if (!ids.Add(id)) throw new JsonException("A portable composite repeats a property id.");
+            properties.Add(new(id, Read(property.GetProperty("value"))));
         }
-        catch (Exception exception) when (exception is FormatException or ArgumentException or InvalidOperationException)
-        {
-            throw new JsonException("A portable property id is invalid.", exception);
-        }
+        return SemanticValue.Composite(properties.ToImmutable());
     }
 
     static void RequireObject(JsonElement value)
@@ -81,7 +79,7 @@ public static class SemanticValueWire
         : throw new JsonException("A portable boolean must be a JSON boolean.");
 
     static decimal RequiredNumber(JsonElement value) =>
-        decimal.TryParse(RequiredString(value), NumberStyles.Number, CultureInfo.InvariantCulture, out var number)
+        decimal.TryParse(RequiredString(value), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number)
             ? number
             : throw new JsonException("A portable number must be a decimal string.");
 

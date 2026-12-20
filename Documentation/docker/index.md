@@ -1,15 +1,182 @@
 ---
-title: The Stage container
-description: What is inside the cratis/stage image, how it boots a Screenplay model, and the ports, mount points and configuration it exposes.
+title: Run a Cratis Stage sandbox with Docker
+description: The Cratis Stage Docker container runs a Cratis Screenplay model as a private sandbox with HTTP commands, queries, screens, and in-memory event storage.
 ---
 
-`cratis/stage` is a **play sandbox**: one container holding everything needed to perform an event model. There
-is no database to provision, no Chronicle server to point at, and nothing left behind when it stops. That is
-deliberate — a play session is meant to be started, poked at, and thrown away.
+Cratis Stage runs a Cratis Screenplay `.play` model as an application sandbox. Write the model, start a session
+with one command, and use the HTTP commands and queries it describes before implementing the application.
+You can use authored or default Scene screens, inspect read state, and follow recorded events in Cratis Chronicle.
+The `cratis/stage` container starts Cratis Arc and an in-memory Chronicle kernel beside the application, so you
+do not need a separate database or Chronicle server. Replacing the container loses session state. This executes
+the model; it does not render code or test a generated application.
+
+:::caution[Supported subset, not a production host]
+The default semantic engine executes supported model behavior directly. It does not execute every Screenplay
+construct, even when the model compiles. Admission checks identify what Stage can run; read the
+[semantic execution limits](#opt-in-to-semantic-execution) before relying on an operation. Use this container
+for temporary model exploration, not durable application hosting.
+:::
+
+## Start a disposable session
+
+You need Docker and a complete `.play` application, either one file or a folder of files. If you do not have a model,
+[create a Screenplay model](/screenplay/getting-started/) first. Include its referenced
+concepts and policies, commands with event productions, and read models with projections and queries. A read model
+is a view built from events; a projection describes how each event updates that view. A getting-started excerpt
+alone may lack the declarations needed to run. Screens are optional: Stage can compose default screens from admitted
+commands and read models. An empty folder exits before either process starts.
+
+### Prepare a small model
+
+For a first session, save this standalone example as `screenplays/application.play`. It keeps the `Home` feature
+and its `CustomerId` concept from the CLI's shell model: one command produces a fact, a projection builds a row,
+and a screen reads the query. After sending `GreetCustomer`, you will look for its text in `AllWelcomes`.
+The example declares no authentication or custom UI packages.
+
+```screenplay title="screenplays/application.play"
+concept CustomerId : Uuid
+
+module Home
+  feature Welcome
+    slice StateView WelcomeList
+      readmodel WelcomeRow
+        welcomeId CustomerId
+        text String
+      query AllWelcomes => observable WelcomeRow[]
+      projection WelcomeList => WelcomeRow
+        from CustomerGreeted
+          welcomeId = $eventSourceId
+          text = text
+      screen Welcome
+        title "Welcome"
+        data WelcomeRow[] via query AllWelcomes
+        table WelcomeRow
+          column text label "Text"
+    slice StateChange GreetCustomer
+      command GreetCustomer
+        id CustomerId identifier
+        text String
+        produces CustomerGreeted
+          for id
+          text = text
+      event CustomerGreeted
+        text String
+```
+
+`id` selects the command's event source. The projection takes that identity from `$eventSourceId`, so the row's
+`welcomeId` connects the command to the read result; `text` comes from `CustomerGreeted`. The authored Welcome
+screen uses `AllWelcomes`. Once the session starts, send `GreetCustomer` through the interactive API reference,
+[Scalar](http://localhost:9090/scalar/v1). This model has an authored screen, so Stage does not compose default
+command screens; use Scalar for the command.
+
+### Start with the CLI
+
+With the [Cratis CLI installed](/cli/getting-started/) and your complete model in `./screenplays`, run:
 
 ```bash
-docker run --rm -p 9090:9090 -p 35000:35000 -v "$PWD":/eventmodel:ro cratis/stage:latest
+cratis run ./screenplays
 ```
+
+The CLI mounts only the selected folder, read-only, chooses its compatible Stage image, and reports readiness or
+model refusals. First use may pull the image. For a model without declared authentication, it publishes the application
+on loopback port `9090` and Workbench on loopback port `35000`. Keep these defaults: `--allow-remote` exposes the
+unauthenticated standalone sandbox without adding authentication. If your model declares authentication, follow the
+[authenticated CLI flow](/cli/reference/run/) instead; its entry address and configuration differ.
+
+When the CLI reports readiness, continue with [Use the application](#use-the-application) to submit
+`GreetCustomer` and find the resulting row. If you prefer to manage the container yourself, use the Docker command
+below instead of `cratis run`.
+
+### Start directly with Docker
+
+:::caution[Keep the session private]
+Docker enables [sandbox identity](#sandbox-identity): modeled API requests use the selected persona without login.
+The command below binds both published ports to `127.0.0.1`. Keep model operations and session data off public networks.
+:::
+
+1. Open a terminal in the folder containing your model. The mount below is read-only and searched recursively.
+2. Start the container:
+
+   ```bash title="Terminal — start a model session"
+   docker run --rm -p 127.0.0.1:9090:9090 -p 127.0.0.1:35000:35000 -v "$PWD":/eventmodel:ro cratis/stage:latest
+   ```
+
+3. After startup ([wait for the session to settle](#wait-for-the-session-to-settle) if you are scripting it), open
+   [Scalar](http://localhost:9090/scalar/v1) and check the model's mapped commands and queries.
+   The [OpenAPI document](http://localhost:9090/openapi/v1.json) lists the session's model API. Check the
+   [session status](http://localhost:9090/stage/status) for admission issues before
+   treating a responding HTTP endpoint as a usable session. These checks show what the host exposes, not whether
+   every modeled behavior is implemented.
+
+The direct Docker command uses the moving `latest` tag. The CLI selects the Stage version it renders with;
+do not assume a published image has every capability described by current source.
+
+### Use an external Chronicle kernel
+
+By default the container runs its own Chronicle kernel with in-memory storage, so every session starts empty and ends with the container. To keep the event log, run a Chronicle that stores in a database, mount its connection string as a file and name the file:
+
+```yaml title="docker-compose.yml"
+services:
+  stage:
+    image: cratis/stage:latest
+    environment:
+      CRATIS_CHRONICLE_CONNECTION_STRING_FILE: /run/configs/chronicle-connection
+      STAGE_EVENT_STORE: my-application   # a fixed name, or each new container invents its own store
+    configs:
+      - source: chronicle-connection
+        target: /run/configs/chronicle-connection
+    volumes:
+      - ./model:/eventmodel:ro
+configs:
+  chronicle-connection:
+    content: chronicle://client:secret@chronicle:35000
+```
+
+The container then starts no kernel and does not wait for port 35000. The entrypoint reports that it is using an external kernel without printing the connection string. To use a model with this kernel, provide the model at startup rather than through warm handoff. This is the sandbox counterpart of the external kernel a [published application](../reference/published-applications.md) can use; unlike it, the sandbox keeps its development surfaces.
+
+### Start without a model
+
+Pass `--warm` or set `STAGE_WARM=true` to start without model files. `POST /stage/load` can reset Chronicle's entire kernel, not just the session's event store. Handoff therefore requires the dedicated in-memory Chronicle kernel started by this container's launcher, with the Stage client using only `localhost:35000`. On success, the launcher restarts only Stage against `/eventmodel`.
+
+An external or unidentified kernel gives `409 Conflict` without writing model files, resetting Chronicle, or restarting Stage. Use a normal model-at-startup launch for an external kernel, or use the default bundled kernel for warm handoff.
+
+### Use the application
+
+1. Open [session status](http://localhost:9090/stage/status) and
+   [semantic admission](http://localhost:9090/stage/semantic/admission). Resolve refusals before treating the session
+   as ready. A reachable host alone does not establish that your model can execute.
+2. Open the [application UI](http://localhost:9090/). Stage serves authored screens or default per-slice Scene
+   screens derived from admitted commands and read models. Use a supported command form, or open
+   [Scalar](http://localhost:9090/scalar/v1) and submit the command there using its model-specific schema.
+   Do not guess endpoint routes or payloads: the [OpenAPI document](http://localhost:9090/openapi/v1.json)
+   describes the mapped operations. HTTP 501 or an unsupported result means that behavior did not execute.
+   For the example above, use Scalar to select `GreetCustomer` and send `id` as
+   `11111111-1111-4111-8111-111111111111` and `text` as `Hello from Stage`.
+3. Run the corresponding query in Scalar, or open its screen, to inspect the changed read state. For the example,
+   call `AllWelcomes` or open Welcome: after the accepted command, look for a row with that `welcomeId` and text.
+   For an admitted command with event production, Stage evaluates the decision, records its accepted facts through Chronicle,
+   and makes supported projected state available to queries. The
+   [semantic read-model browser](http://localhost:9090/read-models) inspects the in-process views.
+4. Open [Workbench through Stage](http://localhost:9090/workbench) to inspect the session's event history.
+   For the example, look for `CustomerGreeted` on the event source you supplied.
+   Workbench shows Chronicle events; use the semantic browser for Stage's in-process read models. Those are not
+   Chronicle projection views. Storage is disposable, so this exploration does not establish persistence for a
+   deployed application.
+5. Check declared expectations separately with the
+   [semantic specification runner](spec-runner.md#run-semantic-specifications). Read every reported outcome:
+   failed and unsupported specifications are not passes. The small example above declares no specifications;
+   add modeled expectations before expecting behavioral coverage. A ready host does not mean specifications have run,
+   and model results do not establish correctness of a rendered application.
+
+You have now exercised the model's supported command-to-state path without generating and building an application.
+To develop source you own, continue with [Plan artifacts from Screenplay sources](../reference/plan-from-sources.md).
+
+If startup refuses the model, read the diagnostics and compare the construct with the
+[supported semantic subset](#opt-in-to-semantic-execution). Missing references and compile diagnostics need model
+changes; runtime refusals identify behavior the selected engine cannot perform. Do not switch to the deprecated
+`eventmodel` engine just to hide semantic refusals.
+
+> **Published applications.** The sandbox above is for trying out a model. To run an application for real users, export a versioned package and start the image in published mode: persistent storage, sign-in by a trusted proxy, and none of the tooling surfaces. See [Published applications and export](../reference/published-applications.md).
 
 ## What is inside
 
@@ -55,10 +222,50 @@ Three things about that base image are worth knowing:
    never races ahead of the event store it needs.
 4. **Start the Stage host** with the selected path. It compiles just that file, or compiles every `.play` file
    beneath the folder as one application using Screenplay's folder compiler. The host materializes the runtime
-   constructs it currently supports; projections are registered with Chronicle once the host has started.
+   constructs it currently supports. After the host starts, the default semantic path registers event contracts
+   with Chronicle, seeds event sources that have no events yet, and reconstructs its in-process world from those
+   facts. Its read models are held in Stage's process, not registered as Chronicle projections.
 
 Each session gets a generated, Docker-style event store name (`brave-mendel`, `nifty-turing`, …), which is what
 you will see in the log line the host prints and in the Workbench.
+
+### Wait for the session to settle
+
+A session passes through these phases before it can take commands, whether you start it with `cratis run` or
+`docker run`:
+
+1. **Image pull.** Only on first use of an image tag.
+2. **Chronicle kernel boot.** The entrypoint waits until port `35000` accepts connections.
+3. **Stage host start.** The host compiles the model and admits its runtime constructs. Port `9090` does not
+   accept connections yet.
+4. **Chronicle registration and world rebuild.** Port `9090` answers, and `GET /stage/status` reports
+   `state: "loading"` while the host registers event contracts, seeds event sources and reconstructs its world.
+5. **Settled.** `GET /stage/status` reports `ready`, or `unsupported` with the refusing constructs in `issues`.
+
+As an example, a 120-slice model on half a CPU core booted the Chronicle silo in about 6 seconds, and the whole
+container start took about 33 seconds. A first run adds the image pull to that. Your model size and machine change
+these figures, so wait for the status instead of sleeping for a fixed time.
+
+To wait for a settled session with one request, pass `wait` (in seconds) to the status endpoint:
+
+```bash title="Terminal: wait for the session"
+curl --retry-all-errors --retry 60 --retry-delay 1 -fsS 'http://localhost:9090/stage/status?wait=120'
+```
+
+The retry flags (curl 7.71 or later) cover the phases before port `9090` accepts connections, including the
+empty reply a Docker port proxy can give while nothing listens behind it. Once it does, the host holds the request
+while the state is `loading` and answers as soon as the state changes or the wait elapses, with the same JSON and
+HTTP 200 as a request without `wait`. Read `state` in the response:
+
+| `state`       | Meaning                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `loading`     | The world is still being rebuilt and the wait elapsed first. Ask again; `/api/**` answers HTTP 503 for now. |
+| `ready`       | The session can take commands and queries.                                                                |
+| `unsupported` | The host refused the model. `issues` lists each refusing construct; `/api/**` answers HTTP 501.           |
+
+Compare the constructs in `issues` with the [supported semantic subset](#opt-in-to-semantic-execution).
+`wait` is capped at 300 seconds, a value that is not a whole number is rejected with HTTP 400, and without `wait`
+(or with `wait=0`) the endpoint answers at once.
 
 ## Ports
 
@@ -67,8 +274,26 @@ you will see in the log line the host prints and in the Workbench.
 | `9090` | HTTP | The model's API — commands, queries, OpenAPI and the Scalar reference. See [URLs of a running Stage](../reference/urls.md). |
 | `35000` | HTTPS | The Chronicle kernel: gRPC (HTTP/2) for the Stage's own client, plus the **Chronicle Workbench**, its API and OAuth (HTTP/1.1) on the same port. |
 
-Those two are all a caller needs. The kernel's remaining ports (Orleans clustering on `11111` and `30000`) are
-internal to the container and can be ignored.
+Those two are all a caller needs. The remaining ports are internal to the container and can be ignored: the kernel's
+Orleans clustering on `11111` and `30000`, and the Stage's own Orleans silo on `21111` and `31000`.
+
+### The Stage silo
+
+The Stage hosts its own Orleans silo through [Cratis.Choreography](https://github.com/Cratis/Choreography), next to the
+Chronicle kernel, so durable state machines and workflows have grains to run on. A sandbox uses the local configuration:
+localhost clustering and in-memory grain storage, so it starts without MongoDB and nothing it holds survives the
+container. Jobs, Chronicle-backed event-sourced state machines and the workflow engine are registered.
+
+Set `Stage:Orleans:Storage` to `MongoDB`, with `Stage:Orleans:ConnectionString` and `Stage:Orleans:DatabaseName`, to keep grain state across
+restarts. The ledger of [ability invocations](../reference/ability-invocations.md#durability-of-the-ledger) lives in grain storage, and Stage refuses
+abilities that happen at most once while it is in memory.
+
+In [published mode](../reference/published-applications.md#stage-silo), the silo keeps grain state in MongoDB by default. It can use the published MongoDB storage connection or a separate MongoDB connection. `Stage:Orleans:Storage=InMemory` explicitly opts out of durable grain storage. Without any MongoDB connection, the published host falls back to in-memory grain storage and logs a warning.
+
+The kernel is itself an Orleans silo in the same container and binds the Orleans default ports, so the Stage silo
+listens on its own (`21111` silo, `31000` gateway) and joins a distinct cluster (`cratis-stage`). Override the ports
+with `Stage:Orleans:SiloPort` and `Stage:Orleans:GatewayPort` in `cratis-stage.json` if something else in your
+container needs them.
 
 :::caution
 **Port `35000` is HTTPS only — reach it as `https://localhost:35000`.** Kestrel can only serve HTTP/1.1 and
@@ -85,7 +310,7 @@ warns the first time you open the Workbench, and command-line clients need `curl
 The model is read from `/eventmodel` inside the container:
 
 ```bash
-docker run --rm -p 9090:9090 -p 35000:35000 \
+docker run --rm -p 127.0.0.1:9090:9090 -p 127.0.0.1:35000:35000 \
     -v /path/to/screenplays:/eventmodel:ro \
     cratis/stage:latest
 ```
@@ -98,7 +323,7 @@ through the container archive API instead of a bind mount — that is how toolin
 To load a single file, mount only that file read-only and pass its container path after the image name:
 
 ```bash
-docker run --rm -p 9090:9090 -p 35000:35000 \
+docker run --rm -p 127.0.0.1:9090:9090 -p 127.0.0.1:35000:35000 \
     -v /path/to/invoicing.play:/eventmodel/input.play:ro \
     cratis/stage:latest /eventmodel/input.play
 ```
@@ -109,6 +334,18 @@ no mount of their parent folder is needed. Folder compilation resolves declarati
 and reports compilation errors with relative source paths. Compilation alone does not establish that Stage can
 execute every modeled construct.
 
+### Serve static assets from the model
+
+A layout's `logo image "/assets/logo.svg"` is a URL, so the file behind it has to be served. A sandbox session serves
+the files in an `assets` folder next to the model, read-only, at `/assets/...`: with the model mounted at
+`/eventmodel`, `/eventmodel/assets/logo.svg` answers `GET /assets/logo.svg`. For a single-file input the folder is
+`assets` beside that file. Files in nested folders are served by their relative path, and the content type follows
+the file extension.
+
+Only files under `assets` are served; directories are not listed and a request that tries to leave the folder
+answers `404`. A model without an `assets` folder serves nothing at `/assets`. A [published](#published-mode-preview) host does not
+serve model files, so ship the asset with the application's own static web root.
+
 ## Configuration
 
 The host separates **hosting** defaults from **deployment** configuration:
@@ -118,6 +355,11 @@ The host separates **hosting** defaults from **deployment** configuration:
 | `appsettings.json` / `appsettings.Docker.json` | Hosting defaults only — the Kestrel endpoint (`http://0.0.0.0:9090`) and the correlation-id (`X-Correlation-Id`) and tenant (`X-Tenant-Id`) HTTP headers. |
 | `cratis-stage.json` | Deployment configuration, loaded from the content root if present. Optional, and reloaded on change. |
 | `STAGE_CONFIG` | Overrides the path `cratis-stage.json` is read from — point it at a mounted file to configure a session without rebuilding the image. |
+| `CRATIS_CHRONICLE_CONNECTION_STRING_FILE` | The path of a mounted file holding the connection string of a Chronicle kernel that is already running. When it names a readable, non-empty file the session uses that kernel and starts none of its own, so the event log can live in a database and outlive the container. An unreadable or empty file exits with code 78. Warm handoff is not supported with this setting. See [Use an external Chronicle kernel](#use-an-external-chronicle-kernel). |
+| `STAGE_WARM` | Set to `true` (or pass `--warm`) to start without model files. Handoff requires the bundled in-memory kernel. `STAGE_WARM_DISPOSABLE_KERNEL` is a launcher-owned signal, not a user setting. See [Start without a model](#start-without-a-model). |
+| `STAGE_EVENT_STORE` | Pins the session's event store name. Unset, the first process in the container generates a name and remembers it. |
+| `STAGE_STATE_DIR` | The directory the container remembers its resolved event store name in, as the file `event-store`. Defaults to the system temporary directory. Every process in the container reads the same file, so the warm handoff restart keeps one event store instead of registering a second. Ignored when `STAGE_EVENT_STORE` is set. |
+| `STAGE_ROUTE_DIAGNOSTICS` | Set to `1` to log every endpoint the scene route resolver considered while resolving a route. Any other value, or unset, logs nothing. |
 
 Anything Chronicle-related can also be set with the kernel's own environment variables
 (`Cratis__Chronicle__…`), which is how the entrypoint pins in-memory storage and the Workbench.
@@ -140,14 +382,17 @@ Rules on paths that cross a collection are skipped, including `not empty` on `li
 scalar rules cannot express element validation. Use `lines not empty` to require a nonempty collection.
 Numeric bounds and comparisons skip values that are neither numbers nor text (booleans, objects and collections).
 
-The legacy engine **drops**, rather than partially enforces, `all >` and `all >=`, equality and
-inequality (`==` / `!=`), checksums, ordinal text rules (`contains`, `not contains`, `starts with`,
-`ends with`), named rules, inline code validation, and rules with non-literal
-operands (including property references, `today` and named match patterns such as `email`). It does
-not turn a collection quantifier into a scalar comparison. Dropped rules do not reject a command;
-compilation alone does not mean the legacy engine enforces all modeled validation. Use semantic
-execution for its admitted rule forms and inspect its admission report for unsupported constructs.
-An unknown rule kind refuses the model.
+Legacy conversion omits `all >` and `all >=`, equality and inequality (`==` / `!=`), checksums,
+ordinal text rules (`contains`, `not contains`, `starts with`, `ends with`), named rules, inline code
+validation, and rules with non-literal operands (including property references, `today` and named
+match patterns such as `email`). The EventModel engine now **refuses execution** of models with
+these omitted command rules, concept validation, enum-typed command inputs, constraint declarations
+(including uniqueness), or query `filter` declarations. It reports `STAGE-ESM-081`, identifying the
+unsupported declaration, before registering definitions with Chronicle or exposing command handlers.
+These checks do not block conversion for rendering or change semantic-engine admission. Compilation
+alone does not mean the legacy engine enforces a modeled rule. Use semantic execution for its
+admitted rule forms and inspect its admission report for unsupported constructs.
+An unknown rule kind continues to refuse conversion.
 
 ## Opt in to semantic execution
 
@@ -187,8 +432,11 @@ naming the trigger kind; unsupported context mappings such as `$context.causedBy
 The independent specification executor also settles event reactions, including identity, filters and mixed effects,
 but runs only the slice that declares each specification: other slices' reactions and publications do not run, and an
 invoked command another slice owns is decided without keeping its events. See [The spec runner](spec-runner.md#a-specification-runs-its-own-slice-only) for this and its scenario limits.
-The semantic engine uses Screenplay 4.247.3 and admits exact ESM v1–v30 and v32 version pairs; unaudited
-language/semantic versions (v29 and later, mixed or noncanonical pairs) refuse the whole model with `STAGE-ESM-016` before registration or execution.
+The semantic engine checks each language/semantic version pair against Stage's declared ESM support. Audited
+pairs and newer pairs within its declared range proceed to member and capability checks; a version alone does
+not establish support for every construct. Pairs outside that policy and unknown ESM members refuse the model
+with `STAGE-ESM-016` before registration or execution. Check `/stage/semantic/admission` for the loaded model's
+capability refusals.
 A v22 model that uses `reaction batches atomic` executes atomic production units while retaining the Host's whole-command rollback boundary.
 At v28 the semantic engine runs Uuid `==` and `!=` in command `require` conditions and `produces when` guards, including
 through concepts and protected read paths such as `require Grant.memberId == requestedBy`. Uuids compare ordinally in their
@@ -217,7 +465,7 @@ DateTime combined with opaque validation returns `Validation` in the reference b
 Stage path. `Unsupported` never counts as a pass. The renderer renders these comparisons (see
 [Stage rendering](../reference/stage-rendering.md)); the legacy engines refuse them with `STAGE-ESM-046`.
 The semantic engine executes `command reads protected`: after authorization and property/concept rules, each
-required view must exist at its declared key. Absence rejects validation with `Current '<key>' does not exist.`
+required view must exist at its declared key. Absence rejects validation with `Current does not exist.` (Screenplay decision 0170)
 (using the view's name), before requirements or generation. All requirements then run, including read-backed
 conditions; produced-event mappings can read the stored view values. `/validate` also reports required absence.
 Protected commands with non-Error requirement severities remain refused with `STAGE-ESM-045` until Screenplay defines their severity semantics.
@@ -234,6 +482,17 @@ Repeated tail movement also returns a conflict after eight attempts. An unknown 
 retried or reported as success: the session faults until it can be reconstructed. Unreadable or unsupported
 outside history also faults the session. Legacy custom appenders without fact-reading or guarded-write
 capabilities retain their conservative safety checks.
+
+Against Chronicle, semantic queries and compatibility read-model queries read the log tail first and
+incorporate outside facts through that observed tail before returning results. Appends after that tail
+is read are picked up by a later operation. If the outside suffix cannot be read completely or cannot
+extend the semantic world, the session faults instead of returning stale success; `/stage/status` reports
+`unsupported` with the fault reason. `ready` means the session is initialized and has no known runtime
+fault, not that it continuously follows the log: status checks do not refresh it. Live query subscriptions
+see outside appends when the next query or command refreshes the world; there is no background polling.
+Each query costs one tail read against the kernel while the session is held, so a slow kernel delays
+concurrent queries. A tail or read failure faults the session until it restarts.
+
 The Cratis renderer renders protected reads as Arc read protection (see [Protected reads rendering](../reference/protected-reads-rendering.md)),
 refusing only the shapes it cannot preserve with `STAGE-ESM-044`. The Contracts `EventModelLoader` admits the preamble and records it as `EventModel.ProtectedCommandReads`; the legacy syntax renderer, the `eventmodel` Host engine, the structural runner and `StageCommandHandlerProvider` refuse such a model with the same code. Without the preamble,
 command reads still fail binding with `PLAY0271` and the repair diagnostic `PLAY0786`.
@@ -264,7 +523,7 @@ The default engine uses the Screenplay executable semantic model (ESM) for comma
 snapshot queries. `Stage__Runtime__Engine=semantic` selects it explicitly:
 
 ```bash
-docker run --rm -p 9090:9090 -p 35000:35000 \
+docker run --rm -p 127.0.0.1:9090:9090 -p 127.0.0.1:35000:35000 \
     -e Stage__Runtime__Engine=semantic \
     -v /path/to/screenplays:/eventmodel:ro \
     cratis/stage:latest
@@ -273,30 +532,39 @@ docker run --rm -p 9090:9090 -p 35000:35000 \
 The semantic engine evaluates validation, requirements, authorization, conditional production and constraints
 before accepting a command. Accepted facts are appended to Chronicle as one batch; a failed append does not
 commit the in-process read-model state. `GET /stage/semantic/admission` lists the model's admitted and
-unsupported artifacts. `GET /stage/status` includes `engine: "semantic"`. If Screenplay cannot compile an
+unsupported artifacts, state machines and workflows included; `GET /stage/lifecycles` reports where state machines are and what
+workflows wait for (see [State machines and workflows](../reference/state-machines-and-workflows.md)). `GET /stage/invocations` lists ability invocations and the ones stopped for reconciliation (see [Durable ability invocations](../reference/ability-invocations.md)). `GET /stage/status` includes `engine: "semantic"`. If Screenplay cannot compile an
 executable plan, the host returns `state: "unsupported"` with issues; `/api/**` responds with HTTP 501
 instead of performing a partial model. Only Error-severity compiler diagnostics become blocking
 `Plan` issues. Information and Warning diagnostics are returned separately in the optional `notes`
 array on `GET /stage/status`, for both successful and refused loads. Each note preserves its `code`,
-`message`, root-relative `source` location and `severity`; these notes do not prevent execution. The shipped sandbox cannot rebuild across restarts: when the
-semantic host exits the container stops, and an exit-42 warm handoff resets its in-memory kernel.
-Rebuild applies only to a host running against an external or persistent Chronicle store; that storage
-path is not verified by the sandbox. With a nonempty log, Stage reads the complete event history,
+`message`, root-relative `source` location and `severity`; these notes do not prevent execution. An exit-42 warm
+handoff restarts only Stage, retaining the Chronicle kernel and its in-memory event log. Other host exits stop
+the container; replacing the container loses that log. An external or persistent Chronicle store can retain
+history across container replacement, but that storage path is not verified by the sandbox.
+With a nonempty log, Stage reads the complete event history,
 checks its continuity, event schemas, origins and modeled constraints, then reconstructs the in-process
 world using Screenplay semantics. It refuses incomplete or inconsistent history rather than starting
-with partial state. `/stage/status` reports `loading` during rebuild; `/api/**` is unavailable then.
+with partial state. `/stage/status` reports `loading` during rebuild; `/api/**` is unavailable then. To wait for
+the rebuild to finish, see [Wait for the session to settle](#wait-for-the-session-to-settle).
 
 Commands retain their slice-qualified `/api/…` route and legacy alias. The semantic engine also exposes one
 query by its modeled name. Compatibility `Get…ById` and `All…` queries are available only for read models with at least one keyed query and no authorization on any keyed query targeting that read model. Otherwise, the compatibility routes are not mapped, so callers cannot bypass a modeled query policy.
 Unknown or revised events, schema mismatches and unverified historical constraint claims cause
-`Unsupported(World)` with a specific issue rather than a partial world. A logged event contract with a DateTime or DecimalNumber property also refuses because Chronicle
-storage does not preserve these values exactly. Null optional event values, non-text destination IDs,
+`Unsupported(World)` with a specific issue rather than a partial world. Stage reserves the event type `cratis.stage.ability-dispatch-intent-recorded` for its own bookkeeping. A restart and the reads of appends made outside a running session skip it by its exact id, so it never becomes part of the world. A record of an unknown generation, or one that cannot be read, is reported with `STAGE-ESM-096` and never acted on, and `STAGE-ESM-097` reports recorded intents this version does not dispatch. New event types store DateTime properties as plain strings, preserving their canonical offset and precision across restarts.
+Existing event types keep their stored schema: a DateTime property registered with `date-time` refuses replay, including seeds, because its original offset was not stored; `STAGE-ESM-080` names the event and property and asks you to start a new history with a new event type. A decimal property restarts exactly when the
+event type's stored schema carries Chronicle's exact `decimal` format on every number: Stage registers a new event type that way, and reads the stored schema back
+after registration to decide. An event type that was first registered by an earlier Stage, or by another store, keeps its stored shape (the kernel refuses to change it), so a
+restart over such a log refuses the decimal with a clear message, and startup warns with `STAGE-ESM-079`; use a new event type to get exact decimals.
+Facts appended outside a running session are read exactly when the event type's stored schema keeps decimals exactly;
+otherwise the read refuses and names the event type and generation. During restart, stored seed events whose
+decimal schema is not exact are accepted only when the model's seed still equals them exactly. When two Stage instances register the same new event type at the same time, the
+first registration wins and decides the shape; the kernel offers no atomic registration. The read-model sink narrowing is unchanged. Null optional event values, non-text destination IDs,
 changed `causedBy.name` for the same subject, and duplicate tags can also fail the exact-history check.
 Origin verification compares modeled tags and mapped `$context` values; it does not independently
 verify literal mappings, production conditions, or that a destination matches a mapped event property.
 Do not treat a successful rebuild as proof that another client could not append a plausible event.
-After rebuild, an external append detected before a command faults the runtime instead of committing
-against stale state. The semantic engine does not register Chronicle projection mirrors: its read models
+The semantic engine does not register Chronicle projection mirrors: its read models
 are available through Stage's in-process queries, not as projection views in the Chronicle Workbench.
 For admitted, unrouted models, the legacy EventModel engine continues to register its own Chronicle projections. Commands that require
 allocation of a new event-source identity return `Unsupported(IdentityAllocation)`; explicitly name a
@@ -321,9 +589,9 @@ login screen. The setting is **off when absent** outside Docker. It supplies a s
 do not receive that persona.
 This changes only the Stage host, never rendered applications or their authentication.
 
-The sandbox runs with `ASPNETCORE_ENVIRONMENT=Docker`, not Development. Arc's discovery catalogs require
-authentication and answer `401` to anonymous sandbox requests by design. The persona is not applied to these
-endpoints, and Play does not use them.
+Stage decides for itself whether it is in development (see [Development](#development)); it does not read that
+from `ASPNETCORE_ENVIRONMENT`. The sandbox is development, so Arc's discovery catalogs (`/.cratis/users`,
+`/.cratis/tenants`) answer anonymous requests. The persona is not applied to these endpoints, and Play does not use them.
 
 Stage selects the default persona once at startup:
 
@@ -350,6 +618,90 @@ To use another persona, change the modeled user menu's `role` and restart the se
 Every sandbox API caller acts as the selected persona. There is no login or per-user identity verification.
 Restrict access at a trusted proxy and keep the session private. This mechanism is only for exploring a
 modeled application, not for protecting a production system.
+:::
+
+### Development
+
+Stage owns its definition of development and tells ASP.NET Core and Arc about it, so a deployment's
+`ASPNETCORE_ENVIRONMENT` does not by itself turn on Stage's development surfaces.
+
+- The play sandbox is development unless its host environment is explicitly `Production`.
+  Set `Stage:Development` (`Stage__Development=false`) to turn that off, or explicitly set it to `true` to override the environment.
+- A published application is never development, and no setting makes it so.
+
+Development is what lets surfaces meant for tools open: Arc maps its discovery endpoints (`/.cratis/commands`,
+`/.cratis/queries`, `/.cratis/authorization`, `/.cratis/users`, `/.cratis/tenants` and
+`/.cratis/identity-details/schema`) anonymously, and the sandbox may offer modeled users. It does not turn any of
+them on by itself. The Docker image starts with `ASPNETCORE_ENVIRONMENT=Docker`, so a sandbox run from it is
+development and serves these endpoints to anyone who can reach port 9090. They describe the model, including role names
+and the roles, policies and scopes of every command and query, but carry no secrets or user data.
+
+#### Hosted sandboxes
+
+When a sandbox is reachable by people other than its author, for example on a shared or hosted machine, require
+authentication for discovery with one of these settings:
+
+- `Stage__Development=false` turns development off. Discovery then requires an authenticated caller, and modeled users
+  (`Stage:Sandbox:Users`) are no longer available, because they are a development tool.
+- `Cratis__Arc__Introspection__RequireAuthentication=true` keeps development on but requires an authenticated caller for
+  the discovery endpoints. Add `Cratis__Arc__Introspection__Roles` to require a role as well.
+
+The sandbox persona does not authenticate discovery requests. With either setting, only a caller authenticated by a
+trusted proxy can read the catalogs. This does not replace restricting access to the sandbox itself (see
+[Sandbox identity is not production authentication](#sandbox-identity)).
+
+### Development users
+
+A model can declare the people a session acts as with `user` (see [Personas](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/personas.md#users)):
+
+```screenplay
+persona SchemaSteward
+  policy NamingSchemaAdmin
+
+user kari "Kari Nordmann" as SchemaSteward
+user guest "Guest"
+```
+
+Set `Stage:Sandbox:Users` (`Stage__Sandbox__Users=true`) to offer them. The switch is explicit and off when absent.
+The selected user is only accepted from the local machine with a Host header of `localhost`,
+`127.0.0.1`, or `[::1]` (with any port) unless `Stage:Sandbox:UsersAllowRemote`
+(`Stage__Sandbox__UsersAllowRemote=true`) is set. Stage uses the connection address, not `X-Forwarded-For`.
+Inside a container, traffic from the host is not loopback, so Docker needs the remote-access opt-in:
+
+```shell
+docker run --rm -p 127.0.0.1:9090:9090 -p 127.0.0.1:35000:35000 \
+  -e Stage__Sandbox__Users=true -e Stage__Sandbox__UsersAllowRemote=true \
+  -v "$PWD":/eventmodel:ro cratis/stage:latest
+```
+
+- The Stage browser topbar offers **Acting as** when the sandbox has modeled users. Pick a user to make actual commands,
+  queries, and observable subscriptions run as that user. The page reloads after a successful switch so identity details and
+  subscriptions are recreated together. **No acting user** clears the selection and leaves browser calls anonymous.
+- Stage lists the users at `/.cratis/users`, with the roles and claims synthesized from the policies of the personas each one
+  plays. Lens reads that list and can still inject a caller independently; explicit identity headers take precedence over the
+  browser selection.
+- The single server-selected persona above is off while users are on, and Stage trusts the identity headers the tool sends.
+- Stage refuses to start if `Stage:Sandbox:Users` is on when Stage is not in development, or together with
+  `Stage:Sandbox:ForwardedIdentity`. A published application never offers users.
+
+The browser selection uses an HttpOnly, SameSite=Strict session cookie containing only the modeled name. Stage resolves its
+roles and claims from the current model on each request; stale names are ignored and cleared. The picker and cookie mapping
+are unavailable in Production, published mode, or without the explicit users switch and a nonempty modeled user list.
+This is a real sandbox caller, not a design-time persona preview or a production sign-in mechanism.
+
+The cookie belongs to the sandbox's host and path, not its port. Separate localhost sessions can therefore share a name;
+Stage accepts it only if the current session models that user. Unsafe requests and WebSocket upgrades need a same-origin
+Origin or Referer to use the cookie; changing the selection requires a same-origin Origin and JSON. A different localhost
+port is not the same origin.
+
+Behind a path-prefixed proxy, preserve the sandbox's base path and cookies. The selection cookie is scoped to `PathBase`
+(`/` when absent) and uses Secure on HTTPS. If the proxy strips cookies, the picker cannot persist a caller. Generated
+applications and static sources do not offer this capability. For the HTTP contract, see
+[Sandbox acting-user selection](../reference/urls.md#sandbox-acting-user-selection).
+
+:::danger[Modeled users are not authentication]
+Local callers, and remote callers when remote access is allowed, can present any identity, including a role the model never
+gave a user. Keep the session private, and leave `Stage:Sandbox:Users` off anywhere that is not a development or test environment.
 :::
 
 To disable the persona middleware, set `Stage__Sandbox__Identity=false` in the host environment (for Docker,
@@ -458,6 +810,20 @@ host output, and `Stage__Specifications__TimeoutSeconds` for the run deadline (d
 seconds, including queued time). The same keys can be set in deployment configuration as
 `Stage:Specifications:RunnerPath` and `Stage:Specifications:TimeoutSeconds`.
 
+For sandbox commands with `calendar from $context.timeZone`, set `Stage:Calendar:Context:timeZone`
+(`Stage__Calendar__Context__timeZone` in the environment) to an IANA zone ID. For a declared member such as
+`billingZone`, use `Stage:Calendar:Context:billingZone`, keeping the declared spelling. These values come from
+host configuration, not the command payload. A missing, blank, or invalid value rejects commands that use
+that member; it does not prevent startup or affect other commands. Specifications use their own `given time zone`,
+independent of the host configuration.
+
+Rendered Cratis applications use `Calendar:Context:timeZone` (`Calendar__Context__timeZone` in the
+container environment), without the `Stage` prefix. Use the same suffix as the declaration, for example
+`Calendar__Context__billingZone=Pacific/Auckland`. Missing, blank, or invalid values return a command
+validation error; the application time zone is not a fallback. To use trusted per-tenant configuration,
+register a scoped `ICommandCalendarZones` implementation in `Customizations/Program.cs`; the configuration
+provider is only registered if the host does not supply one. Do not source a zone from the command payload.
+
 Named C# rules and C# validation iterators on commands and their input concepts run in a separate body worker.
 The Host compiles admitted units once at startup and shares one execution worker across command commits for
 that loaded application. Specification runs compile once in the runner and share its execution worker across
@@ -482,6 +848,11 @@ workers during the initial handshake, before sending a request.
 | `Stage__BodyWorker__MemoryLimitMegabytes` | `256` | 32–4096 MB managed heap; working-set watchdog at twice this value. |
 | `Stage__BodyWorker__CacheDirectory` | `Cratis/Stage/Bodies` beneath your local application-data directory | Relative overrides resolve against the working directory. The cache must be owned by the current user and protected from other users. |
 
+For inline validations and reducer transitions, the sandbox can report compiler errors as
+`model-relative/file.play:line`. The worker uses the paths recorded when the model was loaded; it does not
+reopen the files. If those paths do not match the compilation documents exactly, or cannot
+be represented in a directive, the whole compilation uses its usual unmapped locations. No source files or debug symbols are cached.
+
 The cache holds executable assemblies, so do not share it between operating-system users. On Unix,
 Stage creates new cache directories with mode `0700` and uses `/usr/bin/stat` (or `/bin/stat`) to check
 ownership. It refuses foreign-owned or group/world-writable caches, symbolic-link cache roots and
@@ -503,10 +874,14 @@ These checks are not memoized: permissions or ancestors can change after startup
 reusing an earlier verdict would weaken the execution-time check.
 
 These keys also work as colon-separated deployment configuration, for example `Stage:BodyWorker:Enabled`.
+
+`Stage:BodyWorker:ProfileVersion` (`Stage__BodyWorker__ProfileVersion`) selects the scaffold profile version the worker
+compiles bodies against: `3` or `4`. Unset or blank means version `3`; any other value is refused with an error.
+
 For a standalone semantic SpecRunner, supply `--body-worker-path` and optionally `--body-worker-cache`,
 `--body-worker-dotnet`, `--body-worker-timeout-ms`, `--body-worker-compile-timeout-ms`,
-`--body-worker-heap-limit-mb`, `--body-worker-working-set-limit-mb`, `--body-worker-max-response-bytes`
-and `--body-worker-max-stderr-bytes`. `BodyWorkerOptions.FromArguments` parses this same argument contract;
+`--body-worker-heap-limit-mb`, `--body-worker-working-set-limit-mb`, `--body-worker-max-response-bytes`,
+`--body-worker-max-stderr-bytes` and `--body-worker-profile-version` (`3` or `4`; omitted means `3`). `BodyWorkerOptions.FromArguments` parses this same argument contract;
 without worker arguments it returns no configuration and body rules remain unsupported.
 A wall-time breach reports `STAGE-IMPL-007`, a memory breach `STAGE-IMPL-008`, and an unavailable or failed
 worker `STAGE-IMPL-009`. Each kills the worker; a later run can start a fresh one and the Host keeps serving.
@@ -515,7 +890,135 @@ The managed heap limit plus working-set watchdog is not an OS memory cap or a ho
 `GET /stage/semantic/admission` marks
 specifications admitted by that executor as `supported`, and reports the missing capability and details for
 those it refuses, without blocking the live model. The legacy EventModel engine does not expose this route.
+For a body refusal with a mapped source, its admission entry also includes
+`"location": { "path": "model/Billing.play", "line": 17 }`. `path` is the loader display path,
+relative to the loaded model root; `line` is one-based. Unmapped entries omit `location`.
+Clients should use this field rather than parsing `details`.
 The `/stage/status`, `/stage/scene` and runner `results.json` schemas are unchanged.
+
+### Replay recorded journeys
+
+When a model is derived from an existing system, you want to know whether it behaves like that system. Record
+what the system did as journeys: ordered commands and queries with the answers the system gave. Then replay them
+against the running sandbox. Each step is addressed by its model name and sent over the session's own `/api`
+routes, so binding, validation, authorization, persona selection and serialization are the ones a browser sees.
+[Specification runs](#run-specifications-in-a-semantic-session) check the model against its own specifications;
+a replay checks it against behavior recorded outside the model.
+
+A journey file uses the `stage-journey/v1` schema:
+
+```json
+{
+  "schema": "stage-journey/v1",
+  "journeys": [
+    {
+      "name": "register a project twice",
+      "note": "Recorded from the original portfolio service.",
+      "steps": [
+        { "name": "register", "command": "Portfolio.RegisterProject",
+          "input": { "projectId": "$new:project", "name": "Apollo", "startsOn": "${today+7d}" },
+          "bind": { "registered": "$.response.projectId" } },
+        { "name": "listed", "query": "AllProjects", "within": 2000,
+          "expect": { "result": [{ "projectId": "${registered}", "name": "Apollo" }] } },
+        { "name": "again", "command": "RegisterProject",
+          "input": { "projectId": "$new:other", "name": "Apollo" } }
+      ]
+    },
+    {
+      "name": "no archived projects",
+      "steps": [{ "query": "ArchivedProjects", "expect": { "empty": true } }]
+    }
+  ]
+}
+```
+
+Post it as the request body:
+
+```bash
+curl -X POST http://localhost:9090/stage/semantic/journeys/replay \
+    -H 'Content-Type: application/json' --data-binary @journeys.json
+```
+
+The body must be sent as `application/json`; any other content type is refused with 415. Add `?journey=<name>`
+(repeatable) to replay only the named journeys.
+
+A step names exactly one `command` or `query`, as a qualified `Namespace.Name` or a simple name. A command takes
+its body as `input`; a query takes flat string, number or boolean `arguments`, sent as the query string. A query
+is addressed by its simple name: a namespace in front of it is not checked. A name that is unknown, or a simple
+name that several operations share, makes that step an `error` instead of guessing.
+
+`expect` describes the answer. `outcome` is `accepted` (the default), `rejected`, `unauthorized` or
+`unsupported`. With a refusal outcome, `messages` lists texts that some validation, authorization or refusal
+message must contain, ignoring case. With `accepted`, `response` is matched against the command response,
+and `result` against the query data. `empty: true` requires a query to return no rows, and `absent` lists values
+that no row may match. A query step without `expect` only has to succeed.
+
+| Rule | Behavior |
+| --- | --- |
+| Objects | Every expected property must be present; extra properties are ignored and names compare ignoring case. |
+| `null` | An expected `null` matches `null` or a missing property. |
+| Scalars | Strings compare exactly, numbers by value (`1` equals `1.0`); a string never matches a number. |
+| `list: "contains"` (default) | Each expected element matches a different actual element, in any order. Elements are paired with the first unused match, in expected order. |
+| `list: "ordered"` | Expected elements appear in the same relative order; other elements may sit between them. |
+| `list: "exact"` | Same length, and element *i* matches element *i*. |
+
+The `list` setting applies to every array under that step's `response`, `result` and `absent`.
+
+Recorded identities rarely fit a fresh session, so strings in `input`, `arguments` and `expect` can carry
+bindings. `"$new:<name>"` generates a GUID the first time a journey mentions it and reuses it afterwards.
+A step's `bind` captures values once the step passes, from `$.response...` for a command or `$.result...` for a
+query, using `.name` and `[index]` segments. `${<name>}` substitutes a bound value: a string that is exactly
+`${<name>}` takes the value's JSON type, and anywhere else it is interpolated as text. `${today}`, `${today-3d}`
+and `${today+3d}` are UTC dates (`yyyy-MM-dd`), and `${now}` is the current UTC time in ISO 8601. An unknown
+binding makes the step an `error`.
+
+A projection may not have caught up when the next query reads it. A query step therefore reads again every
+100 ms until its expectation matches or `within` milliseconds pass (default 5000, clamped to 0–30000), and
+reports the number of `attempts`. `note` (up to 1000 characters) and `evidence` (an array of strings) are
+accepted on journeys and steps, ignored by the replay and echoed in the report, so you can point back at the
+recording a step came from.
+
+HTTP 200 means the replay completed; `passed` tells whether every step did. A step that fails stops its journey:
+later steps are `skipped`, because they would build on state the failed step did not create, while the other
+journeys still run. With the file above and a model that requires unique project names, the second registration is rejected. An
+excerpt of the report, showing only the failed step:
+
+```json
+{
+  "schema": "stage-journey-report/v1", "passed": false, "isolation": "live",
+  "summary": { "journeys": 2, "journeysPassed": 1, "steps": 4, "stepsPassed": 3, "stepsFailed": 1, "stepsSkipped": 0, "stepsErrored": 0 },
+  "journeys": [
+    { "name": "register a project twice", "passed": false, "steps": [
+      { "index": 2, "name": "again", "kind": "command", "target": "RegisterProject", "status": "failed",
+        "durationMs": 12, "route": "/api/portfolio/register-project", "httpStatus": 400,
+        "actual": { "outcome": "rejected", "messages": ["Project name is already in use"] },
+        "mismatches": [{ "path": "$.outcome", "expected": "accepted", "actual": "rejected", "reason": "expected accepted, found rejected" }],
+        "bindings": { "project": "9d2c…", "registered": "9d2c…", "other": "41f0…" } }
+    ] }
+  ]
+}
+```
+
+A step's `status` is `passed`, `failed`, `skipped` or `error`; `error` means the step could not be executed
+(unknown or ambiguous name, unknown binding, transport failure, a 30-second step timeout, or an answer that is not
+JSON). A failed or errored step reports `actual`, its `expected` as written and the `mismatches`, each with a
+JSON path. `bindings` lists every value bound so far, generated GUIDs included, so you can repeat the step by
+hand. A reported `response` or `result` over 64 KiB is cut to a string of its first 64 KiB with
+`"truncated": true`; the comparison always uses the full answer.
+
+The replay runs against the live session: `isolation` is `live`. Every accepted command is appended to the
+session's event store and stays there, so a second replay starts from a different world. Restart the container
+for a clean one. A recording that registers the same identity twice fails the second time; use `$new:` to
+give each replay its own identities. The replay route itself has no persona: each operation runs as the persona
+it requires, as in the browser, and a step with a `persona` property is refused.
+
+A file is refused with HTTP 400 and every problem, each with its path, in `errors`; unknown properties are
+refused rather than ignored. A body over 1 MiB returns HTTP 413. A file holds at most 100 journeys, 100 steps
+per journey, 500 steps in total and `input` nested at most 32 levels deep. One replay runs at a time; another
+returns HTTP 409. While the session is `loading` or `unsupported` the route returns HTTP 503 with the status.
+`Stage__Journeys__TimeoutSeconds` (`Stage:Journeys:TimeoutSeconds`) sets the whole-run deadline (default 120,
+clamped to 1–600 seconds); when it passes, the route returns HTTP 504 without a partial report. Importing HAR
+recordings is not supported yet: convert them to this schema first.
 
 ## Behind a reverse proxy
 
@@ -543,3 +1046,30 @@ Both Dockerfiles expect a prebuilt `dotnet publish` output, so build them throug
 It publishes the host and the specification runner, then builds both images from the repository root. The host
 image is tagged `cratis/studio-stage:latest` by default; `STAGE_IMAGE`, `STAGE_TAG`, `SPECRUNNER_IMAGE`,
 `SPECRUNNER_TAG`, `VERSION`, `COMMIT` and `PLATFORM` override the defaults.
+
+## Published mode (preview)
+
+Stage defaults to Sandbox mode. Opt in to Published mode with `Stage:Mode=Published` in configuration,
+`STAGE_MODE=Published` in the environment, or the `--published` host argument. Mode names are case-insensitive;
+unknown names and `--published` combined with explicitly configured Sandbox mode refuse startup.
+
+Published mode requires the semantic engine and sign-in: either behind a sign-in proxy such as AuthProxy, so only its
+forwarded principal reaches Stage (`TrustedProxy`), or with Stage signing users in itself (`Oidc`). Test personas are disabled even when `Stage:Sandbox:Identity`
+is enabled. Warm hosting (`--warm` or `STAGE_WARM`) and the EventModel engine are refused.
+
+OpenAPI, Scalar, the Workbench proxy, the read-model browser, model loading, semantic admission and specification
+execution endpoints are not mapped. Application APIs, `/.cratis/*`, scene, route, locale, string, package and status
+endpoints, static files and the application SPA fallback remain available.
+
+The entrypoint still requires complete `PublishedOptions`: under `Stage:Published`, a persistent
+`Storage:ConnectionString` (or `Storage:ConnectionStringFile`) for the `Storage:Type` engine (`MongoDB` by default,
+`PostgreSql` or `MsSql`) unless `CRATIS_CHRONICLE_CONNECTION_STRING_FILE` mounts an
+[external Chronicle kernel](../reference/published-applications.md#external-chronicle-kernel), and an `Authentication:Mode` of `TrustedProxy` or `Oidc`.
+`TrustedProxy` also needs explicit `TrustedProxies` addresses or CIDR networks; `Oidc` needs its sign-in settings instead, as described in
+[authentication](../reference/published-applications.md#authentication). Both need non-wildcard, top-level `AllowedHosts`. It also requires a valid
+exported application package at `Stage:Published:PackagePath` (default `/stage/package`); the mode flag alone
+is not sufficient. If Chronicle credentials are supplied under `Stage:Published`, both `Chronicle:ClientId`
+and `Chronicle:ClientSecret` (or `Chronicle:ClientSecretFile`) are required.
+
+With `TrustedProxy`, published mode restricts forwarded-header and principal trust to the configured proxies. It does not restrict
+kernel network access. It is not a complete production deployment configuration.

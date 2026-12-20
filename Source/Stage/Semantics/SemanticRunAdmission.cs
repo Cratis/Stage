@@ -4,9 +4,11 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Execution;
+using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Contracts.Specifications.Semantic;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
@@ -18,36 +20,65 @@ namespace Cratis.Stage.Semantics;
 /// <summary>
 /// Checks the entire reachable behavior before allowing a specification to execute.
 /// </summary>
-public static class SemanticRunAdmission
+public static partial class SemanticRunAdmission
 {
+    /// <summary>
+    /// Retired: STAGE-ESM-065 is no longer raised, since the sandbox reads graphs back and evaluates graph queries over its fold of the committed facts. The number is not reused.
+    /// </summary>
+    public const string GraphsNotProjected = "STAGE-ESM-065";
+
+    const string ReactionAbilityRuntimeRefusal = "STAGE-ESM-016: Reaction ability invocations require a durable invocation ledger and answer recovery, which are not yet available for reactions. Specifications can exercise them.";
+
     static readonly ConditionalWeakTable<ExecutableSemanticModel, ConcurrentDictionary<string, EsmSupportStanding>> _standings = [];
+    static readonly string[] _clockMemberPrefixes = ["SemanticCommand.Calendar", "SemanticCommandCalendar.", "SemanticClockOperand.", "SemanticClockAmountReference.", "SemanticClockKind.", "SemanticClockUnit.", "SemanticConditionOperand.Clock", "SemanticConditionOperand.DateOf", "SemanticValidationRule.ClockOperand", "SemanticSpecification.GivenTimeZone"];
+
+    // Only specifications can settle reaction invocations from authored answers.
+    static readonly HashSet<string> _specificationAbilityMembers =
+    [
+        with(comparer: StringComparer.Ordinal),
+        "SemanticInvocation.System",
+        "SemanticInvocation.Ability",
+        "SemanticInvocation.Inputs",
+        "SemanticInvocation.Branches",
+        "SemanticInvocationBranch.Selector",
+        "SemanticInvocationBranch.Produces",
+        "SemanticSpecificationInvocation.System",
+        "SemanticSpecificationInvocation.Ability",
+        "SemanticSpecificationInvocation.Inputs",
+        "SemanticSpecification.GivenAbilityAnswers",
+        "SemanticAbilityAnswer.System",
+        "SemanticAbilityAnswer.Ability",
+        "SemanticAbilityAnswer.Kind",
+        "SemanticAbilityAnswer.Outcome",
+        "SemanticAbilityAnswer.Reason",
+        "SemanticAbilityAnswer.Values",
+        "SemanticAbilityAnswerKind.Returned",
+        "SemanticAbilityAnswerKind.Outcome",
+        "SemanticAbilityAnswerKind.Failed",
+        "SemanticAbilityFieldValue.Name",
+        "SemanticAbilityFieldValue.Value"
+    ];
+
+    [GeneratedRegex(@"\.Commands\[(?<index>\d+)\]", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex CommandSegment { get; }
 
     /// <summary>
     /// Checks the audited version pair before finding constructs that block live model admission.
     /// </summary>
     /// <param name="model">The executable model.</param>
     /// <returns>The precise capability refusals.</returns>
-    public static IEnumerable<SemanticAdmissionFeature> ModelFeatures(ExecutableSemanticModel model)
-    {
-        var standing = RunStanding(model, new HashSet<SemanticId>());
-        if (standing.Version is not (EsmVersionStanding.Audited or EsmVersionStanding.NewerWithinRange))
-        {
-            return [new(model.Application.Id.ToString(), "application", nameof(StageExecutionCapability.PlanIssue), UnsupportedVersion(model))];
-        }
-        return standing.UnknownMembers.Select(member => new SemanticAdmissionFeature(member.Owner.ToString(), member.OwnerKind, nameof(StageExecutionCapability.PlanIssue), UnauditedMember(member)))
-            .Concat(ModelFeatures(model.Application));
-    }
+    public static IEnumerable<SemanticAdmissionFeature> ModelFeatures(ExecutableSemanticModel model) => ModelFeatures(model, _ => true);
 
     /// <summary>
-    /// Checks the version pairs the specification executor runs: every pair Stage renders, plus ESM v34, whose only addition
-    /// is <c language="text">then invokes</c> expectations (compared).
+    /// Checks the version pairs the specification executor runs, including ESM v51 for reaction ability answers.
     /// </summary>
     /// <param name="model">The executable model.</param>
     /// <returns>Whether the executor runs the version pair.</returns>
     public static bool SupportsRun(ExecutableSemanticModel model) =>
         CratisEsmSupport.Descriptor.Classify(model.LanguageVersion, model.SemanticVersion) is EsmVersionStanding.Audited or EsmVersionStanding.NewerWithinRange ||
         (model.LanguageVersion == LanguageVersion.V33 && model.SemanticVersion == SemanticVersion.V33) ||
-        (model.LanguageVersion == LanguageVersion.V34 && model.SemanticVersion == SemanticVersion.V34);
+        (model.LanguageVersion == LanguageVersion.V34 && model.SemanticVersion == SemanticVersion.V34) ||
+        IsReactionAbilityPair(model);
 
     /// <summary>
     /// Finds later-version constructs that block live model admission.
@@ -76,32 +107,13 @@ public static class SemanticRunAdmission
 
     /// <summary>
     /// Says how the live runtime runs a public-event or translation construct without an external integration: public events
-    /// are appended to the application's own outbox, and foreign events arrive through seeds or its inbox.
+    /// are appended to the application's own outbox, and foreign events arrive through its inbox (a seed cannot produce a foreign event).
     /// </summary>
     /// <param name="application">The application the feature belongs to.</param>
     /// <param name="feature">The feature found by <see cref="ModelFeatures(SemanticApplication)"/>.</param>
     /// <returns>The note describing what is and is not executed, or null when the live runtime does not run the construct at all.</returns>
-    public static string? RunsAround(SemanticApplication application, SemanticAdmissionFeature feature)
-    {
-        if (feature.Details.StartsWith($"{SemanticVersionFeatures.PublicEvents}:", StringComparison.Ordinal) && IsKind(feature, "event", "projection"))
-        {
-            return $"{SemanticVersionFeatures.PublicEvents}: Published to the outbox only: the sandbox appends the public event to its own event store's outbox, never to its event log; nothing outside the sandbox reads it unless another application is run against the same kernel. Projection shapes the evaluator cannot fold refuse the affected command instead of appending.";
-        }
-
-        if (feature.Details.StartsWith($"{SemanticVersionFeatures.ForeignEvents}:", StringComparison.Ordinal) && IsKind(feature, "event", "capture"))
-        {
-            return $"{SemanticVersionFeatures.ForeignEvents}: Inbound translation runs on what reaches the application's inbox: foreign events arrive through seeds or through the event store's subscription to the origin store's outbox; captures do not poll external sources.";
-        }
-
-        if (feature.Details.StartsWith($"{SemanticVersionFeatures.Automation}:", StringComparison.Ordinal) &&
-            (IsKind(feature, "capture") || (IsKind(feature, "slice") && SemanticVersionFeatures.Slices(application)
-                .Any(slice => slice.Id.ToString() == feature.Artifact && slice.Kind == SemanticSliceKind.Translate))))
-        {
-            return $"{SemanticVersionFeatures.Automation}: Translation integrations are not executed in the sandbox: inbound facts require seeds; outbound event projections publish locally only.";
-        }
-
-        return null;
-    }
+    public static string? RunsAround(SemanticApplication application, SemanticAdmissionFeature feature) =>
+        PublicEventNote(feature) ?? ForeignEventNote(feature) ?? AutomationNote(application, feature);
 
     /// <summary>
     /// Finds later-version constructs in a command.
@@ -134,122 +146,7 @@ public static class SemanticRunAdmission
     /// <param name="specification">The specification.</param>
     /// <param name="bodies">The optional compiled bodies.</param>
     /// <returns>The first unsupported capability, or null.</returns>
-    public static SemanticUnsupportedCapability? Check(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticBodyExecution? bodies)
-    {
-        static SemanticUnsupportedCapability Block(StageExecutionCapability capability, SemanticId id, string details) => new(capability, id.ToString(), details);
-        if (ModelRefusal(plan, specification) is { } modelRefusal) return modelRefusal;
-
-        // A specification runs only its own slice (Screenplay decision 0115): admit what that slice runs, not other slices' reactions or captures.
-        if (plan.IsolatedSlice is null && plan.SliceOf(specification.Id) is { } owner) plan = plan.IsolatedTo(owner);
-        var slices = plan.Model.Application.Modules.SelectMany(module => module.Features).SelectMany(AllSlices).ToArray();
-        if (LaterVersionConstruct(plan, slices, specification) is { } later) return later;
-        if (SemanticRunTranslationAdmission.Check(plan, specification) is { } translation) return translation;
-
-        // Runtime contracts keep authored property names, not the renderer's PascalCase members.
-        // Case-insensitive duplicates still make JSON binding and Chronicle payloads ambiguous.
-        foreach (var slice in slices)
-        {
-            var collidingEvent = slice.Events.FirstOrDefault(@event => !RuntimePropertyNamesAreUnique(@event.Properties));
-            if (collidingEvent is not null)
-            {
-                var referenced = slices.SelectMany(candidate => candidate.Projections)
-                    .Any(projection => ProjectionReferencedEventNamesAreUnique.Contracts(projection).Contains(collidingEvent.Id));
-                return Block(
-                    referenced ? StageExecutionCapability.Projection : StageExecutionCapability.Command,
-                    collidingEvent.Id,
-                    "Event property names are not unique under case-insensitive runtime JSON binding.");
-            }
-            var collidingCommand = slice.Commands.FirstOrDefault(command => !RuntimePropertyNamesAreUnique(command.Properties));
-            if (collidingCommand is not null) return Block(StageExecutionCapability.Command, collidingCommand.Id, "Command property names are not unique under case-insensitive runtime JSON binding.");
-            var collidingReadModel = slice.ReadModels.FirstOrDefault(readModel => !RuntimePropertyNamesAreUnique(readModel.Properties));
-            if (collidingReadModel is not null) return Block(StageExecutionCapability.Projection, collidingReadModel.Id, "Read-model property names are not unique under case-insensitive runtime JSON binding.");
-        }
-        var collidingType = plan.Model.Application.Types.FirstOrDefault(type => !RuntimePropertyNamesAreUnique(type.Properties));
-        if (collidingType is not null) return Block(StageExecutionCapability.Command, collidingType.Id, "Type property names are not unique under case-insensitive runtime JSON binding.");
-        if (SemanticImplementationReach.ForSpecification(plan, specification, bodies) is { } implementation) return implementation;
-        if (specification.GivenCaller is { Authenticated: false } caller && (!caller.Roles.IsEmpty || !caller.Claims.IsEmpty))
-        {
-            return Block(StageExecutionCapability.Authorization, specification.Id, "An unauthenticated caller cannot carry roles or claims; Arc supplies an empty guest principal.");
-        }
-        if (specification.GivenCaller?.Claims.Any(claim => string.Equals(claim.Type, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase)) == true)
-        {
-            return Block(StageExecutionCapability.Authorization, specification.Id, "Role-URI claim types cannot be used as claims; roles and claims are separate in Screenplay.");
-        }
-        if (specification.WhenAppended is { } appended)
-        {
-            if (!plan.Events.TryGetValue(appended.EventContract, out var appendedContract)) return Block(StageExecutionCapability.PlanIssue, appended.EventContract, "The appended event is not in the plan.");
-            if (EventValueRefusal(plan, appendedContract, appended.Values) is { } appendedRefusal) return Block(StageExecutionCapability.Occurrence, appended.EventContract, appendedRefusal);
-        }
-        foreach (var given in specification.GivenEvents)
-        {
-            if (!plan.Events.TryGetValue(given.EventContract, out var givenContract)) return Block(StageExecutionCapability.PlanIssue, given.EventContract, "The Given event is not in the plan.");
-            if (EventValueRefusal(plan, givenContract, given.Values) is { } givenRefusal) return Block(StageExecutionCapability.Command, given.EventContract, givenRefusal);
-        }
-        if (specification.WhenAppended is not null) return SemanticRunReactionAdmission.CheckProjections(plan, specification, specification.GivenEvents.Select(given => given.EventContract).Append(specification.WhenAppended.EventContract));
-        if (specification.When is not { } when)
-        {
-            return SemanticRunReactionAdmission.CheckProjections(plan, specification, specification.GivenEvents.Select(given => given.EventContract));
-        }
-        if (!plan.Commands.TryGetValue(when.Command, out var command)) return Block(StageExecutionCapability.Command, when.Command, "The command is not in the plan.");
-        if (CommandPlanRefusal(plan, command) is { } commandRefusal) return commandRefusal;
-        if (CommandValidationRefusal(plan, command) is { } validationRefusal)
-        {
-            return Block(StageExecutionCapability.Command, command.Id, validationRefusal);
-        }
-        var valueContext = new SemanticApplicationContext(plan);
-        var valueRefusal = command.Properties.Select(property => SemanticValueShapeAdmission.Refusal(valueContext, property.Type, bodies)).FirstOrDefault(refusal => refusal is not null);
-        if (valueRefusal is not null)
-        {
-            return Block(StageExecutionCapability.Command, command.Id, valueRefusal);
-        }
-
-        // A described handler determines its own productions. Only history can be projected before its body is reached.
-        if (command.Handler is not null)
-        {
-            if (command.Validations.Any(rule => !SupportedRule(rule, bodies)))
-            {
-                return Block(StageExecutionCapability.Command, command.Id, "A command validation rule is not admitted.");
-            }
-
-            return SemanticRunReactionAdmission.CheckProjections(plan, specification, specification.GivenEvents.Select(given => given.EventContract));
-        }
-
-        // Projections never run for expected rejection/denial, whether the command rejects or reports an acceptance mismatch.
-        var produced = specification.ThenErrors.IsEmpty && !specification.ThenDenied
-            ? SemanticProductionConditions.Taken(command, when, plan.Model.Application).Select(produce => produce.EventContract) : [];
-        var reachableEvents = specification.GivenEvents.Select(given => given.EventContract).Concat(produced).ToHashSet();
-        if (SemanticRunReactionAdmission.CheckProjections(plan, specification, reachableEvents) is { } projectionBlock) return projectionBlock;
-
-        foreach (var production in command.Produces)
-        {
-            if (!plan.Events.TryGetValue(production.EventContract, out var eventContract)) return Block(StageExecutionCapability.Command, command.Id, "The produced event is not in the plan.");
-            if (EventValueRefusal(plan, eventContract) is { } eventRefusal) return Block(StageExecutionCapability.Command, command.Id, eventRefusal);
-        }
-
-        if (command.Validations.Any(rule => !SupportedRule(rule, bodies)))
-        {
-            return Block(StageExecutionCapability.Command, command.Id, "A command validation rule is not admitted.");
-        }
-
-        if (command.Produces.Any(produced => produced.Condition is not null || produced.Mappings.Any(mapping => mapping.Source is not (SemanticValueExpression or SemanticReadPathExpression or SemanticResolvedExpression { Root: SemanticExpressionRootKind.Command, Source: SemanticExpressionSourceKind.Property }) &&
-                !(mapping.Source is SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred } &&
-                    (SemanticSpecificationClock.TryGetOccurrence(specification, out _) || !specification.ThenErrors.IsEmpty || specification.ThenDenied)))))
-        {
-            return Block(StageExecutionCapability.Command, command.Id, "Expression conditions or non-command mappings are not admitted.");
-        }
-
-        if (command.Produces.Any(produced => produced.Destination is not null and not (SemanticValueExpression or SemanticResolvedExpression { Root: SemanticExpressionRootKind.Command })))
-        {
-            return Block(StageExecutionCapability.Command, command.Id, "The destination expression is not admitted.");
-        }
-
-        // A routed command can reject its route before reaching identity allocation; defer that decision to execution.
-        if (specification.ThenErrors.IsEmpty && command.Route is null && when.EventSource is null && command.Destination?.Value is null && SemanticProductionConditions.Taken(command, when, plan.Model.Application).Any(produced => produced.Destination is null))
-        {
-            return Block(StageExecutionCapability.IdentityAllocation, command.Id, "An accepted command requires an explicit destination.");
-        }
-        return null;
-    }
+    public static SemanticUnsupportedCapability? Check(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticBodyExecution? bodies) => CheckSpecification(plan, specification, bodies);
 
     /// <summary>
     /// Checks a concrete reaction fact before it can reach per-run projection replay.
@@ -297,26 +194,40 @@ public static class SemanticRunAdmission
     public static SemanticUnsupportedCapability? CheckProjectionWorld(SemanticExecutionPlan plan, IEnumerable<SemanticId> readModels, SemanticBodyExecution? bodies) =>
         SemanticImplementationReach.ForWorld(plan, readModels, bodies);
 
+    internal static IEnumerable<SemanticAdmissionFeature> RuntimeModelFeatures(ExecutableSemanticModel model) =>
+        ModelFeatures(model, member => ScopedClockMember(model, member) is null);
+
+    /// <summary>
+    /// Finds the clock members (ESM v37) that the live runtime refuses per owning command or notes, instead of refusing the whole model.
+    /// Every other unaudited member, including anything security relevant, is never scoped and keeps blocking.
+    /// </summary>
+    /// <param name="model">The executable model.</param>
+    /// <returns>The scoped clock members.</returns>
+    internal static IEnumerable<SemanticScopedMember> ScopedClockMembers(ExecutableSemanticModel model)
+    {
+        var standing = RunStanding(model, new HashSet<SemanticId>());
+        if (standing.Version is not (EsmVersionStanding.Audited or EsmVersionStanding.NewerWithinRange)) return [];
+        return standing.UnknownMembers.Select(member => ScopedClockMember(model, member)).OfType<SemanticScopedMember>();
+    }
+
+    /// <summary>
+    /// Refuses a command that uses a command clock construct the live runtime cannot run; other commands run.
+    /// </summary>
+    /// <param name="plan">The executable plan.</param>
+    /// <param name="command">The command.</param>
+    /// <returns>The refusal, or null when the command does not use the clock.</returns>
+    internal static SemanticUnsupportedCapability? CommandRangeRefusal(SemanticExecutionPlan plan, SemanticCommand command) =>
+        ScopedClockMembers(plan.Model).FirstOrDefault(scoped => scoped.Command?.Id == command.Id) is { } clock
+            ? new(StageExecutionCapability.Command, command.Id.ToString(), $"STAGE-ESM-016: Command '{command.Name}' uses a command clock construct Stage does not run (ESM member {clock.Member.Member}). Stage runs 'now', 'today' and 'date of' in command rules with UTC, a fixed or configurable application time zone (its declared default) or a literal command calendar; context calendars are refused (Cratis/Stage#1043). Other commands run.")
+            : null;
+
     internal static bool HasReadModelProvider(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticId readModel) =>
         plan.Projections.Values.Any(projection => projection.ReadModel == readModel) ||
         specification.GivenReadModels.Any(seed => seed.ReadModel == readModel) ||
         plan.Model.Application.Modules.SelectMany(module => module.Features).SelectMany(AllSlices)
             .SelectMany(slice => slice.Reducers).Any(reducer => reducer.ReadModel == readModel);
 
-    internal static EsmSupportStanding RunStanding(ExecutableSemanticModel model, IReadOnlySet<SemanticId> excluded)
-    {
-        var version = CratisEsmSupport.Descriptor.Classify(model.LanguageVersion, model.SemanticVersion);
-        if (version != EsmVersionStanding.NewerWithinRange) return new(version, []);
-        var key = string.Join('/', excluded.Select(id => id.ToString()).Order(StringComparer.Ordinal));
-        return _standings.GetOrCreateValue(model).GetOrAdd(
-            key,
-            static (_, state) =>
-            {
-                var owners = SemanticVersionFeatures.Slices(state.Model.Application).Select(slice => slice.Id).Append(state.Model.Application.Id).ToHashSet();
-                return EsmSupportStanding.Evaluate(CratisEsmSupport.Descriptor, state.Model, EsmRangeSurface.Known, EsmRangeSurface.Scope(owners, state.Excluded));
-            },
-            (Model: model, Excluded: excluded));
-    }
+    internal static EsmSupportStanding RunStanding(ExecutableSemanticModel model, IReadOnlySet<SemanticId> excluded) => RunStanding(model, excluded, false);
 
     // Live commands cannot consume pinned generation fixtures. Other bodies refuse only their reachable commands.
     internal static IEnumerable<SemanticAdmissionFeature> RuntimeCommandFeatures(SemanticExecutionPlan plan, SemanticCommand command, Func<string, string?>? ruleName = null, SemanticBodyExecution? bodies = null)
@@ -340,32 +251,90 @@ public static class SemanticRunAdmission
 
     internal static string? CommandValidationRefusal(SemanticExecutionPlan plan, SemanticCommand command)
     {
-        foreach (var rule in command.Validations.Where(rule => rule.Kind is SemanticValidationRuleKind.AllGreaterThan or SemanticValidationRuleKind.AllGreaterThanOrEqual))
-        {
-            var property = command.Properties.FirstOrDefault(property => property.Id == rule.Property);
-            var description = $"Command '{command.Name}' validation '{rule.Kind}' on property '{property?.Name ?? rule.Property.ToString()}'";
-            if (rule.Operand is not SemanticNumberValue)
-            {
-                return $"{description} requires a numeric operand.";
-            }
-            var type = property?.Type;
-            var primitive = type?.Kind switch
-            {
-                SemanticTypeReferenceKind.Concept => plan.Model.Application.Concepts.FirstOrDefault(concept => concept.Id == type.Target)?.Primitive,
-                SemanticTypeReferenceKind.Primitive => type.Primitive,
-                _ => null
-            };
-            if (type?.IsCollection != true || primitive is not (SemanticPrimitiveType.WholeNumber or SemanticPrimitiveType.DecimalNumber))
-            {
-                return $"{description} requires a collection of numeric primitives or concepts.";
-            }
-        }
+        return command.Validations
+            .Where(rule => rule.Kind is SemanticValidationRuleKind.AllGreaterThan or SemanticValidationRuleKind.AllGreaterThanOrEqual)
+            .Select(rule => AllRuleRefusal(plan, command, rule))
+            .FirstOrDefault(refusal => refusal is not null);
+    }
 
-        return null;
+    static string? AllRuleRefusal(SemanticExecutionPlan plan, SemanticCommand command, SemanticValidationRule rule)
+    {
+        var property = command.Properties.FirstOrDefault(property => property.Id == rule.Property);
+        var description = $"Command '{command.Name}' validation '{rule.Kind}' on property '{property?.Name ?? rule.Property.ToString()}'";
+        if (rule.Operand is not SemanticNumberValue) return $"{description} requires a numeric operand.";
+
+        return IsNumericCollection(plan, property?.Type) ? null : $"{description} requires a collection of numeric primitives or concepts.";
+    }
+
+    static bool IsNumericCollection(SemanticExecutionPlan plan, SemanticTypeReference? type)
+    {
+        var primitive = type?.Kind switch
+        {
+            SemanticTypeReferenceKind.Concept => plan.Model.Application.Concepts.FirstOrDefault(concept => concept.Id == type.Target)?.Primitive,
+            SemanticTypeReferenceKind.Primitive => type.Primitive,
+            _ => null
+        };
+        return type?.IsCollection == true && primitive is SemanticPrimitiveType.WholeNumber or SemanticPrimitiveType.DecimalNumber;
+    }
+
+    static EsmSupportStanding RunStanding(ExecutableSemanticModel model, IReadOnlySet<SemanticId> excluded, bool forSpecification)
+    {
+        var version = CratisEsmSupport.Descriptor.Classify(model.LanguageVersion, model.SemanticVersion);
+        var specificationPair = forSpecification && IsReactionAbilityPair(model);
+        var scansMembers = version == EsmVersionStanding.NewerWithinRange || CratisEsmSupport.Descriptor.ScansMembers(model.LanguageVersion, model.SemanticVersion);
+        if (!specificationPair && !scansMembers) return new(version, []);
+        var key = string.Join('/', excluded.Select(id => id.ToString()).Order(StringComparer.Ordinal));
+        return _standings.GetOrCreateValue(model).GetOrAdd(
+            key,
+            static (_, state) =>
+            {
+                var owners = SemanticVersionFeatures.Slices(state.Model.Application).Select(slice => slice.Id).Append(state.Model.Application.Id).ToHashSet();
+                var scope = EsmRangeSurface.Scope(owners, state.Excluded);
+                var standing = state.SpecificationPair
+                    ? new EsmSupportStanding(EsmVersionStanding.Audited, SemanticUnknownMembers.Find(state.Model, EsmRangeSurface.Known, scope))
+                    : EsmSupportStanding.Evaluate(CratisEsmSupport.Descriptor, state.Model, EsmRangeSurface.Known, scope);
+                return SemanticQueryToneAdmission.Known(SemanticCommandClockAdmission.KnownAtRuntime(standing, state.Model), state.Model);
+            },
+            (Model: model, Excluded: excluded, SpecificationPair: specificationPair));
+    }
+
+    static IEnumerable<SemanticAdmissionFeature> ModelFeatures(ExecutableSemanticModel model, Func<SemanticUnknownMember, bool> include)
+    {
+        var standing = RunStanding(model, new HashSet<SemanticId>());
+        if (standing.Version is not (EsmVersionStanding.Audited or EsmVersionStanding.NewerWithinRange))
+        {
+            return [new(model.Application.Id.ToString(), "application", nameof(StageExecutionCapability.PlanIssue), UnsupportedVersion(model))];
+        }
+        return standing.UnknownMembers.Where(include).Select(member => new SemanticAdmissionFeature(member.Owner.ToString(), member.OwnerKind, nameof(StageExecutionCapability.PlanIssue), UnauditedMember(member)))
+            .Concat(ModelFeatures(model.Application));
+    }
+
+    static SemanticScopedMember? ScopedClockMember(ExecutableSemanticModel model, SemanticUnknownMember member)
+    {
+        if (member.Member == "SemanticReadModel.PropertyOrder") return new(member, "readModel", null);
+        if (IsApplicationScoped(member)) return IsClockApplicationMember(member) ? new(member, "application", null) : null;
+        if (!_clockMemberPrefixes.Any(prefix => member.Member.StartsWith(prefix, StringComparison.Ordinal))) return null;
+        if (CommandSegment.Match(member.Path) is { Success: true } command) return ScopedCommandMember(model, member, command);
+
+        return member.Path.Contains(".Specifications[", StringComparison.Ordinal) ? new(member, "specification", null) : null;
+    }
+
+    static bool IsApplicationScoped(SemanticUnknownMember member) =>
+        member.Member.StartsWith("SemanticApplication.", StringComparison.Ordinal) || member.Member.StartsWith("SemanticTimeZone.", StringComparison.Ordinal);
+
+    static bool IsClockApplicationMember(SemanticUnknownMember member) =>
+        string.Equals(member.Member, "SemanticApplication.TimeZone", StringComparison.Ordinal) ||
+        string.Equals(member.Member, "SemanticApplication.ContextMembers", StringComparison.Ordinal) ||
+        member.Member.StartsWith("SemanticTimeZone.", StringComparison.Ordinal);
+
+    static SemanticScopedMember? ScopedCommandMember(ExecutableSemanticModel model, SemanticUnknownMember member, Match command)
+    {
+        var owner = SemanticVersionFeatures.Slices(model.Application).FirstOrDefault(slice => slice.Id == member.Owner);
+        return owner?.Commands.ElementAtOrDefault(int.Parse(command.Groups["index"].Value, System.Globalization.CultureInfo.InvariantCulture)) is { } found ? new(member, "command", found) : null;
     }
 
     static SemanticUnsupportedCapability? ModelRefusal(SemanticExecutionPlan plan, SemanticSpecification specification) =>
-        RangeRefusal(plan, specification) ?? AnonymousAuthorizationRefusal(plan, specification);
+        StateEntryBodyAdmission.ExecutionRefusal(plan.Model.Application) ?? RangeRefusal(plan, specification) ?? AnonymousAuthorizationRefusal(plan, specification);
 
     static SemanticUnsupportedCapability? AnonymousAuthorizationRefusal(SemanticExecutionPlan plan, SemanticSpecification specification)
     {
@@ -397,18 +366,28 @@ public static class SemanticRunAdmission
         if (!SupportsRun(plan.Model)) return new(StageExecutionCapability.PlanIssue, plan.Model.Application.Id.ToString(), UnsupportedVersion(plan.Model));
         if (plan.IsolatedSlice is null && plan.SliceOf(specification.Id) is { } owner) plan = plan.IsolatedTo(owner);
         var excluded = SemanticVersionFeatures.Slices(plan.Model.Application).Where(slice => plan.IsolatedSlice is not null && slice.Id != plan.IsolatedSlice).Select(slice => slice.Id).ToHashSet();
-        return RunStanding(plan.Model, excluded).UnknownMembers.FirstOrDefault() is { } unknown
+        return RunStanding(plan.Model, excluded, true).UnknownMembers.FirstOrDefault(member =>
+            !_specificationAbilityMembers.Contains(member.Member) &&
+            (ScopedClockMember(plan.Model, member)?.Command is not { } command || command.Id == specification.When?.Command)) is { } unknown
             ? new(StageExecutionCapability.PlanIssue, unknown.Owner.ToString(), UnauditedMember(unknown))
             : null;
     }
 
     static string UnsupportedVersion(ExecutableSemanticModel model) =>
-        $"STAGE-ESM-016: ESM pair {model.LanguageVersion}/{model.SemanticVersion} is not an audited pair and is outside the range Stage runs ({CratisEsmSupport.Descriptor.Accepts}).";
+        IsReactionAbilityPair(model) && SemanticVersionFeatures.Slices(model.Application).Any(slice => slice.Reactions.Any(reaction =>
+            reaction.Triggers.Any(trigger => trigger.Invokes.Any(invocation => invocation.Ability is not null))))
+            ? ReactionAbilityRuntimeRefusal
+            : $"STAGE-ESM-016: ESM pair {model.LanguageVersion}/{model.SemanticVersion} is not an audited pair; Stage audits ESM pairs individually (prospective range {CratisEsmSupport.Descriptor.Accepts}; see the ESM feature matrix).";
 
-    static string UnauditedMember(SemanticUnknownMember member) => $"STAGE-ESM-016: Unaudited ESM member {member.Member} at {member.Path}.";
+    static bool IsReactionAbilityPair(ExecutableSemanticModel model) => model.LanguageVersion == LanguageVersion.V51 && model.SemanticVersion == SemanticVersion.V51;
+
+    static string UnauditedMember(SemanticUnknownMember member) =>
+        _specificationAbilityMembers.Contains(member.Member) && member.Path.Contains(".Reactions[", StringComparison.Ordinal)
+            ? $"{ReactionAbilityRuntimeRefusal} ESM member {member.Member} at {member.Path}."
+            : $"STAGE-ESM-016: {EsmRangeSurface.RefusalReason(member)}";
 
     static SemanticUnsupportedCapability? CommandPlanRefusal(SemanticExecutionPlan plan, SemanticCommand command) =>
-        SemanticPlanAdmission.Check(plan, command.Id);
+        SemanticPlanAdmission.CheckSpecificationCommand(plan, command.Id);
 
     // Settlement matches reaction and reducer filters against concrete routes before projection reach.
     // Keep non-event triggers, opaque bodies and unsupported context mappings refused in both engines.
@@ -451,7 +430,7 @@ public static class SemanticRunAdmission
             .Except(SemanticVersionFeatures.RoutesInSpecification(specification))
             .Except(SemanticVersionFeatures.RedeliveryInSpecification(specification))
             .Where(feature => feature.Code != SemanticVersionFeatures.Absence &&
-                !(feature.Code == SemanticVersionFeatures.Automation && (SemanticSpecificationClock.TryGetOccurrence(specification, out _) ||
+                !(feature.Code == SemanticVersionFeatures.Automation && (SemanticSpecificationClock.TryGetOccurrence(specification, out _) || SemanticSpecificationClock.TryGetQueryClock(specification, out _) ||
                     SemanticSpecificationClock.TryGetAutomaticAction(specification, out _, out _))));
 
     static IEnumerable<SemanticSlice> AllSlices(SemanticFeature feature) =>
@@ -472,23 +451,21 @@ public static class SemanticRunAdmission
     static string? EventValueRefusal(SemanticExecutionPlan plan, SemanticEventContract eventContract, IEnumerable<SemanticPropertyValue>? values = null)
     {
         var context = new SemanticApplicationContext(plan);
-        foreach (var property in eventContract.Properties)
-        {
-            if (SemanticValueShapeAdmission.PayloadRefusal(context, property.Type) is { } refusal) return refusal;
-        }
+        var payloadRefusal = eventContract.Properties.Select(property => SemanticValueShapeAdmission.PayloadRefusal(context, property.Type)).FirstOrDefault(refusal => refusal is not null);
+        if (payloadRefusal is not null) return payloadRefusal;
+
         var properties = eventContract.Properties.ToLookup(property => property.Id);
-        foreach (var value in values ?? [])
+        return (values ?? []).Select(value => EventValueRefusal(context, eventContract, properties, value)).FirstOrDefault(refusal => refusal is not null);
+    }
+
+    static string? EventValueRefusal(SemanticApplicationContext context, SemanticEventContract eventContract, ILookup<SemanticId, SemanticProperty> properties, SemanticPropertyValue value)
+    {
+        if (properties[value.TargetProperty].ToArray() is not [var property])
         {
-            if (properties[value.TargetProperty].ToArray() is not [var property])
-            {
-                return $"Event '{eventContract.Name}' payload property '{value.TargetProperty}' must identify exactly one declared property.";
-            }
-            if (!EventValueMatches(context, property.Type, value.Value))
-            {
-                return "An event payload value does not match its declared structure.";
-            }
+            return $"Event '{eventContract.Name}' payload property '{value.TargetProperty}' must identify exactly one declared property.";
         }
-        return null;
+
+        return EventValueMatches(context, property.Type, value.Value) ? null : "An event payload value does not match its declared structure.";
     }
 
     static bool EventValueMatches(SemanticApplicationContext context, SemanticTypeReference type, SemanticValue value)
@@ -499,6 +476,27 @@ public static class SemanticRunAdmission
         return value is SemanticCompositeValue composite && composite.Properties.All(member =>
             context.Types[type.Target].Properties.FirstOrDefault(property => property.Id == member.TargetProperty) is { } property && EventValueMatches(context, property.Type, member.Value));
     }
+
+    static string? PublicEventNote(SemanticAdmissionFeature feature) =>
+        HasTag(feature, SemanticVersionFeatures.PublicEvents) && IsKind(feature, "event", "projection")
+            ? $"{SemanticVersionFeatures.PublicEvents}: Published to the outbox only: the sandbox appends the public event to its own event store's outbox, never to its event log; nothing outside the sandbox reads it unless another application is run against the same kernel. Projection shapes the evaluator cannot fold refuse the affected command instead of appending."
+            : null;
+
+    static string? ForeignEventNote(SemanticAdmissionFeature feature) =>
+        HasTag(feature, SemanticVersionFeatures.ForeignEvents) && IsKind(feature, "event", "capture")
+            ? $"{SemanticVersionFeatures.ForeignEvents}: Inbound translation runs on what reaches the application's inbox: foreign events arrive through the event store's subscription to the origin store's outbox; captures do not poll external sources."
+            : null;
+
+    static string? AutomationNote(SemanticApplication application, SemanticAdmissionFeature feature) =>
+        HasTag(feature, SemanticVersionFeatures.Automation) && (IsKind(feature, "capture") || IsTranslateSlice(application, feature))
+            ? $"{SemanticVersionFeatures.Automation}: Translation integrations are not executed in the sandbox: inbound facts require seeds; outbound event projections publish locally only."
+            : null;
+
+    static bool IsTranslateSlice(SemanticApplication application, SemanticAdmissionFeature feature) =>
+        IsKind(feature, "slice") && SemanticVersionFeatures.Slices(application)
+            .Any(slice => slice.Id.ToString() == feature.Artifact && slice.Kind == SemanticSliceKind.Translate);
+
+    static bool HasTag(SemanticAdmissionFeature feature, string tag) => feature.Details.StartsWith($"{tag}:", StringComparison.Ordinal);
 
     static bool IsKind(SemanticAdmissionFeature feature, params string[] kinds) =>
         kinds.Any(kind => string.Equals(feature.Kind, kind, StringComparison.Ordinal));

@@ -7,6 +7,8 @@ using System.Text;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Semantics;
+
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_planning_body_carrying_command_handlers;
@@ -65,6 +67,41 @@ internal static class handler_model
                   stamp DateTime = $context.occurred
         """;
 
+    internal const string PossibleBody = "result.Add(new OrderStarted()); foreach (var id in context.Command.LineIds) result.Add(id, new LinePlaced()); result.Add(new OrderPlaced());";
+    internal const string PossibleSource = """
+        module Orders
+          feature Ordering
+            slice StateChange Place
+              event OrderStarted
+              event OrderPlaced
+              event LinePlaced
+              event OrderCancelled
+              command PlaceOrder
+                orderId Uuid identifier
+                lineIds Uuid[]
+                handler
+                  may produce
+                    OrderStarted
+                    OrderPlaced for orderId
+                    LinePlaced for one of lineIds
+        """;
+
+    internal static ArtifactRenderRequest PossibleRequest(string body = PossibleBody, string? source = null)
+    {
+        var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("HandlerModel"));
+        var text = $"{source ?? PossibleSource}\n          ```csharp\n          {body}\n          ```\n";
+        var document = SemanticSourceDocument.Create(catalog.ResolveDocument("orders"), "orders", "Orders.play", text);
+        var compilation = new SemanticModelCompiler().Compile("HandlerModel", SemanticDocumentSet.Create([document], catalog));
+        Assert.True(compilation.Success, string.Join(Environment.NewLine, compilation.Diagnostics));
+        var model = compilation.Value.Model;
+        return new(model, SemanticExecutionPlan.Compile(model, []).Plan, CratisRendering.CreateProfile("HandlerModel", new("HandlerApp", "Orders")), new(ArtifactRenderScopeKind.Application, model.Application.Id))
+        {
+            ImplementationRequirements = compilation.ImplementationRequirements,
+            ImplementationContents = SemanticImplementationBodies.Resolve(compilation.Value.Documents, compilation.ImplementationRequirements),
+            TypedContextDescriptors = compilation.TypedContextDescriptors
+        };
+    }
+
     internal static string TimedSource => "module Orders\n  feature Ordering\n    slice StateChange Place\n" + TimedCommand;
 
     // Synthetic resolved attachment: the pinned compiler does not yet accept a handler body
@@ -76,7 +113,7 @@ internal static class handler_model
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("orders"), "orders", "Orders.play", source ?? Source);
         var compilation = new SemanticModelCompiler().Compile("HandlerModel", SemanticDocumentSet.Create([document], catalog));
         Assert.True(compilation.Success, string.Join(Environment.NewLine, compilation.Diagnostics));
-        var model = compilation.Value!.Model;
+        var model = compilation.Value.Model;
         var commands = model.Application.Modules.SelectMany(module => module.Features).SelectMany(feature => feature.Slices).SelectMany(slice => slice.Commands).ToArray();
         var requirements = compilation.ImplementationRequirements.Select(requirement =>
         {
@@ -91,7 +128,7 @@ internal static class handler_model
             };
         }).ToImmutableArray();
         var descriptors = compilation.TypedContextDescriptors;
-        return new(model, SemanticExecutionPlan.Compile(model, []).Plan!, CratisRendering.CreateProfile("HandlerModel", new("HandlerApp", "Orders")), new(ArtifactRenderScopeKind.Application, model.Application.Id))
+        return new(model, SemanticExecutionPlan.Compile(model, []).Plan, CratisRendering.CreateProfile("HandlerModel", new("HandlerApp", "Orders")), new(ArtifactRenderScopeKind.Application, model.Application.Id))
         {
             ImplementationRequirements = requirements,
             ImplementationContents = requirements.ToImmutableDictionary(requirement => requirement.RequirementId, requirement => bodies is null ? body : bodies[commands.Single(command => command.Handler?.RequirementId == requirement.RequirementId).Name]),

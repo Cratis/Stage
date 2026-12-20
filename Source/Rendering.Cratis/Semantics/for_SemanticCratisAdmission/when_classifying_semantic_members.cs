@@ -16,7 +16,7 @@ public class when_classifying_semantic_members
     [Fact]
     public void should_classify_every_type_reference_kind() => AssertCoverage(
         [SemanticTypeReferenceKind.Primitive, SemanticTypeReferenceKind.Concept, SemanticTypeReferenceKind.CompositeType],
-        [SemanticTypeReferenceKind.Unknown]);
+        [SemanticTypeReferenceKind.Unknown, SemanticTypeReferenceKind.IdentityReadModel]);
 
     [Fact]
     public void should_classify_every_primitive_type() => AssertCoverage(
@@ -52,11 +52,14 @@ public class when_classifying_semantic_members
     // Mapping expressions support resolved properties and protected read paths; specification values are rendered separately.
     // Refusal values exist only in reaction refusal-branch mappings, which the reactor renderer realizes.
     // One-of selections (Screenplay 4.256) are rejected with STAGE-ESM-006, as the surface ledger records.
+    // Invocation values (Screenplay 6.23) exist only in the mappings of an ability invocation: the renderer refuses those of a workflow action or a
+    // state entry with STAGE-LIFECYCLE-010, and STAGE-ESM-016 refuses a reaction's until Cratis/Screenplay#1309.
     [Fact]
     public void should_classify_every_mapping_expression_kind() => AssertCoverage(
         [SemanticExpressionKind.Resolved, SemanticExpressionKind.ReadPath],
-        [SemanticExpressionKind.Unknown, SemanticExpressionKind.Value, SemanticExpressionKind.EventContext, SemanticExpressionKind.Refusal, SemanticExpressionKind.OneOf]);
+        [SemanticExpressionKind.Unknown, SemanticExpressionKind.Value, SemanticExpressionKind.EventContext, SemanticExpressionKind.Refusal, SemanticExpressionKind.OneOf, SemanticExpressionKind.InvocationValue, SemanticExpressionKind.Clock, SemanticExpressionKind.IdentityDetail]);
 
+    // Clock values (ESM v61) are not a mapping source here: the command clock admission removes those it renders from the command receipt, and refuses the rest.
     // Admission accepts null only for optional values and arrays only for collections of scalars.
     // The type emitter can construct composites, but specification admission still rejects them.
     [Fact]

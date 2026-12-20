@@ -1,16 +1,18 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { subjectFormOf } from './stageActionSubject';
+import { actionCreatesEntity, actionSubjectOf, subjectFormOf, subjectRowOf, type ScreenRows } from './stageActionSubject';
 import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { ComponentProps, CSSProperties, ReactNode } from 'react';
-import type { CommandFormLayout, ExternalComponent, FormColumn, FormField, FormFieldPlacement, FormWidth } from '@cratis/scene.model';
+import type { ComponentProps, CSSProperties, ReactNode, RefObject } from 'react';
+import type { BindingExpression, CommandFormLayout, ExternalComponent, FormColumn, FormField, FormFieldPlacement, FormWidth, SceneElement, Screen } from '@cratis/scene.model';
+import { isExternalComponent } from '@cratis/scene.engine';
 import { FormGenerationMode, FormWidthUnit } from '@cratis/scene.model';
 import { ArcContext } from '@cratis/arc.react';
 import { DateOnly } from '@cratis/fundamentals';
 import { registeredCommand, commandOutcome, withHostedBasePath } from './commandExecutor';
-import { CommandForm as NativeCommandForm, withCommandFormFieldBinding } from '@cratis/arc.react/commands';
+import { CommandForm as NativeCommandForm, useIsCommandExecuting, withCommandFormFieldBinding } from '@cratis/arc.react/commands';
+import { Button } from '@cratis/components/Common';
 import { CheckboxField, InputTextField, NumberField, CalendarField, DropdownField } from '@cratis/components/CommandForm';
 import { navigateToScreen } from './stageNavigation';
 import { useStageData, useStageQuery } from './stageData';
@@ -20,6 +22,10 @@ import { asCommandValue, humanize, missingMember, schemaPropertiesOf } from './s
 import type { SchemaProperty } from './stageFormSchema';
 import { StageValueField } from './StageValueFields';
 import { useScreenRows } from './stageScreenTables';
+import { withReferenceField } from './StageReferenceField';
+import { useInteractionScope } from '@cratis/scene.react';
+import { formContinuation } from './stageFormContinuation';
+import { useStageScreens } from './stageStructure';
 
 export { schemaPropertiesOf };
 export type { SchemaProperty };
@@ -43,36 +49,60 @@ interface NativeFormProperties {
 
 interface StageCommandFormProps {
     element: ExternalComponent;
+
+    /** Offers a Cancel button beside the submit when the dialog around the form has none of its own. */
+    cancellable?: boolean;
 }
 
 interface StageCommandContent {
     [key: string]: unknown;
 }
 
+// Only inferred creation is about no row; an explicit item subject still supplies its parent bindings.
+function commandFormSubject(element: ExternalComponent, rows: ScreenRows, schema: string | undefined) {
+    if (!actionCreatesEntity(element, schema)) return subjectFormOf(element, rows);
+    return { ...subjectFormOf(element, { selectableRows: [], selectedRows: [] }), rowAction: false };
+}
+
+function useCommandSchema(element: ExternalComponent, routes: StageDataState['routes']) {
+    const schemaText = text(element, 'schema') || routes?.commandSchemas?.[text(element, 'command')];
+    const identitySchema = routes?.commandSchemas?.[text(element, 'command')];
+    const schema = useMemo(() => schemaPropertiesOf(schemaText ?? '', identitySchema), [schemaText, identitySchema]);
+    return { schemaText, schema, hasSchemaMetadata: typeof schemaText === 'string' };
+}
+
 /** Renders an authored screen form through Cratis Arc's native CommandForm boundary. */
-export function StageCommandForm({ element }: StageCommandFormProps) {
+export function StageCommandForm({ element, cancellable }: StageCommandFormProps) {
     const data = useStageData();
     const arc = useContext(ArcContext);
     const closeDialog = useContext(StageDialogContext);
     const footer = useContext(StageDialogFooterContext);
     const section = useRef<HTMLElement>(null);
     const form = useMemo(() => formProperties(element), [element]);
-    const schema = useMemo(() => schemaProperties(element), [element]);
-    const hasSchemaMetadata = typeof element.properties.schema === 'string';
+    const interactionScope = useInteractionScope();
+    const continuation = formContinuation(element, form, interactionScope);
+    const { schemaText, schema, hasSchemaMetadata } = useCommandSchema(element, data.routes);
     const fields = useMemo(() => form ? fieldsFor(form, schema) : [], [form, schema]);
     const commandType = form ? registeredCommand(form.command, text(element, 'typeName'), text(element, 'route')) : undefined;
-    const submitLabel = text(element, 'submitLabel') || 'Submit';
+    const submitLabel = submitLabelOf(element, form);
     const argumentValues = useArgumentValues(element, fields, data.resolveArgument);
-    const answered = usePopulatedValues(element, schema, data);
+    const rows = useScreenRows();
+    const item = subjectRowOf(actionSubjectOf(element), rows.selectedRows);
+    const answered = usePopulatedValues(element, schema, data, item);
 
     // The answer is a new object each time the query is read again; only a different answer is a different starting point for the form.
     const populationKey = JSON.stringify(answered ?? null);
     const populated = useMemo(() => answered, [populationKey]);
-    const { selectableRows, selectedRows, rowAction, subjectValues } = subjectFormOf(element, useScreenRows());
+    const { selectableRows, selectedRows, rowAction, subjectValues } = commandFormSubject(element, rows, schemaText);
+    const itemToolbar = element.properties.itemToolbar === true;
+    const suppliedReferences = useMemo(() => itemToolbar ? {} : suppliedReferenceValues(schema, data.parameters, selectedRows, subjectValues), [itemToolbar, schema, selectedRows, data.parameters, subjectValues]);
+    const askedFields = useMemo(() => referenceFieldsToAsk(fields, suppliedReferences), [fields, suppliedReferences]);
 
     // What the action binds from its subject row wins over the session, which only holds what nobody chose.
-    const initialValues = useMemo(() => ({ ...populated, ...sessionIdentifiers(fields, schema, data.parameters, selectedRows, selectableRows, rowAction), ...subjectValues, ...initialCommandValues(fields, data.parameters) }), [populated, fields, schema, data.parameters, selectedRows, selectableRows, rowAction, subjectValues]);
-    const renderedFields = useMemo(() => form ? renderFields(form, fields, schema) : undefined, [form, fields, schema]);
+    const initialValues = useMemo(() => ({ ...populated, ...(itemToolbar ? {} : sessionIdentifiers(fields, schema, data.parameters, selectedRows, selectableRows, rowAction)), ...suppliedReferences, ...subjectValues, ...(itemToolbar ? {} : initialCommandValues(fields, data.parameters)) }), [populated, itemToolbar, fields, schema, data.parameters, selectedRows, selectableRows, rowAction, suppliedReferences, subjectValues]);
+    // A reference supplied after mounting hides its picker, but must also update the native command without resetting other edits.
+    const currentValues = useMemo(() => ({ ...Object.fromEntries(Object.keys(suppliedReferences).map(name => [name, initialValues[name]])), ...argumentValues }), [suppliedReferences, initialValues, argumentValues]);
+    const renderedFields = useMemo(() => form ? renderFields(form, askedFields, schema) : undefined, [form, askedFields, schema]);
     const unsupportedSchemaMessages = useMemo(() => form ? unsupportedSchemaMessagesFor(fields, schema) : [], [form, fields, schema]);
     const unsupportedGeometryMessages = useMemo(() => form ? unsupportedGeometryMessagesFor(form.layout, fields) : [], [form, fields]);
     const [messages, setMessages] = useState<string[]>([]);
@@ -84,41 +114,97 @@ export function StageCommandForm({ element }: StageCommandFormProps) {
         return <UnsupportedForm form={form} messages={[`The modeled command “${form.command}” has no form fields or schema metadata, so Stage will not submit an empty command body.`]} />;
     }
 
-    if (unsupportedSchemaMessages.length > 0) return <UnsupportedForm form={form} messages={unsupportedSchemaMessages} />;
+    if (unsupportedSchemaMessages.length + continuation.messages.length > 0) return <UnsupportedForm form={form} messages={[...unsupportedSchemaMessages, ...continuation.messages]} />;
 
     return (
         <section ref={section} className='stage-command-form' data-command={form.command} data-generation-mode={form.generationMode}>
+            <FormShowsMessage.Provider value={messages.length > 0}>
             <NativeCommandForm
                 key={populationKey}
                 command={commandType}
                 initialValues={initialValues}
-                currentValues={argumentValues}
+                currentValues={currentValues}
                 validateOn='both'
                 validateAllFieldsOnChange
+                exceptionDisplayComponent={AnnouncedException}
                 onBeforeExecute={command => withHostedBasePath(command, arc.apiBasePath)}
                 onFieldValidate={(_command, fieldName, _oldValue, newValue) => requiredMessage(fields, schema, fieldName, newValue)}
-                onValidationFailure={validation => setMessages(unboundValidationMessages(fields, validation))}
-                onException={exceptionMessages => setMessages(exceptionMessages)}
+                onValidationFailure={validation => setMessages(unboundValidationMessages(askedFields, validation))}
+                onException={exceptionMessages => { if (exceptionMessages.length > 0) setMessages(exceptionMessages); }}
+                // The reason is among the messages onFailed shows below the form; handling the outcome here keeps Arc from announcing it a second time.
+                onUnauthorized={() => undefined}
                 onFailed={result => setMessages(commandOutcome(form.command, result).messages)}
-                onSuccess={() => {
-                    setMessages([]);
+                onSuccess={async response => {
                     data.refreshAfterCommand();
-
-                    // The action's `navigate to` is where the shopper goes once the command succeeded - the basket after adding to it.
-                    const destination = text(element, 'navigateToScreen');
-                    if (destination) navigateToScreen(destination, {});
-                    closeDialog?.();
+                    const completed = (findings: string[], navigated: boolean) => {
+                        setMessages(findings);
+                        if (!findings.length) leaveAfterSubmit(element, navigated, closeDialog);
+                    };
+                    try {
+                        await continuation.complete(response, completed);
+                    } catch (error) {
+                        completed([error instanceof Error ? error.message : String(error)], false);
+                    }
                 }}>
                 {unsupportedGeometryMessages.map(message => <p key={message} role='alert' className='stage-form-error'>{message}</p>)}
                 {renderedFields}
                 {messages.map(message => <p key={message} role='alert' className='stage-form-error'>{message}</p>)}
                 {footer
                     // In a dialog the submit sits in the footer beside Cancel; it submits the form it belongs to.
-                    ? createPortal(<button type='button' className='scene-slice-dialog-submit' onClick={() => section.current?.querySelector('form')?.requestSubmit()}>{submitLabel}</button>, footer)
-                    : <button type='submit' className='stage-command-form__submit'>{submitLabel}</button>}
+                    ? <DialogFormSubmit target={footer} section={section} label={submitLabel} />
+                    : <FormActions submitLabel={submitLabel} cancellable={cancellable} />}
             </NativeCommandForm>
+            </FormShowsMessage.Provider>
         </section>
     );
+}
+
+/** The portalled footer follows Arc's command execution state without changing native form submission. */
+function DialogFormSubmit({ target, section, label }: { target: HTMLElement; section: RefObject<HTMLElement | null>; label: string }) {
+    const executing = useIsCommandExecuting();
+    return createPortal(<Button type='button' className='scene-slice-dialog-submit' disabled={executing} loading={executing} onClick={() => {
+        if (!executing) section.current?.querySelector('form')?.requestSubmit();
+    }}>{label}</Button>, target);
+}
+
+/**
+ * Whether the form shows a message of its own for the last submit.
+ */
+const FormShowsMessage = createContext(false);
+
+/**
+ * Arc's own notice that a command raised an exception. When the form already shows what the command reported, this generic sentence is only
+ * announced to assistive technology, visually hidden, instead of a second visible alert beside the real message; otherwise it is the message.
+ */
+function AnnouncedException({ message }: { message: string }) {
+    const shown = useContext(FormShowsMessage);
+    if (!shown) return <p role='alert' className='stage-form-error'>{message}</p>;
+    return <span role='status' className='cratis-field-sr-only'>{message}</span>;
+}
+
+/** The label the form submits under: the one the model gave the action, else the command's own, else 'Submit'. */
+function submitLabelOf(element: ExternalComponent, form: NativeFormProperties | undefined): string {
+    return text(element, 'submitLabel') || form?.label || 'Submit';
+}
+
+/** The submit button, with Cancel beside it when the form asks for one and a dialog around it can be closed. */
+function FormActions({ submitLabel, cancellable }: { submitLabel: string; cancellable?: boolean }) {
+    const closeDialog = useContext(StageDialogContext);
+    const executing = useIsCommandExecuting();
+    return (
+        <div className='stage-command-form__actions'>
+            <Button type='submit' disabled={executing} loading={executing}>{submitLabel}</Button>
+            {cancellable && closeDialog && <Button type='button' variant='outline' onClick={closeDialog}>Cancel</Button>}
+        </div>
+    );
+}
+
+/** Findings keep the form open to show them, so this runs only for a clean submit. A continuation that already navigated owns the destination. */
+function leaveAfterSubmit(element: ExternalComponent, navigated: boolean, closeDialog: (() => void) | undefined) {
+    // The action's `navigate to` is where the shopper goes once the command succeeded - the basket after adding to it.
+    const destination = text(element, 'navigateToScreen');
+    if (destination && !navigated) navigateToScreen(destination, {});
+    closeDialog?.();
 }
 
 function UnsupportedForm({ form, messages }: { form: NativeFormProperties; messages: string[] }) {
@@ -136,7 +222,7 @@ function formProperties(element: ExternalComponent): NativeFormProperties | unde
     const fields = Array.isArray(element.properties.fields) ? element.properties.fields.filter(isRecord) as unknown as FormField[] : [];
     return {
         command,
-        label: text(element, 'label', command),
+        label: text(element, 'label') || humanize(command),
         fields,
         generationMode: generationModeFor(element.properties.generationMode),
         layout: layoutFor(element.properties.layout),
@@ -181,7 +267,7 @@ function renderField(field: FormField, schema: SchemaProperty[], placement?: For
     const title = field.label ?? field.name;
     const accessor = (command: unknown) => (command as Record<string, unknown>)[property];
     const required = descriptor?.required ?? true;
-    const fieldElement = (() => {
+    const fieldElement = withReferenceField(descriptor, { value: accessor, fieldName: property, title, required }, (() => {
         if (descriptor?.options) {
             const options = descriptor.options.map(option => ({ value: option, label: humanize(option) }));
             return <DropdownField value={accessor} fieldName={property} title={title} required={required} options={options} optionValue='value' optionLabel='label' />;
@@ -192,10 +278,10 @@ function renderField(field: FormField, schema: SchemaProperty[], placement?: For
         switch (descriptor?.type ?? 'text') {
             case 'number': return <NumberField value={accessor} fieldName={property} title={title} required={required} />;
             case 'boolean': return <CheckboxField value={accessor} fieldName={property} label={title} required={required} />;
-            case 'date': return <StageCalendarField value={accessor} fieldName={property} title={title} required={required} showIcon showTime={descriptor?.withTime} />;
+            case 'date': return <StageCalendarField value={accessor} fieldName={property} title={title} required={required} showIcon isNonModal showTime={descriptor?.withTime} />;
             default: return <InputTextField value={accessor} fieldName={property} title={title} required={required} />;
         }
-    })();
+    })());
 
     const style = placementStyle(placement);
     return (
@@ -215,8 +301,15 @@ function renderField(field: FormField, schema: SchemaProperty[], placement?: For
 // Arc binds currentValue directly from the command; the accessor only identifies the property.
 const StageCalendarField = withCommandFormFieldBinding((props: ComponentProps<typeof CalendarField>) =>
     <CalendarField {...props}
-        currentValue={props.showTime ? props.currentValue : calendarDate(props.currentValue)}
+        currentValue={props.showTime ? calendarInstant(props.currentValue) : calendarDate(props.currentValue)}
         onValueChange={value => props.onValueChange?.(!props.showTime && value instanceof Date && !Number.isNaN(value.getTime()) ? DateOnly.fromDate(value) : value)} />);
+
+function calendarInstant(value: unknown): unknown {
+    if (value instanceof Date || value === undefined || value === null) return value;
+    if (typeof value !== 'string') return value;
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
 
 function calendarDate(value: unknown): unknown {
     if (value instanceof DateOnly) return value.toDate();
@@ -287,10 +380,21 @@ export function sessionIdentifiers(fields: FormField[], schema: SchemaProperty[]
     return values;
 }
 
+function suppliedReferenceValues(schema: SchemaProperty[], parameters: Record<string, string>, selectedRows: Record<string, unknown>[], subjectValues: StageCommandContent): StageCommandContent {
+    return Object.fromEntries(schema.filter(property => property.reference).flatMap(property => {
+        const value = parameters[property.name] || subjectValues[property.name] || selectedIdentifier(property, selectedRows) || (suppliedWithoutAsking({ ...property, required: true }, parameters) ? suppliedIdentifier(property, parameters) : undefined);
+        return value === undefined ? [] : [[property.name, value]];
+    }));
+}
+
+function referenceFieldsToAsk(fields: FormField[], supplied: StageCommandContent): FormField[] {
+    return fields.filter(field => !Object.hasOwn(supplied, field.sourceProperty ?? field.name));
+}
+
 /**
  * Whether a task dialog leaves an identifier out of what it asks: the identifier the command acts on (`x-identity`) - the shopper's basket,
- * which the session supplies or creates - or one the address or the session already supplies. Every other identifier is a reference to
- * another entity - the product an add to basket is for - and is the person's to choose.
+ * which the session supplies or creates unless a picker was authored - or one the address or the session already supplies. Every other
+ * identifier is a reference to another entity - the product an add to basket is for - and is the person's to choose.
  *
  * @param property The property of the command.
  * @param parameters The screen's address parameters.
@@ -298,7 +402,7 @@ export function sessionIdentifiers(fields: FormField[], schema: SchemaProperty[]
  */
 export function suppliedWithoutAsking(property: SchemaProperty, parameters: Record<string, string>): boolean {
     if (!property.identifier || !property.required) return false;
-    return property.identity === true || suppliedIdentifier(property, parameters) !== undefined;
+    return (property.identity === true && !property.reference) || suppliedIdentifier(property, parameters) !== undefined;
 }
 
 /**
@@ -329,8 +433,12 @@ export function selectedIdentifier(property: SchemaProperty, selectedRows: Recor
     return values.size === 1 ? [...values][0] : undefined;
 }
 
-/** Whether a row the person could select carries a property of this name - the key of an entity that already exists on the screen. */
+/**
+ * Whether a row the person could select carries a property of this name - the key of an entity that already exists on the screen. A reference to
+ * another entity than the one the command acts on is never bound from a row, even when a row column shares its name.
+ */
 export function carriedBy(property: SchemaProperty, rows: Record<string, unknown>[]): boolean {
+    if (property.otherEntity) return false;
     return rows.some(row => Object.hasOwn(row, property.name));
 }
 
@@ -354,6 +462,11 @@ function entityRowsOf(queries: StageDataState['queries']): [Record<string, unkno
 /** The rows of every query the screen has read: the rows a table shows and the person could select, each also carrying its entity's key. */
 export function selectableRowsOf(queries: StageDataState['queries']): Record<string, unknown>[] {
     return entityRowsOf(queries).map(([, row]) => row);
+}
+
+/** The one record a query read for the screen to show, carrying its entity's key as the rows of a list do; none when the query did not read exactly one. */
+export function shownRecordRowsOf(query: StageDataState['queries'][string] | undefined): Record<string, unknown>[] {
+    return query?.rows.length === 1 ? [withEntityKeys(query.rows[0], query)] : [];
 }
 
 /** The rows the person selected on the screen, each also carrying its entity's key as the rows they came from do. */
@@ -384,12 +497,38 @@ export function identifiersAwaitingSelection(schema: SchemaProperty[], parameter
 interface PopulateSource {
     queryName?: string;
     parameterBindings?: Record<string, { path?: string }>;
-    itemBinding?: { path?: string };
+    itemBinding?: BindingExpression;
 }
 
-function populateSourceOf(element: ExternalComponent): PopulateSource | undefined {
-    const source = element.properties.populateSource;
-    return isRecord(source) ? source as PopulateSource : undefined;
+function usablePopulateSource(source: unknown): PopulateSource | undefined {
+    if (!isRecord(source)) return undefined;
+    if (typeof source.queryName === 'string' && source.queryName) return source as PopulateSource;
+    if (isRecord(source.itemBinding) && typeof source.itemBinding.path === 'string') return source as PopulateSource;
+    return undefined;
+}
+
+function populateSourceOf(element: ExternalComponent, screen: Screen | undefined): PopulateSource | undefined {
+    const formName = text(element, 'form');
+    if (screen && formName) {
+        // Scene resolves nested bindings before the action has a subject (Cratis/Scene#359). Read the declaration instead.
+        const source = usablePopulateSource(screen.forms?.find(form => form.name === formName)?.populateSource);
+        if (source) return source;
+        // Stage's enriched documents place the form metadata on the original action and clear the forms collection.
+        const content = [...Object.values(screen.slotContent ?? {}).flat(), ...(screen.contributions ?? []).map(contribution => contribution.content)];
+        const carried = usablePopulateSource(actionIn(content, element.id)?.properties.populateSource);
+        if (carried) return carried;
+    }
+    return usablePopulateSource(element.properties.populateSource);
+}
+
+function actionIn(elements: readonly SceneElement[], id: string): ExternalComponent | undefined {
+    for (const element of elements) {
+        if (!isExternalComponent(element)) continue;
+        if (element.id === id && element.componentName === 'core:action') return element;
+        const nested = actionIn(Object.values(element.slots ?? {}).flat(), id);
+        if (nested) return nested;
+    }
+    return undefined;
 }
 
 /**
@@ -399,8 +538,9 @@ function populateSourceOf(element: ExternalComponent): PopulateSource | undefine
  * and every member of the command that the answer carries is where the form starts, the members the form does not list included: a review step
  * submits what the earlier steps gathered. An enumeration the read model stored by position is brought to the name the command takes.
  */
-function usePopulatedValues(element: ExternalComponent, schema: SchemaProperty[], data: StageDataState): StageCommandContent | undefined {
-    const source = populateSourceOf(element);
+function usePopulatedValues(element: ExternalComponent, schema: SchemaProperty[], data: StageDataState, subject: Record<string, unknown> | undefined): StageCommandContent | undefined {
+    const screen = useStageScreens().find(candidate => candidate.name === data.screen);
+    const source = populateSourceOf(element, screen);
     const queryName = source?.queryName;
     const bindings = Object.entries(source?.parameterBindings ?? {});
     const resolved = bindings.map(([parameter, binding]) => [parameter, populationParameter(parameter, binding?.path ?? parameter, schema, data)] as const);
@@ -414,7 +554,7 @@ function usePopulatedValues(element: ExternalComponent, schema: SchemaProperty[]
         ready,
         publish: false,
     });
-    const item = source?.itemBinding ? (data.resolveBinding(source.itemBinding as never) ?? data.selected) : undefined;
+    const item = itemToPopulate(source?.itemBinding, data, subject);
     const row = queryName ? query.rows[0] : (isRecord(item) ? item : undefined);
 
     return useMemo(() => {
@@ -428,6 +568,12 @@ function usePopulatedValues(element: ExternalComponent, schema: SchemaProperty[]
 
         return Object.keys(values).length > 0 ? values : undefined;
     }, [row, schema]);
+}
+
+function itemToPopulate(binding: BindingExpression | undefined, data: StageDataState, subject: Record<string, unknown> | undefined): unknown {
+    if (!binding) return undefined;
+    if (binding.path === 'item' && subject) return subject;
+    return data.resolveBinding(binding) ?? data.selected;
 }
 
 function populationParameter(parameter: string, path: string, schema: SchemaProperty[], data: StageDataState): unknown {
@@ -544,15 +690,16 @@ function widthToCss(width: FormWidth | undefined): string | undefined {
 
 /**
  * The validation messages Arc's command form does not already show next to a field. Arc shows one message per field - the first result
- * whose member is the field or a path under it - so exactly those are left out; any further message about the same field, and every
- * message about no field of this form, is listed under the fields.
+ * whose member is the field or a path under it - so exactly those are left out. Arc's own validation summary lists every message about
+ * no field of this form, so those are left out too; only a further message about a field that already shows one is listed here.
  */
 export function unboundValidationMessages(fields: FormField[], validation: { message: string; members?: string[] }[]): string[] {
     const matches = (result: { members?: string[] }, name: string) => !!result.members?.some(member => member === name || member.startsWith(`${name}.`));
     const shown = new Set(fields
         .map(field => validation.find(result => matches(result, field.sourceProperty ?? field.name)))
         .filter(result => result !== undefined));
-    return [...new Set(validation.filter(result => !shown.has(result)).map(result => result.message))];
+    const aboutAField = (result: { members?: string[] }) => fields.some(field => matches(result, field.sourceProperty ?? field.name));
+    return [...new Set(validation.filter(result => aboutAField(result) && !shown.has(result)).map(result => result.message))];
 }
 
 function requiredMessage(fields: FormField[], schema: SchemaProperty[], fieldName: string, value: unknown): string | undefined {
@@ -582,10 +729,6 @@ function unsupportedGeometryMessagesFor(layout: CommandFormLayout | undefined, f
         .map(column => `Column ${column.index} combines a fractional width with maxWidth; Stage keeps the fractional track and ignores maxWidth for that column.`);
 
     return [...placementMessages, ...columnMessages];
-}
-
-function schemaProperties(element: ExternalComponent): SchemaProperty[] {
-    return schemaPropertiesOf(text(element, 'schema'));
 }
 
 function text(element: ExternalComponent, name: string, fallback = ''): string {

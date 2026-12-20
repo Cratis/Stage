@@ -9,7 +9,7 @@ namespace Cratis.Stage.Semantics;
 internal sealed partial class SemanticRuntime
 {
     // Also used by the corpus specs to replay one prepared decision against several durable worlds.
-    internal async Task<SemanticExecutionResult> Commit(Func<SemanticWorld, SemanticExecutionResult> decision, SemanticCommandOccurrence occurrence)
+    internal async Task<SemanticExecutionResult> Commit(Func<SemanticWorld, SemanticExecutionResult> decision, SemanticCommandOccurrence occurrence, SemanticInboxDelivery? delivery = null)
     {
         var decidedWorld = _world;
         var initial = decision(decidedWorld);
@@ -48,20 +48,10 @@ internal sealed partial class SemanticRuntime
             var before = _knownTail;
             try
             {
-                if (_appender is IAppendSemanticFactsAtTail guarded)
+                if (!await AppendSettlement(settled, occurrence, tail, delivery))
                 {
-                    // Empty successes validate the same durable pre-batch boundary as nonempty batches.
-                    await guarded.Append(settled.Facts, occurrence, before).WaitAsync(_appendTimeout);
-                }
-                else if (SemanticPublicEvents.Logged(Plan, settled.Facts) > 0)
-                {
-                    // Legacy appenders retain their preflight check but cannot close the append race.
-                    await _appender.Append(settled.Facts, occurrence).WaitAsync(_appendTimeout);
-                }
-                else if (await tail.Tail().WaitAsync(_appendTimeout) != before)
-                {
-                    Fault("The event-log tail changed outside this session; the legacy appender cannot guard an empty batch.");
-                    return Faulted();
+                    // A receipt confirms the redelivery without applying its re-evaluated facts.
+                    return FaultReason is null ? settled : Faulted();
                 }
             }
             catch (SemanticFactTailChanged)
@@ -73,6 +63,11 @@ internal sealed partial class SemanticRuntime
                 }
 
                 continue;
+            }
+            catch (SemanticSettlementNotDispatched notDispatched)
+            {
+                // Nothing reached the event log, so the session stays usable. Never re-decide invoked commands (0017).
+                return new SemanticUnsupported(_world, SemanticExecutionCapability.Unknown, $"The settlement could not be staged and nothing was appended: {notDispatched.InnerException?.Message}");
             }
             catch (Exception exception)
             {
@@ -97,6 +92,39 @@ internal sealed partial class SemanticRuntime
         return TailConflict();
     }
 
+    async Task<bool> AppendSettlement(SemanticAccepted settled, SemanticCommandOccurrence occurrence, ISemanticFactTail tail, SemanticInboxDelivery? delivery)
+    {
+        var before = _knownTail;
+
+        // The settlement appender bounds each RPC. Do not abandon a multi-RPC settlement while it is still staging.
+        if (_appender is IAppendSemanticSettlements settling)
+        {
+            if (delivery is not null)
+            {
+                return await settling.Append(settled.Facts, occurrence, before, delivery);
+            }
+
+            await settling.Append(settled.Facts, occurrence, before);
+        }
+        else if (_appender is IAppendSemanticFactsAtTail guarded)
+        {
+            // Empty successes validate the same durable pre-batch boundary as nonempty batches.
+            await AppendDeadline.WaitFor(guarded.Append(settled.Facts, occurrence, before));
+        }
+        else if (SemanticPublicEvents.Logged(Plan, settled.Facts) > 0)
+        {
+            // Legacy appenders retain their preflight check but cannot close the append race.
+            await AppendDeadline.WaitFor(_appender.Append(settled.Facts, occurrence));
+        }
+        else if (await AppendDeadline.WaitFor(tail.Tail()) != before)
+        {
+            Fault("The event-log tail changed outside this session; the legacy appender cannot guard an empty batch.");
+            return false;
+        }
+
+        return true;
+    }
+
     // A fault changes every answer the world gives, so live subscriptions must hear it and fail closed.
     void Fault(string reason)
     {
@@ -110,7 +138,7 @@ internal sealed partial class SemanticRuntime
     {
         try
         {
-            var through = await tail.Tail().WaitAsync(_appendTimeout);
+            var through = await AppendDeadline.WaitFor(tail.Tail());
             if (through == _knownTail)
             {
                 return true;
@@ -123,14 +151,21 @@ internal sealed partial class SemanticRuntime
             }
 
             var from = _knownTail == ulong.MaxValue ? 0 : _knownTail + 1;
-            var facts = await FactReader.Read(from, through).WaitAsync(_appendTimeout);
-            if ((ulong)facts.Length != through - from + 1)
+            var suffix = await AppendDeadline.WaitFor(FactReader.Read(from, through));
+            if (suffix.Records != through - from + 1)
             {
                 Fault("The outside event-log suffix could not be read completely.");
                 return false;
             }
 
-            var extended = _evaluator.ExtendWorld(SemanticProjectionAdmission.ForReplay(Plan), _world, facts);
+            if (suffix.Facts.IsEmpty)
+            {
+                // Records that are not facts moved the log tail without changing the world.
+                _knownTail = through;
+                return true;
+            }
+
+            var extended = _evaluator.ExtendWorld(SemanticProjectionAdmission.ForReplay(Plan), _world, suffix.Facts);
             if (extended is not SemanticAccepted accepted)
             {
                 Fault($"The outside event-log suffix cannot extend the semantic world: {extended}");
@@ -145,7 +180,7 @@ internal sealed partial class SemanticRuntime
         }
         catch (Exception exception)
         {
-            Fault($"Cannot read the event-log tail or outside facts before append: {exception.Message}");
+            Fault($"Cannot read the event-log tail or outside facts: {exception.Message}");
             return false;
         }
     }
@@ -154,7 +189,7 @@ internal sealed partial class SemanticRuntime
     {
         try
         {
-            var after = await tail.Tail().WaitAsync(_appendTimeout);
+            var after = await AppendDeadline.WaitFor(tail.Tail());
             if (after == before && exception is ProducedEventConstraintRejected)
             {
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw();

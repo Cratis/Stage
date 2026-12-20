@@ -26,28 +26,32 @@ internal static partial class SemanticCommandSpecificationRenderer
         var when = specification.When!;
         var command = context.Commands[when.Command];
         var located = context.DeclaringSlice(specification.Id);
-        var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, specification) };
-        var generated = new SemanticGeneratedCommandSpecification(specification, command, types, context);
+
+        // A reaction executes as the reactor, not as the append specification's authored caller.
+        var commandFixture = reaction is null ? specification : specification with { GivenCaller = null };
+        var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, commandFixture) };
+        var generated = new SemanticGeneratedCommandSpecification(commandFixture, command, types, context);
         var behavior = SemanticSpecificationClassNames.Behavior(specification);
         var ownNamespace = $"{SliceNaming.Namespace(context.RootNamespace, located.Path)}.{behavior}";
         var builder = context.SpecificationBuilder()
             .Namespace(ownNamespace)
-            .Using("Cratis.Arc.Commands")
             .Using("Cratis.Arc.Testing.Commands")
-            .Using("Cratis.Specifications")
-            .Using("Xunit");
-        AddInputUsings(builder, specification, command, context, located, generated);
+            .Using("Cratis.Specifications");
+        if (!specification.GivenEvents.IsEmpty)
+        {
+            builder.Using("Cratis.Arc.Chronicle.Testing.Commands");
+        }
 
         var commandName = types.SliceType(command.Id, command.Name);
         var arguments = generated.Arguments();
-        var scope = new SpecificationScope(builder, specification, command, context, types, SeedsEventLog(specification, command, context), commandName, arguments) { ReactionPrelude = reaction };
+        var scope = new SpecificationScope(builder, commandFixture, command, context, types, SeedsEventLog(commandFixture, command, context), commandName, arguments) { ReactionPrelude = reaction };
 
-        RenderHeader(scope, behavior);
+        RenderHeader(scope, behavior, reaction is null ? null : specification.GivenCaller);
         RenderEstablish(scope, generated);
         RenderBecause(scope);
         RenderOutcome(scope, generated);
 
-        builder.BlankLine();
+        builder.BlankLine().Line("/// <inheritdoc/>");
         if (reaction is null)
         {
             builder.ExpressionMember("public void Dispose()", "_scenario.Dispose()");
@@ -59,52 +63,15 @@ internal static partial class SemanticCommandSpecificationRenderer
         builder.EndBlock();
         var path = Path.Combine([.. SliceNaming.FolderPath(located.Path), $"{behavior}.cs"]);
 
-        // Decided from the rendered content rather than predicted, the same way the non-semantic renderer
-        // does it: only a value that renders as a culture-invariant parse needs the namespace, and emitting
-        // it regardless leaves a using nobody uses in every generated specification.
+        // AppendedEvents is an extension on CommandScenario in the Arc Chronicle testing namespace, so the using is
+        // decided from the rendered content: every assertion shape that reads it needs it, and none else does.
         var content = types.SpecificationContent(builder);
-        if (SpecificationValues.NeedsGlobalization(content))
+        if (content.Contains("_scenario.AppendedEvents", StringComparison.Ordinal) && !content.Contains("using Cratis.Arc.Chronicle.Testing.Commands;", StringComparison.Ordinal))
         {
-            content = types.SpecificationContent(builder.Using("System.Globalization"));
+            content = types.SpecificationContent(builder.Using("Cratis.Arc.Chronicle.Testing.Commands"));
         }
 
         return new(path, content);
-    }
-
-    static void AddInputUsings(
-        CSharpCodeBuilder builder,
-        SemanticSpecification specification,
-        SemanticCommand command,
-        SemanticApplicationContext context,
-        LocatedSemanticSlice located,
-        SemanticGeneratedCommandSpecification generated)
-    {
-        if (command.Properties.Any(generated.NeedsCommon))
-        {
-            builder.Using(context.CommonNamespace);
-        }
-
-        if (specification.GivenCaller is not null)
-        {
-            builder.Using("Cratis.Arc.Authorization")
-                .Using("Cratis.Arc.Http")
-                .Using("System.Security.Claims");
-        }
-
-        if (!specification.GivenEvents.IsEmpty)
-        {
-            builder.Using("Cratis.Arc.Chronicle.Testing.Commands")
-                .Using("Cratis.Chronicle.Events");
-        }
-
-        foreach (var expected in specification.GivenEvents.Concat(specification.ThenEvents))
-        {
-            var eventNamespace = SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(expected.EventContract).Path);
-            if (!string.Equals(eventNamespace, SliceNaming.Namespace(context.RootNamespace, located.Path), StringComparison.Ordinal))
-            {
-                builder.Using(eventNamespace);
-            }
-        }
     }
 
     static bool SeedsEventLog(SemanticSpecification specification, SemanticCommand command, SemanticApplicationContext context)
@@ -121,16 +88,16 @@ internal static partial class SemanticCommandSpecificationRenderer
              SemanticGeneratedFreshness.Destinations(command, context).Any());
     }
 
-    static void RenderHeader(SpecificationScope scope, string behavior)
+    static void RenderHeader(SpecificationScope scope, string behavior, SemanticCaller? authoredCaller)
     {
         // The scenario owns a service provider and disposes it, so the specification that owns the scenario
         // has to dispose it in turn. Generated code is built in someone else's repository, frequently with
         // analysis as errors, and an undisposed owned resource is a build failure there that they cannot fix
         // by editing the file.
         var builder = scope.Builder;
-        scope.Context.Docs(scope.Specification.Id).Render(builder)
-            .OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable")
-            .Line($"readonly global::Cratis.Arc.Testing.Commands.CommandScenario<{scope.CommandName}> _scenario = new();")
+        scope.Context.Docs(scope.Specification.Id).Render(builder, $"Specifies {Identifiers.ToWords(scope.Specification.Name)}.");
+        SemanticReactionSpecificationRenderer.OpenSpecificationClass(builder, behavior, authoredCaller);
+        builder.Line($"readonly global::Cratis.Arc.Testing.Commands.CommandScenario<{scope.CommandName}> _scenario = new();")
             .Line(SemanticSpecificationValuesRenderer.Declarations)
             .Line("global::Cratis.Arc.Commands.CommandResult _result = null!;");
         if (scope.CountsGivenEvents)
@@ -140,7 +107,7 @@ internal static partial class SemanticCommandSpecificationRenderer
 
         if (scope.ReactionPrelude is { } reaction)
         {
-            SemanticReactionSpecificationRenderer.RenderHeader(scope.Builder, reaction, scope.Context);
+            SemanticReactionSpecificationRenderer.RenderHeader(scope.Builder, reaction, scope.Context, behavior);
         }
         builder.BlankLine();
     }
@@ -200,7 +167,7 @@ internal static partial class SemanticCommandSpecificationRenderer
 
         var eventArguments = @event.Properties.Select(property =>
             types.Value(given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-        var eventSource = SemanticSpecificationEventSources.Expression(context, types, given);
+        var eventSource = SemanticSpecificationEventSources.Expression(context, types, given, scope.Specification);
         var eventValue = $"new {types.EventType(@event)}({string.Join(", ", eventArguments)})";
         if (given.Route is { } route)
         {
@@ -226,23 +193,25 @@ internal static partial class SemanticCommandSpecificationRenderer
             SemanticReactionSpecificationRenderer.RenderBecause(scope);
             return;
         }
-        if (scope.Specification.GivenCaller is not { } caller)
+        var execute = $"_result = await _scenario.Execute(new {commandName}({string.Join(", ", scope.Arguments)}));";
+        if (scope.Specification is { GivenCaller: null, GivenIdentity: null })
         {
-            builder.Line($"async global::System.Threading.Tasks.Task Because() => _result = await _scenario.Execute(new {commandName}({string.Join(", ", scope.Arguments)}));")
-                .BlankLine();
+            builder.Line($"async global::System.Threading.Tasks.Task Because() => {execute}").BlankLine();
             return;
         }
 
-        var claims = caller.Roles.Select(role => $"new global::System.Security.Claims.Claim(global::System.Security.Claims.ClaimTypes.Role, {CSharpCodeBuilder.StringLiteral(role)})")
-            .Concat(caller.Claims.Select(claim => $"new global::System.Security.Claims.Claim({CSharpCodeBuilder.StringLiteral(claim.Type)}, {CSharpCodeBuilder.StringLiteral(claim.Value)})"));
-        var authentication = caller.Authenticated ? "\"Screenplay\"" : "null";
-        builder.OpenBlock("async global::System.Threading.Tasks.Task Because()")
-            .Line($"var principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}));")
-            .Line("var principalOverride = new global::Cratis.Arc.Authorization.CurrentPrincipalAccessor(new global::Cratis.Arc.Http.HttpRequestContextAccessor());")
-            .Line("using var scope = principalOverride.BeginScope(principal);")
-            .Line($"_result = await _scenario.Execute(new {commandName}({string.Join(", ", scope.Arguments)}));")
-            .EndBlock()
-            .BlankLine();
+        builder.OpenBlock("async global::System.Threading.Tasks.Task Because()");
+        if (scope.Specification.GivenCaller is { } caller)
+        {
+            var claims = Policies.SemanticStatePolicyRendering.CallerClaims(caller);
+            var authentication = caller.Authenticated ? "\"Screenplay\"" : "null";
+            builder.Line($"var principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}));")
+                .Line("var principalOverride = new global::Cratis.Arc.Authorization.CurrentPrincipalAccessor(new global::Cratis.Arc.Http.HttpRequestContextAccessor());")
+                .Line("using var scope = principalOverride.BeginScope(principal);");
+        }
+
+        SemanticSpecificationIdentityRendering.RenderAction(builder, scope.Specification.GivenIdentity, execute);
+        builder.EndBlock().BlankLine();
     }
 
     static void RenderOutcome(SpecificationScope scope, SemanticGeneratedCommandSpecification generated)

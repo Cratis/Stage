@@ -27,6 +27,15 @@ internal sealed record SemanticVersionFeature(string Code, StageExecutionCapabil
 /// </remarks>
 internal static class SemanticVersionFeatures
 {
+    /// <summary>The code for screen-dialog navigation that the pinned Scene renderer cannot lower.</summary>
+    internal const string ScreenDialogNavigation = "STAGE-ESM-094";
+
+    /// <summary>The code for exact specification event tags that generated specs cannot observe.</summary>
+    internal const string ExpectedEventTags = "STAGE-ESM-095";
+
+    /// <summary>The code for passive projections that cannot replay only the requested event-source stream.</summary>
+    internal const string PassiveReadModelReplay = "STAGE-ESM-061";
+
     /// <summary>
     /// The code for ESM v6 triggers, reactions, captures, automation and translate slices and their specification forms.
     /// </summary>
@@ -91,6 +100,11 @@ internal static class SemanticVersionFeatures
     /// The code for compliance on identity uses or enumeration concepts.
     /// </summary>
     internal const string ProtectedIdentity = "STAGE-ESM-040";
+
+    /// <summary>
+    /// The code for a read model property that a projection or reducer populates with a secret concept.
+    /// </summary>
+    internal const string SecretReadModelProperty = "STAGE-ESM-069";
 
     /// <summary>
     /// The code for checksum validation and other validation rules the legacy renderer cannot preserve.
@@ -170,7 +184,7 @@ internal static class SemanticVersionFeatures
         .Concat(Slices(application).SelectMany(slice => slice.Commands).SelectMany(DescribedHandlersInCommand))
         .Concat(RoutesInApplication(application))
         .Concat(application.Concepts.SelectMany(concept => UnknownValidationRules(concept.Validations, concept.Id, "concept", concept.Name)))
-        .Concat(Slices(application).SelectMany(slice => slice.Commands).SelectMany(command => UnknownValidationRules(command.Validations, command.Id, "command", command.Name)))
+        .Concat(Slices(application).SelectMany(slice => slice.Commands).SelectMany(UnknownCommandValidationRules))
         .Concat(Slices(application).SelectMany(slice => slice.Commands).SelectMany(command => UnsupportedGenerated(command, application.Concepts)));
 
     /// <summary>
@@ -239,7 +253,7 @@ internal static class SemanticVersionFeatures
     {
         foreach (var query in slice.Queries.Where(query => !query.KeyParts.IsDefaultOrEmpty))
         {
-            yield return new(KeyPartsLookup, StageExecutionCapability.Query, query.Id, "query", $"Query '{query.Name}' looks up one instance by key parts (ESM v27); Chronicle cannot look up a read model by a composite key until Chronicle#4265.");
+            yield return new(KeyPartsLookup, StageExecutionCapability.Query, query.Id, "query", $"Query '{query.Name}' looks up one instance by key parts (ESM v27); Stage#839 depends on Chronicle#4265 for looking up a read model by a composite key.");
         }
     }
 
@@ -268,6 +282,40 @@ internal static class SemanticVersionFeatures
                     projection.Id,
                     "projection",
                     $"Projection '{projection.Name}' adds or subtracts a product of two event values (ESM v29) that the Cratis renderer cannot lower: {found.Rejection}.")));
+
+    /// <summary>
+    /// Finds update-only root projection handlers that Chronicle cannot render without backfilling.
+    /// </summary>
+    /// <param name="slice">The slice.</param>
+    /// <returns>One refusal per projection with an update-only handler.</returns>
+    public static IEnumerable<SemanticVersionFeature> UpdateOnlyProjectionsInSlice(SemanticSlice slice) =>
+        slice.Projections.Where(projection => projection.Scope?.From.Any(from => from.UpdateOnly) == true)
+            .Select(projection => new SemanticVersionFeature(
+                "STAGE-ESM-093",
+                StageExecutionCapability.Projection,
+                projection.Id,
+                "projection",
+                $"Projection '{projection.Name}' uses an update-only handler (ESM v82); Chronicle cannot render it without backfilling historical events (Cratis/Stage#1403)."));
+
+    /// <summary>
+    /// Finds screens that open another screen as a dialog (ESM v84).
+    /// </summary>
+    /// <param name="application">The semantic application, including free screens.</param>
+    /// <param name="slices">The slices in scope for rendering.</param>
+    /// <returns>One refusal per originating screen.</returns>
+    public static IEnumerable<SemanticVersionFeature> ScreenDialogsInSlices(SemanticApplication application, IEnumerable<SemanticSlice> slices)
+    {
+        var selected = slices.ToArray();
+        var adopted = selected.SelectMany(slice => slice.Adoptions).Select(adoption => adoption.Screen).ToHashSet();
+        return selected.SelectMany(slice => slice.Screens).Concat(application.Screens.Where(screen => adopted.Contains(screen.Id)))
+            .Where(screen => !screen.Navigation.IsDefaultOrEmpty && screen.Navigation.Any(navigation => navigation.Opens == "screen-dialog"))
+            .Select(screen => new SemanticVersionFeature(
+                ScreenDialogNavigation,
+                StageExecutionCapability.PlanIssue,
+                screen.Id,
+                "screen",
+                $"Screen '{screen.Name}' opens another screen as a dialog (ESM v84); the pinned Scene renderer cannot bind open-time arguments or close only the innermost screen dialog without a result."));
+    }
 
     /// <summary>
     /// Finds the structural automation and public-event constructs of one slice.
@@ -428,10 +476,11 @@ internal static class SemanticVersionFeatures
             .Concat(slice.Projections.Where(projection => projection.Target == SemanticProjectionTargetKind.Event).Select(projection => projection.ReadModel))
             .Concat(slice.Reducers.SelectMany(reducer => reducer.Transitions.Select(transition => transition.EventContract)))
             .Concat(slice.Reducers.Where(reducer => reducer.Target == SemanticProjectionTargetKind.Event).Select(reducer => reducer.ReadModel))
-            .Concat(slice.Commands.SelectMany(command => command.Produces.Select(produced => produced.EventContract)))
+            .Concat(slice.Commands.SelectMany(command => SemanticCommandEventEntries.For(command).Select(produced => produced.EventContract)))
             .Concat(ConstraintEvents(slice.Constraints))
             .Concat((slice.Reactions.IsDefault ? [] : slice.Reactions).SelectMany(reaction => reaction.Triggers)
-                .SelectMany(trigger => trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces))).Select(produced => produced.EventContract)
+                .SelectMany(trigger => trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces)
+                        .Concat(invocation.Branches.SelectMany(branch => branch.Produces)))).Select(produced => produced.EventContract)
                     .Concat(trigger.Kind == SemanticReactionTriggerKind.Event ? [trigger.Source] : [])))
             .Concat((slice.Captures.IsDefault ? [] : slice.Captures).SelectMany(capture =>
                 (capture.EventsSource?.Events ?? []).Concat(capture.Appends.Select(append => append.EventContract))
@@ -474,7 +523,7 @@ internal static class SemanticVersionFeatures
             yield return route;
         }
 
-        foreach (var feature in UnknownValidationRules(command.Validations, command.Id, "command", command.Name)) yield return feature;
+        foreach (var feature in UnknownCommandValidationRules(command)) yield return feature;
         foreach (var feature in UnsupportedGenerated(command, null)) yield return feature;
 
         foreach (var reason in UnsupportedCommandResults(command))
@@ -546,11 +595,11 @@ internal static class SemanticVersionFeatures
     public static IEnumerable<SemanticVersionFeature> ProductionRoutesInCommand(SemanticCommand command)
     {
         if (command.Route is { } commandRoute && IsKeyed(commandRoute) &&
-            command.Produces.Any(produced => produced.Route is { } route && !IsKeyed(route)))
+            SemanticCommandEventEntries.For(command).Any(produced => produced.Route is { } route && !IsKeyed(route)))
         {
             yield return new(ProductionRoutes, StageExecutionCapability.IdentityAllocation, command.Id, "command", $"Command '{command.Name}' overrides the route of a production with an unkeyed stream under a keyed command route, which Stage does not admit yet because its rendered routing is not proven equivalent to the reference execution.");
         }
-        else if (command.Produces.Any(produced => produced.Route is { StreamId: SemanticValueExpression { Value: SemanticTextValue streamId } } && string.Equals(streamId.Value, ArcDefaultStreamId, StringComparison.Ordinal)))
+        else if (SemanticCommandEventEntries.For(command).Any(produced => produced.Route is { StreamId: SemanticValueExpression { Value: SemanticTextValue streamId } } && string.Equals(streamId.Value, ArcDefaultStreamId, StringComparison.Ordinal)))
         {
             yield return new(ProductionRoutes, StageExecutionCapability.IdentityAllocation, command.Id, "command", $"Command '{command.Name}' overrides the route of a production with the literal stream id '{ArcDefaultStreamId}', which is Arc's EventStreamId.Default sentinel, so Arc cannot tell it from an unset stream id and Stage does not admit it yet.");
         }
@@ -624,15 +673,10 @@ internal static class SemanticVersionFeatures
             .Where(trigger => trigger.RequirementId is not null && HasStandaloneEventBody(reaction, trigger))
             .Select(trigger => ReactionBodyFeature(reaction, trigger)));
 
-    static SemanticVersionFeature ReactionBodyFeature(SemanticReaction reaction, SemanticReactionTrigger trigger) =>
-        new(Automation, StageExecutionCapability.Reaction, reaction.Id, "reaction", $"Reaction '{reaction.Name}' has an opaque body for trigger kind '{trigger.Kind}', which Stage does not support yet.");
+    internal static IEnumerable<SemanticVersionFeature> UnknownCommandValidationRules(SemanticCommand command) =>
+        UnknownValidationRules(command.Validations, command.Id, "command", command.Name);
 
-    static IEnumerable<SemanticVersionFeature> UnknownValidationRules(
-        IEnumerable<SemanticValidationRule> rules, SemanticId owner, string kind, string name) =>
-        rules.Where(rule => !KnownValidationRule(rule.Kind)).Select(rule => new SemanticVersionFeature(
-            "STAGE-ESM-005", StageExecutionCapability.Command, owner, kind, $"{kind} '{name}' declares unsupported validation rule kind '{rule.Kind}' on property '{rule.Property}'."));
-
-    static bool KnownValidationRule(SemanticValidationRuleKind kind) => kind is
+    internal static bool KnownValidationRule(SemanticValidationRuleKind kind) => kind is
         SemanticValidationRuleKind.NotEmpty or SemanticValidationRuleKind.Maximum or SemanticValidationRuleKind.Minimum or
         SemanticValidationRuleKind.Equal or SemanticValidationRuleKind.NotEqual or SemanticValidationRuleKind.GreaterThan or
         SemanticValidationRuleKind.GreaterThanOrEqual or SemanticValidationRuleKind.LessThan or SemanticValidationRuleKind.LessThanOrEqual or
@@ -641,6 +685,14 @@ internal static class SemanticVersionFeatures
         SemanticValidationRuleKind.RulePredicate or SemanticValidationRuleKind.CodeValidation or
         SemanticValidationRuleKind.Contains or SemanticValidationRuleKind.NotContains or
         SemanticValidationRuleKind.StartsWith or SemanticValidationRuleKind.EndsWith or SemanticValidationRuleKind.DecimalPlaces;
+
+    static SemanticVersionFeature ReactionBodyFeature(SemanticReaction reaction, SemanticReactionTrigger trigger) =>
+        new(Automation, StageExecutionCapability.Reaction, reaction.Id, "reaction", $"Reaction '{reaction.Name}' has an opaque body for trigger kind '{trigger.Kind}', which Stage does not support yet.");
+
+    static IEnumerable<SemanticVersionFeature> UnknownValidationRules(
+        IEnumerable<SemanticValidationRule> rules, SemanticId owner, string kind, string name) =>
+        rules.Where(rule => !KnownValidationRule(rule.Kind)).Select(rule => new SemanticVersionFeature(
+            "STAGE-ESM-005", StageExecutionCapability.Command, owner, kind, $"{kind} '{name}' declares unsupported validation rule kind '{rule.Kind}' on property '{rule.Property}'."));
 
     static IEnumerable<SemanticVersionFeature> NonEventTrigger(SemanticReaction reaction, SemanticReactionTrigger trigger)
     {
@@ -735,7 +787,7 @@ internal static class SemanticVersionFeatures
     static bool ReadsGenerated(SemanticCondition condition, SemanticProperty generated) => condition switch
     {
         SemanticLogicalCondition logical => ReadsGenerated(logical.Left, generated) || ReadsGenerated(logical.Right, generated),
-        SemanticComparison comparison => generated.Id == comparison.Left.Property || generated.Id == comparison.Right.Property,
+        SemanticComparison comparison => SemanticConditionArithmetic.Operands(comparison).Any(operand => generated.Id == operand.Property),
         _ => false
     };
 

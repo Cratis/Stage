@@ -4,6 +4,7 @@
 using Cratis.Scene.Model.Elements;
 using Cratis.Scene.Model.Forms;
 using Cratis.Scene.Model.Screens;
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts;
 using Cratis.Stage.Contracts.Commands;
@@ -50,7 +51,7 @@ public class when_enriching_canonical_command_actions : Specification
     IReadOnlyList<ExternalComponent> Actions => [.. _result.Screens.Single().SlotContent[DefaultLayout.ContentSlotName].OfType<ExternalComponent>()];
 
     IReadOnlyList<string> FieldsFor(string command) =>
-        [.. ((IReadOnlyList<FormField>)Actions.Single(action => (string)action.Properties["command"]! == command).Properties["fields"]!).Select(field => field.Name)];
+        [.. ((IReadOnlyList<FormField>)Actions.Single(action => (string)action.Properties["command"] == command).Properties["fields"]).Select(field => field.Name)];
 
     static ExternalComponent Action(string command) => new()
     {

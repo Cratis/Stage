@@ -16,7 +16,7 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "rootDir": ".",
-    "outDir": "dist",
+    "outDir": "../node_modules/.tmp/runtime-declarations",
     "composite": true,
     "tsBuildInfoFile": "../node_modules/.tmp/runtime.tsbuildinfo"
   },

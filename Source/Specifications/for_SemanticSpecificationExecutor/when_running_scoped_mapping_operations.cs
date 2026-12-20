@@ -17,6 +17,7 @@ public class when_running_scoped_mapping_operations : Specification
     [InlineData("subtract", "8", "9", "draft", true)]
     [InlineData("increment", "11", "11.5", "draft", true)]
     [InlineData("decrement", "9", "9.5", "draft", true)]
+    [InlineData("literal-counter", "11", "9.5", "draft", true)]
     [InlineData("zero", "0", "0", "draft", true)]
     [InlineData("every", "2", "1.5", "fixed", true)]
     [InlineData("ordered", "16", "15", "draft", true)]
@@ -35,7 +36,7 @@ public class when_running_scoped_mapping_operations : Specification
             Assert.True(result.Outcome == (passes ? SemanticSpecificationOutcome.Passed : SemanticSpecificationOutcome.Failed),
                 $"{result.Outcome}: {result.Unsupported?.Details} {string.Join(';', result.Failures)}");
             result.Failures.ShouldContainOnly(reference.Failures);
-            result.Trace!.ReadModels.Count.ShouldEqual(1);
+            result.Trace.ReadModels.Count.ShouldEqual(1);
         }
     }
 
@@ -44,7 +45,7 @@ public class when_running_scoped_mapping_operations : Specification
     public void should_keep_unsupported_arithmetic_refused(string mapping)
     {
         var plan = Compile("add", "12", "12", "draft", mapping);
-        SemanticRunAdmission.Check(plan, plan.Specifications.Values.Single())!.Capability.ShouldEqual(StageExecutionCapability.Projection);
+        SemanticRunAdmission.Check(plan, plan.Specifications.Values.Single()).Capability.ShouldEqual(StageExecutionCapability.Projection);
     }
 
     internal static SemanticExecutionPlan Compile(string operation, string whole, string amount, string state, string? overrideMapping = null)
@@ -56,6 +57,7 @@ public class when_running_scoped_mapping_operations : Specification
             "product" => "add whole by whole * whole\nadd amount by amount * amount",
             "zero" => "add whole by 0\nsubtract amount by 0",
             "increment" or "decrement" => $"{operation} whole\n{operation} amount",
+            "literal-counter" => "add whole by 1\nadd amount by -1",
             _ => $"{(operation == "ordered" || operation == "concept-add" ? "add" : operation)} whole by whole\n{(operation == "ordered" || operation == "concept-add" ? "add" : operation)} amount by amount"
         };
         var initialization = operation == "zero" ? "add whole by 0\nsubtract amount by 0" : "whole = 10\namount = 10.5";
@@ -95,8 +97,8 @@ public class when_running_scoped_mapping_operations : Specification
                     then readmodel Current
                       id = "one"
                       state = "{{state}}"
-                      whole = {{whole}}
-                      amount = {{amount}}
+                      {{Structured("whole", whole, 10)}}
+                      {{Structured("amount", amount, 10)}}
                       active = {{(operation == "set" ? "true" : "false")}}
                 slice StateView Current
                   readmodel Current
@@ -129,4 +131,6 @@ public class when_running_scoped_mapping_operations : Specification
     }
 
     static string Indent(string text, int spaces) => string.Join('\n', text.Split('\n').Select(line => new string(' ', spaces) + line));
+
+    static string Structured(string property, string value, int indent) => global::Cratis.Stage.Specifications.given.StructuredValueText.Assignment(property, value, indent);
 }

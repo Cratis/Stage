@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using Cratis.Chronicle.Connections;
 using Cratis.Specifications;
 using Xunit;
 
@@ -14,7 +15,7 @@ public class and_it_is_the_first_handoff : for_WarmStageHandoff.given.a_warm_sta
     async Task Because() => _result = await WarmHost.Load(
         _handoff,
         new StageLoadRequest(_handoffId, [new StageLoadFile("model.play", "application Test")]),
-        Reset,
+        (ChronicleConnectionString.Default, Reset),
         () => _acceptedCount++,
         CancellationToken.None);
 

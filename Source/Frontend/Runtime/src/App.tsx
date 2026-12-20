@@ -1,12 +1,15 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+import { useContributeApplicationContext } from '@cratis/arc.react';
+import { NotesProvider } from '@cratis/showrunner.notes.react';
+import '@cratis/showrunner.notes.react/styles';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
     DestinationKind, LogoKind, type ApplicationStructure, type DestinationReference, type DialogTemplate, type Form, type InstanceContribution, type Layout,
     type EffectiveConfiguration, type NavigationModel, type SceneElement, type Screen, type ScreenTemplate, type Theme, type UiProfile, type ExposureDeclaration,
 } from '@cratis/scene.model';
-import type { CommandOutcome, EffectiveNavItem, InteractionFinding, PackageCatalog } from '@cratis/scene.engine';
+import type { CommandOutcome, EffectiveNavItem, InteractionFinding, OutletLevel, PackageCatalog } from '@cratis/scene.engine';
 import { resolveStringsInElement } from '@cratis/scene.engine';
 import {
     IconAdapterProvider,
@@ -15,8 +18,8 @@ import {
     SliceCommandFieldsProvider,
     SliceInvokerProvider,
     createBrowserDispatcher,
-    createBrowserSceneHistory,
-    createHashSceneHistory,
+    SceneRouterProvider,
+    useOptionalSceneNavigation,
     useSceneNavigation,
     type ComponentRegistry,
     type SceneNavigationContextValue,
@@ -24,10 +27,9 @@ import {
 import {
     ApplicationHost,
     ComponentName,
-    LayoutThemeProvider,
     SlotName,
     composeApplicationScreen,
-    defaultBlueprintThemes,
+    defaultBlueprintName,
     effectiveShellOf,
     galleryScreenTemplates,
     externalComponent,
@@ -37,32 +39,47 @@ import {
 // The tokens (z-index scale, shadows, spacing) every Cratis Components overlay reads: a dialog or drawer is portaled to `body`, outside the
 // shell, so without them its stacking falls back to `auto` and the page content paints over it.
 import '@cratis/components/tokens';
-// The stylesheets of the Cratis Components the Stage draws a screen with: the command form's fields, the dropdown and its popup, buttons and messages.
+// The stylesheets of the Cratis Components the Stage draws a screen with: the command form's fields, the dropdown and its popup, buttons and messages,
+// and the dialogs a command opens in. Without the dialog stylesheet the dialog is unpositioned content below the page while the page behind it is inert.
+import '@cratis/components/Dialogs/styles';
 import '@cratis/components/CommandForm/styles';
 import '@cratis/components/Dropdown/styles';
 import '@cratis/components/Common/styles';
 import '@cratis/components/Display/styles';
 import '@cratis/scene.blueprint.default/styles.css';
+import { withAuthoredLayouts } from './authoredLayouts';
 import { useStageRouteState } from './stageRoutes';
 import { StageDataProvider, useStageData } from './stageData';
 import { useComponentOutputsPublisher } from './stageComponentOutputs';
+import { withBoardSelection } from './stageBoardSelection';
 import { StageSliceDialog, stageCommandFormComponent, stageComponents } from './stageComponents';
-import { useStrings } from './useStrings';
+import { useStageStrings, type StageStrings } from './stageLocale';
 import { StageQueryBindings } from './stageQueryBindings';
 import { StageScreenTables } from './stageScreenTables';
 import { ColorSchemeMirror, StageChromeProvider, stageActivityComponent, stageChromeComponents } from './StageChrome';
-import { applicationChrome, type ApplicationIdentity, stageCatalogWith, stageProfile, stageRegistry } from './blueprint';
-import { shellStartupProblems, stageShellSettings, themesWithAccent, type StageShellSettings } from './stageShell';
+import { applicationChrome, type ApplicationIdentity, type ChromeOptions, stageCatalogWith, stageProfile, stageRegistry } from './blueprint';
+import { stageResponseContracts, type StageResponseContracts } from './stageResponseContracts';
+import { shellChromeOf, shellStartupProblems, stageShellSettings, type StageShellSettings } from './stageShell';
+import { StageDesignProvider } from './stageDesign';
 import { StageShellSettingsApplier, systemPrefersDark } from './StageShellSettings';
 import { declaresRegions, stageNavigationModel } from './stageNavigationModel';
 import { bindDataSources } from './stageDataSources';
+import { StageBoundBreadcrumb, StageBoundHeading, StageScreenTitleContext, type ScreenTitleValue } from './StageScreenTitle';
+import { markScreenHeading } from './screenTitle';
 import { navigateToScreen, screenArguments, useStageRouting, type StageRouting } from './stageNavigation';
 import { registeredCommand, useStageCommandExecutor } from './commandExecutor';
 import { createStageSliceInvoker, sliceFieldsFrom } from './stageSlices';
 import { useStageSource } from './stageSource';
+import { knownSlicesOf, screenContribution, useStageNotes, type StageNotesState } from './stageNotes';
+import { ScreenSlice, StageStructureProvider } from './stageStructure';
 import { withoutSeededSlots } from './withoutSeededSlots';
 import { asDialogScreens } from './stageDialogScreens';
+import { StageRouteShapeContext, createStageSceneRouting, stageRouteShapeOf, useStageSceneRouter } from './stageSceneRouting';
+import { StageOutletsScope } from './stageOutlets';
 import { stageIconAdapters } from './stageIcons';
+import type { StageRoutes } from './stageRoutes';
+import { ScreenAvailabilityGuard, ScreenRoutesReady, StageAvailabilityProvider, useScreenAvailability } from './screenAvailability';
+import { availableNavigationScene } from './availableNavigationScene';
 import './app.css';
 
 export interface StageSceneApplication {
@@ -83,6 +100,10 @@ export interface StageSceneApplication {
 
     /** The JSON schema of every modeled command, by name, which a toolbar slice's task dialog reads its fields from. */
     commandSchemas?: Record<string, string>;
+
+    /** The outlets the modules, features and slices refine or contribute to, from the top down. */
+    outletLevels?: OutletLevel[];
+    responseContracts?: StageResponseContracts;
 }
 
 interface SceneCommandDetail {
@@ -103,7 +124,13 @@ interface SceneNavigateDetail {
  * @returns The registry.
  */
 export function stageApplicationRegistry(components: ComponentRegistry = {}): ComponentRegistry {
-    return stageRegistry({ ...components, ...stageComponents, ...stageChromeComponents });
+    return stageRegistry({
+        [`${defaultBlueprintName}:${ComponentName.Breadcrumb}`]: StageBoundBreadcrumb,
+        ...components,
+        ...stageComponents,
+        'core:title': StageBoundHeading,
+        ...stageChromeComponents,
+    });
 }
 
 function commandFormElement(screenName: string, form: Form): SceneElement {
@@ -113,6 +140,7 @@ function commandFormElement(screenName: string, form: Form): SceneElement {
         generationMode: form.generationMode,
         layout: form.layout,
         fields: form.fields,
+        onSubmit: form.onSubmit,
     });
 }
 
@@ -132,12 +160,22 @@ export function stageShellOf(scene: StageSceneApplication, screenTemplates?: Scr
     });
 }
 
+/** The screens as the chrome lists them: with the `$strings.` references in their content resolved, so a screen is named in the navigation by the text its title shows. */
+function resolvedScreens(screens: Screen[], dictionary?: Record<string, string>): Screen[] {
+    if (!dictionary) return screens;
+    return screens.map(screen => ({
+        ...screen,
+        slotContent: Object.fromEntries(Object.entries(screen.slotContent ?? {}).map(([slot, content]) => [slot, content.map(child => resolveStringsInElement(child, dictionary))])),
+    }));
+}
+
 /**
  * What the Stage decides about composing a screen, on top of the composition it shares with the preview: its own chrome around the
  * shell (the effective navigation regions are Scene's), its command form, its status line and its data sources.
  */
-export function stageComposition(scene: StageSceneApplication, locales: string[], locale: string, packageCatalog?: PackageCatalog, dictionary?: Record<string, string>, blueprintTemplates?: ScreenTemplate[], showFooter = true): CompositionOptions {
-    const regions = declaresRegions(scene.navigation);
+export function stageComposition(scene: StageSceneApplication, locales: string[], locale: string, packageCatalog?: PackageCatalog, dictionary?: Record<string, string>, blueprintTemplates?: ScreenTemplate[], showFooter = true, showThemeSwitcher = true, showActingUser = false): CompositionOptions {
+    const options: ChromeOptions = { regions: declaresRegions(scene.navigation), showFooter, showThemeSwitcher, showActingUser };
+    const chromeScreens = resolvedScreens(scene.screens, dictionary);
     const application = applicationIdentity(scene);
     return {
         profile: stageProfile(scene.uiProfiles),
@@ -147,12 +185,12 @@ export function stageComposition(scene: StageSceneApplication, locales: string[]
         blueprintTemplates: blueprintTemplates?.length ? [...galleryScreenTemplates, ...blueprintTemplates] : galleryScreenTemplates,
         namedTemplateOnly: true,
         chrome: (screen, shell) => shell === ComponentName.FullPageShell
-            ? { [SlotName.ConfigPanel]: applicationChrome(scene.screens, screen.name, locales, locale, application, regions, showFooter)[SlotName.ConfigPanel] }
-            : applicationChrome(scene.screens, screen.name, locales, locale, application, regions, showFooter),
+            ? { [SlotName.ConfigPanel]: applicationChrome(chromeScreens, screen.name, locales, locale, application, options)[SlotName.ConfigPanel] }
+            : applicationChrome(chromeScreens, screen.name, locales, locale, application, options),
         form: commandFormElement,
         trailing: [externalComponent('activity', stageActivityComponent)],
         decorate: element => {
-            const bound = bindDataSources(element);
+            const bound = bindDataSources(withBoardSelection(element));
             return dictionary ? resolveStringsInElement(bound, dictionary) : bound;
         },
     };
@@ -230,10 +268,12 @@ export function App({ components, packageCatalog, screenTemplates, dialogTemplat
     const source = useStageSource();
     const [scene, setScene] = useState<StageSceneApplication>();
     const [error, setError] = useState('');
-    const registry = useMemo(() => stageApplicationRegistry(components), [components, scene]);
+    const registry = useMemo(
+        () => withAuthoredLayouts(stageApplicationRegistry(components), scene, stageProfile(scene?.uiProfiles), stageCatalogWith(packageCatalog)),
+        [components, scene, packageCatalog]);
     // Routes and strings are read alongside the scene, not after it, so a command is registered by the time it is first used.
     const routeState = useStageRouteState();
-    const strings = useStrings();
+    const strings = useStageStrings();
 
     useEffect(() => {
         const abort = new AbortController();
@@ -250,7 +290,17 @@ export function App({ components, packageCatalog, screenTemplates, dialogTemplat
 
     if (error) return <main className='stage-message'><h1>Unable to render this Stage</h1><p>{error}</p></main>;
     if (!scene) return <main className='stage-message'><h1>Preparing the Stage</h1></main>;
-    return <StageApplication scene={scene} registry={registry} routing={routing} routeState={routeState} strings={strings} packageCatalog={packageCatalog} screenTemplates={screenTemplates} isVisible={isVisible} />;
+    return <ScreenRoutesReady ready={routeState.ready}>
+        <GatedAvailability routes={routeState.routes}>
+            <StageApplication scene={scene} registry={registry} routing={routing} routeState={routeState} strings={strings} packageCatalog={packageCatalog} screenTemplates={screenTemplates} isVisible={isVisible} />
+        </GatedAvailability>
+    </ScreenRoutesReady>;
+}
+
+/** Observes Arc's availability only for an application with a gated screen or element; an application without gates needs no request and everything is available. */
+function GatedAvailability({ routes, children }: { routes: StageRoutes | undefined; children: ReactNode }) {
+    const gated = Object.keys(routes?.screens ?? {}).length > 0 || Object.keys(routes?.elements ?? {}).length > 0;
+    return gated ? <StageAvailabilityProvider>{children}</StageAvailabilityProvider> : children;
 }
 
 interface StageApplicationProps {
@@ -258,7 +308,7 @@ interface StageApplicationProps {
     routing: StageRouting;
     registry: ComponentRegistry;
     routeState: ReturnType<typeof useStageRouteState>;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     packageCatalog?: PackageCatalog;
     screenTemplates?: ScreenTemplate[];
     isVisible?: (item: EffectiveNavItem) => boolean;
@@ -271,43 +321,68 @@ interface StageApplicationProps {
  * topbar and sidebar are the effective navigation regions. The Stage supplies what is its own: the shell chrome, the data and
  * the commands the screens run against.
  */
-function StageApplication({ scene, registry, routing, routeState, strings, packageCatalog, screenTemplates, isVisible }: StageApplicationProps) {
-    const history = useMemo(() => {
-        useStageRouting(routing);
-        if (routing === 'hash') return createHashSceneHistory();
+function refusedScreenRoutes(scene: StageSceneApplication, navigable: StageSceneApplication): Screen[] {
+    const available = new Set(navigable.screens.map(screen => screen.name));
+    return scene.screens.filter(screen => !available.has(screen.name))
+        .map(screen => ({ ...screen, screenTemplate: undefined, contributions: [], slotContent: {}, outletContributions: [], forms: [], behaviors: [] }));
+}
 
-        // An address written the earlier way (`/#/TalkList`) keeps working: it becomes the regular route it stands for.
-        const legacy = /^#\/(.+)$/.exec(globalThis.location.hash);
-        if (legacy) globalThis.history.replaceState(null, '', `/${legacy[1]}`);
-        return createBrowserSceneHistory(window, '/');
-    }, [routing]);
+function EmptyScene({ scene, isAvailable }: { scene: StageSceneApplication; isAvailable: (screen: string | undefined) => boolean }) {
+    if (scene.screens.length > 0) {
+        return <ScreenAvailabilityGuard screens={scene.screens.map(screen => screen.name)} isAvailable={isAvailable}>{null}</ScreenAvailabilityGuard>;
+    }
+    return (
+        <main className='stage-message'>
+            <h1>Nothing to show yet</h1>
+            <p>This model has no slice carrying a command or a read model, so there is no screen to render.</p>
+        </main>
+    );
+}
+
+function StageApplication({ scene, registry, routing, routeState, strings, packageCatalog, screenTemplates, isVisible }: StageApplicationProps) {
+    const isScreenAvailable = useScreenAvailability(routeState.routes, routeState.failed);
+    const navigableScene = useMemo(() => availableNavigationScene({ ...scene, navigationTemplates: [...galleryScreenTemplates, ...(screenTemplates ?? [])] }, isScreenAvailable), [scene, screenTemplates, isScreenAvailable]);
+    const refusedRoutes = useMemo(() => refusedScreenRoutes(scene, navigableScene), [scene, navigableScene]);
+    const safeScene = useMemo(() => ({ ...navigableScene, screens: [...navigableScene.screens, ...refusedRoutes] }), [navigableScene, refusedRoutes]);
+    const routeShape = useMemo(() => stageRouteShapeOf(scene), [scene]);
+    const sceneRouting = useMemo(() => {
+        useStageRouting(routing);
+        if (routing === 'path') {
+            // An address written the earlier way (`/#/TalkList`) keeps working: it becomes the regular route it stands for.
+            const legacy = /^#\/(.+)$/.exec(globalThis.location.hash);
+            if (legacy) globalThis.history.replaceState(null, '', `/${legacy[1]}`);
+        }
+
+        // One address for the navigation host's screens and for the routed slots, tabs and filters on them.
+        return createStageSceneRouting(window, routing, routeShape);
+    }, [routing, routeShape]);
+    useEffect(() => () => sceneRouting.dispose(), [sceneRouting]);
+    const router = useStageSceneRouter(sceneRouting);
+    const history = sceneRouting.history;
     const [prefersDark, setPrefersDark] = useState(systemPrefersDark);
-    const initial = scene.screens[0]?.name ?? '';
-    const profile = useMemo(() => stageProfile(scene.uiProfiles), [scene]);
-    const shell = useMemo(() => initial ? stageShellOf(scene, screenTemplates) : undefined, [scene, screenTemplates, initial]);
+    const notes = useStageNotes();
+    const initial = navigableScene.screens[0]?.name ?? '';
+    const profile = useMemo(() => stageProfile(navigableScene.uiProfiles), [navigableScene]);
+    const shell = useMemo(() => initial ? stageShellOf(navigableScene, navigableScene.navigationTemplates) : undefined, [navigableScene, initial]);
     const shellProblems = useMemo(() => shell ? shellStartupProblems(profile, shell) : [], [profile, shell]);
     const shellSettings = useMemo(() => shell ? stageShellSettings(profile, shell, prefersDark) : undefined, [profile, shell, prefersDark]);
-    const themes = useMemo(() => themesWithAccent(defaultBlueprintThemes, shellSettings?.accent), [shellSettings?.accent]);
-    const showFooter = shellSettings?.showFooter ?? true;
+    const { showFooter, showThemeSwitcher } = shellChromeOf(shellSettings);
+    const source = useStageSource();
+    const showActingUser = !!source.actingUser && !!source.selectActingUser;
+    // The mounted heading and breadcrumb consume title updates without rebuilding the composed screen.
+    const [title, setTitle] = useState<ScreenTitleValue>();
     const composition = useMemo(
-        () => stageComposition(scene, strings.locales, strings.locale, packageCatalog, strings.dictionary, screenTemplates, showFooter),
-        [scene, strings.locales, strings.locale, strings.dictionary, packageCatalog, screenTemplates, showFooter]);
+        () => ({ ...stageComposition(navigableScene, strings.locales, strings.locale, packageCatalog, strings.dictionary, navigableScene.navigationTemplates, showFooter, showThemeSwitcher, showActingUser), blueprintTemplates: navigableScene.navigationTemplates }),
+        [navigableScene, strings.locales, strings.locale, strings.dictionary, packageCatalog, showFooter, showThemeSwitcher, showActingUser]);
     const onSystemSchemeChange = useCallback((dark: boolean) => setPrefersDark(dark), []);
-    const navigationModel = useMemo(() => stageNavigationModel(scene, isVisible, strings.dictionary), [scene, isVisible, strings.dictionary]);
+    const navigationModel = useMemo(() => stageNavigationModel(navigableScene, isVisible, strings.dictionary), [navigableScene, isVisible, strings.dictionary]);
     // Own templates come first: a template of the application wins over a blueprint's of the same name, as in composition.
     const document = useMemo(() => ({
-        ...scene,
-        screens: asDialogScreens(withoutSeededSlots(scene.screens, [...scene.screenTemplates, ...(scene.dialogTemplates ?? []), ...galleryScreenTemplates, ...(screenTemplates ?? [])]), ownTemplatesOf(scene)),
-    }) as ApplicationDocument, [scene, screenTemplates]);
+        ...safeScene,
+        screens: [...asDialogScreens(withoutSeededSlots(navigableScene.screens, [...navigableScene.screenTemplates, ...(navigableScene.dialogTemplates ?? []), ...navigableScene.navigationTemplates]), ownTemplatesOf(navigableScene)).map(markScreenHeading), ...refusedRoutes],
+    }) as ApplicationDocument, [navigableScene, safeScene, refusedRoutes]);
 
-    if (!initial) {
-        return (
-            <main className='stage-message'>
-                <h1>Nothing to show yet</h1>
-                <p>This model has no slice carrying a command or a read model, so there is no screen to render.</p>
-            </main>
-        );
-    }
+    if (!initial) return <EmptyScene scene={scene} isAvailable={isScreenAvailable} />;
 
     // A root template that cannot be the shell stops the application with the reason, rather than drawing it in some other shell.
     if (shellProblems.length > 0) {
@@ -320,7 +395,7 @@ function StageApplication({ scene, registry, routing, routeState, strings, packa
         );
     }
 
-    return (
+    const host = (
         <ApplicationHost
             application={document}
             composition={composition}
@@ -329,20 +404,35 @@ function StageApplication({ scene, registry, routing, routeState, strings, packa
             initialScreen={initial}
             history={history}
             layoutConfigStorage={browserStorage()}
-            scope={(navigation, children) => <StageScope scene={scene} routeState={routeState} strings={strings} navigation={navigation} themes={themes} shellSettings={shellSettings} onSystemSchemeChange={onSystemSchemeChange}>{children}</StageScope>}
+            scope={(navigation, children) => <ScreenAvailabilityGuard
+                screens={[navigation.primaryScreen, navigation.currentScreen, navigation.currentDialog, ...Object.values(navigation.slots), ...Object.values(router.state.slots).map(slot => slot.screen)]}
+                isAvailable={isScreenAvailable}>
+                <StageScope scene={safeScene} notes={notes} routeState={routeState} strings={strings} navigation={navigation} profile={profile} prefersDark={prefersDark} shellSettings={shellSettings} onSystemSchemeChange={onSystemSchemeChange}>{children}</StageScope>
+            </ScreenAvailabilityGuard>}
             renderScreen={(element, configuration) => <StageScreen element={element} configuration={configuration} registry={registry} />}
             renderDialog={() => <StageSliceDialog />}
             renderDialogTemplate={(template, content, navigation) => <StageDialog template={template} content={content} registry={registry} strings={strings} close={() => navigation.closeDialog()} />}
         />
     );
+
+    const routed = (
+        <StageRouteShapeContext.Provider value={routeShape}>
+            <StageScreenTitleContext.Provider value={{ title, setTitle }}>
+                <SceneRouterProvider router={router}>{host}</SceneRouterProvider>
+            </StageScreenTitleContext.Provider>
+        </StageRouteShapeContext.Provider>
+    );
+    return notes.enabled ? <NotesProvider enabled knownSlices={knownSlicesOf(scene.structure)}>{routed}</NotesProvider> : routed;
 }
 
 interface StageScopeProps {
     scene: StageSceneApplication;
+    notes: StageNotesState;
     routeState: ReturnType<typeof useStageRouteState>;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     navigation: SceneNavigationContextValue;
-    themes: Theme[];
+    profile: UiProfile | undefined;
+    prefersDark: boolean;
     shellSettings?: StageShellSettings;
     onSystemSchemeChange: (prefersDark: boolean) => void;
     children: ReactNode;
@@ -352,7 +442,7 @@ interface StageScopeProps {
  * What the Stage provides around the screen on the page and every dialog over it: the theme, the data and command scope, the
  * status line, and the dispatcher and invoker that point what the document does at the running application.
  */
-function StageScope({ scene, routeState, strings, navigation, themes, shellSettings, onSystemSchemeChange, children }: StageScopeProps) {
+function StageScope({ scene, notes, routeState, strings, navigation, profile, prefersDark, shellSettings, onSystemSchemeChange, children }: StageScopeProps) {
     const [activity, setActivity] = useState('');
     const { navigate } = navigation;
 
@@ -391,29 +481,33 @@ function StageScope({ scene, routeState, strings, navigation, themes, shellSetti
 
     return (
         <IconAdapterProvider registry={stageIconAdapters}>
-            <LayoutThemeProvider themes={themes}>
+            <StageDesignProvider profile={profile} accent={shellSettings?.accent} prefersDark={prefersDark}>
                 {shellSettings && <StageShellSettingsApplier settings={shellSettings} onSystemSchemeChange={onSystemSchemeChange} />}
                 <ColorSchemeMirror />
-                <StageDataProvider routes={routeState.routes} routesReady={routeState.ready} parameters={navigation.currentParameters} locale={strings.locale} locales={strings.locales} screen={navigation.primaryScreen ?? scene.screens[0]?.name ?? ''}>
-                    <StageInteractions activity={activity} routesReady={routeState.ready} scene={scene} setActivity={setActivity} strings={strings}>
-                        {children}
+                <StageApplicationContext scene={scene} screen={navigation.primaryScreen} notes={notes} />
+                <StageDataProvider routes={routeState.routes} routesReady={routeState.ready} sceneCommandSchemas={scene.commandSchemas} parameters={navigation.currentParameters} locale={strings.locale} locales={strings.locales} screen={navigation.primaryScreen ?? scene.screens[0]?.name ?? ''}>
+                    <StageInteractions activity={activity} notesEnabled={notes.enabled} routesReady={routeState.ready} scene={scene} setActivity={setActivity} strings={strings}>
+                        <StageStructureProvider structure={scene.structure} screens={scene.screens}>
+                            <StageOutletsScope source={scene} screen={navigation.primaryScreen}>{children}</StageOutletsScope>
+                        </StageStructureProvider>
                     </StageInteractions>
                 </StageDataProvider>
-            </LayoutThemeProvider>
+            </StageDesignProvider>
         </IconAdapterProvider>
     );
 }
 
 interface StageInteractionsProps {
     activity: string;
+    notesEnabled: boolean;
     routesReady: boolean;
     scene: StageSceneApplication;
     setActivity: (activity: string) => void;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     children: ReactNode;
 }
 
-function StageInteractions({ activity, routesReady, scene, setActivity, strings, children }: StageInteractionsProps) {
+function StageInteractions({ activity, notesEnabled, routesReady, scene, setActivity, strings, children }: StageInteractionsProps) {
     const data = useStageData();
     const navigation = useSceneNavigation();
     const executeCommand = useStageCommandExecutor();
@@ -473,11 +567,18 @@ function StageInteractions({ activity, routesReady, scene, setActivity, strings,
     const reportFindings = (findings: InteractionFinding[]) =>
         setActivity(findings.map(finding => finding.detail).join(' '));
 
+    const interactionContext = {
+        resolve: data.resolveBinding,
+        localize: (key: string) => strings.dictionary[key] ?? key,
+        responseContracts: stageResponseContracts(scene.responseContracts),
+        ...(strings.resolveString && { resolveString: strings.resolveString }),
+    };
+
     return (
-        <StageChromeProvider state={{ locales: strings.locales, locale: strings.locale, setLocale: strings.setLocale, activity }}>
+        <StageChromeProvider state={{ locales: strings.locales, locale: strings.locale, setLocale: strings.setLocale, activity, notesEnabled }}>
             <SliceInvokerProvider invoker={invoker}>
                 <SliceCommandFieldsProvider fieldsFor={fieldsFor}>
-                    <InteractionScope dispatcher={dispatcher} context={{ resolve: data.resolveBinding, localize: key => strings.dictionary[key] ?? key }} attachments={[]} onFindings={reportFindings}>
+                    <InteractionScope dispatcher={dispatcher} context={interactionContext} attachments={[]} onFindings={reportFindings}>
                         {children}
                     </InteractionScope>
                 </SliceCommandFieldsProvider>
@@ -486,15 +587,31 @@ function StageInteractions({ activity, routesReady, scene, setActivity, strings,
     );
 }
 
+/**
+ * Tells Arc's application context what is on screen: the screen being shown, and the identifiers the source model gave to its elements.
+ * Feedback given anywhere on the screen carries both.
+ */
+export function StageApplicationContext({ scene, screen, notes }: { scene: StageSceneApplication; screen: string | undefined; notes: StageNotesState }) {
+    useContributeApplicationContext({
+        screen: screenContribution(scene.screens.find(candidate => candidate.name === screen)),
+        values: { modelReferences: notes.modelReferences },
+    });
+
+    return null;
+}
+
 /** The composed screen, drawn against the Stage's own data: the rows, selections and routes its bindings resolve through. */
 function StageScreen({ element, configuration, registry }: { element: SceneElement; configuration: EffectiveConfiguration | undefined; registry: ComponentRegistry }) {
     const data = useStageData();
     const publishOutputs = useComponentOutputsPublisher();
+    const navigation = useOptionalSceneNavigation();
     return (
-        <StageScreenTables element={element}>
-            <StageQueryBindings element={element} />
-            <SceneElementView element={element} registry={registry} resolveBinding={data.resolveBinding} queryResults={data.queryResults} onComponentOutputsChanged={publishOutputs} configuration={configuration} />
-        </StageScreenTables>
+        <ScreenSlice screen={navigation?.primaryScreen}>
+            <StageScreenTables element={element} outputScope={publishOutputs.scope}>
+                <StageQueryBindings element={element} publishTitle />
+                <SceneElementView element={element} registry={registry} resolveBinding={data.resolveBinding} queryResults={data.queryResults} onComponentOutputsChanged={publishOutputs} configuration={configuration} />
+            </StageScreenTables>
+        </ScreenSlice>
     );
 }
 
@@ -502,7 +619,7 @@ interface StageDialogProps {
     template: DialogTemplate;
     content: SceneElement;
     registry: ComponentRegistry;
-    strings: ReturnType<typeof useStrings>;
+    strings: StageStrings;
     close: () => void;
 }
 

@@ -40,15 +40,8 @@ public static class SemanticRuntimeHosting
     /// <param name="plan">The admitted plan.</param>
     /// <param name="world">The validated world provider.</param>
     /// <param name="bodies">The optional compiled bodies.</param>
-    public static void Add(IServiceCollection services, SemanticExecutionPlan plan, Func<SemanticWorld> world, SemanticBodyExecution? bodies)
-    {
-        services.AddSingleton(plan);
-        services.AddSingleton<IAppendSemanticFacts, SemanticFactAppender>();
-        services.AddSingleton<ISemanticRuntime>(provider => new SemanticRuntime(plan, provider.GetRequiredService<IAppendSemanticFacts>(), world, bodies)
-        {
-            FactReader = provider.GetService<ISemanticFactReader>()
-        });
-    }
+    public static void Add(IServiceCollection services, SemanticExecutionPlan plan, Func<SemanticWorld> world, SemanticBodyExecution? bodies) =>
+        Add(services, plan, () => SemanticRebuiltWorld.FromFacts(world()), bodies);
 
     /// <summary>
     /// Creates a runtime with a supplied atomic fact appender for an isolated session.
@@ -57,6 +50,13 @@ public static class SemanticRuntimeHosting
     /// <param name="appender">The fact appender.</param>
     /// <returns>An isolated runtime.</returns>
     public static ISemanticRuntime Create(SemanticExecutionPlan plan, IAppendSemanticFacts appender) => new SemanticRuntime(plan, appender);
+
+    /// <summary>Creates an isolated runtime with host-supplied context calendar zones.</summary>
+    /// <param name="plan">The admitted plan.</param>
+    /// <param name="appender">The fact appender.</param>
+    /// <param name="zones">The host-supplied calendar zones.</param>
+    /// <returns>An isolated runtime.</returns>
+    public static ISemanticRuntime Create(SemanticExecutionPlan plan, IAppendSemanticFacts appender, SemanticCalendarZones zones) => new SemanticRuntime(plan, appender) { Zones = zones };
 
     /// <summary>
     /// Creates a runtime from a previously validated world.
@@ -74,4 +74,16 @@ public static class SemanticRuntimeHosting
     /// <param name="bodies">The optional compiled bodies.</param>
     /// <returns>The isolated runtime.</returns>
     public static ISemanticRuntime Create(SemanticExecutionPlan plan, IAppendSemanticFacts appender, SemanticWorld world, SemanticBodyExecution? bodies) => new SemanticRuntime(plan, appender, world, bodies);
+
+    internal static void Add(IServiceCollection services, SemanticExecutionPlan plan, Func<SemanticRebuiltWorld> world, SemanticBodyExecution? bodies)
+    {
+        services.AddSingleton(plan);
+        services.AddSingleton<IAppendSemanticFacts, SemanticFactAppender>();
+        services.AddSingleton<ISemanticRuntime>(provider => new SemanticRuntime(plan, provider.GetRequiredService<IAppendSemanticFacts>(), world, bodies)
+        {
+            FactReader = provider.GetService<ISemanticFactReader>(),
+            Zones = provider.GetService<SemanticCalendarZones>() ?? SemanticCalendarZones.Empty,
+            QueryTime = provider.GetService<TimeProvider>() ?? TimeProvider.System
+        });
+    }
 }

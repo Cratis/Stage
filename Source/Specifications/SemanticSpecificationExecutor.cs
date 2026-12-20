@@ -10,11 +10,13 @@ using Cratis.Arc.Http;
 using Cratis.Arc.Testing.Commands;
 using Cratis.Arc.Validation;
 using Cratis.Chronicle.EventSequences;
+using Cratis.Chronicle.Identities;
 using Cratis.Chronicle.Testing;
 using Cratis.Chronicle.Testing.EventSequences;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Api;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Contracts.Specifications.Semantic;
 using Cratis.Stage.Rendering.Cratis.Semantics;
@@ -102,6 +104,12 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
             }
         }
 
+        if (!cancellationToken.IsCancellationRequested)
+        {
+            results.AddRange(SemanticLifecycleSpecifications.Run(plan, selection));
+            results.AddRange(SemanticGraphSpecifications.Run(plan, selection));
+        }
+
         var enriched = results.Select(result => EnrichCaseFailure(result, options)).ToArray();
 
         return new("stage-spec-run/1", plan.Model.Application.Id.ToString(), plan.Revision.ToString(), enriched);
@@ -152,21 +160,14 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
 
         // A new Chronicle-backed event log and scenario are created for each specification.
         await AppendGivens(context, cancellationToken);
-        if (specification.WhenAppended is { } appended)
-        {
-            if (await AppendFact(plan, context, appended, cancellationToken) is { } appendFailure) return appendFailure.ToRecord(slice, specification);
-        }
-        else if (command is not null)
-        {
-            if ((await ExecuteCommand(new(context, instance!, slice, specification, plan), cancellationToken)).Failure is { } outcome) return outcome;
-        }
+        if (await ExecuteAction(context, instance, slice, cancellationToken) is { } actionFailure) return actionFailure;
 
         var actionFacts = context.Facts.Count - specification.GivenEvents.Length;
-        var reactions = new SemanticRunReactions(plan, context, specification.GivenEvents.Length, async (fixture, collectRefusalDetails) =>
+        var reactions = new SemanticRunReactions(plan, context, specification.GivenEvents.Length, async (fixture, collectRefusalDetails, sourcelessCauseSource) =>
         {
             var invoked = plan.Commands[fixture.When!.Command];
             var invokedType = runtimeTypes.ForCommand(invoked);
-            var invokedContext = new SemanticRunContext(invokedType, invoked, fixture, options, runtimeTypes, eventScenario.EventLog, plan, context);
+            var invokedContext = new SemanticRunContext(invokedType, invoked, fixture, options, runtimeTypes, eventScenario.EventLog, plan, context, sourcelessCauseSource);
             var invokedInstance = Materialize(invokedType, invoked, fixture.When, plan);
             var principal = fixture.GivenCaller is null ? new ClaimsPrincipal() : SemanticPolicyEvaluator.SystemPrincipal(fixture.GivenCaller);
 
@@ -182,6 +183,35 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         if (reactionFailure is { } failure) return failure.ToRecord(slice, specification);
 
         return await Accepted(slice, specification, context, eventScenario, runtimeTypes, defaults, actionFacts, reactions.Invocations);
+    }
+
+    static async Task<SemanticSpecificationRunRecord?> ExecuteAction(SemanticRunContext context, DynamicCommand? instance, SemanticSlice slice, CancellationToken cancellationToken)
+    {
+        var specification = context.Specification;
+        var plan = context.Plan;
+        Cratis.Chronicle.Identities.IIdentityProvider? provider = null;
+        Identity? previous = null;
+        if (specification.GivenIdentity is { } identity)
+        {
+            provider = new BaseIdentityProvider();
+            previous = provider.GetCurrent();
+            context.CurrentActionIdentity = new(identity.Subject, identity.Name, identity.UserName);
+            provider.SetCurrentIdentity(context.CurrentActionIdentity);
+        }
+        try
+        {
+            if (specification.WhenAppended is { } appended)
+            {
+                return (await AppendFact(plan, context, appended, cancellationToken))?.ToRecord(slice, specification);
+            }
+
+            return instance is null ? null : (await ExecuteCommand(new(context, instance, slice, specification, plan), cancellationToken)).Failure;
+        }
+        finally
+        {
+            context.CurrentActionIdentity = null;
+            if (previous is not null) provider!.SetCurrentIdentity(previous);
+        }
     }
 
     static async Task AppendGivens(SemanticRunContext context, CancellationToken cancellationToken)
@@ -236,8 +266,16 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         var priorFacts = context.Facts.Count;
         var caller = specification.GivenCaller;
         var principal = run.ReactionPrincipal ?? (caller is null ? new ClaimsPrincipal() : SemanticPolicyEvaluator.Principal(caller));
-        var allowed = SemanticPolicyEvaluator.Allows(command.Authorization, run.Plan, caller, principal, command, specification);
-        if (allowed && PrepareCommand(run, collectRefusalDetails) is { } preparation) return preparation;
+        var allowed = SemanticPolicyEvaluator.Allows(command.Authorization, run.Plan, caller, principal, command, specification, context.ReadModelInstances);
+        try
+        {
+            if (allowed && PrepareCommand(run, collectRefusalDetails) is { } preparation) return preparation;
+        }
+        catch (InvalidSemanticContract exception) when (exception is InvalidClockValueOffset or InvalidConditionArithmetic)
+        {
+            var rejection = new SemanticRejection(exception.Message) { Category = SemanticRejectionCategory.Contract };
+            return new(Rejected(run.Slice, run.Expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);
+        }
 
         await using var scenario = new CommandScenario<object>();
         var principalOverride = ConfigureScenario(scenario, run, principal);
@@ -248,10 +286,11 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         var failure = CommandOutcome(run, result, allowed, priorFacts);
         if (failure is null && context.HandlerBodyReached && command.Handler is { } handler)
         {
+            var resultContract = handler.ResultVersion == 2 ? " Result contract v2 (may produce) is not executed at runtime yet." : string.Empty;
             failure = Unsupported(run.Slice, run.Expected, new(
                 StageExecutionCapability.ImplementationBody,
                 command.Id.ToString(),
-                $"STAGE-IMPL-002: Command '{command.Name}' is described but not implemented (requirement {handler.RequirementId}); its handler body requires a target."));
+                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}{resultContract}".ReplaceLineEndings(" ")));
         }
         var refusal = collectRefusalDetails && !allowed && !result.HasExceptions && !result.IsAuthorized && context.Facts.Count == priorFacts
             ? new SemanticInvocationRefusalOutcome("authorization", [], SemanticRejection.Unauthorized.Message) : null;
@@ -265,7 +304,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         if (SemanticSpecificationClock.TryGetOccurrence(context.Specification, out var instant)) scenario.Clock(instant);
         scenario.Services.AddSingleton(context);
         scenario.Services.AddSingleton<IDiscoverableValidators>(new SemanticCommandValidators(context));
-        scenario.Services.AddSingleton<IAuthorizationEvaluator>(new SemanticArcAuthorization(run.Plan, context.Command, context.Specification, principal, context.CommandType));
+        scenario.Services.AddSingleton<IAuthorizationEvaluator>(new SemanticArcAuthorization(run.Plan, context.Command, context.Specification, principal, context.CommandType, context.ReadModelInstances));
         var principalOverride = new CurrentPrincipalAccessor(new HttpRequestContextAccessor());
         scenario.Services.AddSingleton<ICurrentPrincipalOverride>(principalOverride);
         scenario.Services.AddSingleton<ICurrentPrincipalAccessor>(principalOverride);
@@ -299,7 +338,17 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         {
             return new(Rejected(slice, expected, dateFailure), collectRefusalDetails ? new("validation", [], dateFailure) : null);
         }
-        if (SemanticConceptValues.RequestFailure(run.Plan, context.Command, context.Specification.When!.Values) is { } contractFailure) return new(Rejected(slice, expected, contractFailure));
+        if (CommandClockFailure(context) is { } clockFailure)
+        {
+            var rejection = new SemanticRejection(clockFailure) { Category = SemanticRejectionCategory.Contract };
+            return new(Rejected(slice, expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);
+        }
+        if (SemanticConceptValues.RequestFailure(run.Plan, context.Command, context.Specification.When!.Values) is { } contractFailure)
+        {
+            if (!SemanticCommandClockSupport.UsesValueOffset(context.Command)) return new(Rejected(slice, expected, contractFailure));
+            var rejection = new SemanticRejection(contractFailure) { Category = SemanticRejectionCategory.Contract };
+            return new(Rejected(slice, expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);
+        }
         var failures = context.Reads.Failures(context).ToArray();
         if (failures.Length > 0)
         {
@@ -316,6 +365,10 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         return context.Command.Handler is null ? CommandAppendOutcome(run, collectRefusalDetails) : null;
     }
 
+    static string? CommandClockFailure(SemanticRunContext context) => SemanticCommandClockSupport.Uses(context.Command) && context.AuthoredOccurrence is null
+        ? SemanticUtcNow.MissingOccurrence
+        : SemanticCommandClockSupport.RuntimeZone(context.Plan.Model.Application, context.Command, context.Specification.GivenTimeZone).Failure;
+
     static bool NeedsExplicitDestination(SemanticRunContext context) =>
         context.Command.Handler is null && context.Specification.When!.EventSource is null && context.Command.Destination?.Value is null && context.Command.Produces.Where(context.Holds).Any(produced => produced.Destination is null);
 
@@ -323,7 +376,13 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
     {
         var (context, slice, expected) = (run.Context, run.Slice, run.Expected);
         var history = context.Facts.Select((fact, index) => new SemanticConstraintEvaluator.Fact(fact.EventContract, context.Destinations[index], fact.Values)).ToArray();
-        var produced = context.Command.Produces.Where(context.Holds).Select(context.Produce).ToArray();
+        var productions = context.Command.Produces.Where(context.Holds).ToArray();
+        if (context.ClockMappingOverflows(productions))
+        {
+            var rejection = new SemanticRejection("A clock mapping result is outside the supported date range.") { Category = SemanticRejectionCategory.Contract };
+            return new(Rejected(slice, expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);
+        }
+        var produced = productions.Select(context.Produce).ToArray();
         var candidates = produced.Select(item => new SemanticConstraintEvaluator.Fact(item.Fact.EventContract, item.Destination, item.Fact.Values)).ToArray();
         if (ReusesGeneratedSource(context, candidates.Select(candidate => candidate.Destination)))
         {
@@ -415,19 +474,43 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
 
         var facts = context.Facts.Skip(specification.GivenEvents.Length).ToArray();
         var destinations = context.Destinations.Skip(specification.GivenEvents.Length).ToArray();
-        foreach (var assertion in specification.ThenQueries)
+        var factTags = context.FactTags.Skip(specification.GivenEvents.Length).ToArray();
+        var queries = specification.ThenQueries;
+        for (var index = 0; index < queries.Length; index++)
         {
-            if (!SemanticPolicyEvaluator.Allows(plan.Queries[assertion.Query], assertion.Key, plan, specification.GivenCaller))
+            var assertion = queries[index];
+            var query = plan.Queries[assertion.Query];
+            if (query.Argument?.Source is { } source)
+            {
+                if (SemanticRunQueries.ResolveCallerKey(source, specification.GivenCaller) is not { } key)
+                {
+                    return Rejected(slice, specification, SemanticRejection.CallerIdentityRequired);
+                }
+
+                assertion = assertion with { Key = key };
+                queries = queries.SetItem(index, assertion);
+            }
+
+            if (!SemanticPolicyEvaluator.Allows(query, assertion.Key, plan, specification.GivenCaller, context.ReadModelInstances))
             {
                 return Rejected(slice, specification, SemanticRejection.Unauthorized);
             }
-            if (SemanticQueryValidation.Failures(plan, plan.Queries[assertion.Query], assertion).FirstOrDefault() is { } validation)
+            if (SemanticQueryValidation.Failures(plan, query, assertion).FirstOrDefault() is { } validation)
             {
                 return Rejected(slice, specification, new SemanticRejection(validation.Message) { Category = SemanticRejectionCategory.Validation });
             }
+            if (SemanticRunQueryTones.CalendarFailure(plan.Model.Application, query, specification) is { } calendarFailure)
+            {
+                return Rejected(slice, specification, new SemanticRejection(calendarFailure) { Category = SemanticRejectionCategory.Contract });
+            }
         }
-        var failures = SemanticExpectationComparer.Compare(specification, new(facts, destinations, plan, actionFacts) { Invocations = invocations }).ToList();
-        var (projected, projectionBlocker, projectionFailures) = ProjectWorld(context, runtimeTypes, defaults);
+        specification = specification with { ThenQueries = queries };
+        var failures = SemanticExpectationComparer.Compare(specification, new(facts, destinations, plan, actionFacts)
+        {
+            FactTags = factTags,
+            Invocations = invocations
+        }).ToList();
+        var (projected, projectionBlocker, projectionFailures) = ProjectWorld(specification, context, runtimeTypes, defaults);
         if (projectionBlocker is not null) return Unsupported(slice, specification, projectionBlocker);
         failures.AddRange(projectionFailures);
         var trace = new SemanticExecutionTrace(
@@ -443,7 +526,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
             projected.ToDictionary(row => $"{row.ReadModel}:{SemanticRunTraceKeys.Canonical(row.Key, plan.ReadModels[row.ReadModel])}", row => JsonSerializer.Serialize(row.Values.ToDictionary(value => value.TargetProperty.ToString(), value => SemanticRunContext.Canonical(value.Value)))),
             specification.ThenQueries.Select((query, index) => (query, index)).ToDictionary(
                 entry => $"{entry.index}:{entry.query.Query}:{SemanticRunContext.Canonical(entry.query.Key)}",
-                entry => JsonSerializer.Serialize(SemanticRunQueries.Select(plan, entry.query, projected).Select(row => row.Values.ToDictionary(value => value.TargetProperty.ToString(), value => SemanticRunContext.Canonical(value.Value))))),
+                entry => JsonSerializer.Serialize(SemanticRunQueries.Select(plan, entry.query, projected, specification).Select(row => row.Values.ToDictionary(value => value.TargetProperty.ToString(), value => SemanticRunContext.Canonical(value.Value))))),
             null);
         return Settled(slice, specification, failures, trace);
     }
@@ -468,10 +551,8 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         return fact.EventSource.Type.Primitive.ToString();
     }
 
-    static (IReadOnlyList<SemanticRunProjections.Projected> Rows, SemanticUnsupportedCapability? Blocker, IEnumerable<string> Failures) ProjectWorld(SemanticRunContext context, SemanticRuntimeTypes runtimeTypes, Defaults defaults)
+    static (IReadOnlyList<SemanticRunProjections.Projected> Rows, SemanticUnsupportedCapability? Blocker, IEnumerable<string> Failures) ProjectWorld(SemanticSpecification specification, SemanticRunContext context, SemanticRuntimeTypes runtimeTypes, Defaults defaults)
     {
-        var specification = context.Specification;
-
         // Expected rejection/denial is settled without projection replay, even when the command accepts.
         if (!specification.ThenErrors.IsEmpty || specification.ThenDenied) return ([], null, []);
         var projected = SemanticRunProjections.Execute(context.Plan, specification, context, runtimeTypes, defaults);

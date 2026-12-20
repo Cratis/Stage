@@ -12,8 +12,21 @@ const schemes = ['light', 'dark'];
 async function show(page, baseUrl, screen, scheme) {
     await page.goto(`${baseUrl}/#/${screen.screen}`, { waitUntil: 'domcontentloaded', timeout: 30_000 });
     await page.locator(`[data-scene-id="template-${screen.screen}-${screen.template}"]`).waitFor({ timeout: 30_000 });
-    // The color scheme is the Scene configuration's: the layout wrapper carries it (the Stage's theme switcher sets the same attribute).
-    await page.evaluate(value => { document.querySelectorAll('[data-scene-color-scheme]').forEach(element => element.setAttribute('data-scene-color-scheme', value)); }, scheme);
+    await applyScheme(page, scheme);
+}
+
+// Switches the screen already shown to a color scheme without loading the page again: a second load of the same screen only adds a
+// chance for the boot to stall. The scheme is one of the application's themes, so it is switched the way a user does it, through the
+// theme toggle: that changes the design's colors as well as the scheme attribute. Setting the attribute alone would paint the page
+// canvas dark under the light theme's ink, which no user can reach.
+async function applyScheme(page, scheme) {
+    const current = () => page.evaluate(() => document.querySelector('[data-scene-color-scheme]')?.getAttribute('data-scene-color-scheme') ?? 'light');
+    if (await current() !== scheme) {
+        const toggle = page.getByRole('button', { name: `Switch to a ${scheme} theme` }).first();
+        await toggle.waitFor({ timeout: 10_000 });
+        await toggle.click();
+        await page.waitForFunction(value => [...document.querySelectorAll('[data-scene-color-scheme]')].every(element => element.getAttribute('data-scene-color-scheme') === value), scheme, { timeout: 10_000 });
+    }
     if (extraCss) await page.addStyleTag({ content: extraCss });
     await page.waitForTimeout(400);
     await page.addScriptTag({ content: axeSource });
@@ -38,4 +51,4 @@ async function contrast(page) {
     return { violations: formatViolations(violations), checked };
 }
 
-module.exports = { show, schemes, formatViolations, contrast };
+module.exports = { show, applyScheme, schemes, formatViolations, contrast };

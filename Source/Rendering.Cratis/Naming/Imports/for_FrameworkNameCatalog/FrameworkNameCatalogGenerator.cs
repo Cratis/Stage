@@ -15,9 +15,14 @@ static class FrameworkNameCatalogGenerator
     /// <summary>
     /// The namespace prefixes whose types are recorded in full, besides every imported namespace and the global namespace.
     /// They cover what generated code names: Arc, Chronicle and the rest of Cratis, the BCL, FluentValidation, the
-    /// MongoDB driver, OneOf for protected-read handler results and the test libraries of the specifications project.
+    /// MongoDB driver, OneOf for protected-read handler results, ASP.NET authentication and Identity.Web for the
+    /// authentication scaffold, Microsoft options for workflow routing, and the test libraries of the specifications project.
     /// </summary>
-    public static readonly ImmutableArray<string> Scopes = ["Cratis", "FluentValidation", "MongoDB", "NSubstitute", "OneOf", "System", "Xunit"];
+    public static readonly ImmutableArray<string> Scopes =
+    [
+        "Cratis", "FluentValidation", "Microsoft.AspNetCore.Authentication", "Microsoft.Extensions.Options", "Microsoft.Identity.Web",
+        "MongoDB", "NSubstitute", "OneOf", "System", "Xunit"
+    ];
 
     /// <summary>
     /// Generates the catalog content.
@@ -28,7 +33,7 @@ static class FrameworkNameCatalogGenerator
     public static FrameworkNameCatalogContent Generate(ScaffoldedProject application, ScaffoldedProject specifications)
     {
         ScaffoldedProject[] projects = [application, specifications];
-        var profile = CratisBackendApplicationScaffoldProfile.Current;
+        var profile = CratisBackendApplicationScaffoldProfile.Version3;
         var usings = Usings(projects);
         var imported = usings.Where(@using => @using.Kind == CatalogUsingKind.Namespace).Select(@using => @using.Target).ToHashSet(StringComparer.Ordinal);
         bool Records(string @namespace) => @namespace.Length == 0 || imported.Contains(@namespace) ||

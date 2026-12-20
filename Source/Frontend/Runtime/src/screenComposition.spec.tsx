@@ -62,7 +62,7 @@ const renameAction = action('WorkItemDetails.details.1-section.2-action', 'Renam
     { type: 'object', properties: { workItemId: uuid, title: { type: 'string' } }, required: ['workItemId', 'title'] },
     [{ name: 'workItemId' }, { name: 'title', label: 'New title' }]);
 const addCommentAction = action('WorkItemDetails.details.2-section.2-section.1-section.0-action', 'AddComment', null,
-    { type: 'object', properties: { commentId: uuid, workItemId: uuid, text: { type: 'string' } }, required: ['commentId', 'workItemId', 'text'] },
+    { type: 'object', properties: { commentId: { ...uuid, 'x-concept': 'CommentId' }, workItemId: { ...uuid, 'x-concept': 'WorkItemId' }, text: { type: 'string' } }, required: ['commentId', 'workItemId', 'text'] },
     [{ name: 'commentId' }, { name: 'workItemId' }, { name: 'text' }]);
 
 const scene = {
@@ -289,7 +289,7 @@ describe('when driving the two-item screen composition corpus', () => {
         const workItemId = await screen.findByLabelText('workItemId') as HTMLInputElement;
         expect(workItemId.value).toEqual(workItemB.workItemId);
         fireEvent.change(screen.getByLabelText('New title'), { target: { value: 'Renamed bravo' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
 
         await waitFor(() => expect(backend.requests.filter(request => request.method === 'POST')).toHaveLength(1));
         const posted = JSON.parse(backend.requests.find(request => request.method === 'POST')!.body!) as Record<string, unknown>;
@@ -303,18 +303,20 @@ describe('when driving the two-item screen composition corpus', () => {
         renderStage();
         await screen.findByText(commentB.text);
 
-        fireEvent.click(screen.getByRole('button', { name: 'AddComment' }));
+        const addComment = screen.getByRole('button', { name: 'Add comment' }) as HTMLButtonElement;
+        expect(addComment.disabled).toBe(false);
+        fireEvent.click(addComment);
         const commentId = await screen.findByLabelText('commentId') as HTMLInputElement;
         expect(commentId.value).toEqual('');
         expect((screen.getByLabelText('workItemId') as HTMLInputElement).value).toEqual(workItemB.workItemId);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
         await waitFor(() => expect(commentId.getAttribute('aria-invalid')).toEqual('true'));
         expect(backend.requests.filter(request => request.method === 'POST')).toHaveLength(0);
 
         fireEvent.change(commentId, { target: { value: '33333333-3333-3333-3333-333333333333' } });
         fireEvent.change(screen.getByLabelText('text'), { target: { value: 'Native comment on bravo' } });
-        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
 
         await waitFor(() => expect(backend.requests.filter(request => request.method === 'POST')).toHaveLength(1));
         const posted = JSON.parse(backend.requests.find(request => request.method === 'POST')!.body!) as Record<string, unknown>;
@@ -327,9 +329,9 @@ describe('when driving the two-item screen composition corpus', () => {
         renderStage();
         await screen.findByText(workItemB.title);
 
-        fireEvent.click(screen.getByRole('button', { name: 'CreateWorkItem' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Create work item' }));
         expect(((await screen.findByLabelText('workItemId')) as HTMLInputElement).value).toEqual('');
-        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Create work item' }));
         await waitFor(() => expect(screen.getByLabelText('title').getAttribute('aria-invalid')).toEqual('true'));
         expect(backend.requests.filter(request => request.method === 'POST')).toHaveLength(0);
     });

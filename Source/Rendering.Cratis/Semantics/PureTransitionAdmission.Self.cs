@@ -16,7 +16,7 @@ internal static partial class PureTransitionAdmission
     // implementations and attributes are stubbed; query/helper names still participate in C# binding.
     static string SelfAnalysisCode(SemanticApplicationContext context, LocatedSemanticSlice located, SemanticReadModel model, SemanticReducer reducer, SemanticTypedContextDescriptor descriptor, string body)
     {
-        var builder = new CSharpCodeBuilder().Namespace(SliceNaming.Namespace(context.RootNamespace, located.Path));
+        var builder = context.WorkerAnalysisBuilder().Namespace(SliceNaming.Namespace(context.RootNamespace, located.Path));
         context.ReducerBindings(located, reducer).Configure(builder);
         var queries = located.Slice.Queries.Where(query => query.ReadModel == model.Id).ToArray();
         var types = new SemanticTypeSystem(context);
@@ -28,8 +28,9 @@ internal static partial class PureTransitionAdmission
         SemanticReducerArtifactRenderer.RenderTransitions(builder, reducer, context, descriptor.RequirementId, body);
         builder.EndBlock();
         var root = CSharpSyntaxTree.ParseText(builder.ToString()).GetRoot();
+        var helpers = reducer.Transitions.Select(transition => context.InlineNames.ReducerTransition(transition.RequirementId)).ToHashSet(StringComparer.Ordinal);
         var queriesSyntax = root.DescendantNodes().OfType<MethodDeclarationSyntax>().Where(method =>
-            !IsTransitionMethod(method, "Transition_") && method.Identifier.Text != "Reduce").ToArray();
+            !helpers.Any(helper => IsTransitionMethod(method, helper)) && method.Identifier.Text != "Reduce").ToArray();
         root = root.ReplaceNodes(queriesSyntax, (original, _) => original
             .WithModifiers(SyntaxFactory.TokenList(original.Modifiers.Where(token => !token.IsKind(SyntaxKind.AsyncKeyword))))
             .WithExpressionBody(null).WithSemicolonToken(default)

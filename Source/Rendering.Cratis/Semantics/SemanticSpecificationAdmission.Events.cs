@@ -24,11 +24,12 @@ internal static partial class SemanticSpecificationAdmission
     static bool HasRenderableGivenEvents(SemanticApplicationContext context, SemanticSpecification specification) =>
         specification.GivenEvents.All(given => (given.EventSource is { } source
             ? IsScalar(source.Value) && IsLosslessEventSource(context, source.Type)
-            : !SemanticSpecificationEventSources.RequiresSource(context, given.EventContract, given.Route is not null)) && EventMatches(context, given));
+            : !SemanticSourcelessGivens.NeedsProjectedIdentity(context.Application, given)) && EventMatches(context, given));
 
     static bool GivenKeysMatchProjectedProperties(SemanticApplicationContext context, SemanticSpecification specification) =>
         specification.GivenEvents.All(given => context.Projections.Values
             .SelectMany(projection => projection.Transitions)
+            .Concat(context.NamePreservingFlatTransitions)
             .Where(transition => transition.EventContract == given.EventContract)
             .All(transition => transition.AffectedInstance.Key is SemanticResolvedExpression { Root: SemanticExpressionRootKind.Event } key &&
                 given.Values.SingleOrDefault(value => value.TargetProperty == key.Target)?.Value is { } propertyValue &&

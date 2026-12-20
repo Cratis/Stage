@@ -1,7 +1,6 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Rendering;
@@ -21,7 +20,7 @@ internal static partial class BodyUnitAdmission
         if (commands.Length != 1) return (null, Refuse(requirement, "STAGE-ESM-021", "The command handler is not uniquely bound to a command."));
         var command = commands[0];
         var kind = SemanticCommandHandlerAdmission.Classify(command, context.Request).Kind;
-        if (kind is SemanticCommandHandlerAdmission.HandlerKind.Pending or SemanticCommandHandlerAdmission.HandlerKind.Foreign)
+        if (kind is SemanticCommandHandlerAdmission.HandlerKind.Pending or SemanticCommandHandlerAdmission.HandlerKind.Foreign || SemanticCommandEventEntries.IsResultV2(command))
         {
             var feature = SemanticVersionFeatures.DescribedHandlersInCommand(command).First();
             var diagnostic = SemanticVersionFeatureAdmission.HandlerDiagnostic(feature, context);

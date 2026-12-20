@@ -34,10 +34,10 @@ public class when_admitting_implementation_roles : Specification
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("application"), "application", "application.play", source);
         var compiled = new SemanticModelCompiler().Compile("Projects", SemanticDocumentSet.Create([document], catalog));
         Assert.True(compiled.Success, string.Join("; ", compiled.Diagnostics));
-        var model = compiled.Value!.Model;
+        var model = compiled.Value.Model;
         _request = new(
             model,
-            SemanticExecutionPlan.Compile(model).Plan!,
+            SemanticExecutionPlan.Compile(model).Plan,
             CratisRendering.CreateProfile("Projects", new("Projects", "Projects")),
             new(ArtifactRenderScopeKind.Application, model.Application.Id))
         {
@@ -53,7 +53,7 @@ public class when_admitting_implementation_roles : Specification
         {
             var required = SemanticTypedContextAdmission.RequiresDescriptor(role);
             var exempt = SemanticTypedContextAdmission.IsDescriptorExempt(role);
-            (required ^ exempt).ShouldBeTrue();
+            new[] { required, exempt }.Count(value => value).ShouldEqual(1);
         }
     }
 
@@ -76,14 +76,14 @@ public class when_admitting_implementation_roles : Specification
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    void should_refuse_an_unknown_role_even_without_descriptors(bool includeDescriptors)
+    [InlineData(false, (SemanticImplementationRole)int.MaxValue)]
+    [InlineData(true, (SemanticImplementationRole)int.MaxValue)]
+    void should_refuse_an_unsupported_role_even_without_descriptors(bool includeDescriptors, SemanticImplementationRole role)
     {
         _request.TypedContextDescriptors.ShouldNotBeEmpty();
         var unknown = _request.ImplementationRequirements.Single() with
         {
-            Role = (SemanticImplementationRole)int.MaxValue,
+            Role = role,
             RequirementId = "unknown-role"
         };
         var request = _request with

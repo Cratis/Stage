@@ -30,25 +30,7 @@ public static class CommandFormSchemas
     /// <param name="properties">The command properties.</param>
     /// <returns>The JSON schema text.</returns>
     /// <exception cref="UnsupportedCommandFormSchema">Thrown when a property has a type no form schema can describe.</exception>
-    public static string For(SemanticApplication application, IEnumerable<SemanticProperty> properties)
-    {
-        var concepts = application.Concepts.ToDictionary(
-            concept => concept.Name,
-            concept => new ConceptSyntax(
-                concept.Name,
-                concept.Values.IsEmpty ? PrimitiveName(concept.Primitive) : "Enum",
-                [],
-                concept.Values,
-                SourceLocation.Start),
-            StringComparer.Ordinal);
-        var schemas = new SchemaSynthesizer(concepts, CompositeTypes(application));
-
-        return schemas.ForProperties(properties.Select(property => new PropertySyntax(
-            property.Name,
-            new TypeRefSyntax(TypeName(application, property.Type), property.Type.IsCollection, property.Type.IsOptional, SourceLocation.Start),
-            SourceLocation.Start,
-            property.IsIdentifier)));
-    }
+    public static string For(SemanticApplication application, IEnumerable<SemanticProperty> properties) => Create(application, properties, new CommandReferences(application, null, string.Empty, SourceLocation.Start));
 
     /// <summary>
     /// Creates a command schema while reporting unsupported semantic types instead of throwing.
@@ -59,33 +41,8 @@ public static class CommandFormSchemas
     /// <param name="path">The owning command path.</param>
     /// <param name="location">The source location supplied by the caller.</param>
     /// <returns>The complete schema, or null if any type cannot be translated.</returns>
-    public static string? For(SemanticApplication application, IEnumerable<SemanticProperty> properties, ConversionDiagnostics? diagnostics, string path, SourceLocation location)
-    {
-        if (diagnostics is null) return For(application, properties);
-        var all = properties.ToArray();
-        var omissions = new List<(string Code, string Construct, string Path)>();
-        foreach (var concept in application.Concepts.Where(concept => concept.Values.IsEmpty && !Supported(concept.Primitive)))
-        {
-            omissions.Add(("STAGE-SCENE-SCHEMA-002", $"concept primitive {concept.Primitive}", $"{path}.{concept.Name}"));
-        }
-        foreach (var property in all)
-        {
-            if (property.Type.Kind is not (SemanticTypeReferenceKind.Primitive or SemanticTypeReferenceKind.Concept or SemanticTypeReferenceKind.CompositeType))
-            {
-                omissions.Add(("STAGE-SCENE-SCHEMA-001", $"command property type {property.Type.Kind}", $"{path}.{property.Name}"));
-            }
-            else if (property.Type.Kind == SemanticTypeReferenceKind.Primitive && !Supported(property.Type.Primitive))
-            {
-                omissions.Add(("STAGE-SCENE-SCHEMA-002", $"command property primitive {property.Type.Primitive}", $"{path}.{property.Name}"));
-            }
-        }
-        foreach (var omission in omissions)
-        {
-            diagnostics.Report(new(omission.Code, DiagnosticSeverity.Error, omission.Construct, omission.Path, location, $"Command schema '{path}' was omitted because of unsupported {omission.Construct}."));
-        }
-
-        return omissions.Count == 0 ? For(application, all) : null;
-    }
+    public static string? For(SemanticApplication application, IEnumerable<SemanticProperty> properties, global::Cratis.Scene.Screenplay.ConversionDiagnostics? diagnostics, string path, SourceLocation location) =>
+        For(application, properties, diagnostics, path, location, null);
 
     /// <summary>
     /// Gets the form fields a command schema implies, one per property, labeled by its words.
@@ -113,6 +70,68 @@ public static class CommandFormSchemas
         {
             return [];
         }
+    }
+
+    internal static string? For(
+        SemanticApplication application,
+        IEnumerable<SemanticProperty> properties,
+        global::Cratis.Scene.Screenplay.ConversionDiagnostics? diagnostics,
+        string path,
+        SourceLocation location,
+        IReadOnlyDictionary<string, (string Query, string Show)>? choices,
+        Func<SemanticProperty, string>? choiceMemberName = null)
+    {
+        var references = new CommandReferences(application, diagnostics, path, location, choices, choiceMemberName);
+        if (diagnostics is null) return Create(application, properties, references);
+        var all = properties.ToArray();
+        var omissions = new List<(string Code, string Construct, string Path)>();
+        foreach (var concept in application.Concepts.Where(concept => concept.Values.IsEmpty && !Supported(concept.Primitive)))
+        {
+            omissions.Add(("STAGE-SCENE-SCHEMA-002", $"concept primitive {concept.Primitive}", $"{path}.{concept.Name}"));
+        }
+        foreach (var property in all)
+        {
+            if (property.Type.Kind is not (SemanticTypeReferenceKind.Primitive or SemanticTypeReferenceKind.Concept or SemanticTypeReferenceKind.CompositeType))
+            {
+                omissions.Add(("STAGE-SCENE-SCHEMA-001", $"command property type {property.Type.Kind}", $"{path}.{property.Name}"));
+            }
+            else if (property.Type.Kind == SemanticTypeReferenceKind.Primitive && !Supported(property.Type.Primitive))
+            {
+                omissions.Add(("STAGE-SCENE-SCHEMA-002", $"command property primitive {property.Type.Primitive}", $"{path}.{property.Name}"));
+            }
+        }
+        foreach (var omission in omissions)
+        {
+            diagnostics.Report(new(omission.Code, DiagnosticSeverity.Error, omission.Construct, omission.Path, location, $"Command schema '{path}' was omitted because of unsupported {omission.Construct}."));
+        }
+
+        return omissions.Count == 0 ? Create(application, all, references) : null;
+    }
+
+    static string Create(SemanticApplication application, IEnumerable<SemanticProperty> properties, CommandReferences references)
+    {
+        var concepts = application.Concepts.ToDictionary(
+            concept => concept.Name,
+            concept => new ConceptSyntax(
+                concept.Name,
+                concept.Values.IsEmpty ? PrimitiveName(concept.Primitive) : "Enum",
+                [],
+                concept.Values,
+                SourceLocation.Start),
+            StringComparer.Ordinal);
+        var schemas = new SchemaSynthesizer(concepts, CompositeTypes(application));
+        var all = properties.ToArray();
+
+        // A generated property is still described, since callers read its type, but it never asks for a reference picker.
+        var generated = all.Where(property => property.IsGenerated).Select(property => property.Name).ToHashSet(StringComparer.Ordinal);
+        return schemas.ForCommandProperties(
+            all.Select(property => new PropertySyntax(
+                property.Name,
+                new TypeRefSyntax(TypeName(application, property.Type), property.Type.IsCollection, property.Type.IsOptional, SourceLocation.Start),
+                SourceLocation.Start,
+                property.IsIdentifier)),
+            references,
+            generated);
     }
 
     // The members of every composite type, so a record property is presented as the fields it holds rather than as an opaque object. A member

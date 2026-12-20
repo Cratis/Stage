@@ -3,18 +3,96 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import type { BindingExpression } from '@cratis/scene.model';
+import { BindingSourceKind, type BindingExpression } from '@cratis/scene.model';
 import { ArcContext } from '@cratis/arc.react';
 import { ObservableQueryFor, type QueryResult } from '@cratis/arc/queries';
 import { applyQueryChangeSet } from './applyQueryChangeSet';
+import { NotAvailable, Suspended } from '@cratis/arc/availability';
 import { registeredQuery, performQuery, subscribeQuery } from './queryExecutor';
 import { createBindingResolver, resolveArgumentSource, validateBindingExpression } from '@cratis/scene.engine';
 import type { StageRoutes } from './stageRoutes';
-import { guardPath } from './stageGuards';
+import { coreComponents, createBrowserDispatcher, InteractionScope, useInteractionScope, type RegisteredComponentProps } from '@cratis/scene.react';
+import type { ExternalComponent } from '@cratis/scene.model';
 import { sessionIdentities } from './stageSession';
+import { useStageCommandExecutor } from './commandExecutor';
+import { navigateToScreen } from './stageNavigation';
+import { screenplayGuardBinding } from './screenplayGuard';
+import { useQueryRegistry } from './queryRegistry';
 
 const DATA_CHANGED = 'cratis.stage.data-changed';
 const AwaitingQueryContext = createContext<() => () => void>(() => () => undefined);
+const SceneGuardedAction = coreComponents['core:guarded-action'];
+
+/** Whether the component uses Scene's guarded-action contract. */
+export function isGuardedAction(element: ExternalComponent): boolean {
+    return element.componentName === 'core:guarded-action' ||
+        (element.componentName === 'core:action' && Array.isArray(element.properties.alternatives));
+}
+
+/** Supplies Stage's nearest-data subject to Scene; Scene alone selects and executes the branch. */
+export function StageSceneGuardedAction(props: Omit<RegisteredComponentProps, 'slots'> & { slots?: RegisteredComponentProps['slots'] }) {
+    const { dispatcher, attachments } = useGuardedActionDispatch();
+    const { item, refused, error } = useGuardedActionSubject(props.element);
+    if (refused) return <span role='alert'>STAGE-SCENE-ACTION-001: The action's data subject or command scope is unavailable.{error}</span>;
+    const itemBinding: BindingExpression = { kind: BindingSourceKind.Literal, path: '', value: item };
+    return <InteractionScope dispatcher={dispatcher} attachments={attachments}>
+        <SceneGuardedAction {...props} slots={props.slots ?? {}} element={{ ...props.element, properties: { ...props.element.properties, item: itemBinding, alternatives: screenplayGuardBinding({ alternatives: props.element.properties.alternatives }, item).alternatives } }} />
+    </InteractionScope>;
+}
+
+function useGuardedActionDispatch() {
+    const data = useStageData();
+    const interaction = useInteractionScope();
+    const execute = useStageCommandExecutor();
+    const dispatcher = interaction?.dispatcher ?? createBrowserDispatcher({
+        executeCommand: async (command, args) => {
+            const result = await execute(command, args);
+            if (result.isSuccess) data.refreshAfterCommand();
+            return { isSuccess: result.isSuccess, response: result.response, validationErrors: result.validationErrors, exceptionMessages: result.messages };
+        },
+        navigate: (screen, args) => navigateToScreen(screen, Object.fromEntries(Object.entries(args).map(([name, value]) => [name, String(value)]))),
+    });
+    return { dispatcher, attachments: interaction?.attachments ?? [] };
+}
+
+function useGuardedActionSubject(element: ExternalComponent) {
+    const data = useStageData();
+    const request = guardedSubjectRequest(element, data);
+    const result = useStageQuery(request);
+    const selection = element.properties.itemSelection === true;
+    const rows = selection ? Object.values(data.selections).filter(row => row !== undefined) : result.rows;
+    const item = rows.length === 1 ? rows[0] : undefined;
+    const absent = !hasQuerySource(request) && !selection;
+    return { item, refused: absent || !!result.error, error: result.error };
+}
+
+function guardedSubjectRequest(element: ExternalComponent, data: StageDataState): StageQueryRequest {
+    const properties = element.properties;
+    const query = subjectString(properties.itemQuery);
+    const route = data.routes?.queries?.[query ?? ''] ?? subjectString(properties.itemRoute);
+    const bindings = isRecord(properties.itemArguments) ? properties.itemArguments : {};
+    const args = Object.fromEntries(Object.entries(bindings).map(([name, binding]) => [name, guardedArgument(binding, data.resolveBinding)]));
+    return { scope: `${element.id}:item`, name: query, route, arguments: args,
+        ready: properties.itemSelection !== true && Object.values(args).every(subjectArgumentReady), publish: false };
+}
+
+function subjectString(value: unknown): string | undefined {
+    return typeof value === 'string' ? value : undefined;
+}
+
+function guardedArgument(binding: unknown, resolve: StageDataState['resolveBinding']): unknown {
+    if (!isRecord(binding)) return binding;
+    if (binding.kind === 'literal') return binding.value;
+    return typeof binding.path === 'string' ? resolve({ path: binding.path }) : binding;
+}
+
+function subjectArgumentReady(value: unknown): boolean {
+    return value !== undefined && value !== null && value !== '';
+}
+
+function hasQuerySource(request: StageQueryRequest): boolean {
+    return !!(request.name || request.route);
+}
 
 interface QueryState {
     name?: string;
@@ -71,6 +149,7 @@ export interface StageDataState {
     screen: string;
     routes: StageRoutes | undefined;
     routesReady: boolean;
+    sceneCommandSchemas?: Record<string, string>;
 
     /** The parameters the screen's address carries - and nothing else. */
     parameters: Record<string, string>;
@@ -113,7 +192,7 @@ export interface StageDataState {
      * source is a data-context path.
      */
     resolveArgument: (source: string | undefined) => unknown;
-    registerQueryResult: (scope: string, state: QueryState | undefined) => void;
+    registerQueryResult: (scope: string, state: QueryState | undefined, owner?: symbol) => void;
     refreshVersion: number;
     refreshQueryName?: string;
 }
@@ -157,6 +236,7 @@ export const commandSettleDelays = [500, 1500, 3000, 6000, 10000, 15000];
 export interface StageDataProviderProps {
     routes: StageRoutes | undefined;
     routesReady?: boolean;
+    sceneCommandSchemas?: Record<string, string>;
     parameters?: Record<string, string>;
     locale: string;
     locales: string[];
@@ -166,8 +246,8 @@ export interface StageDataProviderProps {
 
 const noParameters: Record<string, string> = {};
 
-export function StageDataProvider({ routes, routesReady = true, parameters: addressParameters = noParameters, locale, locales, screen, children }: StageDataProviderProps) {
-    const [queries, setQueries] = useState<Record<string, QueryState>>({});
+export function StageDataProvider({ routes, routesReady = true, sceneCommandSchemas, parameters: addressParameters = noParameters, locale, locales, screen, children }: StageDataProviderProps) {
+    const { queries, registerQueryResult } = useQueryRegistry<QueryState>();
     const [sessionVersion, setSessionVersion] = useState(0);
     const [selections, setSelections] = useState<Record<string, Record<string, unknown> | undefined>>({});
     const [activeSelection, setActiveSelection] = useState<string>();
@@ -178,17 +258,6 @@ export function StageDataProvider({ routes, routesReady = true, parameters: addr
 
     // What every rendered tree published, as one: the screen's selected row and a dialog's search box resolve side by side.
     const publishedOutputs = useMemo(() => mergedOutputs(outputContributions), [outputContributions]);
-
-    const registerQueryResult = useCallback((scope: string, state: QueryState | undefined) => {
-        setQueries(current => {
-            if (!state) {
-                const { [scope]: _, ...remaining } = current;
-                return remaining;
-            }
-
-            return { ...current, [scope]: state };
-        });
-    }, []);
 
     // The address's parameters stay the address's: a session identity reaches only what reads the session on purpose (see `session`).
     const parameters = addressParameters;
@@ -242,9 +311,6 @@ export function StageDataProvider({ routes, routesReady = true, parameters: addr
     const resolveBinding = useCallback((binding: BindingExpression | string | undefined): unknown => {
         if (binding === undefined) return undefined;
 
-        // A guard is evaluated against the item its interaction is about - a table supplies the row it happened
-        // on. Resolved without one, it is nothing: the interaction engine reports it and runs neither branch.
-        if (typeof binding !== 'string' && binding.path === guardPath) return undefined;
         if (typeof binding === 'string') return resolvePath(binding, selected, selections, queries, localState, parameters, screenScope, locale, locales);
 
         const scope = bindingScope(selected, queries, localState, { ...publishedOutputs, ...componentOutputState }, selections);
@@ -281,6 +347,7 @@ export function StageDataProvider({ routes, routesReady = true, parameters: addr
         screen,
         routes,
         routesReady,
+        sceneCommandSchemas,
         parameters,
         session,
         queries,
@@ -301,7 +368,7 @@ export function StageDataProvider({ routes, routesReady = true, parameters: addr
         registerQueryResult,
         refreshVersion: refreshRequests.version,
         refreshQueryName: refreshRequests.query,
-    }), [clearSelection, locale, locales, queries, refreshAfterCommand, settling, refreshQuery, refreshRequests.query, refreshRequests.version, registerQueryResult, publishComponentOutputs, withdrawComponentOutputs, queryResults, resolveArgument, resolveBinding, routes, routesReady, parameters, session, screen, selectRow, selected, selections, setComponentOutput]);
+    }), [clearSelection, locale, locales, queries, refreshAfterCommand, settling, refreshQuery, refreshRequests.query, refreshRequests.version, registerQueryResult, publishComponentOutputs, withdrawComponentOutputs, queryResults, resolveArgument, resolveBinding, routes, routesReady, sceneCommandSchemas, parameters, session, screen, selectRow, selected, selections, setComponentOutput]);
 
     return <StageDataContext.Provider value={state}><AwaitingQueryContext.Provider value={registerAwaitingQuery}>{children}</AwaitingQueryContext.Provider></StageDataContext.Provider>;
 }
@@ -364,11 +431,13 @@ export function useStageQuery(request: StageQueryRequest): StageQueryResult {
     const { refreshQueryName, refreshVersion, registerQueryResult, settling } = useStageData();
     const arc = useContext(ArcContext);
     const publish = request.publish !== false;
+    // This instance's identity in the registry: its withdrawals only remove what it still owns.
+    const owner = useRef(Symbol('stage-query-publisher')).current;
     const publishResult = useCallback((scope: string, state: QueryState | undefined) => {
-        if (publish) registerQueryResult(scope, state);
-    }, [publish, registerQueryResult]);
+        if (publish) registerQueryResult(scope, state, owner);
+    }, [owner, publish, registerQueryResult]);
     const ready = request.ready ?? true;
-    const active = !!request.name && ready;
+    const active = hasQuerySource(request) && ready;
     const [rows, setRows] = useState<Record<string, unknown>[]>([]);
     const [error, setError] = useState('');
 
@@ -467,6 +536,9 @@ export function useStageQuery(request: StageQueryRequest): StageQueryResult {
         if (liveOpen.current) return;
         setLocalRefresh(current => current + 1);
     }, [refreshQueryName, refreshVersion, request.name, request.scope]);
+
+    // Withdraws what this instance published when it unmounts, changes scope or stops publishing.
+    useEffect(() => () => publishResult(request.scope, undefined), [publishResult, request.scope]);
 
     useEffect(() => {
         if (!active) {
@@ -625,10 +697,21 @@ function resolveQueryResult(queries: Record<string, QueryState>, query: string |
     return rows.map(row => valueAt(row, parts));
 }
 
+/** What a query result says when its read model is not in the caller's offer; the element that shows the rows is not rendered. */
+export const queryNotAvailable = 'The query is not available.';
+
+/** What a query result says when an operator suspended its read model; the element that shows the rows says so briefly. */
+export const querySuspended = 'The query is suspended.';
+
 // What a result that carries no rows says about why: a denied or invalid subscription ends rather than retrying.
-function queryFailure(result: unknown): string {
+export function queryFailure(result: unknown): string {
     if (!isRecord(result)) return '';
-    if (result.isAuthorized === false) return 'The query answered 403.';
+    if (result.isAuthorized === false) {
+        // The availability engine answers before authorization: a part that is not offered and a part an operator suspended are told apart from a caller who may not read.
+        if (result.authorizationFailureReason === NotAvailable) return queryNotAvailable;
+        if (result.authorizationFailureReason === Suspended) return querySuspended;
+        return 'The query answered 403.';
+    }
     if (result.isValid === false || result.hasExceptions === true || result.isSuccess === false) {
         const messages = Array.isArray(result.exceptionMessages) ? result.exceptionMessages.filter(message => typeof message === 'string') : [];
         return messages.length > 0 ? messages.join(' ') : 'The query could not be answered.';

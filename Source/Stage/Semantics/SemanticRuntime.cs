@@ -18,15 +18,14 @@ namespace Cratis.Stage.Semantics;
 /// Maintains the isolated semantic world for one Stage session.
 /// </summary>
 [IgnoreConvention]
-internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForeignFacts, ISemanticRuntimeStatus, IDisposable
+internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForeignFacts, ISemanticRuntimeStatus, ISemanticGraphs, IDisposable
 {
-    static readonly TimeSpan _appendTimeout = TimeSpan.FromSeconds(15);
     readonly IAppendSemanticFacts _appender;
     readonly SemaphoreSlim _gate = new(1, 1);
     readonly SemanticEvaluator _evaluator;
     readonly SemanticBodyExecution? _bodies;
     SemanticWorld _world = SemanticWorld.Empty;
-    Func<SemanticWorld>? _worldProvider;
+    Func<SemanticRebuiltWorld>? _worldProvider;
     ulong _knownTail;
 
     internal SemanticRuntime(SemanticExecutionPlan plan, IAppendSemanticFacts appender, SemanticWorld? world = null, SemanticBodyExecution? bodies = null)
@@ -43,7 +42,12 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
 
     internal SemanticRuntime(SemanticExecutionPlan plan, IAppendSemanticFacts appender, Func<SemanticWorld> world, SemanticBodyExecution? bodies = null) : this(plan, appender, bodies: bodies)
     {
-        _worldProvider = world;
+        _worldProvider = () => SemanticRebuiltWorld.FromFacts(world());
+    }
+
+    internal SemanticRuntime(SemanticExecutionPlan plan, IAppendSemanticFacts appender, Func<SemanticRebuiltWorld> rebuilt, SemanticBodyExecution? bodies = null) : this(plan, appender, bodies: bodies)
+    {
+        _worldProvider = rebuilt;
     }
 
     /// <inheritdoc/>
@@ -52,7 +56,13 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
     /// <inheritdoc/>
     public string? FaultReason { get; private set; }
 
+    internal SemanticAppendDeadline AppendDeadline { get; init; } = SemanticAppendDeadline.SystemClock;
+
     internal ISemanticFactReader? FactReader { get; init; }
+
+    internal SemanticCalendarZones Zones { get; init; } = SemanticCalendarZones.Empty;
+
+    internal TimeProvider QueryTime { get; init; } = TimeProvider.System;
 
     /// <inheritdoc/>
     public void Dispose()
@@ -94,7 +104,7 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
     }
 
     /// <inheritdoc/>
-    public async Task Receive(SemanticFact fact, SemanticCommandOccurrence occurrence)
+    public async Task Receive(SemanticFact fact, SemanticCommandOccurrence occurrence, SemanticInboxDelivery? delivery = null)
     {
         await _gate.WaitAsync();
         try
@@ -105,7 +115,12 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
                 throw new InvalidOperationException(FaultReason);
             }
 
-            var result = await Commit(world => _evaluator.ExtendWorld(Plan, world, [fact]), occurrence);
+            if (delivery is not null && _appender is IAppendSemanticSettlements settling && await settling.Replay(delivery, occurrence))
+            {
+                return;
+            }
+
+            var result = await Commit(world => _evaluator.ExtendWorld(Plan, world, [fact]), occurrence, delivery);
             if (result is not SemanticAccepted)
             {
                 throw new InvalidOperationException($"A foreign event could not be settled: {result}");
@@ -132,12 +147,21 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
                 return Faulted();
             }
 
+            if (_appender is ISemanticFactTail tail && !await Refresh(tail))
+            {
+                return Faulted();
+            }
+
             if (UnsupportedImplementation(query: query) is { } unsupported)
             {
                 return unsupported;
             }
 
-            var request = SemanticExecutionRequest.ForQueries([new(query.Id, key) { Filters = filters }]) with { Caller = SemanticCallers.From(principal) };
+            var request = Zones.Apply(SemanticExecutionRequest.ForQueries([new(query.Id, key) { Filters = filters }]) with
+            {
+                Occurrence = SemanticQueryCalendarSupport.UsesClock(query) ? new(QueryTime.GetUtcNow(), string.Empty, string.Empty, string.Empty) { IsTimeOnly = true } : null,
+                Caller = SemanticCallers.From(principal, resolveQueryIdentity: query.Argument?.Source is not null)
+            });
             return _evaluator.Execute(Plan, _world, request);
         }
         finally
@@ -153,12 +177,38 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
         try
         {
             InitializeWorld();
-            return FaultReason is null ? [.. _world.ReadModels.Where(instance => instance.ReadModel == model)] : [];
+            if (FaultReason is not null)
+            {
+                return [];
+            }
+
+            if (_appender is ISemanticFactTail tail && !await Refresh(tail))
+            {
+                return [];
+            }
+
+            return [.. _world.ReadModels.Where(instance => instance.ReadModel == model)];
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    static SemanticRejected ClockOffsetRejection(SemanticWorld world) =>
+        new(world, SemanticRejectionCategory.Contract, null, SemanticCommandClockSupport.OffsetOutsideRange);
+
+    static bool ClockOffsetOverflows(SemanticApplication application, SemanticCommand command, SemanticExecutionRequest request)
+    {
+        if (request.Occurrence is not { } occurrence) return false;
+        var suppliedZone = SemanticCommandClockSupport.ContextMember(command) switch
+        {
+            null => null,
+            SemanticCommandClockSupport.BuiltInContextMember => request.ContextTimeZone,
+            var member => request.ContextTimeZones.GetValueOrDefault(member)
+        };
+        var (zone, _) = SemanticCommandClockSupport.RuntimeZone(application, command, suppliedZone);
+        return SemanticCommandClockSupport.OffsetOverflows(command, occurrence.Occurred, zone);
     }
 
     SemanticUnsupported Faulted() => new(_world, SemanticExecutionCapability.Unknown, FaultReason!);
@@ -169,6 +219,11 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
         if (Plan.Commands.Values.SelectMany(SemanticVersionFeatures.UnsupportedReadRequirements).FirstOrDefault() is { } feature)
         {
             return new(_world, SemanticExecutionCapability.Command, $"{feature.Code}: {feature.Message}");
+        }
+
+        if (command is not null && SemanticRunAdmission.CommandRangeRefusal(Plan, command) is { } clockRefusal)
+        {
+            return new(_world, SemanticExecutionCapability.Command, clockRefusal.Details);
         }
 
         if (command is not null && SemanticRunAdmission.CommandValidationRefusal(Plan, command) is { } validationRefusal)
@@ -199,9 +254,9 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
             return;
         }
 
-        var world = provider();
-        _world = world;
-        _knownTail = world.Facts.Length == 0 ? ulong.MaxValue : (ulong)world.Facts.Length - 1;
+        var rebuilt = provider();
+        _world = rebuilt.World;
+        _knownTail = rebuilt.Tail;
         _worldProvider = null;
     }
 
@@ -220,42 +275,57 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
     Func<SemanticWorld, SemanticExecutionResult> Prepare(SemanticCommand command, IReadOnlyDictionary<string, JsonElement> payload, ClaimsPrincipal principal, SemanticCommandOccurrence occurrence)
     {
         var unknown = payload.Keys.FirstOrDefault(key => command.Properties.Where(property => !property.IsGenerated).All(property => !string.Equals(property.Name, key, StringComparison.OrdinalIgnoreCase)));
+        var request = Zones.Apply(SemanticExecutionRequest.Create(command.Id, [], []) with
+        {
+            Caller = SemanticCallers.From(principal),
+            Occurrence = occurrence
+        });
+        SemanticExecutionRequest WithValues(ImmutableArray<SemanticPropertyValue> values) => request with
+        {
+            Values = values,
+            GeneratedValues = SemanticGeneratedValues.For(command, Plan.Model, occurrence.Occurred)
+        };
         try
         {
             var values = SemanticJsonValues.Bind(command.Properties.Where(property => !property.IsGenerated), payload, Plan.Model);
-            var request = SemanticExecutionRequest.Create(command.Id, values, []) with
-            {
-                Caller = SemanticCallers.From(principal),
-                Occurrence = occurrence,
-                GeneratedValues = SemanticGeneratedValues.For(command, Plan.Model, occurrence.Occurred)
-            };
-            var decision = _evaluator.Decide(Plan, _world, request);
+            var decision = _evaluator.Decide(Plan, _world, WithValues(values));
 
-            return world =>
-            {
-                var result = decision.Commit(world);
-                if (unknown is not null && result is not SemanticRejected { Category: SemanticRejectionCategory.Unauthorized })
-                {
-                    return new SemanticRejected(world, SemanticRejectionCategory.Contract, null, $"Unknown command property '{unknown}'.");
-                }
-
-                return SemanticGeneratedValues.ReportDefect(command, Plan.Model.Application, result);
-            };
+            return world => SettleCommand(decision, (command, request), unknown, world);
+        }
+        catch (ArgumentOutOfRangeException) when (ClockOffsetOverflows(Plan.Model.Application, command, request))
+        {
+            // The reference evaluator applies clock offsets after authorization, only on evaluated branches.
+            return ClockOffsetRejection;
         }
         catch (UnsupportedSemanticValue exception)
         {
             // Authorization is the evaluator's first decision, even for payloads the JSON binder cannot represent.
             var emptyValues = command.Properties.Where(property => !property.IsGenerated).Select(property => new SemanticPropertyValue(property.Id, SemanticValue.Null)).ToImmutableArray();
-            var authorization = _evaluator.Execute(Plan, _world, SemanticExecutionRequest.Create(command.Id, emptyValues, []) with
-            {
-                Caller = SemanticCallers.From(principal),
-                Occurrence = occurrence,
-                GeneratedValues = SemanticGeneratedValues.For(command, Plan.Model, occurrence.Occurred)
-            });
+            var authorization = _evaluator.Execute(Plan, _world, WithValues(emptyValues));
             return world => authorization is SemanticRejected { Category: SemanticRejectionCategory.Unauthorized } or SemanticUnsupported
                 ? authorization with { World = world }
                 : new SemanticRejected(world, SemanticRejectionCategory.Contract, null, exception.Message);
         }
+    }
+
+    SemanticExecutionResult SettleCommand(SemanticDecision decision, (SemanticCommand Command, SemanticExecutionRequest Request) invocation, string? unknown, SemanticWorld world)
+    {
+        SemanticExecutionResult result;
+        try
+        {
+            result = decision.Commit(world);
+        }
+        catch (ArgumentOutOfRangeException) when (ClockOffsetOverflows(Plan.Model.Application, invocation.Command, invocation.Request))
+        {
+            return ClockOffsetRejection(world);
+        }
+
+        if (unknown is not null && result is not SemanticRejected { Category: SemanticRejectionCategory.Unauthorized })
+        {
+            return new SemanticRejected(world, SemanticRejectionCategory.Contract, null, $"Unknown command property '{unknown}'.");
+        }
+
+        return SemanticGeneratedValues.ReportDefect(invocation.Command, Plan.Model.Application, result);
     }
 
     sealed class ReactionEvaluator(SemanticRuntime runtime, ISemanticEvaluator evaluator, SemanticCommandOccurrence occurrence) : ISemanticEvaluator
@@ -276,7 +346,15 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
                 request = request with { GeneratedValues = SemanticGeneratedValues.For(command, plan.Model, request.Occurrence?.Occurred ?? occurrence.Occurred) };
             }
 
-            return SemanticGeneratedValues.ReportDefect(command, plan.Model.Application, evaluator.Execute(plan, world, request));
+            request = runtime.Zones.Apply(request);
+            try
+            {
+                return SemanticGeneratedValues.ReportDefect(command, plan.Model.Application, evaluator.Execute(plan, world, request));
+            }
+            catch (ArgumentOutOfRangeException) when (command is not null && ClockOffsetOverflows(plan.Model.Application, command, request))
+            {
+                return ClockOffsetRejection(world);
+            }
         }
     }
 }

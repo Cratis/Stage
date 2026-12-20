@@ -1,0 +1,874 @@
+{
+  "schema": "cratis.screenplay.loss-ledger/v1",
+  "target": "cratis-arc",
+  "corpusVersion": "7.39.0",
+  "minimumFixtureCount": 29,
+  "budget": {
+    "maximumEntries": 103,
+    "maximumByDesign": 0,
+    "maximumExclusions": 11
+  },
+  "excludedFixtures": {
+    "QueryCalendarsCorpus.V72": "Above the V60 Arc round-trip admission ceiling: the comparison cannot accept ESM v72 query calendars, Cratis/Stage#1362",
+    "ConditionArithmeticCorpus.V70": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v70 condition arithmetic, Cratis/Stage#1371",
+    "EsmGoldenVectors.V70": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v70 condition arithmetic, Cratis/Stage#1371",
+    "ClockValueOffsetsCorpus.V69": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v69 clock value offsets, Cratis/Stage#1351",
+    "EsmGoldenVectors.V69": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v69 clock value offsets, Cratis/Stage#1351",
+    "ClockMappingCorpus.V62": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v62 command clock mappings, Cratis/Stage#1284",
+    "AcmeAdmissionsCorpus.V29": "Rendered output does not compile (CS1503), Cratis/Stage#822",
+    "EventRoutesCorpus.CompositesV8": "Rendered output does not compile (CS0246), Cratis/Stage#823",
+    "ProtectedCommandReadRaceVectors.Model": "Superseded by ProtectedReadReplacements.RaceModelV1R3 (Screenplay decision 0170)",
+    "ProtectedCommandReadRaceVectors.ModelV1R2": "Superseded by ProtectedReadReplacements.RaceModelV1R3 (Screenplay decision 0170)",
+    "ProtectedCommandReadsCorpus.V25": "Superseded by ProtectedReadReplacements.V25R2 (Screenplay decision 0170)"
+  },
+  "losses": [
+    {
+      "fixture": "AcmeSecondAdmissionsCorpus.V30",
+      "change": "missing",
+      "path": "/application/modules[Shipping]/features[Dispatch]/slices[Dispatching]/specifications[ConfirmingAnOrderCreatesAShipment]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "AcmeSecondAdmissionsCorpus.V30",
+      "change": "missing",
+      "path": "/application/modules[Shipping]/features[Orders]/slices[PlaceOrder]/specifications[PlacingAnOrderReservesTheProduct]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ConceptComplianceCorpus.V13",
+      "change": "missing",
+      "path": "/application/modules[Invoices]/features[Lifecycle]/slices[Record]/specifications[ProtectedInformation]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "DateComparisonsCorpus.V26",
+      "change": "missing",
+      "path": "/application/modules[Scheduling]/features[Windows]/slices[Calendar]/specifications[CalendarBeforeThreshold]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "DateComparisonsCorpus.V26",
+      "change": "missing",
+      "path": "/application/modules[Scheduling]/features[Windows]/slices[Calendar]/specifications[CalendarOrdering]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "DateComparisonsCorpus.V26",
+      "change": "missing",
+      "path": "/application/modules[Scheduling]/features[Windows]/slices[Compare]/specifications[DistinctTicks]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "DateComparisonsCorpus.V26",
+      "change": "missing",
+      "path": "/application/modules[Scheduling]/features[Windows]/slices[Compare]/specifications[EqualityAcrossOffsets]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "DateComparisonsCorpus.V26",
+      "change": "missing",
+      "path": "/application/modules[Scheduling]/features[Windows]/slices[Keep]/specifications[OrderingAcrossOffsets]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "DateComparisonsCorpus.V26",
+      "change": "missing",
+      "path": "/application/modules[Scheduling]/features[Windows]/slices[Keep]/specifications[RejectingAnInvertedWindow]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "unexpected",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Input]/produces[0]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[Input]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "unexpected",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[UUID]/produces[0]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/commands[UUID]/route",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[EmptyText]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[UUIDInput]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "unexpected",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[WhenEmptyTextWhenEmptyText]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.ProductionRoutesV10",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[SkippedRouteFailure]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.ProductionRoutesV10",
+      "change": "unexpected",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[WhenSkippedRouteFailureWhenSkippedRouteFailure]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "GenerationSupportCorpus.V21",
+      "change": "missing",
+      "path": "/application/modules[Shop]/features[References]/slices[Record]/specifications[ValidStoredChecksum]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "PublicEventsCorpus.CapturesFromEventsV9",
+      "change": "missing",
+      "path": "/application/modules[Shipping]/features[Tracking]/slices[Receive]/specifications[FirstArrival]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "PublicEventsCorpus.CapturesFromEventsV9",
+      "change": "missing",
+      "path": "/application/modules[Shipping]/features[Tracking]/slices[Receive]/specifications[GivenTransition]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "PublicEventsCorpus.CapturesFromEventsV9",
+      "change": "missing",
+      "path": "/application/modules[Shipping]/features[Tracking]/slices[Receive]/specifications[Overlay]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "PublicEventsCorpus.V9",
+      "change": "changed",
+      "path": "/application/modules[Integration]/features[Translation]/slices[TrackShipments]/captures[ShipmentTracking]/appends[0]/eventSourceType/kind",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3552"
+    },
+    {
+      "fixture": "PublicEventsCorpus.V9",
+      "change": "changed",
+      "path": "/application/modules[Integration]/features[Translation]/slices[TrackShipments]/captures[ShipmentTracking]/appends[0]/eventSourceType/primitive",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3552"
+    },
+    {
+      "fixture": "PublicEventsCorpus.V9",
+      "change": "changed",
+      "path": "/application/modules[Integration]/features[Translation]/slices[TrackShipments]/captures[ShipmentTracking]/appends[0]/eventSourceType/target",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3552"
+    },
+    {
+      "fixture": "PublicEventsCorpus.V9",
+      "change": "changed",
+      "path": "/version-meaning-unproven[V32/V33 capture identity]/application/Modules[0]/Features[0]/Slices[2]/Captures[0]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3559"
+    },
+    {
+      "fixture": "ReactionIdentityCorpus.V10",
+      "change": "missing",
+      "path": "/application/modules[Work]/features[Completion]/slices[CompleteWork]/specifications[DeclaredIdentityAllows]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ReactionIdentityCorpus.V10",
+      "change": "missing",
+      "path": "/application/modules[Work]/features[Completion]/slices[CompleteWork]/specifications[NoIdentityDenies]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "RegisterProjectCorpus.LegacyV1",
+      "change": "missing",
+      "path": "/application/modules[Projects]/features[Registration]/slices[RegisterProject]/specifications[RegisteringAProject]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "RegisterProjectCorpus.LegacyV1",
+      "change": "missing",
+      "path": "/application/modules[Projects]/features[Registration]/slices[RegisterProject]/specifications[RejectingAnEmptyProjectName]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "RegisterProjectCorpus.V7",
+      "change": "missing",
+      "path": "/application/modules[Projects]/features[Registration]/slices[RegisterProject]/specifications[MismatchedReturn]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "RegisterProjectCorpus.V7",
+      "change": "missing",
+      "path": "/application/modules[Projects]/features[Registration]/slices[RegisterProject]/specifications[MissingAllocation]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "RegisterProjectCorpus.V7",
+      "change": "missing",
+      "path": "/application/modules[Projects]/features[Registration]/slices[RegisterProject]/specifications[RegisteringAProject]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "StoredEventNamesCorpus.V16",
+      "change": "missing",
+      "path": "/application/modules[Records]/features[Recording]/slices[Record]/specifications[MixedNames]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "UuidComparisonsCorpus.V28",
+      "change": "missing",
+      "path": "/application/modules[Access]/features[Approvals]/slices[Approve]/specifications[ApprovingAnotherMember]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "UuidComparisonsCorpus.V28",
+      "change": "missing",
+      "path": "/application/modules[Access]/features[Approvals]/slices[Approve]/specifications[RejectingASelfApproval]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "UuidComparisonsCorpus.V28",
+      "change": "missing",
+      "path": "/application/modules[Access]/features[Approvals]/slices[Flag]/specifications[FlaggingTheWatchedMember]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "UuidComparisonsCorpus.V28",
+      "change": "missing",
+      "path": "/application/modules[Access]/features[Approvals]/slices[Flag]/specifications[IgnoringAnotherMember]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "UuidComparisonsCorpus.V28",
+      "change": "missing",
+      "path": "/application/modules[Access]/features[Approvals]/slices[Match]/specifications[MatchingABareUuid]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "UuidComparisonsCorpus.V28",
+      "change": "missing",
+      "path": "/application/modules[Access]/features[Approvals]/slices[Match]/specifications[RejectingADifferentUuid]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V30",
+      "change": "missing",
+      "path": "/application/modules[Shipping]/features[Dispatch]/slices[Dispatching]/specifications[ConfirmingAnOrderCreatesAShipment]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V30",
+      "change": "changed",
+      "path": "/application/modules[Shipping]/features[Dispatch]/slices[PlaceOrder]/commands[PlaceOrder]/produces[0]/mappings[0]/source/target",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3556"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V30",
+      "change": "changed",
+      "path": "/application/modules[Shipping]/features[Dispatch]/slices[PlaceOrder]/commands[PlaceOrder]/produces[0]/mappings[0]/targetProperty",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3556"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V30",
+      "change": "changed",
+      "path": "/application/modules[Shipping]/features[Dispatch]/slices[PlaceOrder]/commands[PlaceOrder]/produces[0]/mappings[1]/source/target",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3556"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V30",
+      "change": "changed",
+      "path": "/application/modules[Shipping]/features[Dispatch]/slices[PlaceOrder]/commands[PlaceOrder]/produces[0]/mappings[1]/targetProperty",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3556"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V30",
+      "change": "changed",
+      "path": "/application/modules[Shipping]/features[Dispatch]/slices[PlaceOrder]/commands[PlaceOrder]/produces[1]/mappings[0]/source/target",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3556"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V30",
+      "change": "changed",
+      "path": "/application/modules[Shipping]/features[Dispatch]/slices[PlaceOrder]/commands[PlaceOrder]/produces[1]/mappings[0]/targetProperty",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3556"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V30",
+      "change": "changed",
+      "path": "/application/modules[Shipping]/features[Dispatch]/slices[PlaceOrder]/commands[PlaceOrder]/produces[1]/mappings[1]/source/target",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3556"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V30",
+      "change": "changed",
+      "path": "/application/modules[Shipping]/features[Dispatch]/slices[PlaceOrder]/commands[PlaceOrder]/produces[1]/mappings[1]/targetProperty",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3556"
+    },
+    {
+      "fixture": "AcmeSecondAdmissionsCorpus.V30",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ConceptComplianceCorpus.V13",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "DateComparisonsCorpus.V26",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0044]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0044"
+      ],
+      "issue": "Cratis/Arc#3553"
+    },
+    {
+      "fixture": "GeneratedValuesCorpus.V15",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "GenerationSupportCorpus.V21",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "PublicEventsCorpus.CapturesFromEventsV9",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ReactionIdentityCorpus.V10",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "RegisterProjectCorpus.LegacyV1",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "RegisterProjectCorpus.V7",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "StoredEventNamesCorpus.V16",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "UuidComparisonsCorpus.V28",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V30",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "AnonymousPoliciesCorpus.V31",
+      "change": "missing",
+      "path": "/application/modules[Catalog]/features[Browsing]/slices[RegisterInterest]/specifications[ASignedInCustomerRegistersInterest]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "AnonymousPoliciesCorpus.V31",
+      "change": "missing",
+      "path": "/application/modules[Catalog]/features[Browsing]/slices[RegisterInterest]/specifications[AVisitorWithoutAnIdentityRegistersInterest]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "GeneratedValuesCorpus.V15",
+      "change": "missing",
+      "path": "/application/modules[Billing]/features[Creation]/slices[Start]/specifications[ReusedSource]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "GeneratedValuesCorpus.V15",
+      "change": "missing",
+      "path": "/application/modules[Billing]/features[Creation]/slices[Start]/specifications[SeveralInitialFacts]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "GeneratedValuesCorpus.V15",
+      "change": "missing",
+      "path": "/application/modules[Billing]/features[Creation]/slices[Start]/specifications[SkippedProduction]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "unexpected",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[WhenInvalidFilterBareIsQueriedWhenInvalidFilterBareIsQueried]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "unexpected",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[WhenInvalidFilterIsQueriedWhenInvalidFilterIsQueried]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "unexpected",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[WhenInvalidKeyIsQueriedWhenInvalidKeyIsQueried]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "unexpected",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[WhenInvalidThenQueryIsQueriedWhenInvalidThenQueryIsQueried]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "unexpected",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[WhenOptionalOmittedIsQueriedWhenOptionalOmittedIsQueried]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "unexpected",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[WhenValidMissingIsQueriedWhenValidMissingIsQueried]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "missing",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[InvalidFilterBare]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "missing",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[InvalidFilter]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "missing",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[InvalidKey]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "missing",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[InvalidThenQuery]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "missing",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[OptionalOmitted]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "missing",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Lookup]/specifications[ValidMissing]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V31",
+      "change": "missing",
+      "path": "/application/modules[Catalog]/features[Browsing]/slices[RegisterInterest]/specifications[RegisteringInterestNeedsNoCaller]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V34",
+      "change": "missing",
+      "path": "/application/modules[Billing]/features[Invoices]/slices[Closing]/specifications[Scenario]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V38",
+      "change": "missing",
+      "path": "/application/graphSpecifications",
+      "direction": "render",
+      "diagnostics": [],
+      "issue": "Cratis/Stage#1200"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V32",
+      "change": "uncompilable",
+      "path": "",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3958"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V33",
+      "change": "uncompilable",
+      "path": "",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3958"
+    },
+    {
+      "fixture": "AnonymousPoliciesCorpus.V31",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "QueryValidationCorpus.V18",
+      "change": "diagnostic",
+      "path": "/diagnostics[STAGE-DEGRADE-002]",
+      "direction": "render",
+      "diagnostics": [
+        "STAGE-DEGRADE-002"
+      ],
+      "issue": "Cratis/Stage#1195"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V31",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V32",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V33",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V34",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.V8",
+      "change": "changed",
+      "path": "/version-meaning-unproven[V11 numeric literal lowering]/application/Modules[0]/Features[0]/Slices[0]/Specifications[14]/When/Values[1]/Value",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3559"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V34",
+      "change": "changed",
+      "path": "/version-meaning-unproven[V8 occurrence route admission]/application/Modules[0]/Features[0]/Slices[2]/Events[0]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3559"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.RaceModelV1R3",
+      "change": "uncompilable",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Stage#515"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "uncompilable",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Stage#515"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V38",
+      "change": "unexpected",
+      "path": "/application/graphProjections[0]/declaringSlice",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Stage#1205"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V38",
+      "change": "missing",
+      "path": "/application/graphProjections[0]/nodes[1]/handlers[0]/mappings[2]",
+      "direction": "render",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3959"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V38",
+      "change": "changed",
+      "path": "/languageVersion",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Stage#1205"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V38",
+      "change": "changed",
+      "path": "/schemaVersion",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Stage#1205"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V38",
+      "change": "changed",
+      "path": "/semanticVersion",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Stage#1205"
+    }
+  ]
+}

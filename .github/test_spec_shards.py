@@ -9,6 +9,7 @@ import contextlib
 import io
 from itertools import product
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -22,7 +23,13 @@ SHARDS = runpy.run_path(str(Path(__file__).with_name("spec-shards.py")))
 
 
 def project_test_status(command, **kwargs):
-    stdout = "false\n" if command[2] == "Source/BodyWorker/BodyWorker.csproj" else "true\n"
+    # The example extensions are sample applications, not spec projects, like BodyWorker.
+    not_specs = (
+        "Samples/Extensions/Notifier/backend/Notifier.csproj",
+        "Source/BodyWorker/BodyWorker.csproj",
+        "Source/Extensions/DotNET/Example/Cratis.Stage.Extensions.Example.csproj",
+    )
+    stdout = "false\n" if command[2] in not_specs else "true\n"
     return subprocess.CompletedProcess(command, 0, stdout=stdout)
 
 
@@ -40,6 +47,36 @@ class SpecShardsTests(unittest.TestCase):
                     matches = [any(prefix.lower() in name.lower() for prefix in partition)
                                for partition in positive]
                     self.assertEqual(1, sum(matches + [not any(matches)]), name)
+
+    def test_larger_matrices_have_nonempty_partitions_balanced_by_measured_wall_time(self):
+        for sharding in SHARDS["SHARDED"]:
+            with self.subTest(project=sharding.name):
+                groups = SHARDS["source_groups"](sharding)
+                weights = SHARDS["weights"](sharding, groups)
+                partitions = SHARDS["base_partitions"](sharding)
+                self.assertEqual(sharding.shards, len(partitions))
+                self.assertTrue(all(partitions))
+                self.assertEqual(Counter({prefix: 1 for prefix in groups}),
+                                 Counter(prefix for partition in partitions for prefix in partition))
+                loads = [sum(weights[prefix] for prefix in partition) for partition in partitions]
+                self.assertLess(max(loads) - min(loads), 1.0)
+                self.assertLess(max(loads), sum(weights.values()) / (sharding.shards - 1))
+
+    def test_measured_moves_change_only_their_source_and_target_shards_and_keep_every_prefix_once(self):
+        for sharding in SHARDS["SHARDED"]:
+            with self.subTest(project=sharding.name):
+                base = SHARDS["base_partitions"](sharding)
+                moved = SHARDS["partitions"](sharding)
+                groups = SHARDS["source_groups"](sharding)
+                self.assertEqual(Counter({prefix: 1 for prefix in groups}),
+                                 Counter(prefix for partition in moved for prefix in partition))
+                touched = {index for pair in SHARDS["PREFIX_MOVES"].get(sharding.name, {}).values() for index in pair}
+                for index, (before, after) in enumerate(zip(base, moved), 1):
+                    if index not in touched:
+                        self.assertEqual(before, after, f"shard {index}")
+                for prefix, (source, target) in SHARDS["PREFIX_MOVES"].get(sharding.name, {}).items():
+                    self.assertIn(prefix, base[source - 1])
+                    self.assertIn(prefix, moved[target - 1])
 
     def test_conformance_splits_every_heavy_class_and_keeps_namespaces_together(self):
         groups = SHARDS["source_groups"](SHARDS["CONFORMANCE_SHARDING"])
@@ -72,13 +109,15 @@ class SpecShardsTests(unittest.TestCase):
                 self.assertEqual(expected, shards[sharding.name + "-remainder"]["filter"])
         self.assertTrue(all(shard["filter"].startswith(SHARDS["EXCLUSIONS"]) for shard in shards.values()))
 
-    def test_small_projects_shard_runs_exactly_the_eight_merged_projects_with_unchanged_filters(self):
+    def test_small_projects_shard_runs_exactly_the_merged_projects_with_unchanged_filters(self):
         expected = ["Source/Host/Host.csproj", "Source/Specifications/Specifications.csproj",
-                    "Source/Contracts/Contracts.csproj", "Source/Rendering.Kits/Rendering.Kits.csproj",
+                    "Source/Contracts/Contracts.csproj", "Source/Extensions/DotNET/Cratis.Stage.Extensions.csproj",
+                    "Source/Rendering.Kits/Rendering.Kits.csproj",
                     "Source/Rendering.Templates/Rendering.Templates.csproj",
                     "Source/Rendering.Declarative/Rendering.Declarative.csproj", "Source/Stage/Stage.csproj",
                     "Source/SpecRunner/SpecRunner.csproj",
-                    "Source/Rendering.Cratis.Scaffolding/Rendering.Cratis.Scaffolding.csproj"]
+                    "Source/Rendering.Cratis.Scaffolding/Rendering.Cratis.Scaffolding.csproj",
+                    "Source/ReferencePacks.Specs/ReferencePacks.Specs.csproj"]
         for lane in (False, True):
             with self.subTest(blueprint_templates_lane=lane):
                 shards = {shard["name"]: shard for shard in SHARDS["matrix"](blueprint_templates_lane=lane)["include"]}
@@ -98,7 +137,7 @@ class SpecShardsTests(unittest.TestCase):
                     run.side_effect = project_test_status
                     SHARDS["guard_solution"](shards)
 
-    def test_specifications_is_one_shard_and_conformance_three_disjoint_shards(self):
+    def test_specifications_is_one_shard_and_conformance_six_disjoint_shards(self):
         shards = SHARDS["matrix"]()["include"]
         by_name = {shard["name"]: shard for shard in shards}
         self.assertEqual(len(shards), len(by_name), "shard names must be unique")
@@ -107,11 +146,11 @@ class SpecShardsTests(unittest.TestCase):
         # Whole-project shards carry no positive prefix, so nothing in them can be skipped by a filter.
         self.assertEqual(SHARDS["EXCLUSIONS"], by_name["small-projects"]["filter"])
         conformance = [shard["name"] for shard in shards if SHARDS["CONFORMANCE"] in shard["projects"]]
-        self.assertEqual(["conformance-1", "conformance-2", "conformance-remainder"], conformance)
+        self.assertEqual([f"conformance-{index}" for index in range(1, 6)] + ["conformance-remainder"], conformance)
         self.assertTrue(all(by_name[name]["projects"] == [SHARDS["CONFORMANCE"]] for name in conformance))
         projects = Counter(project for shard in shards for project in shard["projects"])
         self.assertEqual(1, projects["Source/Specifications/Specifications.csproj"])
-        self.assertEqual(3, projects[SHARDS["CONFORMANCE"]])
+        self.assertEqual(6, projects[SHARDS["CONFORMANCE"]])
 
     def test_rendering_shards_do_not_depend_on_conformance_sharding(self):
         # The Rendering entries were byte-identical before and after Conformance was sharded.
@@ -123,8 +162,27 @@ class SpecShardsTests(unittest.TestCase):
                 both = SHARDS["matrix"](blueprint_templates_lane=lane)["include"]
                 rendering = [shard for shard in both if SHARDS["RENDERING"] in shard["projects"]]
                 self.assertEqual([shard for shard in alone if SHARDS["RENDERING"] in shard["projects"]], rendering)
-                self.assertEqual(["rendering-1", "rendering-2", "rendering-3", "rendering-remainder"],
+                self.assertEqual([f"rendering-{index}" for index in range(1, SHARDS["RENDERING_SHARDS"])] + ["rendering-remainder"],
                                  [shard["name"] for shard in rendering])
+
+    def test_ci_spec_run_step_allows_two_generated_application_builds(self):
+        job = self.workflow_jobs()["specs"]
+        step = re.search(r"      - name: Run specs .*?(?=\n      - name:)", job, re.DOTALL)[0]
+        self.assertIn("          STAGE_MAX_PARALLEL_APP_BUILDS: '2'\n", step)
+        self.assertIn('run: python3 .github/spec-shards.py run "$SPEC_SHARD"', step)
+        self.assertEqual(1, job.count("STAGE_MAX_PARALLEL_APP_BUILDS:"))
+
+    def test_debug_archive_keeps_runtime_outputs_and_every_consumer_uses_zstd(self):
+        workflow = Path(__file__).with_name("workflows").joinpath("dotnet-build.yml").read_text()
+        self.assertIn("find Source -type d -path '*/bin/Debug' -prune -print0 | "
+                      "tar --null -I 'zstd -T0 -3' -cf build-output.tar.zst -T -", workflow)
+        self.assertIn("path: build-output.tar.zst\n          compression-level: 0", workflow)
+        self.assertNotIn("build-output.tar.gz", workflow)
+        consumers = [job for job in re.split(r"^  [a-z][a-z-]+:\n", workflow, flags=re.MULTILINE)
+                     if "- name: Download Debug build output\n" in job]
+        self.assertEqual(6, len(consumers))
+        for job in consumers:
+            self.assertEqual(1, job.count("run: tar -I zstd -xf build-output.tar.zst"))
 
     def test_blueprint_templates_run_exactly_once_with_or_without_the_dedicated_lane(self):
         workflow = Path(__file__).with_name("workflows").joinpath("dotnet-build.yml").read_text()
@@ -163,6 +221,21 @@ class SpecShardsTests(unittest.TestCase):
         self.assertRegex(jobs["build"], r"needs: \[[^\]\n]*\bstandalone-generated-application\b")
         self.assertIn("STANDALONE_RESULT: ${{ needs.standalone-generated-application.result }}", jobs["build"])
 
+    def test_event_contracts_builds_run_enabled_and_counted_only_in_the_standalone_job(self):
+        lane = self.workflow_jobs()["standalone-generated-application"]
+        fixture = SHARDS["EVENT_CONTRACTS_FIXTURE"]
+        name = SHARDS["PLANNER"] + "." + fixture + ".should_build_the_release_application_and_its_referenced_contracts"
+        for dedicated_lane in (False, True):
+            with self.subTest(dedicated_lane=dedicated_lane):
+                shards = SHARDS["matrix"](blueprint_templates_lane=dedicated_lane)["include"]
+                self.assertEqual(0, sum(self.matches_filter(name, shard["filter"]) for shard in shards))
+        filters = re.findall(r'--filter "([^"]+)"', lane)
+        self.assertEqual(1, sum(self.matches_filter(name, expression) for expression in filters))
+        # Without the opt-in variable all four facts skip, so the lane must enable them and count executions.
+        self.assertIn('STAGE_EVENT_CONTRACTS_BUILD: "1"', lane)
+        self.assertIn("STAGE_EVENT_CONTRACTS_PROOF_ROOT: ${{ runner.temp }}/", lane)
+        self.assertIn("executed != 4 or skipped != 0", lane)
+
     @staticmethod
     def workflow_jobs():
         workflow = Path(__file__).with_name("workflows").joinpath("dotnet-build.yml").read_text()
@@ -186,21 +259,37 @@ class SpecShardsTests(unittest.TestCase):
         self.assertEqual(1, workflow.count(command))
         self.assertIn(command, jobs["preflight"])
         self.assertNotIn("setup-dotnet", jobs["preflight"])
-        for name in ("dotnet-build", "specs", "reducer-mongo", "generated-name-matrix", "standalone-generated-application",
+        # The producer, analyzers and Release pack need only routing, so preflight does not delay them; the
+        # aggregate still requires preflight, and specs stay blocked by it.
+        for name in ("dotnet-build", "analyzers", "release-pack"):
+            self.assertNotRegex(jobs[name], r"needs: (?:\[[^\]\n]*)?preflight\b")
+        for name in ("frontend", "specs", "reducer-mongo", "generated-name-matrix",
+                     "standalone-generated-application",
                      "live-custom-packages", "generated-react", "generated-react-blueprint-templates", "build"):
             self.assertRegex(jobs[name], r"needs: (?:\[[^\]\n]*)?preflight\b")
         aggregate = jobs["build"]
-        self.assertIn("if: always()", aggregate)
+        self.assertIn("&& always()", aggregate)
         gated = (("PREFLIGHT_RESULT", "preflight"), ("BUILD_RESULT", "dotnet-build"), ("SPECS_RESULT", "specs"),
                  ("STANDALONE_RESULT", "standalone-generated-application"))
         for variable, job in gated:
             self.assertIn(variable + ": ${{ needs." + job + ".result }}", aggregate)
         check = re.search(r"run: (test .+)", aggregate)[1]
+        # CI scripts, analyzers, frontend and Release/pack run beside Debug; asserted singly to keep the product small.
+        extra = (("CI_SCRIPTS_RESULT", "ci-scripts"), ("ANALYZERS_RESULT", "analyzers"),
+                 ("FRONTEND_RESULT", "frontend"), ("RELEASE_PACK_RESULT", "release-pack"))
+        for variable, job in extra:
+            self.assertIn(job, aggregate.splitlines()[0])
+            self.assertIn(variable + ": ${{ needs." + job + ".result }}", aggregate)
+        passing = {variable: "success" for variable, _ in gated + extra}
         for results in product(("success", "failure", "skipped", "cancelled"), repeat=len(gated)):
             with self.subTest(results=results):
-                environment = dict(zip((variable for variable, _ in gated), results))
+                environment = {**passing, **dict(zip((variable for variable, _ in gated), results))}
                 self.assertEqual(all(result == "success" for result in results),
                                  subprocess.run(["sh", "-c", check], env=environment).returncode == 0)
+        for variable, _ in extra:
+            for result in ("failure", "skipped", "cancelled", ""):
+                with self.subTest(variable=variable, result=result):
+                    self.assertNotEqual(0, subprocess.run(["sh", "-c", check], env={**passing, variable: result}).returncode)
 
     @staticmethod
     def write_trx(path, results, assembly="Cratis.Stage.Rendering.Cratis.dll"):
@@ -247,15 +336,29 @@ class SpecShardsTests(unittest.TestCase):
                            [(planner[:-1], "should_x", 0, 59, "Passed")], assembly="Cratis.Stage.Conformance.Specs.dll")
 
             # Conformance runs planner namespaces too; only the Rendering assembly weighs Rendering.
-            self.assertEqual(Counter({planner: 35, scaffold: 7}), SHARDS["run_timings"](root / "1", groups))
+            spans = SHARDS["RENDERING_SHARDING"]._replace(measure="class-span")
+            self.assertEqual(Counter({planner: 35, scaffold: 7}), SHARDS["run_timings"](root / "1", groups, spans))
             (root / "1" / "conformance" / "specs.trx").unlink()  # An incomplete Conformance run is refused.
             timings = root / "timings.json"
             with patch.dict(SHARDS["refresh_timings"].__globals__,
-                            {"TIMINGS": timings, "source_groups": lambda sharding: groups}):
+                            {"TIMINGS": timings, "source_groups": lambda sharding: groups,
+                             "SHARDED": (spans, SHARDS["CONFORMANCE_SHARDING"])}):
                 SHARDS["refresh_timings"](root)
             measured = json.loads(timings.read_text())
         self.assertEqual(["1", "2"], measured["runs"])
         self.assertEqual({planner: 70.0, scaffold: 14.0}, measured["prefix_seconds"])
+
+    def test_wall_share_splits_overlapping_class_time_and_sums_to_the_wall_time(self):
+        work = SHARDS["ROOT"] / ".ai-work"
+        work.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="spec-shard-timing-tests-", dir=work) as directory:
+            path = Path(directory) / "specs.trx"
+            # a runs 0-10; b idles 10-20 (its fixture) and runs 20-40 while c (30-50) overlaps its last 10 s.
+            self.write_trx(path, [("a", "should_a", 0, 10, "Passed"), ("b", "should_b", 20, 40, "Passed"),
+                                  ("c", "should_c", 30, 50, "Passed")])
+            shares = SHARDS["wall_share"](ET.parse(path).getroot())
+        self.assertEqual({"a": 10.0, "b": 10.0 + 10.0 + 5.0, "c": 5.0 + 10.0}, shares)
+        self.assertEqual(50.0, sum(shares.values()))
 
     def test_timings_reject_failed_runs_and_missing_shards(self):
         name = SHARDS["PLANNER"] + ".when_rendering"
@@ -297,7 +400,7 @@ class SpecShardsTests(unittest.TestCase):
             self.assertEqual({first[:-1]: 10.0, third + "when_small": 25.0, second[:-1]: 10.0},
                              SHARDS["wall_attributed"](ET.parse(path).getroot()))
             # Every TRX has its own timeline: the 1 s class in another shard adds its span, not a cross-file gap.
-            self.assertEqual(Counter({first: 10.0, second: 10.0, third: 26.0 + 1.0}),
+            self.assertEqual(Counter({first: 10.0, second: 10.0, third: 25.0 + conformance.shards - 1}),
                              SHARDS["run_timings"](root / "1", groups, conformance))
             timings = root / "timings.json"
             timings.write_text(json.dumps({"measurement": "kept", "runs": ["r"], "prefix_seconds": {"Kept.": 1.0}}))
@@ -309,7 +412,8 @@ class SpecShardsTests(unittest.TestCase):
         self.assertEqual({"Kept.": 1.0}, data["prefix_seconds"])
         self.assertEqual(["1", "2"], data["conformance"]["runs"])
         # Run 2 starts second at 40, after 5 idle seconds: (10 + 15) / 2.
-        self.assertEqual({first: 10.0, second: 12.5, third: 27.0}, data["conformance"]["prefix_seconds"])
+        self.assertEqual({first: 10.0, second: 12.5, third: 25.0 + conformance.shards - 1},
+                         data["conformance"]["prefix_seconds"])
         with tempfile.TemporaryDirectory(prefix="spec-shard-timing-tests-", dir=work) as directory, \
                 contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
             # A pre-split, single-TRX Conformance run cannot masquerade as a complete sharded run.
@@ -350,25 +454,27 @@ class SpecShardsTests(unittest.TestCase):
         with patch("subprocess.run") as run, contextlib.redirect_stdout(io.StringIO()):
             run.side_effect = project_test_status
             SHARDS["guard_solution"](SHARDS["matrix"]())
-            self.assertEqual(12, run.call_count)
+            self.assertEqual(16, run.call_count)
             for call in run.call_args_list:
                 self.assertIn("-property:Configuration=Debug", call.args[0])
                 self.assertTrue(call.kwargs["check"])
 
     def test_solution_guard_rejects_a_new_unsharded_test_project(self):
         with patch("subprocess.run") as run, self.assertRaisesRegex(
-                SystemExit, r"missing=\['Source/BodyWorker/BodyWorker.csproj'\]"):
+                SystemExit, r"missing=\['Samples/Extensions/Notifier/backend/Notifier.csproj', 'Source/BodyWorker/BodyWorker.csproj', 'Source/Extensions/DotNET/Example/Cratis.Stage.Extensions.Example.csproj'\]"):
             run.return_value.stdout = "true\n"
             SHARDS["guard_solution"](SHARDS["matrix"]())
 
-    def test_solution_guard_requires_exactly_three_conformance_shards(self):
+    def test_solution_guard_requires_exact_shards_for_both_projects(self):
         original = SHARDS["matrix"]()
-        conformance = [shard for shard in original["include"] if SHARDS["CONFORMANCE"] in shard["projects"]]
-        others = [shard for shard in original["include"] if SHARDS["CONFORMANCE"] not in shard["projects"]]
-        for shards in (conformance[:2], conformance + conformance[:1]):
-            with self.subTest(count=len(shards)), patch("subprocess.run") as run, self.assertRaises(SystemExit):
-                run.side_effect = project_test_status
-                SHARDS["guard_solution"]({"include": others + shards})
+        for sharding in SHARDS["SHARDED"]:
+            owned = [shard for shard in original["include"] if sharding.project in shard["projects"]]
+            others = [shard for shard in original["include"] if sharding.project not in shard["projects"]]
+            for shards in (owned[:-1], owned + owned[:1]):
+                with self.subTest(project=sharding.name, count=len(shards)), patch("subprocess.run") as run, \
+                        self.assertRaises(SystemExit):
+                    run.side_effect = project_test_status
+                    SHARDS["guard_solution"]({"include": others + shards})
 
     def test_solution_guard_rejects_unsharded_or_duplicate_projects(self):
         original = SHARDS["matrix"]()
@@ -400,6 +506,29 @@ class SpecShardsTests(unittest.TestCase):
         self.assertIn("A: dotnet test exited 1", str(raised.exception))
         self.assertIn("C: dotnet test exited 3", str(raised.exception))
         self.assertNotIn("B:", str(raised.exception))
+
+    def test_shard_records_generated_application_timings_beside_each_trx(self):
+        shard = {"name": "multi", "filter": "F", "projects": ["A/A.csproj", "B/B.csproj"]}
+        work = SHARDS["ROOT"] / ".ai-work"
+        work.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="spec-shard-tests-", dir=work) as directory:
+            root = Path(directory)
+            for project in shard["projects"]:
+                timings = root / "TestResults" / shard["name"] / Path(project).stem / "generated-app-timings.tsv"
+                timings.parent.mkdir(parents=True)
+                timings.write_text("stale")
+
+            def fake_run(command, **kwargs):
+                timings = root / "TestResults" / shard["name"] / Path(command[2]).stem / "generated-app-timings.tsv"
+                self.assertEqual(str(timings), kwargs["env"]["STAGE_GENERATED_APP_TIMINGS"])
+                self.assertEqual({**os.environ, "STAGE_GENERATED_APP_TIMINGS": str(timings)}, kwargs["env"])
+                self.assertFalse(timings.exists())
+                return subprocess.CompletedProcess(command, 0)
+
+            with patch.dict(SHARDS["run_shard"].__globals__, {"ROOT": root, "require_executed": lambda path: None}), \
+                    patch("subprocess.run", side_effect=fake_run) as run:
+                SHARDS["run_shard"](shard)
+            self.assertEqual(2, run.call_count)
 
     def test_trx_guard_rejects_empty_or_skipped_runs_and_accepts_execution(self):
         # All fixture files are task-owned, tiny, and cleaned by TemporaryDirectory.

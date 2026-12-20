@@ -5,6 +5,7 @@ using System.Text.Json;
 using Cratis.Scene.Model.Elements;
 using Cratis.Scene.Model.Forms;
 using Cratis.Scene.Model.Screens;
+using Cratis.Scene.Screenplay.Forward;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts;
 using Cratis.Stage.Contracts.Scene;
@@ -52,9 +53,9 @@ public class when_enriching_authored_command_actions : given.a_scene_model
     {
         get
         {
-            using var document = JsonDocument.Parse((string)ActionProperties[SceneSynthesizer.SchemaProperty]!);
+            using var document = JsonDocument.Parse((string)ActionProperties[SceneSynthesizer.SchemaProperty]);
 
-            return [.. document.RootElement.GetProperty("required").EnumerateArray().Select(item => item.GetString()!)];
+            return [.. document.RootElement.GetProperty("required").EnumerateArray().Select(item => item.GetString())];
         }
     }
 }

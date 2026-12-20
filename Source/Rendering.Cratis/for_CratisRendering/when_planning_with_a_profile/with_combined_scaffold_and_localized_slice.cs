@@ -41,13 +41,20 @@ public class with_combined_scaffold_and_localized_slice : given.a_profile_source
     [Fact] void should_have_no_duplicate_paths() => _combined.Select(artifact => artifact.RelativePath).Distinct(StringComparer.OrdinalIgnoreCase).Count().ShouldEqual(_combined.Length);
     [Fact] void should_match_every_full_render_artifact_byte() => _combined.All(artifact => _full.Artifacts.Single(full => full.RelativePath == artifact.RelativePath).Bytes.SequenceEqual(artifact.Bytes)).ShouldBeTrue();
     [Fact] void should_supply_the_strings_runtime() => _scaffold.Artifacts.Select(artifact => artifact.RelativePath).ShouldContain("GeneratedStrings.cs");
-    [Fact] void should_configure_program_localization() => Encoding.UTF8.GetString(_scaffold.Artifacts.Single(artifact => artifact.RelativePath == "Program.cs").Bytes.AsSpan()).ShouldContain("app.UseRequestLocalization");
     [Fact]
-    void should_spell_program_localization_with_short_names()
+    void should_leave_the_single_language_settings_unchanged()
+    {
+        var settings = _scaffold.Artifacts.Single(artifact => artifact.RelativePath == "appsettings.json");
+        var original = _profile.Inputs.Single(input => input.Name == "cratis-scaffold:text:appsettings.json");
+        settings.Bytes.SequenceEqual(original.Bytes).ShouldBeTrue();
+    }
+
+    [Fact]
+    void should_keep_the_single_language_request_culture()
     {
         var program = Encoding.UTF8.GetString(_scaffold.Artifacts.Single(artifact => artifact.RelativePath == "Program.cs").Bytes.AsSpan());
-        program.ShouldNotContain("global::");
-        program.ShouldContain("using System.Globalization;");
+        program.ShouldContain("app.UseRequestLocalization");
+        program.ShouldContain("new RequestCulture(CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo(\"en\"))");
     }
 
     [Fact] void should_compile_the_combined_backend() => string.Join(Environment.NewLine, _errors).ShouldEqual(string.Empty);

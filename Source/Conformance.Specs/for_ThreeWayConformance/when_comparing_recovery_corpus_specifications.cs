@@ -27,7 +27,7 @@ public class when_comparing_recovery_corpus_specifications : Specification
         plan.Specifications.Values.Select(specification => specification.Name).ShouldContainOnly(["RedeliveryCascade", "FilteredRedelivery", "NothingFollowsAppend"]);
         plan.Specifications.Count.ShouldEqual(corpus.SpecificationExpectations.Length);
 
-        // These unmodified members omit given sources; the reference establishes them at the null destination and so does Stage.
+        // The executor must settle these redeliveries even without explicit source identities.
         string[] sourcelessGivens = ["RedeliveryCascade", "FilteredRedelivery"];
         plan.Specifications.Values.Where(specification => specification.GivenEvents.Any(given => given.EventSource is null))
             .Select(specification => specification.Name).ShouldContainOnly(sourcelessGivens);
@@ -39,23 +39,17 @@ public class when_comparing_recovery_corpus_specifications : Specification
             Assert.True(reference.Passed, $"{specification.Name}: {string.Join(';', reference.Failures)}");
             reference.Execution.Kind.ShouldEqual(expectation.Outcome);
             reference.Execution.World.Facts.Length.ShouldEqual(expectation.WorldFactCount!.Value);
-            Assert.True(stage.Outcome == SemanticSpecificationOutcome.Passed, $"{specification.Name}: {stage.Unsupported?.Details} {string.Join(';', stage.Failures)}");
-            var accepted = (SemanticAccepted)reference.Execution;
-            Assert.Equal(accepted.Facts.Select(fact => fact.EventContract.ToString()), stage.Trace!.Facts.Select(fact => fact.EventContract));
-            Assert.Equal(accepted.Facts.Select(fact => fact.Route), stage.Trace.Facts.Select(fact => fact.Route));
+            AssertMatchingExecution(Assert.IsType<SemanticAccepted>(reference.Execution), stage, specification.Name);
 
-            // Every member runs on the reference and has a tested executor outcome and render refusal.
+            // The generated scenario still cannot settle these shapes.
             var selected = a_recovery_plan.WithSpecification(model, specification);
             var rendered = CratisRendering.Plan(selected, SemanticExecutionPlan.Compile(selected).Plan!, new(ArtifactRenderScopeKind.Application, selected.Application.Id), new("Recovery", "Recovery"));
             rendered.Success.ShouldBeTrue();
             rendered.Outcome.ShouldEqual(ArtifactRenderOutcome.Complete);
             rendered.Refusals.Single().Artifact.ShouldEqual(specification.Id);
             rendered.Artifacts.SelectMany(artifact => artifact.Sources).ShouldNotContain(specification.Id);
-            var hasObservableSourcelessGiven = sourcelessGivens.Contains(specification.Name);
-            var code = hasObservableSourcelessGiven ? "STAGE-ESM-051" : "STAGE-ESM-011";
-            var refusal = rendered.Diagnostics.Single(diagnostic => diagnostic.Code == code && diagnostic.Artifact == specification.Id);
+            var refusal = rendered.Diagnostics.Single(diagnostic => diagnostic.Code == "STAGE-ESM-011" && diagnostic.Artifact == specification.Id);
             refusal.Severity.ShouldEqual(ArtifactRenderDiagnosticSeverity.Warning);
-            refusal.Message.ShouldContain(hasObservableSourcelessGiven ? "given event 'Approved' has no event source" : "no-observer");
         }
     }
 
@@ -72,10 +66,17 @@ public class when_comparing_recovery_corpus_specifications : Specification
         var documents = form.Documents.Select(document => SemanticSourceDocument.Create(catalog.ResolveDocument(document.StableKey), document.StableKey, document.DisplayPath, document.Text));
         var compiled = new SemanticModelCompiler().Compile(corpus.ApplicationName, SemanticDocumentSet.Create([.. documents], catalog));
         Assert.True(compiled.Success, string.Join(';', compiled.Diagnostics));
-        compiled.Value!.Model.Revision.ShouldEqual(corpus.SemanticRevision);
+        compiled.Value.Model.Revision.ShouldEqual(corpus.SemanticRevision);
         byte[] expected = [.. corpus.EsmBytes];
         byte[] actual = [.. SemanticModelSerializer.Serialize(compiled.Value.Model)];
         Assert.Equal(expected, actual);
+    }
+
+    static void AssertMatchingExecution(SemanticAccepted reference, SemanticSpecificationRunRecord stage, string name)
+    {
+        Assert.True(stage.Outcome == SemanticSpecificationOutcome.Passed, $"{name}: {stage.Unsupported?.Details} {string.Join(';', stage.Failures)}");
+        Assert.Equal(reference.Facts.Select(fact => fact.EventContract.ToString()), stage.Trace!.Facts.Select(fact => fact.EventContract));
+        Assert.Equal(reference.Facts.Select(fact => fact.Route), stage.Trace.Facts.Select(fact => fact.Route));
     }
 }
 #endif

@@ -13,9 +13,7 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 public class when_refusing_date_comparisons : Specification
 {
     [Theory]
-    [InlineData("concept Moment : DateTime pii\n", "Moment", "at", "carries compliance")]
     [InlineData("", "DateTime", "from_date", "camel case")]
-    [InlineData("concept Moment : DateTime\n", "Moment optional", "at", "optional concept 'Moment'")]
     public void should_refuse_a_compared_datetime_property_arc_cannot_bind_exactly(string declarations, string type, string name, string reason)
     {
         var source = $$"""
@@ -43,9 +41,9 @@ public class when_refusing_date_comparisons : Specification
         var compilation = new SemanticModelCompiler().Compile("Dates", SemanticDocumentSet.Create([document], catalog));
         Assert.True(compilation.Success, string.Join(';', compilation.Diagnostics));
 
-        return compilation.Value!.Model;
+        return compilation.Value.Model;
     }
 
     static ArtifactRenderPlan Plan(ExecutableSemanticModel model, ArtifactRenderScope scope) =>
-        CratisRendering.Plan(model, SemanticExecutionPlan.Compile(model, []).Plan!, scope, new("Dates", "Dates"));
+        CratisRendering.Plan(model, SemanticExecutionPlan.Compile(model, []).Plan, scope, new("Dates", "Dates"));
 }

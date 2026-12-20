@@ -58,7 +58,7 @@ public sealed partial class CratisBackendApplicationScaffold
 
         ```bash
         docker compose up -d --wait
-        dotnet run --project {{request.ProjectName}}.csproj
+        dotnet run --project {{request.ProjectName}}.csproj -e ASPNETCORE_ENVIRONMENT=Development
         ```
 
         In another terminal, install frontend dependencies and start Vite:
@@ -86,6 +86,12 @@ public sealed partial class CratisBackendApplicationScaffold
 
         Put adapters, partial `Program` hooks, dependency imports, and styles in
         `Customizations/`. Stage does not generate files there.
+        Use `Customizations/index.ts` (or `.tsx`) for frontend behavior.
+
+        Put local development overrides, such as a different Chronicle endpoint or event
+        store or MongoDB server, in `appsettings.Development.json`. The run command above
+        sets `Development`, so this file loads after `appsettings.json`. No Stage plan
+        writes it. Keep secrets in user secrets or environment variables.
 
         Scaffold files belong to you after first run: preserve them by excluding the
         scaffold from subsequent plans. An application-scope plan includes it again;
@@ -95,5 +101,14 @@ public sealed partial class CratisBackendApplicationScaffold
         Package references in `Customizations/Dependencies.props` can use a matching
         central `PackageVersion` or an explicit `VersionOverride`, not `Version`.
         Edit `package.json` for frontend dependencies.
+
+        ## Sign in with Microsoft Entra ID
+
+        Sign-in is off by default and nothing is registered until you configure it outside the
+        generated files. Set the `Cratis:Authentication:EntraId` section (your app registration)
+        and `Cratis:Authentication:PublicOrigin` (the exact origin browsers use) through user
+        secrets, environment variables or your deployment configuration, never in `appsettings.json`.
+        When on, every route requires sign-in except GET and HEAD on `{{HealthRoute}}`.
+        See the Stage guide "Sign in with Microsoft Entra ID" for the full key list.
         """;
 }

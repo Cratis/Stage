@@ -30,9 +30,9 @@ internal static class SemanticCommandBodyAdmission
     internal static void Verify(SemanticCommand command, SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
     {
         if (!HasVerifiedBody(command, context, diagnostics)) return;
-        if (!HasUnconditionalOutputs(command))
+        if (!SemanticCommandHandlerShape.HasUnconditionalOutputs(command))
         {
-            diagnostics.Add(Error("STAGE-ESM-019", "Command handlers require unconditional, declared event outputs.", command));
+            diagnostics.Add(Error("STAGE-ESM-019", "Command handlers require unconditional, declared event outputs.", command, context));
             return;
         }
         var descriptors = context.Request.TypedContextDescriptors.Where(descriptor => descriptor.RequirementId == command.Handler!.RequirementId && descriptor.OperationId == command.Id).ToArray();
@@ -41,9 +41,9 @@ internal static class SemanticCommandBodyAdmission
             diagnostics.Add(Error("STAGE-ESM-021", "The command handler needs its wrapper-ready Command snapshot descriptor from this compilation.", command));
             return;
         }
-        if (command.Properties.Any(property => property.Type.Kind == SemanticTypeReferenceKind.CompositeType))
+        if (SemanticCommandHandlerShape.HasCompositeSnapshot(command))
         {
-            diagnostics.Add(Error("STAGE-ESM-015", "Composite command snapshots are not available to command handlers.", command));
+            diagnostics.Add(Error("STAGE-ESM-015", "Composite command snapshots are not available to command handlers.", command, context));
             return;
         }
         Analyze(command, context, diagnostics);
@@ -51,7 +51,13 @@ internal static class SemanticCommandBodyAdmission
 
     internal static RenderedFile RenderDescriptor(SemanticTypedContextDescriptor descriptor, SemanticApplicationContext context)
     {
-        if (!IsCommandDescriptorProbe(descriptor, context)) return SemanticTypedContextRenderer.Render(descriptor, context);
+        if (!IsCommandDescriptorProbe(descriptor, context))
+        {
+            // This probe checks every validation member; only members the body reads enter the emitted type catalog.
+            using var spelling = SemanticValidationContextRuntime.IsValidationRole(descriptor.Role) ? QualifiedSpelling.Begin() : null;
+            return SemanticTypedContextRenderer.Render(descriptor, context);
+        }
+
         var command = context.Commands[descriptor.OperationId!.Value];
         var name = $"HandlerContextProbe_{SemanticCommandHandlerRendering.Suffix(command)}";
         var builder = context.CodeBuilder().Namespace(context.TypedContextsNamespace).OpenBlock($"internal static class {name}");
@@ -73,7 +79,21 @@ internal static class SemanticCommandBodyAdmission
         }
     }
 
-    /// <summary>Builds the one closed compilation unit that both admission and the worker compile for a handler.</summary>
+    internal static IEnumerable<SemanticSpecification> WithoutResultV2Specifications(
+        IEnumerable<SemanticSpecification> specifications, SemanticApplicationContext context, ICollection<ArtifactRenderDiagnostic> diagnostics)
+    {
+        foreach (var specification in specifications)
+        {
+            if (ReachesBody(specification, context) && SemanticCommandEventEntries.IsResultV2(context.Commands[specification.When!.Command]))
+            {
+                diagnostics.Add(new("STAGE-ESM-011", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' cannot render: result v2 specifications are not rendered yet (Cratis/Stage#1438).", specification.Id));
+                continue;
+            }
+            yield return specification;
+        }
+    }
+
+    /// <summary>Builds the closed compilation unit shared by admission and result-v1 worker execution.</summary>
     /// <param name="command">The command whose handler is compiled.</param>
     /// <param name="context">Semantic application and generated type context.</param>
     /// <param name="className">The class that holds the rendered handler members.</param>
@@ -81,10 +101,10 @@ internal static class SemanticCommandBodyAdmission
     internal static string HandlerSource(SemanticCommand command, SemanticApplicationContext context, string className)
     {
         var builder = new CSharpCodeBuilder();
-        SemanticCommandHandlerRendering.Render(builder, command, context);
+        SemanticCommandHandlerRendering.Render(builder, command, context, probe: true);
         var located = context.DeclaringSlice(command.Id);
         var ownNamespace = SliceNaming.Namespace(context.RootNamespace, located.Path);
-        var events = command.Produces.Select(produced => context.Events[produced.EventContract]).DistinctBy(@event => @event.Id);
+        var events = SemanticCommandEventEntries.For(command).Select(produced => context.Events[produced.EventContract]).DistinctBy(@event => @event.Id);
         var eventTypes = SemanticBodyDeclarations.Events(context, events);
         var imports = SemanticBodyDeclarations.EventNamespaces(context, events);
         return SemanticBodyCompilation.ImplicitUsings + string.Join(Environment.NewLine, imports.Select(@namespace => $"using {@namespace};")) + SemanticValidationContextRuntime.AnalysisDeclarations(context) + string.Join(Environment.NewLine, eventTypes) +
@@ -108,7 +128,7 @@ internal static class SemanticCommandBodyAdmission
         if (classification.Kind is SemanticCommandHandlerAdmission.HandlerKind.Pending or SemanticCommandHandlerAdmission.HandlerKind.Foreign) return false;
         if (classification.Kind != SemanticCommandHandlerAdmission.HandlerKind.CSharp)
         {
-            diagnostics.Add(Error("STAGE-ESM-019", classification.Reason ?? "Invalid command handler attachment.", command));
+            diagnostics.Add(Error("STAGE-ESM-019", classification.Reason ?? "Invalid command handler attachment.", command, context));
             return false;
         }
         var inline = SemanticInlineCodeRendering.CommandBody(command, context);
@@ -116,18 +136,26 @@ internal static class SemanticCommandBodyAdmission
         return !inline.Refused;
     }
 
-    static bool HasUnconditionalOutputs(SemanticCommand command) =>
-        !command.Produces.IsEmpty && command.Produces.All(produced => produced.When is null && produced.Condition is null);
-
     static bool Matches(SemanticTypedContextDescriptor descriptor, SemanticCommand command)
     {
-        if (!IsHandlerDescriptor(descriptor)) return false;
+        if (!IsHandlerDescriptor(descriptor) || !MatchesResult(descriptor, command)) return false;
         var members = descriptor.Members;
         if (members.Any(member => member is not { Source: not null, Type: not null })) return false;
         var commands = members.Where(member => member.Name == "Command").ToArray();
         if (commands.Length != 1) return false;
-        return MatchesCommandSnapshot(commands[0], command) && HasOnlyKnownAmbientMembers(members.Where(other => other.Name != "Command"));
+        return MatchesCommandSnapshot(commands[0], command) &&
+            HasOnlyKnownAmbientMembers(members.Where(other => other.Name != "Command" && !IsProvidedMember(other)));
     }
+
+    static bool MatchesResult(SemanticTypedContextDescriptor descriptor, SemanticCommand command) =>
+        SemanticCommandEventEntries.IsResultV2(command)
+            ? descriptor.Result is { ResultVersion: 2 } result && !result.Entries.IsDefault && result.Entries.Select(entry => entry.EventContract)
+                .SequenceEqual(SemanticCommandEventEntries.For(command).Select(entry => entry.EventContract))
+            : descriptor.Result is null;
+
+    // The compiler can describe a declared provide value, but Stage's generated handler context does not expose it.
+    static bool IsProvidedMember(SemanticTypedContextMember member) =>
+        member.Source is { } source && string.Equals(source.Kind, SemanticContextSourceKinds.Provided, StringComparison.Ordinal) && string.Equals(source.Path, member.Name, StringComparison.Ordinal) && member.IsNullable && !member.IsDerived;
 
     static bool MatchesCommandSnapshot(SemanticTypedContextMember member, SemanticCommand command) =>
         MatchesCommandMember(member, command) && MatchesSnapshotShape(member.Type, command) &&
@@ -168,26 +196,26 @@ internal static class SemanticCommandBodyAdmission
     {
         var source = HandlerSource(command, context, "HandlerProbe");
         var tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(Microsoft.CodeAnalysis.CSharp.LanguageVersion.Preview));
-        var compilation = SemanticBodyCompilation.Create("CommandBodyProbe", tree);
+        var compilation = SemanticBodyCompilation.Create("CommandBodyProbe", tree, context.TargetFramework);
         var model = compilation.GetSemanticModel(tree);
         var method = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == SemanticCommandHandlerRendering.Method(command, context));
         var unavailable = method.DescendantNodes().OfType<ExpressionSyntax>().Any(expression =>
             UnavailableAccess(expression, model, SemanticCommandHandlerRendering.ContextType(command, context)));
         if (unavailable)
         {
-            diagnostics.Add(Error("STAGE-ESM-015", "The command handler may access only the immutable Command snapshot; ambient context is unavailable.", command));
+            diagnostics.Add(Error("STAGE-ESM-015", "The command handler may access only the immutable Command snapshot; ambient context is unavailable.", command, context));
             return;
         }
         var dynamicBody = method.DescendantNodes().OfType<ExpressionSyntax>().Any(expression => model.GetTypeInfo(expression).Type?.TypeKind == TypeKind.Dynamic);
         if (dynamicBody)
         {
-            diagnostics.Add(Error("STAGE-ESM-019", "Dynamic values are not part of the typed command handler ABI.", command));
+            diagnostics.Add(Error("STAGE-ESM-019", "Dynamic values are not part of the typed command handler ABI.", command, context));
             return;
         }
         var failures = compilation.GetDiagnostics().Where(SemanticBodyCompilation.IsFailure).ToArray();
         if (failures.Length > 0)
         {
-            diagnostics.Add(Error("STAGE-ESM-019", $"The command handler does not satisfy its typed event return contract: {string.Join("; ", failures.Select(diagnostic => diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)))}", command));
+            diagnostics.Add(Error("STAGE-ESM-019", $"The command handler does not satisfy its typed event return contract: {string.Join("; ", failures.Select(diagnostic => diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)))}", command, context));
         }
     }
 
@@ -206,5 +234,6 @@ internal static class SemanticCommandBodyAdmission
         binding.Ancestors().OfType<ConditionalAccessExpressionSyntax>().FirstOrDefault(access => access.WhenNotNull.Span.Contains(binding.Span)) is { } conditional &&
         IsContext(conditional.Expression, model, contextType);
 
-    static ArtifactRenderDiagnostic Error(string code, string message, SemanticCommand command) => new(code, ArtifactRenderDiagnosticSeverity.Error, message, command.Id);
+    static ArtifactRenderDiagnostic Error(string code, string message, SemanticCommand command, SemanticApplicationContext? context = null) =>
+        new(code, ArtifactRenderDiagnosticSeverity.Error, context is null ? message : $"{message} {SemanticCommandHandlerShape.Describe(command, context)}".ReplaceLineEndings(" "), command.Id);
 }

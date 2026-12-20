@@ -5,6 +5,8 @@ import { PackageKind, type SceneElement, type Screen, type UiProfile } from '@cr
 import { hostProfilePackages, type PackageCatalog } from '@cratis/scene.engine';
 import { coreComponents, type ComponentRegistry } from '@cratis/scene.react';
 import { authoredNavigationEntries, navigationPathTo, navigationTree, unlistedNavigationEntries } from './navigationTree';
+import { screenTitle, stageTitleScreen, withActiveBreadcrumbTitle } from './screenTitle';
+import { humanizeScreenName } from './humanize';
 import { cratisComponents, cratisComponentsPackageManifest } from '@cratis/scene.components/runtime';
 import {
     ComponentName,
@@ -24,6 +26,12 @@ export const stageLocaleComponent = 'Stage:locale';
 
 /** The qualified name Stage registers its light/dark toggle under. */
 export const stageThemeToggleComponent = 'Stage:themeToggle';
+
+/** The name the feedback button in the topbar is registered under. */
+export const stageNotesComponent = 'Stage:notes';
+
+/** The live sandbox's browser-local acting-user selection. */
+export const stageActingUserComponent = 'Stage:acting-user';
 
 /** The package a host renders with when the profile lists no component library: the Cratis component library, built on React Aria. */
 export const stageBaselinePackage = 'Cratis.Components';
@@ -70,8 +78,11 @@ export function registerStageLibrary(name: string, library: StageLibrary): void 
  */
 export function stageProfile(profiles: UiProfile[] | undefined): UiProfile {
     const profile = previewProfile(profiles);
+    // The preview profile is rebuilt from the declared one member by member and leaves the design system out, which the application is drawn from.
+    const designSystem = (profiles?.find(candidate => candidate.targetPlatform === 'web') ?? profiles?.[0])?.designSystem;
     return {
         ...profile,
+        ...(designSystem === undefined ? {} : { designSystem }),
         name: profiles?.length ? profile.name : 'Stage',
         packages: hostProfilePackages(profile.packages, {
             baseline: stageBaselinePackage,
@@ -85,6 +96,13 @@ export const stageCatalog: PackageCatalog = {
     ...blueprintPackageCatalog,
     [stageBaselinePackage]: cratisComponentsPackageManifest.components,
 };
+
+/** Looks up an optional library widget without assembling the full rendering registry. Later libraries win, as in stageRegistry. */
+export function stageLibraryComponent(name: string): ComponentRegistry[string] | undefined {
+    let component: ComponentRegistry[string] | undefined;
+    for (const library of loadedLibraries.values()) component = library.components[name] ?? component;
+    return component;
+}
 
 /** Every component the Stage can render: Scene's core, the Cratis component library, the libraries a profile opted in to, the default blueprint's shell, and the template wrapper the shared composition places screens in. */
 export function stageRegistry(overrides: ComponentRegistry): ComponentRegistry {
@@ -133,6 +151,32 @@ function logo(id: string, application: ApplicationIdentity | undefined, landing:
     });
 }
 
+/** What the chrome around a screen is asked to draw besides the screen itself. */
+export interface ChromeOptions {
+    activeTitle?: string;
+
+    /** Whether the model declares navigation regions, which the topbar and sidebar then draw instead of the menu. Off unless stated. */
+    regions?: boolean;
+
+    /** Whether the footer is drawn. On unless stated. */
+    showFooter?: boolean;
+
+    /** Whether a live source offers the sandbox acting-user capability. Off for generated applications. */
+    showActingUser?: boolean;
+
+    /** Whether the topbar offers the theme switcher. On unless stated. */
+    showThemeSwitcher?: boolean;
+}
+
+/** The end of the topbar: the locale picker when the application has more than one locale, then the theme switcher when it is offered. */
+function topbarEnd(locales: string[], locale: string, showThemeSwitcher: boolean, showActingUser: boolean): SceneElement[] {
+    const end: SceneElement[] = [];
+    if (showActingUser) end.push(externalComponent('topbar-acting-user', stageActingUserComponent, {}));
+    if (locales.length > 1) end.push(externalComponent('topbar-locale', stageLocaleComponent, { locales, locale }));
+    if (showThemeSwitcher) end.push(externalComponent('topbar-theme', stageThemeToggleComponent, {}));
+    return end;
+}
+
 /**
  * The chrome the blueprint's application shell wraps every screen in, besides the screen itself.
  *
@@ -141,7 +185,8 @@ function logo(id: string, application: ApplicationIdentity | undefined, landing:
  * the entries its screens authored as `Navigation` contributions - or one flat list of its screens - as the menu, and the topbar and
  * sidebar draw no region of their own.
  */
-export function applicationChrome(screens: Screen[], activeScreen: string, locales: string[], locale: string, application?: ApplicationIdentity, regions = false, showFooter = true): Record<string, SceneElement[]> {
+export function applicationChrome(screens: Screen[], activeScreen: string, locales: string[], locale: string, application?: ApplicationIdentity, options: ChromeOptions = {}): Record<string, SceneElement[]> {
+    const { regions = false, showFooter = true, showThemeSwitcher = true, showActingUser = false } = options;
     const first = screens[0]?.name ?? '';
     const title = application?.title ?? stageApplicationName;
     const authored = authoredNavigationEntries(screens);
@@ -150,17 +195,18 @@ export function applicationChrome(screens: Screen[], activeScreen: string, local
     const listed = new Set(authored.map(entry => entry.targetScreen));
     const unlisted = unlistedNavigationEntries(screens, listed, 'Other screens');
     const tree = navigationTree([...authored, ...(authored.length > 0 ? unlisted : [])]);
-    const entries = screens.map((screen, index) => navigationElement({ label: screen.name, targetScreen: screen.name, icon: 'pi pi-table', group: 'Screens', order: index }, activeScreen));
+    const entries = screens.map((screen, index) => navigationElement({ label: screenTitle(screen), targetScreen: screen.name, icon: 'pi pi-table', group: 'Screens', order: index }, activeScreen));
+    const activeScreenModel = screens.find(screen => screen.name === activeScreen);
+    const activeTitle = activeScreenModel ? screenTitle(activeScreenModel) : humanizeScreenName(activeScreen);
     const authoredTrail = navigationPathTo(navigationTree(authored), activeScreen);
     // A screen no entry lists is still somewhere in the hierarchy when the model recorded where it was declared.
     const placed = screens.find(screen => screen.name === activeScreen)?.path?.length ? navigationPathTo(tree, activeScreen) : [];
     const trail = authoredTrail.length > 0 ? authoredTrail : placed;
+    const breadcrumb = (trail.length > 0 ? trail : [activeTitle]).map(label => ({ label }));
     const menu = authored.length > 0
         ? externalComponent('menu-hierarchy', stageNavigationTreeComponent, { nodes: tree, activeScreen })
         : externalComponent('menu-screens', ComponentName.Menu, { title: 'Screens', label: 'Screens' }, { items: entries });
-    const end: SceneElement[] = [];
-    if (locales.length > 1) end.push(externalComponent('topbar-locale', stageLocaleComponent, { locales, locale }));
-    end.push(externalComponent('topbar-theme', stageThemeToggleComponent, {}));
+    const end = [externalComponent('topbar-notes', stageNotesComponent, {}), ...topbarEnd(locales, locale, showThemeSwitcher, showActingUser)];
     const regionNavigation = { regionNavigation: regions };
 
     return {
@@ -169,9 +215,10 @@ export function applicationChrome(screens: Screen[], activeScreen: string, local
         ...(regions ? {} : { [SlotName.Menu]: [menu] }),
         [SlotName.Breadcrumb]: [externalComponent('breadcrumb', ComponentName.Breadcrumb, {
             homeTargetScreen: first,
-            items: (trail.length > 0 ? trail : [activeScreen]).map(label => ({ label })),
+            items: withActiveBreadcrumbTitle(breadcrumb, options.activeTitle),
+            [stageTitleScreen]: activeScreen,
         })],
-        ...(showFooter ? { [SlotName.Footer]: [externalComponent('footer', ComponentName.Footer, { text: `${title} · rendered from your model` })] } : {}),
+        ...(showFooter ? { [SlotName.Footer]: [externalComponent('footer', ComponentName.Footer, { text: title })] } : {}),
         [SlotName.ConfigPanel]: [externalComponent(ComponentName.ConfigPanel, ComponentName.ConfigPanel, {
             title: 'Settings',
             themes: defaultBlueprintThemes.map(theme => ({ name: theme.name, label: theme.name, isDark: theme.isDark ?? false })),

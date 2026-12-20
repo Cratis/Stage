@@ -14,7 +14,7 @@ import { Message } from '@cratis/components/Display';
 import { queryNotAvailable, querySuspended, useStageData, useStageQuery } from './stageData';
 import { DialogSlice, useStageScreens } from './stageStructure';
 import { sliceDialogScreenOf } from './stageSliceDialogScreen';
-import { StageCommandForm, StageDialogContext, StageDialogFooterContext, carriedBy, identifiersAwaitingSelection, selectedIdentifier, suppliedWithoutAsking } from './StageCommandForm';
+import { StageCommandForm, StageDialogContext, StageDialogFooterContext, carriedBy, hostCommandSchemaOf, identifiersAwaitingSelection, selectedIdentifier, suppliedWithoutAsking } from './StageCommandForm';
 import { useScreenRows, useScreenRowMenuActions } from './stageScreenTables';
 import { rowMenuColumnCount, StageActionPresentation, StageRowMenuCell, StageRowMenuHeader, StageActionTrigger, rowMenuLabel } from './stageRowMenuActions';
 import { useRowMenuDialogFocus } from './stageRowMenuContext';
@@ -303,8 +303,8 @@ export function StageAction({ element, interactions, slots }: RegisteredProps) {
  */
 function useCommandAction(input: ExternalComponent) {
     const { routes, parameters } = useStageData();
-    const schema = text(input, 'schema') || routes?.commandSchemas?.[text(input, 'command')];
-    const identitySchema = routes?.commandSchemas?.[text(input, 'command')];
+    const identitySchema = hostCommandSchemaOf(input, routes);
+    const schema = text(input, 'schema') || identitySchema;
     const properties = useMemo(() => schemaPropertiesOf(schema ?? '', identitySchema), [schema, identitySchema]);
     const subject = actionSubjectOf(input);
     const creates = actionCreatesEntity(input, schema);
@@ -387,7 +387,7 @@ function useIdentifiersAwaitingSelection(element: ExternalComponent, subject?: A
     const { parameters, routes } = useStageData();
     const schema = text(element, 'schema');
     const fields = element.properties.fields;
-    const identitySchema = routes?.commandSchemas?.[text(element, 'command')];
+    const identitySchema = hostCommandSchemaOf(element, routes);
     const properties = useMemo(() => schemaPropertiesOf(schema, identitySchema), [schema, identitySchema]);
     const { selectableRows, selectedRows } = useScreenRows();
     const formFields: unknown[] = Array.isArray(fields) ? fields : [];

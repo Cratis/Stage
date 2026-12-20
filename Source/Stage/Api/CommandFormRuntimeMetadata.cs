@@ -36,13 +36,16 @@ static class CommandFormRuntimeMetadata
         var properties = new Dictionary<string, object?>(element.Properties, StringComparer.Ordinal);
         foreach (var (name, value) in placed.Properties.Where(property => !_runtimeProperties.Contains(property.Key)))
         {
-            properties[name] = value;
+            if (name != SceneSynthesizer.TypeNameProperty || command?.TypeName is null)
+            {
+                properties[name] = value;
+            }
         }
 
         return element with { Properties = properties, Behaviors = placed.Behaviors };
     }
 
-    internal static CommandFormRuntimeCommand FromSchema(string command, string schema) => new(command, schema, FieldsFrom(schema));
+    internal static CommandFormRuntimeCommand FromSchema(string command, string schema, string? typeName = null) => new(command, schema, FieldsFrom(schema), typeName);
 
     internal static IReadOnlyList<FormField> FieldsFrom(string schema) => CommandFormSchemas.Fields(schema);
 
@@ -215,6 +218,11 @@ static class CommandFormRuntimeMetadata
             return;
         }
 
+        if (command.TypeName is { } typeName)
+        {
+            properties[SceneSynthesizer.TypeNameProperty] = typeName;
+        }
+
         properties[SceneSynthesizer.SchemaProperty] = command.Schema;
         properties["fields"] = fields.Count > 0 ? fields : command.Fields;
         properties["parameterless"] = command.Fields.Count == 0;
@@ -255,7 +263,7 @@ static class CommandFormRuntimeMetadata
     }
 }
 
-sealed record CommandFormRuntimeCommand(string Command, string Schema, IReadOnlyList<FormField> Fields);
+sealed record CommandFormRuntimeCommand(string Command, string Schema, IReadOnlyList<FormField> Fields, string? TypeName);
 
 /// <summary>
 /// The command forms the elements placed on a screen present. A placed command form takes the form its screen has for its

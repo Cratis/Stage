@@ -450,7 +450,18 @@ The output digest adds a `refusals-v1` segment only when `Refusals` is nonempty.
 In audited ESM versions only, an event-owned unsupported property member (`STAGE-ESM-012`)
 can produce a **Degraded** plan: Stage omits the whole event and owners proven to depend on it, while independent,
 supported slices still render. It emits no stub or artifact sourced from an omitted owner.
-This does not permit rendering around arbitrary command, query, reaction, or shared-type errors.
+
+In audited ESM versions only, a slice that fails while rendering degrades the same way. A slice
+failure, such as an unsupported construct (`STAGE-ESM-012`), an invalid generated identifier
+(`STAGE-ESM-019`), an invalid typed context (`STAGE-ESM-021`) or an unprovable import
+(`STAGE-CSHARP-IMPORT`), omits every selected construct of that slice, because a slice artifact
+cannot be split. Each omitted construct records a `STAGE-DEGRADE-002` warning that keeps the
+original code and message, and owners proven to depend on it record `STAGE-DEGRADE-005`.
+Rejected inline code (`STAGE-INLINE-INTEGRITY`) is a safety refusal and always refuses the whole
+render. Admission errors on commands, queries, reactions and shared types, typed-context
+descriptors that cannot be rendered for their operation, and failures in shared output that no
+single owner renders (policies, event sources, shared types, the scaffold, Scene data filters or
+the user interface), still refuse the whole render.
 
 The dependency proof tolerates unknown variants or unresolved identities only in the root
 event's own property-type subtree at supported traversal locations. Unclassified gaps,
@@ -461,7 +472,8 @@ In newer, unaudited ESM versions, undefined enum values retain the security refu
 (`STAGE-ESM-016`); the range warning (`STAGE-DEGRADE-004`) does not permit partial rendering.
 Supported models keep their existing output.
 
-The root warning `STAGE-DEGRADE-001` preserves the original `STAGE-ESM-012` message.
+The root warning `STAGE-DEGRADE-001` preserves the original `STAGE-ESM-012` message of an
+unsupported event member.
 Dependent warnings use `STAGE-DEGRADE-005` and identify their root event or events.
 Upgrade Stage to support the member, or change it to a supported type, to remove the gap.
 See [Render plans](render-plans.md#degraded-owner-omissions) for the omission metadata.

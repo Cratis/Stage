@@ -10,6 +10,13 @@ namespace Cratis.Stage.Rendering.Cratis;
 
 static class CratisSemanticInventory
 {
+    // Codes whose omission the dependency graph proves; their owners are reported as omitted leaves, not refusals.
+    static readonly ImmutableHashSet<string> _graphProvenCodes = ImmutableHashSet.Create(
+        StringComparer.Ordinal,
+        ArtifactRenderDegradationCodes.UnknownOwnerMember,
+        ArtifactRenderDegradationCodes.UnsupportedConstruct,
+        ArtifactRenderDegradationCodes.DependencyDegradation);
+
     internal static ArtifactRenderInventory Create(
         ArtifactRenderRequest request,
         ArtifactRenderPlan plan,
@@ -79,7 +86,7 @@ static class CratisSemanticInventory
     }
 
     static bool IsGraphProvenOmission(ArtifactRenderRefusal omission, ArtifactRenderDegradation[] evidence) =>
-        (omission.Codes.Contains(ArtifactRenderDegradationCodes.UnknownOwnerMember) || omission.Codes.Contains(ArtifactRenderDegradationCodes.DependencyDegradation)) &&
+        omission.Codes.Any(_graphProvenCodes.Contains) &&
         omission.Codes.All(code => evidence.Any(gap => gap.Diagnostic.Code == code));
 
     static ImmutableArray<ArtifactRenderGapReference> Roots(

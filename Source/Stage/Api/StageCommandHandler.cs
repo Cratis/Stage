@@ -72,7 +72,7 @@ public sealed class StageCommandHandler(
             return null;
         }
 
-        await AppendProducedEvents(command.Data);
+        await AppendProducedEvents(command.Data, commandContext.CancellationToken);
 
         return SensitiveValues.Payload(command.Data, definition.Schema);
     }
@@ -97,7 +97,7 @@ public sealed class StageCommandHandler(
         }
     }
 
-    async Task AppendProducedEvents(IDictionary<string, JsonElement> payload)
+    async Task AppendProducedEvents(IDictionary<string, JsonElement> payload, CancellationToken cancellationToken)
     {
         if (definition.Produces.Count == 0)
         {
@@ -107,16 +107,25 @@ public sealed class StageCommandHandler(
         var values = payload.AsReadOnly();
         RequireValidInput(values);
 
-        var caller = identity.Current();
+        var caller = await ResolveCaller(cancellationToken);
         var tenant = tenants.Current;
         var events = ProducedEventPayloads.Build(
             definition.Produces,
             values,
             DateTimeOffset.UtcNow,
-            caller,
+            caller.Values,
             tenant.IsDefault ? PortableTenantValues.Default : PortableTenantValues.Translate(tenant.Value, TenantId.Default.Value, TenantId.NotSet.Value));
 
-        await appender.Append(EventSourceId(values), events, caller);
+        await appender.Append(EventSourceId(values), events, caller.Values);
+    }
+
+    // Each command resolves its own caller; providers without asynchronous resolution are read synchronously.
+    async ValueTask<StageIdentityDetails> ResolveCaller(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return identity is IResolveStageIdentity resolver
+            ? await resolver.Resolve(cancellationToken)
+            : new StageIdentityDetails(identity.Current());
     }
 
     // The model's own rules and the properties its schema requires are checked before anything is appended. Left to the

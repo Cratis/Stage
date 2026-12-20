@@ -35,15 +35,62 @@ function screenHeading(screen: Pick<Screen, 'slotContent'>) {
     return undefined;
 }
 
+const sectionComponent = 'core:section';
+
+function slotsOf(element: SceneElement): Record<string, SceneElement[]> {
+    return (element as { slots?: Record<string, SceneElement[]> }).slots ?? {};
+}
+
+function hasBoundTitle(elements: readonly SceneElement[]): boolean {
+    return elements.some(element => {
+        const candidate = element as { componentName?: string; properties?: Record<string, unknown> };
+        if (candidate.componentName === 'core:data' && typeof candidate.properties?.titleFrom === 'string') return true;
+        return hasBoundTitle(Object.values(slotsOf(element)).flat());
+    });
+}
+
+// The title that Screenplay takes as the screen's title when none sits at the top of the body: the first one inside a section, depth first.
+function markNestedTitle(elements: readonly SceneElement[], name: string, inSection: boolean): SceneElement[] | undefined {
+    for (const [index, element] of elements.entries()) {
+        const updated = (marked: SceneElement) => elements.map((current, position) => position === index ? marked : current);
+        if (inSection && titleText(element) !== undefined) return updated(withTitleScreen(element, name));
+        if ((element as { componentName?: string }).componentName !== sectionComponent) continue;
+
+        const slots = slotsOf(element);
+        for (const [slot, children] of Object.entries(slots)) {
+            const marked = markNestedTitle(children, name, true);
+            if (marked) return updated({ ...element, slots: { ...slots, [slot]: marked } } as SceneElement);
+        }
+    }
+
+    return undefined;
+}
+
+function withTitleScreen(element: SceneElement, name: string): SceneElement {
+    const component = element as ExternalComponent;
+    return { ...component, properties: { ...component.properties, [stageTitleScreen]: name } };
+}
+
 // Mark the authored heading before Scene wraps it in templates. The mounted component consumes the title without recomposing slots.
+// A title at the top of the body comes first; a screen whose title is bound to loaded data may carry it inside a section instead.
 export function markScreenHeading(screen: Screen): Screen {
     const heading = screenHeading(screen);
-    if (!heading) return screen;
+    if (heading) {
+        const { slot, index, element } = heading;
+        const elements = [...screen.slotContent[slot]];
+        elements[index] = withTitleScreen(element, screen.name);
+        return { ...screen, slotContent: { ...screen.slotContent, [slot]: elements } };
+    }
 
-    const { slot, index, element } = heading;
-    const elements = [...screen.slotContent[slot]];
-    elements[index] = { ...element, properties: { ...element.properties, [stageTitleScreen]: screen.name } };
-    return { ...screen, slotContent: { ...screen.slotContent, [slot]: elements } };
+    const slots = screen.slotContent ?? {};
+    if (!hasBoundTitle(Object.values(slots).flat())) return screen;
+    const ordered = [...bodySlots, ...Object.keys(slots).filter(name => !bodySlots.includes(name))];
+    for (const slot of ordered) {
+        const marked = markNestedTitle(slots[slot] ?? [], screen.name, false);
+        if (marked) return { ...screen, slotContent: { ...slots, [slot]: marked } };
+    }
+
+    return screen;
 }
 
 /**

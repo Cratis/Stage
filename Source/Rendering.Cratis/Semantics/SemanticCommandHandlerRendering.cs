@@ -93,8 +93,8 @@ internal static class SemanticCommandHandlerRendering
         return PayloadLocal(command, index, context, locals);
     }
 
+    internal static string SnapshotType(SemanticCommand command, SemanticApplicationContext context) => context.InlineNames.HandlerCommand(command);
+
     static string PayloadLocal(SemanticCommand command, int index, SemanticApplicationContext context, SemanticHandleLocals locals) =>
         Identifiers.EscapeKeyword(locals.Production(index, Identifiers.ToCamelCase(context.Events[command.Produces[index].EventContract].Name)));
-
-    static string SnapshotType(SemanticCommand command, SemanticApplicationContext context) => context.InlineNames.HandlerCommand(command);
 }

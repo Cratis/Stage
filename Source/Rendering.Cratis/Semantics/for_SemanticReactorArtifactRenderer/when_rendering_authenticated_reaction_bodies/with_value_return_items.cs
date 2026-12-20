@@ -31,7 +31,9 @@ public class with_value_return_items : Specification
             "var value = Title; yield return value;",
             "string label = Title; yield return label;",
             "return [new Label(Title)];",
-            "return [new Details(Title)];"
+            "return [new Details(Title)];",
+            "return [title];",
+            "var value = title; yield return value;"
         ];
         _plans = [.. bodies.SelectMany(body => new[] { false, true }.Select(file =>
             opaque_policy_model.Plan(reaction_body_model.LoadSource(

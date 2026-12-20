@@ -13,7 +13,8 @@ interface ReferenceInputProps extends WrappedFieldProps<unknown> {
     disabled?: boolean;
 }
 
-interface Choice { key: string; label: string; }
+/** A row a person can choose: its key as the query returned it (a string or a number), the option value that key shows as, and its label. */
+interface Choice { key: string | number; value: string; label: string; }
 
 function ReferenceInput(props: ReferenceInputProps) {
     const scope = useId();
@@ -21,7 +22,7 @@ function ReferenceInput(props: ReferenceInputProps) {
     const route = routes?.queries?.[props.reference.query];
     const ready = routesReady && !!route;
     const result = useStageQuery({ scope, name: props.reference.query, route, ready, publish: false });
-    const selected = typeof props.value === 'string' ? props.value : '';
+    const selected = typeof props.value === 'string' || typeof props.value === 'number' ? String(props.value) : '';
     if (!ready || result.error) return <>
         <input id={props.id} aria-label={props.title} aria-invalid={props.invalid} value={selected} onChange={event => props.onChange(event.target.value)} onBlur={props.onBlur} required={props.required} disabled={props.disabled} />
         {result.error && <span role='alert'>{result.error}</span>}
@@ -33,21 +34,23 @@ function ReferenceInput(props: ReferenceInputProps) {
 function choicesOf(rows: Record<string, unknown>[], reference: SchemaReference): Choice[] {
     return rows.flatMap(row => {
         const key = row[reference.value];
-        if (typeof key !== 'string') return [];
-        return [{ key, label: String(row[reference.label] ?? key) }];
+        if (typeof key !== 'string' && typeof key !== 'number') return [];
+        return [{ key, value: String(key), label: String(row[reference.label] ?? key) }];
     });
 }
 
 function FilterableChoices({ id, onChange, onBlur, invalid, title, required, disabled, selected, choices, loading }: ReferenceInputProps & { selected: string; choices: Choice[]; loading: boolean }) {
     const [filter, setFilter] = useState('');
-    const visible = choices.filter(choice => choice.key === selected || choice.label.toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
-    const missing = selected !== '' && !choices.some(choice => choice.key === selected);
+    const visible = choices.filter(choice => choice.value === selected || choice.label.toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
+    const missing = selected !== '' && !choices.some(choice => choice.value === selected);
+    // A chosen row submits its key as the query returned it, so a numeric key stays a number.
+    const choose = (value: string) => onChange(choices.find(choice => choice.value === value)?.key ?? value);
     return <div className='stage-reference-field'>
         <input type='search' aria-label={`Filter ${title}`} value={filter} onChange={event => setFilter(event.target.value)} disabled={disabled || loading} />
-        <select id={id} aria-label={title} aria-invalid={invalid} value={selected} onChange={event => onChange(event.target.value)} onBlur={onBlur} required={required} disabled={disabled || loading}>
+        <select id={id} aria-label={title} aria-invalid={invalid} value={selected} onChange={event => choose(event.target.value)} onBlur={onBlur} required={required} disabled={disabled || loading}>
             <option value=''>Choose {title}</option>
             {missing && <option value={selected}>{selected}</option>}
-            {visible.map(choice => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
+            {visible.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
         </select>
         <ChoiceStatus loading={loading} empty={choices.length === 0} />
     </div>;

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.ComponentModel;
+using System.Globalization;
 using Cratis.Specifications;
 using Xunit;
 
@@ -16,12 +17,12 @@ public class when_the_process_exits_during_memory_sampling : Specification
     {
         var root = Path.GetFullPath("../../../../..", AppContext.BaseDirectory);
         var cache = Path.Combine(root, ".ai-work", "stage-1164", "bodyworker-specs", Guid.NewGuid().ToString("N"));
-        const string script = """
-            printf '%s\n' '{"kind":"hello","protocolVersion":2,"workerVersion":"fixture"}'
+        var script = string.Create(CultureInfo.InvariantCulture, $$$"""
+            printf '%s\n' '{"kind":"hello","protocolVersion":{{{BodyWorkerMessages.ProtocolVersion}}},"workerVersion":"fixture"}'
             read -r request
             printf '%s\n' '{"id":"probe","evaluation":{"outcome":"satisfied","messages":[]}}'
             read -r next
-            """;
+            """);
         var options = new BodyWorkerOptions(string.Empty, cache) { Launch = new("/bin/sh", ["-c", script]) };
         var samples = 0;
         await using var worker = new BodyWorkerProcess(options, "execute", process =>

@@ -131,8 +131,10 @@ if (model is not null)
     builder.Services.AddSingleton(model);
     builder.Services.AddSingleton<DynamicTypeFactory>();
     builder.Services.AddSingleton<IAppendProducedEvents, ProducedEventAppender>();
-    builder.Services.AddSingleton<IProvideStageIdentity, StageIdentity>();
     builder.Services.AddHttpContextAccessor();
+
+    // Command handlers retain the provider, which reads the current request at resolution time and holds no caller state.
+    builder.Services.AddSingleton<IProvideStageIdentity, StageIdentity>();
     builder.Services.AddControllers();
     builder.Services.AddWorkbenchProxy();
     builder.Services.AddOpenApi(options => options.AddDocumentTransformer<StageOnlyOperationsDocumentTransformer>());

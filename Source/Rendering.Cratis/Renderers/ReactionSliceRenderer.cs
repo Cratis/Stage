@@ -15,9 +15,9 @@ namespace Cratis.Stage.Rendering.Cratis.Renderers;
 /// is registered for both.
 /// </summary>
 /// <remarks>
-/// A trigger with an inline <c language="csharp">csharp</c> block is embedded verbatim, preceded by a positional deconstruction of
-/// the triggering event so the block can reference its properties by bare name (matching the authored
-/// convention observed in Screenplay's own samples). A trigger with a <c language="csharp">file</c> reference is stubbed — the
+/// A trigger with an inline <c language="csharp">csharp</c> block is embedded verbatim, preceded by a local for each triggering-event
+/// property the block references, by its PascalCase name or by a camelCase name the block does not declare itself.
+/// A trigger with a <c language="csharp">file</c> reference is stubbed — the
 /// referenced file is not read or copied in this pass. A trigger with neither is Screenplay's own documented
 /// "statement of intent" — a stub is emitted, not an error. Trigger <c language="csharp">reads</c> do not bind at
 /// runtime yet (Screenplay decision 0006); they add no runtime behavior to the rendered reactor.
@@ -135,9 +135,9 @@ public class ReactionSliceRenderer : ISliceRenderer
         {
             var triggeringEvent = slice.Events.FirstOrDefault(candidate => candidate.Name == eventName);
             var propertyNames = triggeringEvent?.Properties.Select(property => Identifiers.ToPascalCase(property.Name)).ToArray() ?? [];
-            foreach (var name in CSharpBodyBindings.Referenced(trigger.Code.Code, propertyNames))
+            foreach (var (local, property) in CSharpBodyBindings.EventLocals(trigger.Code.Code, propertyNames))
             {
-                builder.Line($"var {name} = @event.{name};");
+                builder.Line($"var {local} = @event.{property};");
             }
 
             builder.AuthoredBody(trigger.Code, new("reaction", slice.Name, eventTypeName));

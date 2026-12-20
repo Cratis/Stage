@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -36,7 +37,12 @@ internal sealed class SemanticReactionBodySpecification(BlockSyntax body, Semant
     }
 
     static HashSet<string> Bindings(BlockSyntax body, SemanticEventContract source) =>
-        [.. source.Properties.Select(property => Identifiers.ToPascalCase(property.Name)), .. body.DescendantNodes().OfType<VariableDeclaratorSyntax>().Select(variable => variable.Identifier.ValueText)];
+    [
+        .. source.Properties.Select(property => Identifiers.ToPascalCase(property.Name)),
+        .. CSharpBodyBindings.EventLocals(body, source.Properties.Select(property => property.Name))
+            .Where(binding => binding.Local != binding.Property).Select(binding => binding.Local.TrimStart('@')),
+        .. body.DescendantNodes().OfType<VariableDeclaratorSyntax>().Select(variable => variable.Identifier.ValueText)
+    ];
 
     static bool IsReturnedInput(IdentifierNameSyntax name) => name.Identifier.Text == "@event" && name.Parent is not MemberAccessExpressionSyntax;
 

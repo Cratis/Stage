@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -18,6 +19,7 @@ internal sealed class SemanticReactionReturnShape(SemanticEventContract source, 
 
     readonly Dictionary<string, Shape> _types = TypeShapes(context);
     BlockSyntax _body = null!;
+    HashSet<string> _aliases = null!;
 
     [Flags]
     enum Shape
@@ -51,6 +53,10 @@ internal sealed class SemanticReactionReturnShape(SemanticEventContract source, 
         HasValueItems = HasNestedCollections = HasNullItems = HasInvalidEventPayload = false;
         _body = (BlockSyntax)SyntaxFactory.ParseStatement("{\n" + body + "\n}");
         if (_body.ContainsDiagnostics || _body.ContainsDirectives) return false;
+        _aliases = CSharpBodyBindings.EventLocals(_body, source.Properties.Select(property => property.Name))
+            .Where(binding => binding.Local != binding.Property)
+            .Select(binding => binding.Local.TrimStart('@'))
+            .ToHashSet(StringComparer.Ordinal);
         var shape = _body.DescendantNodes(IsHandler).Select(node => node switch
         {
             ReturnStatementSyntax { Expression: { } expression } => Expression(expression, Position.Result),
@@ -167,7 +173,7 @@ internal sealed class SemanticReactionReturnShape(SemanticEventContract source, 
         return _types.TryGetValue(Normalize(member.Expression.ToString()), out var shape) && shape == Shape.Value ? Shape.Value : Shape.Unknown;
     }
 
-    bool IsValueBinding(string name) => name == "event" || name == "context" || source.Properties.Any(property => Identifiers.ToPascalCase(property.Name) == name);
+    bool IsValueBinding(string name) => name == "event" || name == "context" || _aliases.Contains(name) || source.Properties.Any(property => Identifiers.ToPascalCase(property.Name) == name);
 
     Shape Creation(ObjectCreationExpressionSyntax creation, Position position)
     {

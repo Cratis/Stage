@@ -6,20 +6,12 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
-using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 internal static class SemanticReactionBodyRendering
 {
-    static readonly HashSet<SyntaxKind> _declarations =
-    [
-        SyntaxKind.VariableDeclarator, SyntaxKind.SingleVariableDesignation, SyntaxKind.ForEachStatement,
-        SyntaxKind.CatchDeclaration, SyntaxKind.Parameter, SyntaxKind.LocalFunctionStatement, SyntaxKind.TypeParameter,
-        SyntaxKind.FromClause, SyntaxKind.LetClause, SyntaxKind.JoinClause, SyntaxKind.JoinIntoClause, SyntaxKind.QueryContinuation
-    ];
-
     internal static IEnumerable<string> References(SemanticSlice slice) =>
         (slice.Reactions.IsDefault ? [] : slice.Reactions).SelectMany(reaction => reaction.Triggers)
             .Select(trigger => trigger.RequirementId).OfType<string>();
@@ -119,10 +111,6 @@ internal static class SemanticReactionBodyRendering
         var duplicate = bindings.GroupBy(name => name, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1);
         if (duplicate is not null) return duplicate.Key;
         var syntax = SyntaxFactory.ParseStatement("{\n" + body + "\n}");
-        return syntax.DescendantNodes().Select(DeclaredName).OfType<string>().FirstOrDefault(bindings.Contains);
+        return CSharpBodyBindings.DeclaredNames(syntax).FirstOrDefault(bindings.Contains);
     }
-
-    static string? DeclaredName(SyntaxNode node) => _declarations.Contains(node.Kind())
-        ? node.ChildTokens().FirstOrDefault(token => token.IsKind(SyntaxKind.IdentifierToken)).ValueText
-        : null;
 }

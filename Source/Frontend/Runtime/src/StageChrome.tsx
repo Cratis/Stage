@@ -121,7 +121,7 @@ function NavigationLevel({ nodes, activeScreen }: { nodes: NavigationNode[]; act
  *
  * The presentation hint decides what is shown - `icon`, `text` or `both` (the default); an icon-only entry keeps its
  * label as its accessible name. An entry that opens somewhere a plain link does not reach - an outlet, a dialog - is
- * executed through the Scene navigation host, the same as a toolbar item; an external route is an ordinary link.
+ * executed through the Scene navigation host, the same as a toolbar item; an external route is an ordinary link that opens in a new browser tab.
  */
 function NavigationEntryLink({ node, screen, activeScreen }: { node: NavigationNode; screen: string; activeScreen?: string }) {
     const mode = node.presentation === 'icon' || node.presentation === 'text' ? node.presentation : 'both';
@@ -152,7 +152,8 @@ function navigationLinkAddress(destination: NavigationNode['destination'], scree
     const href = externalRouteHref(destination.route);
     return {
         href,
-        rel: href === undefined ? undefined : 'noreferrer',
+        target: href === undefined ? undefined : '_blank',
+        rel: href === undefined ? undefined : 'noopener noreferrer',
         'aria-disabled': href === undefined ? 'true' as const : undefined,
     };
 }

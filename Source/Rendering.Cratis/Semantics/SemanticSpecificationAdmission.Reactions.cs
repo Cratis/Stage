@@ -156,6 +156,11 @@ internal static partial class SemanticSpecificationAdmission
         }
 
         var commands = trigger.Invokes.Where(invocation => invocation.Ability is null).Select(invocation => context.Commands[invocation.Command]).ToArray();
+        if (commands.Select(command => SemanticOpaqueBodyDependencies.InvocationRejection(context, command)).FirstOrDefault(reason => reason is not null) is { } operationReason)
+        {
+            return $"Refusal scenarios cannot settle invoked rules that read the operation context: {operationReason}.";
+        }
+
         if (commands.Any(command => command.Properties.Any(property => !IsRefusalScalarType(property.Type))))
         {
             return "Refusal scenarios require scalar commands.";

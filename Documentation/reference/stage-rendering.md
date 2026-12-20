@@ -717,7 +717,9 @@ is rejected because the validator failed. Delegated calls map to the acting iden
 `cratis run` still refuses these reads with `STAGE-ESM-015`. Generated command specifications
 that reach `Tenant` are omitted with `STAGE-ESM-011` because there is no given-tenant fixture. To run a
 specification that reaches `CausedBy`, supply an authenticated `given caller` with a `claim "sub" = "…"`
-entry. `given identity` sets Chronicle's audit identity, not Arc's caller principal.
+entry. `given identity` sets Chronicle's audit identity, not Arc's caller principal. A reaction invokes its commands as
+the reactor, so the append specification's `given caller` never reaches them: generated refusal
+scenarios whose invoked command reaches a `Tenant` or `CausedBy` rule read are omitted with `STAGE-ESM-011`.
 
 Authored messages and severities are preserved, and every failed rule blocks the command regardless of severity. Missing bodies fail
 `STAGE-ESM-020`, envelope or compile errors `STAGE-ESM-019`, descriptor mismatches
@@ -1180,7 +1182,7 @@ the flat list of screens.
 A navigation entry carries everything it was authored with. Its `id`, `icon`, `presentation` and `group` reach the
 runtime. The `id` is the entry's stable identity, so there is one entry per `id`. Entries that share a `group` are listed
 under a section heading of that name within their feature, and the breadcrumb leaves the section out. A `destination outlet|dialog|external` composes with its `navigate to` into one Scene destination: the
-entry opens in the named outlet, opens the named dialog, or leaves the application. The `presentation` hint decides
+entry opens in the named outlet, opens the named dialog, or opens its external web address (http or https only) in a new browser tab. The `presentation` hint decides
 what the menu shows - `icon`, `text` or `both` (the default) - and an icon-only entry keeps its label as its accessible
 name. An entry that opens somewhere a plain link does not reach is executed by the Scene navigation host, the same as a
 toolbar item.

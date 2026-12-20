@@ -64,6 +64,11 @@ internal sealed partial class SemanticRuntime
 
                 continue;
             }
+            catch (SemanticSettlementNotDispatched notDispatched)
+            {
+                // Nothing reached the event log, so the session stays usable. Never re-decide invoked commands (0017).
+                return new SemanticUnsupported(_world, SemanticExecutionCapability.Unknown, $"The settlement could not be staged and nothing was appended: {notDispatched.InnerException?.Message}");
+            }
             catch (Exception exception)
             {
                 return await AppendFailure(tail, before, exception);

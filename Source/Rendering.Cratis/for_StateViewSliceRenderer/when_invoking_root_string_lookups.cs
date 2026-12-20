@@ -35,7 +35,9 @@ public class when_invoking_root_string_lookups : given.a_root_string_key_slice
             var attribute = Assert.Single(model.GetCustomAttributesData(), attribute => attribute.AttributeType.Name == "FromEventAttribute`1");
 
             // C# supplies the optional key/parentKey/updateOnly constructor defaults in metadata (Chronicle 19.261 added updateOnly).
-            Assert.Equal(new object?[] { null, null, false }, attribute.ConstructorArguments.Select(argument => argument.Value).ToArray());
+            object?[] expectedArguments = [null, null, false];
+            object?[] actualArguments = [.. attribute.ConstructorArguments.Select(argument => argument.Value)];
+            Assert.Equal(expectedArguments, actualArguments);
             file.Content.ShouldNotContain("constantKey:");
             file.Content.ShouldNotContain("[Key]");
             var argument = Assert.Single(attribute.NamedArguments);

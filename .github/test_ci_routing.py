@@ -413,6 +413,15 @@ class RoutingTests(unittest.TestCase):
         self.assertIn('"analyzers": {"result": "${{ needs.analyzers.result }}"}', JOBS["build"])
         self.assertNotIn("analyzers", JOBS["specs"].split("runs-on:")[0])
 
+    def test_analyzers_verify_whole_solution_whitespace_formatting_before_building(self):
+        analyzers = JOBS["analyzers"]
+        format_line = "run: dotnet format whitespace Stage.slnx --verify-no-changes\n"
+        self.assertIn(format_line, analyzers)
+        self.assertLess(analyzers.index(format_line), analyzers.index("- name: Build Debug with analyzers"))
+        self.assertGreater(analyzers.index(format_line), analyzers.index("Cratis/Workflows/.github/actions/dotnet-cache@main"))
+        self.assertNotIn("dotnet format", JOBS["dotnet-build"])
+        self.assertNotIn("affected.slnf", format_line)
+
     def test_heavy_lanes_need_the_build_but_run_in_parallel_with_specs(self):
         live_packages_gate = f"""    needs: [preflight, routing]
     # This lane publishes Host and builds the image itself and uses nothing dotnet-build produces, so it starts with

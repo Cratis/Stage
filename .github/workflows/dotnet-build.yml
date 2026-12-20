@@ -414,6 +414,11 @@ jobs:
         with:
           mode: restore
 
+      # IDE0055 is off in .editorconfig, so the build cannot see whitespace drift (#899).
+      # Fix locally with: dotnet format whitespace Stage.slnx
+      - name: Verify whitespace formatting
+        run: dotnet format whitespace Stage.slnx --verify-no-changes
+
       # Debug includes inline specs, so their analyzer diagnostics remain required too.
       - name: Build Debug with analyzers
         env:

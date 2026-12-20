@@ -4,7 +4,7 @@
 namespace Cratis.Stage.Contracts.Execution;
 
 /// <summary>A per-run handle that never owns the application's worker process.</summary>
-/// <param name="worker">The shared worker client that calls are forwarded to until release.</param>
+/// <param name="worker">The application-owned worker this lease forwards to.</param>
 internal sealed class BodyWorkerLease(IBodyWorkerClient worker) : IBodyWorkerClient, IAsyncDisposable
 {
     int _released;
@@ -20,6 +20,9 @@ internal sealed class BodyWorkerLease(IBodyWorkerClient worker) : IBodyWorkerCli
 
     public Task<BodyEvaluation> ReduceAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) =>
         Volatile.Read(ref _released) == 0 ? worker.ReduceAsync(request, cancellationToken) : Task.FromResult(Disposed());
+
+    public Task<BodyEvaluation> HandleAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) =>
+        Volatile.Read(ref _released) == 0 ? worker.HandleAsync(request, cancellationToken) : Task.FromResult(Disposed());
 
     public ValueTask DisposeAsync()
     {

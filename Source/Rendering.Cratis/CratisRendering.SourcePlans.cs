@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Globalization;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Semantics;
@@ -90,6 +91,19 @@ public static partial class CratisRendering
         return CratisPlanResult.Create(options.ApplicationName, [.. artifacts], diagnostics);
     }
 
+    static ArtifactRenderRequest LoadedRequest(LoadedSemanticModel loaded, ArtifactRenderProfile profile, ArtifactRenderScope scope) =>
+        new(loaded.Model, loaded.Plan, profile, scope)
+        {
+            SemanticIdentities = loaded.SemanticIdentities,
+            LifecycleExampleOrigins = loaded.LifecycleExampleOrigins,
+            IdentityCatalog = loaded.IdentityCatalog,
+            ImplementationRequirements = loaded.ImplementationRequirements,
+            ImplementationContents = loaded.ImplementationContents,
+            AttachmentDiagnostics = loaded.AttachmentDiagnostics,
+            TypedContextDescriptors = loaded.TypedContextDescriptors,
+            ReleaseBaseline = loaded.ReleaseBaseline
+        };
+
     static CratisPlanResult PlanLoaded(LoadedSemanticModel loaded, PlanSelection selection, CratisPlanOptions options, ArtifactRenderProfile profile, ImmutableArray<SemanticModelLoadDiagnostic> compilationDiagnostics = default)
     {
         ImmutableArray<CratisPlanDiagnostic> sourceDiagnostics = compilationDiagnostics.IsDefault ? [] : [.. compilationDiagnostics.Select(diagnostic => new CratisPlanDiagnostic(diagnostic.Code, RenderSeverity(diagnostic.Severity), diagnostic.Message, default, diagnostic.Source))];
@@ -135,17 +149,7 @@ public static partial class CratisRendering
         profile = PassiveReadModelsInput.With(profile, loaded.PassiveReadModels);
         profile = Realization.SinksInput.With(profile, loaded.Realization.Sinks);
         profile = Realization.RehearsalsInput.With(profile, loaded.Realization.Rehearsals);
-        var request = new ArtifactRenderRequest(loaded.Model, loaded.Plan, profile, resolved.Scopes[0])
-        {
-            AdditionalScopes = resolved.Scopes.RemoveAt(0),
-            SemanticIdentities = loaded.SemanticIdentities,
-            IdentityCatalog = loaded.IdentityCatalog,
-            ImplementationRequirements = loaded.ImplementationRequirements,
-            ImplementationContents = loaded.ImplementationContents,
-            AttachmentDiagnostics = loaded.AttachmentDiagnostics,
-            TypedContextDescriptors = loaded.TypedContextDescriptors,
-            ReleaseBaseline = loaded.ReleaseBaseline
-        };
+        var request = LoadedRequest(loaded, profile, resolved.Scopes[0]) with { AdditionalScopes = resolved.Scopes.RemoveAt(0) };
         if (!CratisArtifactRenderProfileAdmission.Matches(request, options.ProfileVersion, out var admittedOptions, out var mismatch))
         {
             return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, ProfileError(mismatch)], loaded.Model.Revision);
@@ -161,7 +165,12 @@ public static partial class CratisRendering
         }
         var plan = new CratisArtifactRenderPlanner().Plan(request);
 
-        var diagnostics = sourceDiagnostics.AddRange(plan.Diagnostics.Select(diagnostic => new CratisPlanDiagnostic(diagnostic.Code, diagnostic.Severity, diagnostic.Message, diagnostic.Artifact, null)));
+        var diagnostics = sourceDiagnostics.AddRange(plan.Diagnostics.Select(diagnostic => new CratisPlanDiagnostic(
+            diagnostic.Code,
+            diagnostic.Severity,
+            diagnostic.Message,
+            diagnostic.Artifact,
+            diagnostic.Source is { } location ? string.Create(CultureInfo.InvariantCulture, $"{location.Path}:{location.Line}:{location.Column}") : null)));
         if (!sourceDiagnostics.IsEmpty)
         {
             plan = CratisPlanDiagnosticReconstruction.Append(

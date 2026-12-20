@@ -74,6 +74,7 @@ public static partial class SemanticModelLoader
         {
             SourceOrigin = sources?.OriginFor(executable.Documents),
             SpecificationOrigins = executable.SpecificationOrigins,
+            LifecycleExampleOrigins = LifecycleExampleIdentity.Origins(syntax),
             RefusedSpecifications = executable.RefusedSpecifications,
             SemanticIdentities = executable.Documents.IdentityCatalog.Semantics,
             IdentityCatalog = executable.Documents.IdentityCatalog,

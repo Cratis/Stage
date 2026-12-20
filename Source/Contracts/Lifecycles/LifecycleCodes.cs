@@ -43,4 +43,7 @@ public static class LifecycleCodes
 
     /// <summary>A state-entry implementation body has no admitted execution contract.</summary>
     public const string StateEntryBody = "STAGE-LIFECYCLE-011";
+
+    /// <summary>A lifecycle example has no generated specification.</summary>
+    public const string SpecificationNotRendered = "STAGE-LIFECYCLE-012";
 }

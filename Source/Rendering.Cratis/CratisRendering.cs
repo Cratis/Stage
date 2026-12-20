@@ -365,6 +365,17 @@ public static partial class CratisRendering
         return new CratisArtifactRenderPlanner().Plan(request);
     }
 
+    /// <summary>Plans artifacts from a Screenplay load, preserving authored lifecycle expectation positions.</summary>
+    /// <param name="loaded">The executable model and source information from the same compilation.</param>
+    /// <param name="scope">The requested semantic scope.</param>
+    /// <param name="options">The project and namespace options.</param>
+    /// <returns>The deterministic render plan with available authored positions.</returns>
+    public static ArtifactRenderPlan Plan(LoadedSemanticModel loaded, ArtifactRenderScope scope, CratisRenderingOptions options)
+    {
+        var profile = CreateProfile(loaded.Model.Application.Name, options);
+        return new CratisArtifactRenderPlanner().Plan(LoadedRequest(loaded, profile, scope));
+    }
+
     /// <summary>Plans artifacts with compiler requirements and resolved implementation bodies.</summary>
     /// <param name="model">The executable semantic model.</param>
     /// <param name="executionPlan">The admitted execution plan.</param>

@@ -23,7 +23,8 @@ internal sealed class FrameworkNameCatalog
     /// </summary>
     public const string ScaffoldGlobalUsingsSource = "compile:GlobalUsings.cs";
 
-    static readonly Lazy<FrameworkNameCatalog> _current = new(() => new(FrameworkNameCatalogText.Read(ReadResource())));
+    static readonly Lazy<FrameworkNameCatalog> _current = new(() => new(
+        LifecycleSpecificationCatalog.AddTo(FrameworkNameCatalogText.Read(ReadResource()))));
 
     readonly Dictionary<string, GeneratedProjects> _namespaces = [with(comparer: StringComparer.Ordinal)];
     readonly Dictionary<(string Namespace, string Name, int Arity), List<CatalogedType>> _types = [];

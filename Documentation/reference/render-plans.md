@@ -127,8 +127,10 @@ When Stage renders around an unsupported event member in an audited ESM version,
 `Outcome` is `Degraded`, not `Rendered`. `Refusals` identifies the root event (`STAGE-DEGRADE-001`) and every omitted
 dependent (`STAGE-DEGRADE-005`). No emitted artifact's `Sources` includes an omitted owner.
 Selected omitted constructs appear in the semantic inventory as `GraphProvenOmittedLeaf`
-placeholders, with dependent entries linked to their root events. Report format version 1
-is unchanged. These placeholders describe missing code; they are not generated stubs.
+placeholders, with dependent entries linked to their root events. Each selected owner that
+`Refusals` lists carries the same codes in its inventory entry, so a cascade never omits an owner
+without reporting it; Stage's render-outcome conformance check fails a plan that does.
+Report format version 1 is unchanged. These placeholders describe missing code; they are not generated stubs.
 
 Strict mode retains the original whole-render refusal and emits no artifacts. See
 [Rendering around unsupported event members](stage-rendering.md#render-around-unsupported-event-members)

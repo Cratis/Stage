@@ -470,7 +470,7 @@ public sealed partial class ArtifactRenderPlan
         ImmutableArray<ArtifactRemoval> requiredRemovals)
     {
         if (request is null || request.Model is null || request.ExecutionPlan is null || request.Profile is null || request.Scope is null ||
-            request.ExecutionPlan.Revision != request.Model.Revision || !ScopeMatches(request) ||
+            request.ExecutionPlan.Revision != request.Model.Revision || !request.ReceivedDocumentMatchesModel() || !ScopeMatches(request) ||
             artifacts.IsDefault || diagnostics.IsDefault || artifacts.Any(_ => _ is null) ||
             diagnostics.Any(_ => _ is null || string.IsNullOrWhiteSpace(_.Code) || string.IsNullOrWhiteSpace(_.Message) ||
                 !Enum.IsDefined(_.Severity) || _.Severity == ArtifactRenderDiagnosticSeverity.Unknown))
@@ -503,7 +503,7 @@ public sealed partial class ArtifactRenderPlan
             request.Profile.Renderer,
             request.Profile.RendererVersion,
             request.Model.Application.Name,
-            request.Model.Revision,
+            request.ReceivedDocument?.Revision ?? request.Model.Revision,
             normalized,
             [
                 .. diagnostics
@@ -521,7 +521,9 @@ public sealed partial class ArtifactRenderPlan
             Exclusions = exclusions,
             ExclusionEvidence = exclusionEvidence,
             PlanEvidence = exclusionEvidence,
-            InputVersions = new(request.Model.LanguageVersion, request.Model.SemanticVersion),
+            InputVersions = new(
+                request.ReceivedDocument?.LanguageVersion ?? request.Model.LanguageVersion,
+                request.ReceivedDocument?.SemanticVersion ?? request.Model.SemanticVersion),
             InputProvenance = ArtifactRenderInputProvenance.From(request)
         };
     }

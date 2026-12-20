@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using Cratis.Screenplay.Semantics;
 using Cratis.Specifications;
 using Xunit;
 
@@ -13,7 +14,7 @@ public class with_two_independent_failures : given.a_command_model
         var @event = _slice.Events.Single();
         var property = @event.Properties.Single();
         _slice = _slice with { Events = [@event with { Properties = [property with { Type = property.Type with { IsOptional = true } }] }] };
-        _command = _command with { Produces = [], Response = null };
+        _command = _command with { Produces = [], Response = null, Handler = new SemanticCommandHandler("handler", 1) };
     }
 
     void Because() => Evaluate();

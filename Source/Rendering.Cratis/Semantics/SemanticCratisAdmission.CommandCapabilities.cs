@@ -37,7 +37,7 @@ internal static partial class SemanticCratisAdmission
         ValidateCommandRequirements(context, command, diagnostics);
         ValidateOptionalCommandConcepts(context, command, diagnostics);
         ValidateDecisionReads(context, command, diagnostics);
-        if (!HasCommandOutcome(command))
+        if (command.Handler is not null && !HasCommandOutcome(command))
         {
             diagnostics.Add(CommandCapability(command, "has no outcome; Stage cannot emit a handler without a produced event or response. Add a produces or returns clause."));
         }

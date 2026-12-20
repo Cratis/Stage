@@ -334,6 +334,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
 
         var useReceipts = UseEffectReceipts(store.Connection, privateFacts.Length > 0, published.Length > 0, identity);
         ChronicleSequences.AppendManyForEventSourcesRequest? publication = null;
+        string[] unrecoverableEventTypes = [];
 
         // The event log decides first: its tail guard is what a concurrent writer trips, and nothing may be published for facts that were never appended.
         if (privateFacts.Length > 0 || scopes is not null)
@@ -341,7 +342,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             var log = Request(store.Name, EventSequenceId.Log, privateFacts, occurrence, scopes);
             if (useReceipts)
             {
-                publication = await BeforeDispatch(PrepareLogReceipt(accessor.Services, log, published, occurrence, identity?.Delivery));
+                (publication, unrecoverableEventTypes) = await BeforeDispatch(PrepareLogReceipt(accessor.Services, log, published, occurrence, identity?.Delivery));
             }
 
             if (!await AppendLog(accessor.Services, log))
@@ -364,6 +365,10 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         }
 
         var publishedHere = await Publish(accessor.Services.Sequences, request, AppendDeadline, logger);
+        if (publishedHere)
+        {
+            SemanticPublicationTelemetry.UnrecoverablePublication(unrecoverableEventTypes);
+        }
 
         // A relay may already have published this batch; the event log still committed it here.
         return publication?.EffectReceipt is not null || publishedHere;
@@ -385,7 +390,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         return false;
     }
 
-    async Task<ChronicleSequences.AppendManyForEventSourcesRequest?> PrepareLogReceipt(
+    async Task<(ChronicleSequences.AppendManyForEventSourcesRequest? Publication, string[] UnrecoverableEventTypes)> PrepareLogReceipt(
         IServices services,
         ChronicleSequences.AppendManyForEventSourcesRequest log,
         SemanticFact[] published,
@@ -400,23 +405,20 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
                 log.EffectReceipt = new() { OccurrenceId = delivery.OccurrenceId, EffectKey = SemanticPublicationIntent.CommitEffect };
             }
 
-            return null;
+            return (null, []);
         }
 
         if (delivery is null && !log.Events.Any())
         {
-            return null;
+            return (null, []);
         }
 
         if (SemanticPublicationIntent.HasProtectedFields(plan, published))
         {
             logger.PublicationContainsProtectedFields();
-            foreach (var eventType in SemanticPublicationIntent.ProtectedFacts(plan, published).Select(fact => SemanticStoredEventNames.Of(plan.Events[fact.EventContract])).Distinct(StringComparer.Ordinal))
-            {
-                SemanticPublicationTelemetry.UnrecoverablePublication(eventType);
-            }
-
-            return null;
+            return (null, [.. SemanticPublicationIntent.ProtectedFacts(plan, published)
+                .Select(fact => SemanticStoredEventNames.Of(plan.Events[fact.EventContract]))
+                .Distinct(StringComparer.Ordinal)]);
         }
 
         var request = Request(log.EventStore, EventSequenceId.Outbox, published, occurrence, null);
@@ -426,7 +428,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         var response = await receipts.Record(intent.Serialize());
         log.Causation = [SemanticPublicationIntent.Marker(occurrenceId, occurrence.Occurred)];
         log.EffectReceipt = new() { OccurrenceId = occurrenceId, EffectKey = SemanticPublicationIntent.CommitEffect, Response = response };
-        return intent.OutboxRequest(log.EventStore, occurrenceId, log.CausedBy!);
+        return (intent.OutboxRequest(log.EventStore, occurrenceId, log.CausedBy!), []);
     }
 
     ChronicleSequences.AppendManyForEventSourcesRequest Request(string storeName, EventSequenceId sequence, IReadOnlyList<SemanticFact> facts, SemanticCommandOccurrence occurrence, IReadOnlyList<ChronicleSequences.EventSourceConcurrencyScope>? scopes) =>

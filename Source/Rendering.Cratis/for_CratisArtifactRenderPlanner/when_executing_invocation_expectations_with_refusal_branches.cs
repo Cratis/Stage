@@ -15,11 +15,14 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 public class when_executing_invocation_expectations_with_refusal_branches(context fixture) : IClassFixture<context>
 {
     [Fact] void should_execute_generated_facts() => Assert.True(fixture.Results.Length > 2);
-    [Fact] void should_accept_the_invoked_commands_handled_validation_refusal()
+
+    [Fact]
+    void should_accept_the_invoked_commands_handled_validation_refusal()
     {
         AssertPassed("when_blocked");
         Assert.Contains(fixture.Results, result => result.Name.EndsWith(".when_blocked.should_succeed_or_return_a_handled_refusal", StringComparison.Ordinal));
     }
+
     [Fact] void should_keep_the_invocation_assertions_for_the_refused_command() => Assert.Contains(fixture.Results, result => result.Name.Contains(".when_blocked.should_match_authored_invocation_1_command", StringComparison.Ordinal));
 
     void AssertPassed(string name)

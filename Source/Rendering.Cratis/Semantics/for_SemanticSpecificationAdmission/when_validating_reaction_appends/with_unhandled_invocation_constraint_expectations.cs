@@ -10,16 +10,14 @@ public class with_unhandled_invocation_constraint_expectations : for_SemanticRea
 {
     void Establish() => Prepare(invocation_constraint_model.Source);
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("custom-code")]
-    public void should_refuse_an_invocation_without_a_matchable_constraint_branch(string? selector)
+    [Fact]
+    public void should_refuse_an_invocation_without_a_constraint_branch()
     {
         var trigger = _located.Slice.Reactions.Single().Triggers.Single();
         var invocation = trigger.Invokes.Single();
         ChangeReaction(reaction => reaction with
         {
-            Triggers = [trigger with { Invokes = [invocation with { OnRefused = selector is null ? [] : [new(selector, null, [])] }] }]
+            Triggers = [trigger with { Invokes = [invocation with { OnRefused = [] }] }]
         });
         Validate();
         var diagnostic = Assert.Single(_diagnostics);

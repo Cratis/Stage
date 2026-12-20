@@ -20,7 +20,7 @@ public class when_ordering_graph_query_roots_by_key : Specification
 
         concept ShelfCode  : String
         concept ShelfName  : String
-        concept RackNumber : WholeNumber
+        concept RackNumber : Int
         concept RackName   : String
         concept BookId     : Uuid
 

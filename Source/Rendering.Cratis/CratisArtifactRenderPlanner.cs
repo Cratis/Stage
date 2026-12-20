@@ -66,9 +66,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     }
 
     // Only binding and support gaps may be rendered around. Rejected inline code covers failed placement authentication and
-    // structural containment, so it stays a safety error that refuses the whole render.
+    // structural containment, so it stays a safety error that refuses the whole render. An unsupported variant is owner-scoped only
+    // when it names its owner, as in admission; unowned refusals such as authenticated reaction bodies refuse the whole render.
     internal static bool IsOwnerScoped(Exception exception) =>
-        exception is UnsupportedSemanticRendering or InvalidTypedContext or CSharpImportRejected or InvalidGeneratedIdentifier;
+        exception is UnsupportedSemanticRendering { OwnerScoped: true } or InvalidTypedContext or CSharpImportRejected or InvalidGeneratedIdentifier;
 
     static ArtifactRenderPlan PlanCore(ArtifactRenderRequest request, out OwnerOmissionAttempt? omissionAttempt)
     {
@@ -755,7 +756,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
     static ArtifactRenderDiagnostic[]? RenderFailure(Exception exception, SemanticId owner) => exception switch
     {
-        UnsupportedSemanticRendering unsupported => [Error(unsupported.Code, unsupported.Message, owner)],
+        UnsupportedSemanticRendering unsupported => [Error(unsupported.Code, unsupported.Message, unsupported.Owner ?? owner)],
         InvalidTypedContext => [Error("STAGE-ESM-021", exception.Message, owner)],
         InlineCodeRejected inline => [.. inline.Diagnostics.Select(diagnostic => Error(diagnostic.Code, diagnostic.Message, owner))],
         CSharpImportRejected => [Error(CSharpImportRejected.Code, exception.Message, owner)],

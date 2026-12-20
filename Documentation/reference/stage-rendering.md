@@ -452,13 +452,13 @@ can produce a **Degraded** plan: Stage omits the whole event and owners proven t
 supported slices still render. It emits no stub or artifact sourced from an omitted owner.
 
 In audited ESM versions only, a slice that fails while rendering degrades the same way. A slice
-failure, such as an unsupported construct (`STAGE-ESM-012`), an invalid generated identifier
+failure, such as an unsupported construct the renderer attributes to its owner (`STAGE-ESM-012`), an invalid generated identifier
 (`STAGE-ESM-019`), an invalid typed context (`STAGE-ESM-021`) or an unprovable import
 (`STAGE-CSHARP-IMPORT`), omits every selected construct of that slice, because a slice artifact
 cannot be split. Each omitted construct records a `STAGE-DEGRADE-002` warning that keeps the
 original code and message, and owners proven to depend on it record `STAGE-DEGRADE-005`.
-Rejected inline code (`STAGE-INLINE-INTEGRITY`) is a safety refusal and always refuses the whole
-render. Admission errors on commands, queries, reactions and shared types, typed-context
+Rejected inline code (`STAGE-INLINE-INTEGRITY`) and refused authored reaction bodies are safety
+refusals and always refuse the whole render. Admission errors on commands, queries, reactions and shared types, typed-context
 descriptors that cannot be rendered for their operation, and failures in shared output that no
 single owner renders (policies, event sources, shared types, the scaffold, Scene data filters or
 the user interface), still refuse the whole render.

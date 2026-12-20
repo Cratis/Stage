@@ -24,6 +24,11 @@ namespace Cratis.Stage.Contracts.Semantics;
 public sealed record LoadedSemanticModel(ExecutableSemanticModel Model, SemanticExecutionPlan Plan)
 {
     /// <summary>
+    /// Gets the received ESM document whose bytes, revision and wire versions identify this render; null for compiled sources.
+    /// </summary>
+    public UnknownPreservingSemanticDocument? ReceivedDocument { get; init; }
+
+    /// <summary>
     /// Gets the source-bound specification origins from the compilation.
     /// </summary>
     public ImmutableDictionary<SemanticId, EffectiveSpecification> SpecificationOrigins { get; init; } = [];
@@ -67,7 +72,7 @@ public sealed record LoadedSemanticModel(ExecutableSemanticModel Model, Semantic
     public ImmutableHashSet<SemanticId> PassiveReadModels { get; init; } = [];
 
     /// <summary>
-    /// Gets the compiler diagnostics in their original order and severity.
+    /// Gets the diagnostics from loading the semantic model.
     /// </summary>
     public ImmutableArray<SemanticModelLoadDiagnostic> Diagnostics { get; init; } = [];
 
@@ -94,7 +99,7 @@ public sealed record LoadedSemanticModel(ExecutableSemanticModel Model, Semantic
 }
 
 /// <summary>
-/// Describes an expected loading or compilation failure.
+/// Describes a diagnostic from semantic model loading or compilation.
 /// </summary>
 /// <param name="Code">The stable STAGE-PLAN or original PLAY code.</param>
 /// <param name="Message">The failure details.</param>
@@ -102,13 +107,13 @@ public sealed record LoadedSemanticModel(ExecutableSemanticModel Model, Semantic
 public sealed record SemanticModelLoadDiagnostic(string Code, string Message, string? Source = null)
 {
     /// <summary>
-    /// Gets the original compiler severity, or error for a source-loading refusal.
+    /// Gets the diagnostic severity, defaulting to error.
     /// </summary>
     public DiagnosticSeverity Severity { get; init; } = DiagnosticSeverity.Error;
 }
 
 /// <summary>
-/// Carries either an executable source model or loading diagnostics.
+/// Carries either a loaded executable model or loading diagnostics.
 /// </summary>
 /// <param name="Loaded">The executable model, absent on failure.</param>
 /// <param name="Diagnostics">The typed loading diagnostics.</param>
@@ -120,7 +125,7 @@ public sealed record SemanticModelLoadResult(LoadedSemanticModel? Loaded, Immuta
     public bool Success => Loaded is not null;
 
     /// <summary>
-    /// Gets non-blocking compiler diagnostics, whether loading succeeded or failed.
+    /// Gets non-blocking diagnostics, whether loading succeeded or failed.
     /// </summary>
     public ImmutableArray<SemanticModelLoadDiagnostic> Notes => [.. Diagnostics.Where(diagnostic => diagnostic.Severity != DiagnosticSeverity.Error)];
 

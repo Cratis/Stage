@@ -40,6 +40,22 @@ if (result.Success)
 `PlanFrom(LoadedSemanticModel, PlanSelection, CratisPlanOptions)` performs the same
 selection and rendering without I/O, for callers that already compiled their sources.
 
+### Plan from received ESM bytes
+
+If you receive a complete canonical UTF-8 ESM document instead of Screenplay files,
+load it with `SemanticEsmLoader.Load` from `Cratis.Stage.Contracts.Semantics`.
+Pass an `EsmAdmissionRange` from `Cratis.Screenplay.Semantics.Serialization` to specify
+one major and inclusive minimum and maximum minors. If the load succeeds, pass the
+result's `Loaded` model to `CratisRendering.PlanFrom` with the same selection and options.
+Loading checks the complete document and compiles the known projection; it does not
+admit a render. The [Cratis renderer's separate admission rules](stage-rendering.md#a-newer-esm-inside-the-declared-range)
+still apply.
+
+`Loaded.ReceivedDocument` retains the received versions, revision, and unknown members.
+Use `CopyBytes()` on that document for byte-identical re-emission. The plan reports the
+received revision and version pair, not the known projection's identity. Source-based
+plans still report the compiled model's revision and versions.
+
 ## Caller profile and byte parity
 
 Set `CratisPlanOptions.Profile` to the complete `ArtifactRenderProfile` you use for a
@@ -746,6 +762,8 @@ carries `Code`, `Message`, `Source` (root-relative path, line and column) and `S
 | `STAGE-PLAN-029` | Invalid `PlanRepository` options. |
 | `STAGE-PLAN-030` | Invalid application, project, or namespace options. |
 | `STAGE-PLAN-031` | Information: a scaffold profile carries Scene input; Scene artifacts are produced only by application-scope plans. |
+| `STAGE-PLAN-033` | Error: the received ESM document was refused by Screenplay's reader, for example because it is outside the caller's range, exceeds a structural limit, or is not canonical. |
+| `STAGE-PLAN-034` | Warning: the received ESM document contains an unknown member. The diagnostic identifies its owner and path without including its value. |
 | `STAGE-AGENTS-001` | Information: with `SuggestAgents`, a model without an `agents` block gets a suggested read-only block. See [Agents allowlist suggestion](agents-allowlist-suggestion.md). |
 
 Existing renderer `STAGE-CRATIS`, `STAGE-ESM`, and authorization diagnostics pass through

@@ -66,6 +66,7 @@ public class when_replaying_an_audit_identity_for_a_protected_live_lookup_withou
 
     void Because() => _plan = invoice_model.Plan(_model);
 
-    [Fact] void should_report_the_specification_refusal() => _plan.Refusals.ShouldContain(refusal =>
+    [Fact]
+    void should_report_the_specification_refusal() => _plan.Refusals.ShouldContain(refusal =>
         refusal.Artifact == _specification && refusal.Codes.Contains("STAGE-ESM-011"));
 }

@@ -33,7 +33,8 @@ public class with_a_rehearsal_policy_that_reads_a_command : Specification
 
     void Because() => _plan = a_model_with_rehearsals.Plan(_model, _profile);
 
-    [Fact] void should_refuse_the_policy_for_the_rehearsal() => _plan.Diagnostics.Where(diagnostic => diagnostic.Code == "STAGE-ESM-092").Select(diagnostic => diagnostic.Message).ShouldContainOnly(
+    [Fact]
+    void should_refuse_the_policy_for_the_rehearsal() => _plan.Diagnostics.Where(diagnostic => diagnostic.Code == "STAGE-ESM-092").Select(diagnostic => diagnostic.Message).ShouldContainOnly(
         "Rehearsal 'Staging' authorizes with policy 'RehearsalUsers', which compares claim 'reference' with a value of a command or query; a rehearsal has no command or query to supply it, so name a policy over the caller alone (roles, claims with literal values, authentication).",
         "Rehearsal 'Staging' authorizes its overrides with policy 'RehearsalUsers', which compares claim 'reference' with a value of a command or query; a rehearsal has no command or query to supply it, so name a policy over the caller alone (roles, claims with literal values, authentication).");
 }

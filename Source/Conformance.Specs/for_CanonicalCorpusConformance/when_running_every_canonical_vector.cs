@@ -28,7 +28,8 @@ public class when_running_every_canonical_vector(when_running_every_canonical_ve
     [Fact] void should_give_every_refusal_one_disposition() => Assert.True(fixture.DispositionProblems.Count == 0, string.Join(Environment.NewLine, fixture.DispositionProblems));
     [Fact] void should_compile_every_published_render() => Assert.True(fixture.UntrackedCompileErrors.Count == 0, string.Join(Environment.NewLine, fixture.UntrackedCompileErrors));
 
-    [Fact] void should_execute_every_published_replacement() => Assert.All(canonical_corpus_vectors.Replacements.Values.Distinct(StringComparer.Ordinal), replacement =>
+    [Fact]
+    void should_execute_every_published_replacement() => Assert.All(canonical_corpus_vectors.Replacements.Values.Distinct(StringComparer.Ordinal), replacement =>
     {
         Assert.True(fixture.Actual.TryGetValue(replacement, out var cells), $"Missing replacement {replacement}");
         cells[conformance_surface.Loader].Outcome.ShouldEqual("supported");

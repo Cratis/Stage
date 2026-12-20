@@ -17,6 +17,7 @@ public class when_running_membership_query_specifications : Specification
 
     async Task Because() => _report = await new SemanticSpecificationExecutor().Run(_plan, new([]), new());
 
-    [Fact] void should_match_the_expected_rows_for_all_membership_specifications() => _report.Results.Count(result => result.Outcome == SemanticSpecificationOutcome.Passed)
+    [Fact]
+    void should_match_the_expected_rows_for_all_membership_specifications() => _report.Results.Count(result => result.Outcome == SemanticSpecificationOutcome.Passed)
         .ShouldEqual(_plan.Specifications.Count);
 }

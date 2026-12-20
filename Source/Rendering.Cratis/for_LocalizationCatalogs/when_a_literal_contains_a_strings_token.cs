@@ -25,14 +25,16 @@ public class when_a_literal_contains_a_strings_token : given.a_localized_model
         _catalogs = Catalogs(_plan);
     }
 
-    [Fact] void should_render_the_literal_without_english_strings()
+    [Fact]
+    void should_render_the_literal_without_english_strings()
     {
         Errors(_withoutStrings, "STAGE-ESM-082").ShouldBeEmpty();
         _withoutStrings.Success.ShouldBeTrue();
         _withoutStrings.Artifacts.Select(artifact => Encoding.UTF8.GetString(artifact.Bytes.AsSpan())).Any(text => text.Contains(Literal, StringComparison.Ordinal)).ShouldBeTrue();
     }
 
-    [Fact] void should_not_assign_the_message_to_the_slice_with_the_literal()
+    [Fact]
+    void should_not_assign_the_message_to_the_slice_with_the_literal()
     {
         _plan.Success.ShouldBeTrue();
         var shell = JsonSerializer.Deserialize<Dictionary<string, string>>(_catalogs["Shell/messages.en.json"])!;

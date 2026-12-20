@@ -12,7 +12,6 @@ using Cratis.Stage.Host.for_SemanticLiveQuery.given;
 using Cratis.Stage.Host.for_SemanticRuntime.given;
 using Cratis.Stage.Semantics;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Xunit;
 
@@ -27,7 +26,7 @@ public class when_a_clock_dependent_query_crosses_a_boundary
     [InlineData("calendar from $context.timeZone", "Europe/Oslo")]
     public async Task should_emit_at_each_local_date_change_without_a_world_change(string calendar, string contextZone)
     {
-        var clock = new FakeTimeProvider(_start);
+        var clock = new BoundaryClock(_start);
         using var runtime = CreateRuntime(calendar, contextZone, clock);
         var stream = await Perform(runtime, "Overdue");
         var observer = new a_recording_observer();
@@ -46,7 +45,7 @@ public class when_a_clock_dependent_query_crosses_a_boundary
     [Fact]
     public async Task should_not_schedule_a_timer_for_a_query_without_clock_operands()
     {
-        var clock = new RecordingClock(_start);
+        var clock = new BoundaryClock(_start);
         using var runtime = CreateRuntime("calendar \"Europe/Oslo\"", "UTC", clock);
         var stream = await Perform(runtime, "AllTasks");
         using var subscription = stream.Subscribe(_ => { });
@@ -90,14 +89,53 @@ public class when_a_clock_dependent_query_crosses_a_boundary
         return (IObservable<IEnumerable<DynamicReadModel>>)(await performer.Perform(context))!;
     }
 
-    sealed class RecordingClock(DateTimeOffset start) : FakeTimeProvider(start)
+    sealed class BoundaryClock(DateTimeOffset start) : TimeProvider
     {
-        public int TimersCreated { get; private set; }
+        readonly List<BoundaryTimer> _timers = [];
+        DateTimeOffset _now = start;
+
+        public int TimersCreated => _timers.Count;
+
+        public override DateTimeOffset GetUtcNow() => _now;
 
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
         {
-            TimersCreated++;
-            return base.CreateTimer(callback, state, dueTime, period);
+            var timer = new BoundaryTimer(this, callback, state);
+            timer.Change(dueTime, period);
+            _timers.Add(timer);
+            return timer;
+        }
+
+        public void Advance(TimeSpan elapsed)
+        {
+            _now += elapsed;
+            foreach (var timer in _timers.ToArray()) timer.FireIfDue();
+        }
+
+        sealed class BoundaryTimer(BoundaryClock clock, TimerCallback callback, object? state) : ITimer
+        {
+            DateTimeOffset? _due;
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                _due = dueTime == Timeout.InfiniteTimeSpan ? null : clock.GetUtcNow() + dueTime;
+                return true;
+            }
+
+            public void Dispose() => _due = null;
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+
+            public void FireIfDue()
+            {
+                if (_due is not { } due || due > clock.GetUtcNow()) return;
+                _due = null;
+                callback(state);
+            }
         }
     }
 }

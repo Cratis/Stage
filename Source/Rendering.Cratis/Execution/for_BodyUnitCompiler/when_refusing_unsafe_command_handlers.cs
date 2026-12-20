@@ -44,7 +44,8 @@ public class when_refusing_unsafe_command_handlers : Specification
                     Source = unit.Source.Replace(handler_model.Body, body, StringComparison.Ordinal) +
                         "\ninternal static class HandlerState { internal static int Value = 0; }"
                 };
-            }));
+            }
+        ));
         Assert.False(entry.Admitted, entry.DiagnosticMessage);
         entry.DiagnosticCode.ShouldEqual("STAGE-ESM-022");
         emissions.ShouldEqual(0);

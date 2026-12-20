@@ -20,7 +20,8 @@ public class without_an_outcome : given.a_command_model
 
     void Because() => Evaluate();
 
-    [Fact] void should_refuse_the_handler_without_an_outcome() =>
+    [Fact]
+    void should_refuse_the_handler_without_an_outcome() =>
         _diagnostics.Select(diagnostic => (diagnostic.Code, diagnostic.Severity, diagnostic.Artifact))
             .ShouldContainOnly([("STAGE-ESM-005", ArtifactRenderDiagnosticSeverity.Error, _command.Id)]);
 }

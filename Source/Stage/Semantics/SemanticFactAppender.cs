@@ -342,7 +342,9 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             var log = Request(store.Name, EventSequenceId.Log, privateFacts, occurrence, scopes);
             if (useReceipts)
             {
-                (publication, unrecoverableEventTypes) = await BeforeDispatch(PrepareLogReceipt(accessor.Services, log, published, occurrence, identity?.Delivery));
+                var prepared = await BeforeDispatch(PrepareLogReceipt(accessor.Services, log, published, occurrence, identity?.Delivery));
+                publication = prepared.Publication;
+                unrecoverableEventTypes = prepared.UnrecoverableEventTypes;
             }
 
             if (!await AppendLog(accessor.Services, log))

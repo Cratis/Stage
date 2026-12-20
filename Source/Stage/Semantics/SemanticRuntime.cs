@@ -195,6 +195,25 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
         }
     }
 
+    internal (TimeProvider Clock, TimeZoneInfo Zone)? LiveQueryCalendar(SemanticKeyedQuery query)
+    {
+        if (!SemanticQueryCalendarSupport.UsesClock(query))
+        {
+            return null;
+        }
+
+        var suppliedZone = SemanticQueryCalendarSupport.ContextMember(query) switch
+        {
+            null => null,
+            SemanticCommandClockSupport.BuiltInContextMember => Zones.ContextTimeZone,
+            var member => Zones.ContextTimeZones.GetValueOrDefault(member)
+        };
+
+        // As in Query, only a query's context calendar takes a host-supplied zone; the evaluator already validated it.
+        var (zoneId, _) = SemanticQueryCalendarSupport.ScenarioZone(Plan.Model.Application, query, suppliedZone);
+        return zoneId is not null && TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var zone) ? (QueryTime, zone) : null;
+    }
+
     static SemanticRejected ClockOffsetRejection(SemanticWorld world) =>
         new(world, SemanticRejectionCategory.Contract, null, SemanticCommandClockSupport.OffsetOutsideRange);
 

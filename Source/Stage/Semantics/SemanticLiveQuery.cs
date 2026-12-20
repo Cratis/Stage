@@ -1,14 +1,16 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Reactive.Disposables;
 using System.Reactive.Subjects;
 using System.Text.Json;
+using Cratis.Arc.Calendar;
 
 namespace Cratis.Stage.Semantics;
 
 /// <summary>
-/// The result of an <c language="csharp">observable</c> query: the current answer, then a new answer whenever the
-/// committed world changes it.
+/// The result of an <c language="csharp">observable</c> query: the current answer, then a new answer whenever a
+/// change to the committed world or a calendar boundary changes it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -18,18 +20,24 @@ namespace Cratis.Stage.Semantics;
 /// query silent.
 /// </para>
 /// <para>
-/// The subject listens to the world only while something observes it, so an abandoned subscription releases it.
+/// The subject listens to the world and, for clock-dependent queries, the calendar only while something observes it.
 /// </para>
 /// </remarks>
 /// <typeparam name="T">The type the query answers with.</typeparam>
 /// <param name="changes">The changes of the world the query reads.</param>
 /// <param name="read">Reads the current answer.</param>
 /// <param name="initial">The answer at the time the query was performed.</param>
-internal sealed class SemanticLiveQuery<T>(ISemanticWorldChanges changes, Func<Task<T>> read, T initial) : ISubject<T>
+/// <param name="calendar">The clock and zone for a clock-dependent query, if any.</param>
+internal sealed class SemanticLiveQuery<T>(
+    ISemanticWorldChanges changes,
+    Func<Task<T>> read,
+    T initial,
+    (TimeProvider Clock, TimeZoneInfo Zone)? calendar = null) : ISubject<T>
 {
     readonly Lock _lock = new();
     readonly List<IObserver<T>> _observers = [];
     IDisposable? _listening;
+    ITimer? _boundary;
     T _current = initial;
     string _currentText = Text(initial);
     bool _refreshing;
@@ -54,7 +62,7 @@ internal sealed class SemanticLiveQuery<T>(ISemanticWorldChanges changes, Func<T
     /// <inheritdoc/>
     public IDisposable Subscribe(IObserver<T> observer)
     {
-        var listen = false;
+        bool listen;
         lock (_lock)
         {
             if (_ended)
@@ -64,18 +72,17 @@ internal sealed class SemanticLiveQuery<T>(ISemanticWorldChanges changes, Func<T
             }
 
             _observers.Add(observer);
-            listen = _listening is null;
             observer.OnNext(_current);
+            listen = _listening is null && !_ended;
+            if (listen)
+            {
+                Listen();
+            }
         }
 
         if (listen)
         {
-            lock (_lock)
-            {
-                _listening ??= changes.Subscribe(Changed);
-            }
-
-            // The world may have moved between answering the query and the first observer arriving.
+            // The world or date may have changed between answering the query and the first observer arriving.
             Changed();
         }
 
@@ -107,7 +114,46 @@ internal sealed class SemanticLiveQuery<T>(ISemanticWorldChanges changes, Func<T
         }
     }
 
+    static TimeSpan UntilNextDate(TimeProvider clock, TimeZoneInfo zone)
+    {
+        var now = clock.GetUtcNow();
+        var remaining = LocalDateChanges.NextLocalDateChange(zone, now) - now;
+
+        // Timers use millisecond precision; do not round down and refresh before the date changes.
+        return TimeSpan.FromMilliseconds(Math.Ceiling(remaining.TotalMilliseconds));
+    }
+
     void End(IObserver<T> observer) => Emit(observer, _failure);
+
+    void Listen()
+    {
+        var world = changes.Subscribe(Changed);
+        if (calendar is not { } boundary)
+        {
+            _listening = world;
+            return;
+        }
+
+        var (clock, zone) = boundary;
+        var listening = new CompositeDisposable(world);
+        _boundary = clock.CreateTimer(BoundaryReached, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        listening.Add(_boundary);
+        _listening = listening;
+        _boundary.Change(UntilNextDate(clock, zone), Timeout.InfiniteTimeSpan);
+
+        void BoundaryReached(object? _)
+        {
+            lock (_lock)
+            {
+                // A queued callback may outlive the subscription it belonged to.
+                if (ReferenceEquals(_listening, listening))
+                {
+                    Changed();
+                    _boundary?.Change(UntilNextDate(clock, zone), Timeout.InfiniteTimeSpan);
+                }
+            }
+        }
+    }
 
     void Changed()
     {

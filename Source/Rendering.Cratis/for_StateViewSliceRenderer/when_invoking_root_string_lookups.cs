@@ -34,9 +34,10 @@ public class when_invoking_root_string_lookups : given.a_root_string_key_slice
             var model = assembly.GetType("OrdersApp.Sales.Orders.Summary.OrderReadModel", throwOnError: true);
             var attribute = Assert.Single(model.GetCustomAttributesData(), attribute => attribute.AttributeType.Name == "FromEventAttribute`1");
 
-            // C# supplies the existing optional key/parentKey constructor defaults in metadata.
-            attribute.ConstructorArguments.Count.ShouldEqual(2);
-            attribute.ConstructorArguments.All(argument => argument.Value is null).ShouldBeTrue();
+            // C# supplies the optional key/parentKey/updateOnly constructor defaults in metadata (Chronicle 19.261 added updateOnly).
+            object?[] expectedArguments = [null, null, false];
+            object?[] actualArguments = [.. attribute.ConstructorArguments.Select(argument => argument.Value)];
+            Assert.Equal(expectedArguments, actualArguments);
             file.Content.ShouldNotContain("constantKey:");
             file.Content.ShouldNotContain("[Key]");
             var argument = Assert.Single(attribute.NamedArguments);

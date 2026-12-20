@@ -30,7 +30,7 @@ machine instance follows the facts for its subject key. Workflows use that same 
 | Workflow | Each workflow becomes a definition snapshot served by an `IWorkflowDefinitions` source built from the loaded model. Actions invoke commands, decisions evaluate conditions over the current subject read model, and the engine handles timers and expiries. |
 | Event trigger, state trigger | A fact the trigger names, or a machine entering the state it names, admits a run with a deduplication key identifying that subject and triggering occurrence. |
 | `wait ... for <Event>` | The fact resumes the runs waiting at the node for the same subject. |
-| `approval ... by <Persona>` | The run is suspended until a person decides it. A rendered application exposes a command per approval, authorized for callers who hold the persona's roles and claims, and a query that lists the approvals waiting for them. |
+| `approval ... by <Persona>` | The run is suspended until a person decides it. A rendered application exposes a query that lists each approval the caller can decide, including its `Run` and `Wait` identities. The command for each approval requires the persona's roles and claims and decides one waiting run. If several runs are waiting for the same subject, pass `Wait` to choose one; otherwise the command refuses the request. |
 
 A workflow action that invokes a command leaves through `next` when the command is accepted. It reports a command that was handed on and
 rejected, by validation, authorization or a constraint, through `refused`, and a command that could not run, or did not settle, through

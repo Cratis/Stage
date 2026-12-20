@@ -159,7 +159,7 @@ public class when_an_inbox_event_is_redelivered_after_its_settlement_was_appende
     }
 
     [Fact]
-    async Task should_cancel_a_stalled_chunk_without_dispatching_a_late_commit()
+    async Task should_cancel_a_stalled_chunk_without_a_late_commit_and_keep_the_session_usable()
     {
         _plan = Plan(string.Empty);
         var clock = new ChunkRpcClock();
@@ -194,6 +194,11 @@ public class when_an_inbox_event_is_redelivered_after_its_settlement_was_appende
         _log.ShouldBeEmpty();
         _outbox.ShouldBeEmpty();
         Assert.DoesNotContain(_kernelCalls, call => call.StartsWith("append:", StringComparison.Ordinal));
+
+        runtime.FaultReason.ShouldBeNull();
+        await Deliver(runtime, InboxEvent("order-2", "shipped", 8));
+        _log.Single().Context.EventSourceId.ShouldEqual("order-2");
+        PublishedStatus().ShouldEqual("shipped");
     }
 
     static SemanticExecutionPlan Plan(string classification, bool publishes = true) =>

@@ -97,7 +97,7 @@ internal static class SemanticTypedContextRenderer
         {
             if (context.Commands.TryGetValue(id, out var command))
             {
-                if (!SameProperties(properties, descriptor.Role is SemanticImplementationRole.RulePredicate or SemanticImplementationRole.CommandValidation or SemanticImplementationRole.ConceptValidation ? [.. command.Properties.Where(property => !property.IsGenerated)] : command.Properties)) throw Rejected($"Shape '{id}' differs from command properties.");
+                if (!SameProperties(properties, descriptor.Role is SemanticImplementationRole.RulePredicate or SemanticImplementationRole.CommandValidation or SemanticImplementationRole.ConceptValidation or SemanticImplementationRole.PolicyPredicate ? [.. command.Properties.Where(property => !property.IsGenerated)] : command.Properties)) throw Rejected($"Shape '{id}' differs from command properties.");
                 return SliceType(id, command.Name);
             }
             if (context.Events.TryGetValue(id, out var @event))

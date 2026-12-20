@@ -64,7 +64,8 @@ public class when_a_publication_intent_exceeds_one_receipt : given.a_publishing_
         _failSecondChunkWrite = true;
         var error = await Catch.Exception(() => Appender.Append(MixedBatch(new string('x', 64 * 1024)), _occurrence, ulong.MaxValue));
 
-        error.ShouldBeOfExactType<CommandFailed>();
+        error.ShouldBeOfExactType<SemanticSettlementNotDispatched>();
+        error!.InnerException.ShouldBeOfExactType<CommandFailed>();
         Receipts.Single().Key.Effect.StartsWith("publication-chunk:", StringComparison.Ordinal).ShouldBeTrue();
         _appends.ShouldBeEmpty();
         _log.ShouldBeEmpty();

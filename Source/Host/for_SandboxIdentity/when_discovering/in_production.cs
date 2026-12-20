@@ -5,12 +5,15 @@ using System.Net;
 using Cratis.Specifications;
 using Xunit;
 
-namespace Cratis.Stage.Host.for_SandboxIdentity.when_discovering_outside_development;
+namespace Cratis.Stage.Host.for_SandboxIdentity.when_discovering;
 
-public class in_the_docker_sandbox : given.a_sandbox_host
+public class in_production : given.a_sandbox_host
 {
+    protected override string Environment => "Production";
+
     HttpStatusCode _commandCatalog;
     HttpStatusCode _queryCatalog;
+    HttpStatusCode _authorizationManifest;
     HttpStatusCode _usersCatalog;
     HttpStatusCode _tenantsCatalog;
     HttpStatusCode _identityDetailsSchema;
@@ -19,6 +22,7 @@ public class in_the_docker_sandbox : given.a_sandbox_host
     {
         _commandCatalog = await Get("/.cratis/commands");
         _queryCatalog = await Get("/.cratis/queries");
+        _authorizationManifest = await Get("/.cratis/authorization");
         _usersCatalog = await Get("/.cratis/users");
         _tenantsCatalog = await Get("/.cratis/tenants");
         _identityDetailsSchema = await Get("/.cratis/identity-details/schema");
@@ -26,6 +30,7 @@ public class in_the_docker_sandbox : given.a_sandbox_host
 
     [Fact] void should_require_authentication_for_the_command_catalog() => _commandCatalog.ShouldEqual(HttpStatusCode.Unauthorized);
     [Fact] void should_require_authentication_for_the_query_catalog() => _queryCatalog.ShouldEqual(HttpStatusCode.Unauthorized);
+    [Fact] void should_require_authentication_for_the_authorization_manifest() => _authorizationManifest.ShouldEqual(HttpStatusCode.Unauthorized);
     [Fact] void should_require_authentication_for_the_users_catalog() => _usersCatalog.ShouldEqual(HttpStatusCode.Unauthorized);
     [Fact] void should_require_authentication_for_the_tenants_catalog() => _tenantsCatalog.ShouldEqual(HttpStatusCode.Unauthorized);
     [Fact] void should_require_authentication_for_the_identity_details_schema() => _identityDetailsSchema.ShouldEqual(HttpStatusCode.Unauthorized);

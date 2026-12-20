@@ -28,6 +28,9 @@ public sealed record LoadedSemanticModel(ExecutableSemanticModel Model, Semantic
     /// </summary>
     public ImmutableDictionary<SemanticId, EffectiveSpecification> SpecificationOrigins { get; init; } = [];
 
+    /// <summary>Gets the source positions of the lifecycle examples recovered from Screenplay syntax.</summary>
+    public ImmutableDictionary<LifecycleExampleIdentity, SourceLocation> LifecycleExampleOrigins { get; init; } = [];
+
     /// <summary>Gets the actual typed address assignments retained from this compilation's identity catalog.</summary>
     public ImmutableArray<SemanticIdentityAssignment> SemanticIdentities { get; init; } = [];
 

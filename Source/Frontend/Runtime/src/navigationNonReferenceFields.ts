@@ -9,6 +9,7 @@ const catalog = (fields: string) => ({ fields, reason: 'Package/catalog metadata
 
 export const navigationNonReferenceFields: Record<string, { fields: string; reason: string }> = {
     BindingExpression: data('componentId componentPropertyPath expectedValueType kind mode nullBehavior path query value'),
+    ScreenTitleBinding: data('data property'),
     Color: style('alpha blue green red'), GridLength: style('unitType value'), Size: style('height width'), Thickness: style('bottom left right top'),
     ContributionPoint: catalog('name'),
     CollectionItemDescriptor: editor('label open positional properties'),
@@ -48,6 +49,7 @@ export const navigationNonReferenceFields: Record<string, { fields: string; reas
     ResetPropertyEdit: editor('kind nodeId path'),
     SceneDiagnostic: editor('code component instance itemId message nodeId path severity'),
     SetInstanceValueEdit: editor('component instance kind path value'),
+    SetOutletDefaultsEdit: editor('defaults kind outlet owner'),
     SetPropertyEdit: editor('kind nodeId path value'),
     UnexposePropertyEdit: editor('component kind owner path'),
     AppearanceBindings: style('accent corners focusRing font'),

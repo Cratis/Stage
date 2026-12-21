@@ -70,6 +70,10 @@ internal sealed class SemanticFactTailChanged(ulong actualTail) : Exception("The
     public ulong ActualTail { get; } = actualTail;
 }
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1064:Exceptions should be public", Justification = "This exception is only an internal outcome marker between the fact appender and runtime.")]
+internal sealed class SemanticSettlementNotDispatched(Exception staging)
+    : Exception($"The settlement failed before its event-log append was dispatched: {staging.Message}", staging);
+
 [IgnoreConvention]
 internal sealed class SemanticFactAppender(IChronicleClient client, StageEventStoreName eventStore, SemanticExecutionPlan plan, ILogger<SemanticFactAppender> logger) : IAppendSemanticFacts, IAppendSemanticSettlements, ISemanticFactTail
 {
@@ -254,6 +258,19 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         }
     };
 
+    // Staging only records receipts; until the log append is dispatched, a failure cannot have committed anything.
+    static async Task<T> BeforeDispatch<T>(Task<T> staging)
+    {
+        try
+        {
+            return await staging;
+        }
+        catch (Exception exception)
+        {
+            throw new SemanticSettlementNotDispatched(exception);
+        }
+    }
+
     async Task<bool> HasPublished(IServices services, string store, string occurrenceId) =>
         (await ReadReceipt(services, store, occurrenceId, SemanticPublicationIntent.PublishEffect))?.OccurrenceId == occurrenceId;
 
@@ -324,7 +341,7 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
             var log = Request(store.Name, EventSequenceId.Log, privateFacts, occurrence, scopes);
             if (useReceipts)
             {
-                publication = await PrepareLogReceipt(accessor.Services, log, published, occurrence, identity?.Delivery);
+                publication = await BeforeDispatch(PrepareLogReceipt(accessor.Services, log, published, occurrence, identity?.Delivery));
             }
 
             if (!await AppendLog(accessor.Services, log))

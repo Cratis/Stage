@@ -60,7 +60,7 @@
         <Compile Include="for_ArcScreenplayRoundTrip/**/*.cs" />
         <Compile Include="for_CanonicalCorpusConformance/given/canonical_corpus_vectors.cs;for_CanonicalCorpusConformance/given/conformance_vector.cs;for_CanonicalCorpusConformance/given/expected_conformance_table.cs;for_CanonicalCorpusConformance/given/conformance_table_schema.cs;for_CanonicalCorpusConformance/given/conformance_surface.cs;for_CanonicalCorpusConformance/given/conformance_refusals.cs;for_CanonicalCorpusConformance/given/canonical_strings_catalog.cs;for_CanonicalCorpusConformance/given/conformance_source_bodies.cs" />
         <Compile Include="../Rendering.Cratis/for_CratisRenderer/RenderedOutput.cs" Link="RenderedOutput/RenderedOutput.cs" />
-        <Compile Include="../Rendering.Cratis/Naming/Imports/Catalog*.cs;../Rendering.Cratis/Naming/Imports/FrameworkNameCatalog*.cs;../Rendering.Cratis/Naming/Imports/GeneratedProjects.cs;../Rendering.Cratis/Naming/Imports/InheritedNames.cs;../Rendering.Cratis/Naming/Imports/MalformedFrameworkNameCatalog.cs" LinkBase="RenderedOutput/Imports" />
+        <Compile Include="../Rendering.Cratis/Naming/Imports/Catalog*.cs;../Rendering.Cratis/Naming/Imports/FrameworkNameCatalog*.cs;../Rendering.Cratis/Naming/Imports/GeneratedProjects.cs;../Rendering.Cratis/Naming/Imports/InheritedNames.cs;../Rendering.Cratis/Naming/Imports/LifecycleSpecificationCatalog.cs;../Rendering.Cratis/Naming/Imports/MalformedFrameworkNameCatalog.cs" LinkBase="RenderedOutput/Imports" />
         <EmbeddedResource Include="../Rendering.Cratis/Naming/Imports/FrameworkNames.catalog" LogicalName="Cratis.Stage.Rendering.Cratis.Naming.Imports.FrameworkNames.catalog" />
     </ItemGroup>
   <ItemGroup>

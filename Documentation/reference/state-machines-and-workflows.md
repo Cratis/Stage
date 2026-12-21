@@ -30,7 +30,7 @@ machine instance follows the facts for its subject key. Workflows use that same 
 | Workflow | Each workflow becomes a definition snapshot served by an `IWorkflowDefinitions` source built from the loaded model. Actions invoke commands, decisions evaluate conditions over the current subject read model, and the engine handles timers and expiries. |
 | Event trigger, state trigger | A fact the trigger names, or a machine entering the state it names, admits a run with a deduplication key identifying that subject and triggering occurrence. |
 | `wait ... for <Event>` | The fact resumes the runs waiting at the node for the same subject. |
-| `approval ... by <Persona>` | The run is suspended until a person decides it. A rendered application exposes a command per approval, authorized for callers who hold the persona's roles and claims, and a query that lists the approvals waiting for them. |
+| `approval ... by <Persona>` | The run is suspended until a person decides it. A rendered application exposes a query that lists each approval the caller can decide, including its `Run` and `Wait` identities. The command for each approval requires the persona's roles and claims and decides one waiting run. If several runs are waiting for the same subject, pass `Wait` to choose one; otherwise the command refuses the request. |
 
 A workflow action that invokes a command leaves through `next` when the command is accepted. It reports a command that was handed on and
 rejected, by validation, authorization or a constraint, through `refused`, and a command that could not run, or did not settle, through
@@ -136,5 +136,12 @@ When no single member qualifies, or two do, the generated `ResolveState` returns
 reactivation, and the render plan reports a `STAGE-LIFECYCLE-009` warning for that machine. Add one text `Status` member whose
 values are the state names to resume from the read model.
 
-Specifications inside a state machine or workflow are not emitted as generated specifications. Before generating an
-application, check [Cratis renderer compatibility](renderer-compatibility.md) as well as the lifecycle refusals above.
+Application renders generate Debug specifications for state machine examples that replay explicit event sources on the
+default route, use one generated projection for the followed read model, and assert only the resulting state without
+triggering entry effects. The generated specifications replay the events through that projection and deliver them to
+an activated instance of the generated state machine. They do not run Stage's reference evaluator.
+
+Workflow examples and state machine examples outside this subset remain available to the reference verifier. The render
+plan reports `STAGE-LIFECYCLE-012` for each uncovered expectation, with the reason and its authored location when the
+plan has `.play` source information. These warnings do not block runtime rendering. Before generating an application,
+check [Cratis renderer compatibility](renderer-compatibility.md) as well as the lifecycle refusals above.

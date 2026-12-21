@@ -72,7 +72,7 @@ public static class BodyWorkerLoop
             return request.Kind switch
             {
                 "compile" when role == "compile" && request.ModelPath is not null && request.CacheDirectory is not null => new(request.Id) { Manifest = BodyUnitCompiler.CompileMounted(await SemanticModelLoader.LoadFromPathAsync(request.ModelPath, request.CatalogPath, request.ApplicationName, request.AllowRefusedSpecifications).ConfigureAwait(false), request.CacheDirectory, request.ProfileVersion) },
-                "evaluate" or "validate" or "reduce" when role == "execute" => Invoke(request),
+                "evaluate" or "validate" or "reduce" or "handle" when role == "execute" => Invoke(request),
                 "shutdown" => new(request.Id),
                 _ => Failure(request.Id)
             };
@@ -97,6 +97,7 @@ public static class BodyWorkerLoop
         nameof(Screenplay.Semantics.SemanticImplementationRole.RulePredicate) => kind == "evaluate",
         nameof(Screenplay.Semantics.SemanticImplementationRole.CommandValidation) or nameof(Screenplay.Semantics.SemanticImplementationRole.ConceptValidation) => kind == "validate",
         nameof(Screenplay.Semantics.SemanticImplementationRole.ReducerTransition) => kind == "reduce",
+        nameof(Screenplay.Semantics.SemanticImplementationRole.CommandHandler) => kind == "handle",
         _ => false
     };
 

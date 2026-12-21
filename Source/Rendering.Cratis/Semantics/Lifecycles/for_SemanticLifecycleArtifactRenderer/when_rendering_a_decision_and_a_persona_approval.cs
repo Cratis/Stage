@@ -80,13 +80,7 @@ public class when_rendering_a_decision_and_a_persona_approval
     public async Task should_resolve_the_wait_in_the_configured_scope_and_report_its_receipt(DecisionReceiptOutcome outcome, bool expired, string? refusal)
     {
         var (tenants, principals) = Caller(Tenant, "Controller");
-        var stores = Substitute.For<IStateMachineEventStores>();
-        var store = Substitute.For<IEventStore>();
-        var reads = Substitute.For<IReadModels>();
-        stores.Get(WorkflowStore, Tenant).Returns(store);
-        store.ReadModels.Returns(reads);
-        reads.GetInstances<OpenWorkflowWait>().Returns([new(Wait, Run, NodeExecutionKey.RootOf("Approve"), WaitKind.Approval, default!, default!, WaitDeadline.None)]);
-        reads.GetInstances<WorkflowRun>().Returns([new(Run, "Collect", default!, default!, new("Invoice", Subject), default!, WorkflowRunStatus.Waiting, default, default, null)]);
+        var stores = StoresWithWaitingApprovals((Wait, Run, Subject));
         var workflows = Substitute.For<IWorkflows>();
         var run = Substitute.For<IWorkflowRun, IWorkflowRunReceipts>();
         workflows.GetRun(_scope, Run).Returns(run);
@@ -102,6 +96,75 @@ public class when_rendering_a_decision_and_a_persona_approval
         Assert.Equal(refusal is null, result is null);
         await stores.Received(2).Get(WorkflowStore, Tenant);
         workflows.Received(1).GetRun(_scope, Run);
+    }
+
+    [Fact]
+    public async Task should_list_the_run_and_wait_of_each_run_waiting_for_the_same_subject()
+    {
+        var (tenants, principals) = Caller(Tenant, "Controller");
+        var stores = StoresWithWaitingApprovals(("wait-1", "run-1", Subject), ("wait-2", "run-2", Subject));
+
+        var pending = await Pending(stores, tenants, principals);
+        var approvals = pending.Cast<object>().Select(approval => (
+            Run: (string)approval.GetType().GetProperty("Run")!.GetValue(approval)!,
+            Wait: (string)approval.GetType().GetProperty("Wait")!.GetValue(approval)!));
+
+        (string Run, string Wait)[] expected = [("run-1", "wait-1"), ("run-2", "wait-2")];
+        Assert.Equal(expected, approvals.OrderBy(approval => approval.Run, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task should_refuse_a_subject_with_two_waiting_runs_without_deciding_either()
+    {
+        var (tenants, principals) = Caller(Tenant, "Controller");
+        var stores = StoresWithWaitingApprovals(("wait-1", "run-1", Subject), ("wait-2", "run-2", Subject));
+        var workflows = Substitute.For<IWorkflows>();
+
+        var result = await Decide(workflows, stores, tenants, principals);
+
+        Assert.Equal("WorkflowApprovalAmbiguous", result?.ReasonDetail);
+        Assert.Empty(workflows.ReceivedCalls());
+    }
+
+    [Theory]
+    [InlineData(DecisionReceiptOutcome.Accepted, null)]
+    [InlineData(DecisionReceiptOutcome.Conflict, "WorkflowApprovalConflict")]
+    public async Task should_decide_only_the_selected_wait_of_a_subject_with_two_waiting_runs(DecisionReceiptOutcome outcome, string? refusal)
+    {
+        var (tenants, principals) = Caller(Tenant, "Controller");
+        var stores = StoresWithWaitingApprovals(("wait-1", "run-1", Subject), ("wait-2", "run-2", Subject));
+        var workflows = Substitute.For<IWorkflows>();
+        var run = Substitute.For<IWorkflowRun, IWorkflowRunReceipts>();
+        var receipts = (IWorkflowRunReceipts)run;
+        workflows.GetRun(_scope, "run-2").Returns(run);
+        var outlet = outcome == DecisionReceiptOutcome.Conflict ? WellKnownOutlets.Rejected : WellKnownOutlets.Approved;
+        var winner = new RecordedDecision(DecisionRequestId.None, _actor, WorkflowNodeOutcomeStatus.Succeeded, outlet, WorkflowData.Empty);
+        receipts.ResolveWait("wait-2", WellKnownOutlets.Approved, WorkflowData.Empty, _actor, DecisionRequestId.None)
+            .Returns(new DecisionReceipt(outcome, DecisionRequestId.None, winner));
+
+        var result = await Decide(workflows, stores, tenants, principals, "wait-2");
+
+        Assert.Equal(refusal, result?.ReasonDetail);
+        Assert.Equal(refusal is null, result is null);
+        workflows.Received(1).GetRun(_scope, "run-2");
+        workflows.DidNotReceive().GetRun(_scope, "run-1");
+        await receipts.Received(1).ResolveWait("wait-2", WellKnownOutlets.Approved, WorkflowData.Empty, _actor, DecisionRequestId.None);
+    }
+
+    [Theory]
+    [InlineData("wait-3")]
+    [InlineData("unknown")]
+    public async Task should_refuse_a_wait_that_is_not_waiting_for_the_subject(string wait)
+    {
+        var (tenants, principals) = Caller(Tenant, "Controller");
+        var stores = StoresWithWaitingApprovals(("wait-1", "run-1", Subject), ("wait-2", "run-2", Subject), ("wait-3", "run-3", "another-subject"));
+        var workflows = Substitute.For<IWorkflows>();
+
+        var result = await Decide(workflows, stores, tenants, principals, wait);
+
+        Assert.NotNull(result);
+        Assert.Null(result.ReasonDetail);
+        Assert.Empty(workflows.ReceivedCalls());
     }
 
     [Fact]
@@ -133,10 +196,24 @@ public class when_rendering_a_decision_and_a_persona_approval
         reads.GetInstanceById<T>(Subject).Returns(model);
     }
 
-    static object Command() => Create<object>("DecideCollectApproveApproval", Subject, true);
+    static IStateMachineEventStores StoresWithWaitingApprovals(params (string Wait, string Run, string Subject)[] approvals)
+    {
+        var stores = Substitute.For<IStateMachineEventStores>();
+        var store = Substitute.For<IEventStore>();
+        var reads = Substitute.For<IReadModels>();
+        stores.Get(WorkflowStore, Tenant).Returns(store);
+        store.ReadModels.Returns(reads);
+        reads.GetInstances<OpenWorkflowWait>().Returns([.. approvals.Select(approval =>
+            new OpenWorkflowWait(approval.Wait, approval.Run, NodeExecutionKey.RootOf("Approve"), WaitKind.Approval, default!, default!, WaitDeadline.None))]);
+        reads.GetInstances<WorkflowRun>().Returns([.. approvals.Select(approval =>
+            new WorkflowRun(approval.Run, "Collect", default!, default!, new("Invoice", approval.Subject), default!, WorkflowRunStatus.Waiting, default, default, null))]);
+        return stores;
+    }
 
-    static Task<ValidationResult?> Decide(IWorkflows workflows, IStateMachineEventStores stores, ITenantIdAccessor tenants, ICurrentPrincipalAccessor principals) =>
-        (Task<ValidationResult?>)Generated("DecideCollectApproveApproval").GetMethod("Handle")!.Invoke(Command(), [workflows, stores, RoutingOptions(), tenants, principals])!;
+    static object Command(string? wait = null) => Create<object>("DecideCollectApproveApproval", Subject, true, wait!);
+
+    static Task<ValidationResult?> Decide(IWorkflows workflows, IStateMachineEventStores stores, ITenantIdAccessor tenants, ICurrentPrincipalAccessor principals, string? wait = null) =>
+        (Task<ValidationResult?>)Generated("DecideCollectApproveApproval").GetMethod("Handle")!.Invoke(Command(wait), [workflows, stores, RoutingOptions(), tenants, principals])!;
 
     static async Task<System.Collections.IEnumerable> Pending(IStateMachineEventStores stores, ITenantIdAccessor tenants, ICurrentPrincipalAccessor principals)
     {

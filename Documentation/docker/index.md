@@ -629,8 +629,26 @@ Stage owns its definition of development and tells ASP.NET Core and Arc about it
   Set `Stage:Development` (`Stage__Development=false`) to turn that off, or explicitly set it to `true` to override the environment.
 - A published application is never development, and no setting makes it so.
 
-Development is what lets surfaces meant for tools open: Arc maps its user and tenant discovery endpoints
-anonymously, and the sandbox may offer modeled users. It does not turn any of them on by itself.
+Development is what lets surfaces meant for tools open: Arc maps its discovery endpoints (`/.cratis/commands`,
+`/.cratis/queries`, `/.cratis/authorization`, `/.cratis/users`, `/.cratis/tenants` and
+`/.cratis/identity-details/schema`) anonymously, and the sandbox may offer modeled users. It does not turn any of
+them on by itself. The Docker image starts with `ASPNETCORE_ENVIRONMENT=Docker`, so a sandbox run from it is
+development and serves these endpoints to anyone who can reach port 9090. They describe the model, including role names
+and the roles, policies and scopes of every command and query, but carry no secrets or user data.
+
+#### Hosted sandboxes
+
+When a sandbox is reachable by people other than its author, for example on a shared or hosted machine, require
+authentication for discovery with one of these settings:
+
+- `Stage__Development=false` turns development off. Discovery then requires an authenticated caller, and modeled users
+  (`Stage:Sandbox:Users`) are no longer available, because they are a development tool.
+- `Cratis__Arc__Introspection__RequireAuthentication=true` keeps development on but requires an authenticated caller for
+  the discovery endpoints. Add `Cratis__Arc__Introspection__Roles` to require a role as well.
+
+The sandbox persona does not authenticate discovery requests. With either setting, only a caller authenticated by a
+trusted proxy can read the catalogs. This does not replace restricting access to the sandbox itself (see
+[Sandbox identity is not production authentication](#sandbox-identity)).
 
 ### Development users
 
@@ -815,10 +833,10 @@ into the Host. The Host forwards its worker settings to SpecRunner, so the same 
 
 An admitted validation iterator yields zero messages to accept, or rejection messages in declaration order.
 Messages are limited to 100 per iterator and 1024 characters each; null messages, exceeded bounds and iterator
-failures report a worker failure, not a successful validation. Query-argument code validations, command
-handlers and reducer transitions remain unsupported.
+failures report a worker failure, not a successful validation. Admitted command handlers also run in the
+worker. Query-argument code validations and reducer transitions remain unsupported.
 
-Keep the Host, SpecRunner and BodyWorker from the same Stage build. Worker protocol version 2 rejects older
+Keep the Host, SpecRunner and BodyWorker from the same Stage build. Worker protocol version 3 rejects older
 workers during the initial handshake, before sending a request.
 
 | Environment variable | Default | Range or resolution |

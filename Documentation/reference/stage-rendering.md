@@ -331,7 +331,7 @@ Compiler diagnostics from the generated code are mapped back to the authored bod
 
 ## Bindings for inline reaction bodies and handlers
 
-A reaction body declares a local for a triggering event property only when the body references it by simple name, so an unused property no longer produces an unused-variable warning. Each local is `var Name = @event.Name;`.
+A reaction body declares a local for a triggering event property only when the body references it by simple name, so an unused property no longer produces an unused-variable warning. Each local is `var Name = @event.Name;`. A body may also use the camelCase name: `title` binds `var title = @event.Title;`, unless the body declares `title` itself, in which case its own local is used and no alias is emitted. A keyword name is escaped, as in `var @class = @event.Class;`.
 A body that only reads another object's member of the same name, such as `other.Title`, does not count as a reference.
 A command handler whose generated Handle method does nothing else with the result returns the handler call directly instead of storing it in a pass-through local.
 When Handle does wrap the result, the handler result is held in one local per production, named after the event in camelCase with a numeric suffix on a clash. Several productions are deconstructed in declared order, for example `var (orderPlaced, orderEchoed) = HandlePlaceOrder(...)`.
@@ -450,7 +450,18 @@ The output digest adds a `refusals-v1` segment only when `Refusals` is nonempty.
 In audited ESM versions only, an event-owned unsupported property member (`STAGE-ESM-012`)
 can produce a **Degraded** plan: Stage omits the whole event and owners proven to depend on it, while independent,
 supported slices still render. It emits no stub or artifact sourced from an omitted owner.
-This does not permit rendering around arbitrary command, query, reaction, or shared-type errors.
+
+In audited ESM versions only, a slice that fails while rendering degrades the same way. A slice
+failure, such as an unsupported construct the renderer attributes to its owner (`STAGE-ESM-012`), an invalid generated identifier
+(`STAGE-ESM-019`), an invalid typed context (`STAGE-ESM-021`) or an unprovable import
+(`STAGE-CSHARP-IMPORT`), omits every selected construct of that slice, because a slice artifact
+cannot be split. Each omitted construct records a `STAGE-DEGRADE-002` warning that keeps the
+original code and message, and owners proven to depend on it record `STAGE-DEGRADE-005`.
+Rejected inline code (`STAGE-INLINE-INTEGRITY`) and refused authored reaction bodies are safety
+refusals and always refuse the whole render. Admission errors on commands, queries, reactions and shared types, typed-context
+descriptors that cannot be rendered for their operation, and failures in shared output that no
+single owner renders (policies, event sources, shared types, the scaffold, Scene data filters or
+the user interface), still refuse the whole render.
 
 The dependency proof tolerates unknown variants or unresolved identities only in the root
 event's own property-type subtree at supported traversal locations. Unclassified gaps,
@@ -461,7 +472,8 @@ In newer, unaudited ESM versions, undefined enum values retain the security refu
 (`STAGE-ESM-016`); the range warning (`STAGE-DEGRADE-004`) does not permit partial rendering.
 Supported models keep their existing output.
 
-The root warning `STAGE-DEGRADE-001` preserves the original `STAGE-ESM-012` message.
+The root warning `STAGE-DEGRADE-001` preserves the original `STAGE-ESM-012` message of an
+unsupported event member.
 Dependent warnings use `STAGE-DEGRADE-005` and identify their root event or events.
 Upgrade Stage to support the member, or change it to a supported type, to remove the gap.
 See [Render plans](render-plans.md#degraded-owner-omissions) for the omission metadata.
@@ -521,6 +533,12 @@ The shared `STAGE-DEGRADE-001` through `005` codes describe unknown members, uns
 constructs, inline mismatches, a newer ESM inside an explicitly declared supported range, and
 dependency degradation. Their availability is not a claim that the Cratis provider emits all
 five today.
+
+A refused Cratis plan with usable retained semantic identities carries an inventory but emits no reports.
+Each non-safety generation error is recorded once as refusal evidence on its nearest semantic
+owner: the selected construct itself, its containing feature, the named module, or the application
+as a fallback. The diagnostic keeps its original artifact and message. Safety errors stay plan-wide
+and aren't copied into the inventory; profile refusals carry no inventory.
 
 ### A newer ESM inside the declared range
 
@@ -717,7 +735,9 @@ is rejected because the validator failed. Delegated calls map to the acting iden
 `cratis run` still refuses these reads with `STAGE-ESM-015`. Generated command specifications
 that reach `Tenant` are omitted with `STAGE-ESM-011` because there is no given-tenant fixture. To run a
 specification that reaches `CausedBy`, supply an authenticated `given caller` with a `claim "sub" = "…"`
-entry. `given identity` sets Chronicle's audit identity, not Arc's caller principal.
+entry. `given identity` sets Chronicle's audit identity, not Arc's caller principal. A reaction invokes its commands as
+the reactor, so the append specification's `given caller` never reaches them: generated refusal
+scenarios whose invoked command reaches a `Tenant` or `CausedBy` rule read are omitted with `STAGE-ESM-011`.
 
 Authored messages and severities are preserved, and every failed rule blocks the command regardless of severity. Missing bodies fail
 `STAGE-ESM-020`, envelope or compile errors `STAGE-ESM-019`, descriptor mismatches
@@ -1180,7 +1200,7 @@ the flat list of screens.
 A navigation entry carries everything it was authored with. Its `id`, `icon`, `presentation` and `group` reach the
 runtime. The `id` is the entry's stable identity, so there is one entry per `id`. Entries that share a `group` are listed
 under a section heading of that name within their feature, and the breadcrumb leaves the section out. A `destination outlet|dialog|external` composes with its `navigate to` into one Scene destination: the
-entry opens in the named outlet, opens the named dialog, or leaves the application. The `presentation` hint decides
+entry opens in the named outlet, opens the named dialog, or opens its external web address (http or https only) in a new browser tab. The `presentation` hint decides
 what the menu shows - `icon`, `text` or `both` (the default) - and an icon-only entry keeps its label as its accessible
 name. An entry that opens somewhere a plain link does not reach is executed by the Scene navigation host, the same as a
 toolbar item.

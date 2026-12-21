@@ -3,7 +3,7 @@
 
 namespace Cratis.Stage.Contracts.Rendering;
 
-/// <summary>Semantic leaf categories, never a rule for inferring graph leaves or counting containers.</summary>
+/// <summary>Categories of inventoried semantic owners, including explicit scope owners for contained refusals.</summary>
 public enum ArtifactRenderConstructKind
 {
     /// <summary>An explicitly unknown semantic owner, conservatively scored and visible.</summary>
@@ -58,5 +58,14 @@ public enum ArtifactRenderConstructKind
     Screen,
 
     /// <summary>A specification.</summary>
-    Specification
+    Specification,
+
+    /// <summary>A feature carrying refusal evidence.</summary>
+    Feature,
+
+    /// <summary>A module carrying refusal evidence.</summary>
+    Module,
+
+    /// <summary>An application carrying refusal evidence.</summary>
+    Application
 }

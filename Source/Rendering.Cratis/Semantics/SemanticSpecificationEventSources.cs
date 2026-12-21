@@ -22,7 +22,7 @@ internal static class SemanticSpecificationEventSources
         var (source, ambiguous) = SemanticSourcelessGivens.ActionSource(
             specification,
             command,
-            () => SemanticProductionSelection.Taken(application, command!, specification));
+            () => SemanticProductionPlacement.Taken(application, command!, specification, () => SemanticProductionSelection.Taken(application, command!, specification)));
 
         return ambiguous
             ? throw UnsupportedSemanticRendering.For(nameof(SemanticSpecification), "a sourceless given whose action event source depends on a view")

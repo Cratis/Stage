@@ -158,5 +158,10 @@ internal static class SemanticSourcelessGivens
     static bool ReadsSource(SemanticProjectionMapping mapping) =>
         (mapping.Source is { } source && !Independent(source)) || (mapping.Factor is { } factor && !Independent(factor));
 
-    static bool Independent(SemanticProjectionValue value) => value is SemanticProjectionEventProperty or SemanticProjectionLiteral;
+    static bool Independent(SemanticProjectionValue value) => value switch
+    {
+        SemanticProjectionEventProperty or SemanticProjectionLiteral => true,
+        SemanticProjectionTemplate template => template.Parts.All(part => part.Value is null || Independent(part.Value)),
+        _ => false
+    };
 }

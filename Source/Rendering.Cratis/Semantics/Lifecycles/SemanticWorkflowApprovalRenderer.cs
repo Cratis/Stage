@@ -107,12 +107,13 @@ internal static class SemanticWorkflowApprovalRenderer
     {
         var name = Name(workflow, node);
         var refused = CSharpCodeBuilder.StringLiteral($"Workflow '{workflow.Name}' is not waiting at approval '{node.Name}' for that subject.");
+        var ambiguous = CSharpCodeBuilder.StringLiteral($"Several runs of workflow '{workflow.Name}' wait at approval '{node.Name}' for that subject; choose one by its wait.");
         var persona = CSharpCodeBuilder.StringLiteral(node.Approver!);
-        builder.Summary($"Records the decision on {node.Name} of the {workflow.Name} workflow for one subject.")
+        builder.Summary($"Records the decision on {node.Name} of the {workflow.Name} workflow for one run of the subject.")
             .Attribute("global::Cratis.Arc.Commands.ModelBound.CommandAttribute")
             .Attribute($"global::Cratis.Arc.Authorization.AuthorizeAttribute(Policy = {CSharpCodeBuilder.StringLiteral(PolicyName(workflow, node))})")
-            .OpenBlock($"public record Decide{name}Approval(string Subject, bool Approved)")
-            .Summary("Resolves the approval the run of the subject is waiting at.")
+            .OpenBlock($"public record Decide{name}Approval(string Subject, bool Approved, string? Wait = null)")
+            .Summary("Resolves the approval one run of the subject is waiting at; <c>Wait</c> selects the run when the subject has several.")
             .OpenBlock($"public async global::System.Threading.Tasks.Task<global::Cratis.Arc.Validation.ValidationResult?> Handle({Choreography}.Workflows.IWorkflows workflows, {EventStores} stores, {WorkflowOptions} workflowOptions, {TenantAccessor} tenants, {PrincipalAccessor} principals)")
             .Line("var principal = principals.Current;")
             .Line("var tenant = tenants.Current.Value;")
@@ -121,15 +122,15 @@ internal static class SemanticWorkflowApprovalRenderer
             .Line("var scope = WorkflowApprovalWaits.ScopeFor(tenant, options);")
             .Line($"if (scope is null) return global::Cratis.Arc.Validation.ValidationResult.Error({refused}, [\"Subject\"]);")
             .Line("var store = await stores.Get(options.EventStore, new global::Cratis.Chronicle.EventStoreNamespaceName(tenant));")
-            .Line($"var waits = (await WorkflowApprovalWaits.Pending(store, {CSharpCodeBuilder.StringLiteral(workflow.Name)}, {CSharpCodeBuilder.StringLiteral(node.Name)})).Where(wait => wait.Subject == Subject).ToList();")
+            .Line($"var waits = (await WorkflowApprovalWaits.Pending(store, {CSharpCodeBuilder.StringLiteral(workflow.Name)}, {CSharpCodeBuilder.StringLiteral(node.Name)})).Where(wait => wait.Subject == Subject && (string.IsNullOrWhiteSpace(Wait) || wait.Wait.Id.Value == Wait)).ToList();")
             .Line($"if (waits.Count == 0) return global::Cratis.Arc.Validation.ValidationResult.Error({refused}, [\"Subject\"]);")
+            .Line($"if (waits.Count > 1) return global::Cratis.Arc.Validation.ValidationResult.Error({ambiguous}, [\"Wait\"], reasonDetail: \"WorkflowApprovalAmbiguous\");")
             .Line("var actor = principal.Identity?.Name ?? principal.FindFirst(global::System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? \"unknown\";")
-            .OpenBlock("foreach (var (wait, _) in waits)")
+            .Line("var (wait, _) = waits[0];")
             .Line("var receipt = await WorkflowApprovalWaits.Resolve(workflows, scope, wait, Approved, actor);")
             .Line($"if (receipt is null || receipt.Winner?.Outlet == {Choreography}.Workflows.Graphs.WellKnownOutlets.Expired) return global::Cratis.Arc.Validation.ValidationResult.Error(\"The workflow approval has a deadline or has expired.\", [\"Subject\"], reasonDetail: \"WorkflowApprovalExpired\");")
             .Line($"if (receipt.Outcome == {Choreography}.Workflows.Runs.DecisionReceiptOutcome.Conflict) return global::Cratis.Arc.Validation.ValidationResult.Error(\"A conflicting workflow approval decision was already recorded.\", [\"Subject\"], reasonDetail: \"WorkflowApprovalConflict\");")
             .Line($"if (receipt.Outcome is not ({Choreography}.Workflows.Runs.DecisionReceiptOutcome.Accepted or {Choreography}.Workflows.Runs.DecisionReceiptOutcome.AlreadyDecided)) return global::Cratis.Arc.Validation.ValidationResult.Error({refused}, [\"Subject\"]);")
-            .EndBlock()
             .Line("return null;")
             .EndBlock().EndBlock().BlankLine();
     }
@@ -139,7 +140,7 @@ internal static class SemanticWorkflowApprovalRenderer
         var entries = string.Join(", ", approvals.Select(approval => $"({CSharpCodeBuilder.StringLiteral(approval.Workflow.Name)}, {CSharpCodeBuilder.StringLiteral(approval.Node.Name)}, {CSharpCodeBuilder.StringLiteral(approval.Node.Approver!)})"));
         builder.Summary("An approval a run of a workflow is waiting at, which the caller is allowed to decide.")
             .Attribute("global::Cratis.Arc.Queries.ModelBound.ReadModelAttribute")
-            .OpenBlock("public record PendingWorkflowApproval(string Workflow, string Node, string Subject)")
+            .OpenBlock("public record PendingWorkflowApproval(string Workflow, string Node, string Subject, string Run, string Wait)")
             .Line($"static readonly (string Workflow, string Node, string Persona)[] _approvals = [{entries}];")
             .BlankLine()
             .Summary("Gets the approvals waiting for a decision from a persona the caller is.")
@@ -154,7 +155,7 @@ internal static class SemanticWorkflowApprovalRenderer
             .Line("var store = await stores.Get(options.EventStore, new global::Cratis.Chronicle.EventStoreNamespaceName(tenant));")
             .Line("var pending = new global::System.Collections.Generic.List<PendingWorkflowApproval>();")
             .OpenBlock("foreach (var approval in approvals)")
-            .Line($"pending.AddRange((await WorkflowApprovalWaits.Pending(store, approval.Workflow, approval.Node)).Where(wait => wait.Wait.Deadline == {Choreography}.Workflows.Waits.WaitDeadline.None).Select(wait => new PendingWorkflowApproval(approval.Workflow, approval.Node, wait.Subject)));")
+            .Line($"pending.AddRange((await WorkflowApprovalWaits.Pending(store, approval.Workflow, approval.Node)).Where(wait => wait.Wait.Deadline == {Choreography}.Workflows.Waits.WaitDeadline.None).Select(wait => new PendingWorkflowApproval(approval.Workflow, approval.Node, wait.Subject, wait.Wait.Run.Value, wait.Wait.Id.Value)));")
             .EndBlock()
             .Line("return pending;")
             .EndBlock().EndBlock().BlankLine();

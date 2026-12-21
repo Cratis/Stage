@@ -274,6 +274,7 @@ internal static partial class PureTransitionAdmission
         // Only the named, audited operation shapes are admitted. Unknown Roslyn kinds fail closed.
         Verdict? KindRejection(IOperation operation) =>
             _admittedOperations.Contains(operation.Kind) ||
+            (IsHandler && operation is ITupleOperation) ||
             AdmittedValidationKind(operation)
                 ? null
                 : Forbid($"Operation '{operation.Kind}' on '{operation.Type?.ToDisplayString()}' is outside the pure allowlist.");
@@ -314,7 +315,7 @@ internal static partial class PureTransitionAdmission
                 Forbid($"Enumerable local '{assigned.Local.Name}' must be single-assignment."),
             ILiteralOperation { Type: { } literalType } when !SafeDataType(literalType, Scope) =>
                 Forbid($"Literal of '{literalType}' is outside the pure allowlist."),
-            IVariableDeclaratorOperation declarator when !IsSafeLocalType(declarator.Symbol.Type, Scope) =>
+            IVariableDeclaratorOperation declarator when !IsSafeLocalType(declarator.Symbol.Type, Scope) && !IsHandlerBuffer(declarator.Symbol.Type) =>
                 Forbid($"Local '{declarator.Symbol.Name}' has a type outside the pure allowlist."),
             _ => null
         };
@@ -441,6 +442,12 @@ internal static partial class PureTransitionAdmission
             if (WrapperReadRejection(operation) is { } rejection)
             {
                 return rejection;
+            }
+
+            if (HandlerMemberEntry(operation, symbol) is { } handlerEntry)
+            {
+                _used.Add(handlerEntry);
+                return null;
             }
 
             if (!IsAdmitted(operation, symbol, out var entry))

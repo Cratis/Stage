@@ -46,9 +46,23 @@ internal static class SemanticOpaqueBodyDependencies
         foreach (var dependency in Reached(context, specification))
         {
             if (SemanticValidationContextRuntime.ReadsTenant(context, dependency.Descriptor))
-                return $"rule '{dependency.Name}' reads context.Tenant; no given-tenant fixture exists for the Arc operation";
+                return TenantRejection(dependency);
             if (SemanticValidationContextRuntime.ReadsCausedBy(context, dependency.Descriptor) && !HasCallerSubject(specification))
                 return $"rule '{dependency.Name}' reads context.CausedBy; use an authenticated `given caller` with a nonempty `sub` claim; `given identity` sets Chronicle audit identity only";
+        }
+
+        return null;
+    }
+
+    // A reaction invokes its commands as the reactor, never as the append specification's authored caller.
+    internal static string? InvocationRejection(SemanticApplicationContext context, SemanticCommand command)
+    {
+        foreach (var dependency in ForCommand(context, command))
+        {
+            if (SemanticValidationContextRuntime.ReadsTenant(context, dependency.Descriptor))
+                return TenantRejection(dependency);
+            if (SemanticValidationContextRuntime.ReadsCausedBy(context, dependency.Descriptor))
+                return $"rule '{dependency.Name}' reads context.CausedBy; the reaction invokes '{command.Name}' as the reactor, so no authored `given caller` reaches it";
         }
 
         return null;
@@ -90,6 +104,9 @@ internal static class SemanticOpaqueBodyDependencies
     static bool HasCallerSubject(SemanticSpecification specification) =>
         specification.GivenCaller is { Authenticated: true } caller &&
         caller.Claims.FirstOrDefault(claim => claim.Type == "sub") is { Value.Length: > 0 };
+
+    static string TenantRejection(SemanticOpaqueBodyDependency dependency) =>
+        $"rule '{dependency.Name}' reads context.Tenant; no given-tenant fixture exists for the Arc operation";
 
     static bool UsesCommandClock(SemanticApplicationContext context, SemanticSpecification specification)
     {

@@ -4,6 +4,8 @@
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Serialization;
+using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Rendering.Model;
@@ -74,6 +76,10 @@ public sealed record ArtifactRenderDiagnostic(
     /// Gets the slices that reference the artifact, for a diagnostic raised for an event artifact; empty when the diagnostic is not about an event or no slice is known.
     /// </summary>
     public ImmutableArray<SemanticId> ReferencingSlices { get; init; } = [];
+
+    /// <summary>Gets the authored position when it was recoverable from source.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SourceLocation? Source { get; init; }
 
     internal BodyCompilerDiagnostic? WorkerDiagnostic { get; init; }
 }
@@ -626,6 +632,28 @@ public sealed partial class ArtifactRenderPlan
             writer.Write(diagnostic.Artifact.ToString());
             writer.Write(diagnostic.Message);
         }
+
+        if (diagnostics.Any(diagnostic => diagnostic.Source is not null))
+        {
+            var located = diagnostics.Where(diagnostic => diagnostic.Source is not null)
+                .OrderBy(diagnostic => diagnostic.Code, StringComparer.Ordinal)
+                .ThenBy(diagnostic => diagnostic.Message, StringComparer.Ordinal)
+                .ThenBy(diagnostic => diagnostic.Source!.Path, StringComparer.Ordinal)
+                .ThenBy(diagnostic => diagnostic.Source!.Line)
+                .ThenBy(diagnostic => diagnostic.Source!.Column)
+                .ToArray();
+            writer.Write(located.Length);
+            foreach (var diagnostic in located)
+            {
+                var source = diagnostic.Source!;
+                writer.Write(diagnostic.Code);
+                writer.Write(diagnostic.Message);
+                writer.Write(source.Path ?? string.Empty);
+                writer.Write(source.Line);
+                writer.Write(source.Column);
+            }
+        }
+
         ArtifactImplementationGapDigest.Write(writer, implementationGaps);
         ArtifactRenderRefusalDigest.Write(writer, refusals);
         ArtifactRemovalDigest.Write(writer, requiredRemovals);

@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.ComponentModel;
+using System.Globalization;
 using Cratis.Specifications;
 using Xunit;
 
@@ -14,11 +15,11 @@ public class when_a_memory_sample_fails_while_the_process_is_running : Specifica
     {
         var root = Path.GetFullPath("../../../../..", AppContext.BaseDirectory);
         var cache = Path.Combine(root, ".ai-work", "stage-1164", "bodyworker-specs", Guid.NewGuid().ToString("N"));
-        const string script = """
-            printf '%s\n' '{"kind":"hello","protocolVersion":2,"workerVersion":"fixture"}'
+        var script = string.Create(CultureInfo.InvariantCulture, $$"""
+            printf '%s\n' '{"kind":"hello","protocolVersion":{{BodyWorkerMessages.ProtocolVersion}},"workerVersion":"fixture"}'
             read -r request
             sleep 30
-            """;
+            """);
         var options = new BodyWorkerOptions(string.Empty, cache) { Launch = new("/bin/sh", ["-c", script]) };
         var samples = 0;
         await using var worker = new BodyWorkerProcess(options, "execute", _ =>

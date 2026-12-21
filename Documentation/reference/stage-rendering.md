@@ -1303,7 +1303,9 @@ every planning call. Planning never moves an existing repository; the caller dec
 
 `CratisRendering.PlanRepository` plans those repository files: the shared build files, a solution that
 lists every service and `Source/Composition`, `docker-compose.yml`, and an Aspire application host that
-starts Chronicle and every service. `Composition` is reserved for the host.
+starts Chronicle and every service. `Composition` is reserved for the host. Its `Directory.Packages.props`
+also pins `OrleansTestKit10`, the test harness of generated lifecycle specifications, because a service
+leaves its own central package pins to the repository.
 
 | Diagnostic | Severity | Meaning |
 | --- | --- | --- |

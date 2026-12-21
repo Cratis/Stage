@@ -23,6 +23,7 @@ public class when_a_handler_reply_does_not_match_its_compiled_events : Specifica
     [InlineData("wrong-id")]
     [InlineData("missing-id")]
     [InlineData("extra-id")]
+    [InlineData("duplicate-id")]
     async Task should_reject_the_reply_and_discard_the_worker(string mismatch)
     {
         var (result, processId) = await ReplyWith(Payload(mismatch), hasCompiledShape: true);
@@ -51,6 +52,7 @@ public class when_a_handler_reply_does_not_match_its_compiled_events : Specifica
         "wrong-id" => [_second, _second],
         "missing-id" => [SemanticValue.Composite([]), _second],
         "extra-id" => [SemanticValue.Composite([new(_expectedProperty, SemanticValue.Text("first")), new(_otherProperty, SemanticValue.Text("extra"))]), _second],
+        "duplicate-id" => [SemanticValue.Composite([new(_expectedProperty, SemanticValue.Text("first")), new(_expectedProperty, SemanticValue.Text("again"))]), _second],
         _ => [_first, _second]
     });
 

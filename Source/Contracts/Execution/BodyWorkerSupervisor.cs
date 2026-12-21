@@ -161,6 +161,7 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
     static bool MatchesShape(SemanticArrayValue array, ImmutableArray<BodyProducedEvent> expected) =>
         array.Values.Length == expected.Length && array.Values.Zip(expected).All(pair =>
             pair.First is SemanticCompositeValue composite && pair.Second is { PropertyIds.IsDefault: false } schema &&
+            composite.Properties.Count() == schema.PropertyIds.Length &&
             composite.Properties.Select(property => property.TargetProperty.ToString()).ToHashSet(StringComparer.Ordinal).SetEquals(schema.PropertyIds));
 
     static bool FailureOutcome(string outcome) =>

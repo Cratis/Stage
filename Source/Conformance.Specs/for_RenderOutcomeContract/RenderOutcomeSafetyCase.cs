@@ -4,7 +4,7 @@
 namespace Cratis.Stage.Conformance.Specs.for_RenderOutcomeContract;
 
 /// <summary>
-/// An exact, reviewed code/reason disposition supplied by the invoking conformance surface.
+/// An exact, reviewed code/reason disposition for a plan-wide safety error that must not be attributed to an owner.
 /// Never generate these from observed errors; corpus migration owns its reviewed dispositions.
 /// </summary>
 /// <param name="Code">The complete diagnostic code, not a namespace prefix.</param>

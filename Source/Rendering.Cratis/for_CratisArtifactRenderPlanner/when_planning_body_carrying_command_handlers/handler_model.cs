@@ -107,7 +107,7 @@ internal static class handler_model
     // Synthetic resolved attachment: the pinned compiler does not yet accept a handler body
     // beside produces. The model and requirement are compiler-owned; this envelope is not
     // evidence of native Screenplay body acceptance (Screenplay#1068).
-    internal static ArtifactRenderRequest Request(string body = Body, string? source = null, IReadOnlyDictionary<string, string>? bodies = null)
+    internal static ArtifactRenderRequest Request(string body = Body, string? source = null, IReadOnlyDictionary<string, string>? bodies = null, bool retainIdentities = false)
     {
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("HandlerModel"));
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("orders"), "orders", "Orders.play", source ?? Source);
@@ -132,7 +132,9 @@ internal static class handler_model
         {
             ImplementationRequirements = requirements,
             ImplementationContents = requirements.ToImmutableDictionary(requirement => requirement.RequirementId, requirement => bodies is null ? body : bodies[commands.Single(command => command.Handler?.RequirementId == requirement.RequirementId).Name]),
-            TypedContextDescriptors = descriptors
+            TypedContextDescriptors = descriptors,
+            IdentityCatalog = retainIdentities ? compilation.Value.Documents.IdentityCatalog : null,
+            SemanticIdentities = retainIdentities ? compilation.Value.Documents.IdentityCatalog.Semantics : []
         };
     }
 

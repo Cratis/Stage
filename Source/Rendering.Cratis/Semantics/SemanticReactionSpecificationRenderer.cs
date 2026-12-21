@@ -29,6 +29,10 @@ internal static partial class SemanticReactionSpecificationRenderer
         {
             return RenderRefusals(specification, context, prelude, true);
         }
+        if (SemanticSpecificationAdmission.UsesSettlementScenario(context, specification, selected))
+        {
+            return RenderRefusals(specification, context, prelude, false);
+        }
         if (!selected.Trigger.Invokes.IsEmpty)
         {
             // Screenplay decision 0115: a command another slice owns is decided, so its refusal still fails, but its facts are not asserted.
@@ -107,12 +111,15 @@ internal static partial class SemanticReactionSpecificationRenderer
     static string RecordedEffects(string effects) =>
         $"{effects}.Select(produced => produced is global::Cratis.Arc.Chronicle.Reactors.CommandInvocation invocation ? invocation.Command : produced)";
 
-    static string ReactorType(SemanticReactionSpecificationPrelude prelude, SemanticApplicationContext context)
+    static string ReactorType(SemanticReactionSpecificationPrelude prelude, SemanticApplicationContext context) =>
+        ReactorType(prelude.Selection.Reaction, context);
+
+    static string ReactorType(SemanticReaction reaction, SemanticApplicationContext context)
     {
         var declaring = SemanticVersionFeatures.Slices(context.Application).Single(slice =>
-            !slice.Reactions.IsDefault && slice.Reactions.Any(reaction => reaction.Id == prelude.Selection.Reaction.Id));
+            !slice.Reactions.IsDefault && slice.Reactions.Any(candidate => candidate.Id == reaction.Id));
 
-        return $"global::{SliceNaming.Namespace(context.RootNamespace, context.Slice(declaring.Id).Path)}.{Identifiers.ToPascalCase(prelude.Selection.Reaction.Name)}";
+        return $"global::{SliceNaming.Namespace(context.RootNamespace, context.Slice(declaring.Id).Path)}.{Identifiers.ToPascalCase(reaction.Name)}";
     }
 
     static void RenderAppend(CSharpCodeBuilder builder, SemanticReactionSpecificationPrelude prelude, SemanticApplicationContext context, SemanticTypeSystem types)

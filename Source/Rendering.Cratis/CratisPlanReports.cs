@@ -16,7 +16,7 @@ static class CratisPlanReports
         CratisRenderingOptions options,
         IReadOnlyDictionary<SemanticId, ImmutableArray<SemanticId>>? omissionCauses = null)
     {
-        var hasIdentities = request.IdentityCatalog is not null || !request.SemanticIdentities.IsDefaultOrEmpty;
+        var hasIdentities = request.IdentityCatalog is not null || (!request.SemanticIdentities.IsDefault && request.SemanticIdentities.Any(assignment => assignment is not null));
         if (!plan.CanPublishArtifacts) return hasIdentities ? WithRefusedInventory(request, plan, options, omissionCauses) : plan;
         if (!hasIdentities) return WithUnsupported(request, plan);
         if (!plan.ImplementationGaps.IsEmpty && plan.Degradations.IsEmpty) return WithUnsupported(request, plan);

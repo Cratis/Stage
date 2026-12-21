@@ -15,7 +15,7 @@ The files below are added to the application, in the namespace `<Root>.Generated
 | `Provisioning.cs` | Creates the tenant and records members, once per outcome. |
 | `OnboardingEmails.cs` | Sends the invitation, welcome and sign-up declined emails. |
 | `OnboardingInvitations.cs` | The command that invites a member, and the policy that lets the personas `invite member … by` send it. Only rendered when the model names inviters. |
-| `InvitationPublisher.cs` | A reactor that appends the invitation to the application's outbox for Ante, once per invitation. |
+| `InvitationPublisher.cs` | A reactor that appends the invitation, addressed to the lobby audience, to the application's outbox once per invitation. |
 | `MemberPersonaClaims.cs` | The only source of persona roles and claims: replaces those arriving with the sign-in with the personas granted in the tenant of the request. |
 | `OnboardingRules.cs` | The personas an invitation may grant and who may send it. |
 | `OnboardingEvents.cs` | The application's own events: tenant provisioned, member provisioned, legal terms accepted, email queued. |
@@ -25,7 +25,7 @@ The files below are added to the application, in the namespace `<Root>.Generated
 | `Emails/` | The templates and images of the model, laid out the way Herald reads them. |
 | `.runtime/ante.onboarding.json` | The settings of Ante, in the shape of its `Ante:Onboarding` contract. |
 
-The project references `Cratis.Ante.Contracts` and `Cratis.Showrunner.Herald`, and `Cratis.Showrunner.BoxOffice` when the model names an `offering`. Herald reads the event store name from the client options, which an ASP.NET Core host leaves empty, so `OnboardingRegistration` sets it to the application's store. `Cratis.Ante.Contracts` requires a newer Chronicle client than the other renderings pin, so an application with onboarding pins that client and the matching kernel image in `docker-compose.yml`; every other application is unchanged.
+The project references `Cratis.Ante.Contracts` and `Cratis.Showrunner.Herald`, and `Cratis.Showrunner.BoxOffice` when the model names an `offering`. Herald reads the event store name from the client options, which an ASP.NET Core host leaves empty, so `OnboardingRegistration` sets it to the application's store. The `Cratis.Ante.Contracts` 3.2.1 package for Ante v3 requires Chronicle 19.261.0 or later. Stage already pins 19.261.0 for the client and the matching kernel image in `docker-compose.yml`.
 
 ## Provisioning
 
@@ -43,7 +43,9 @@ The personas granted are checked against what the model allows: an invitation to
 
 `invite member … by A, B` renders `InviteMemberToTenant(Email, Personas)`. A caller who holds persona A or B in the tenant can send it. The command records `OnboardingMemberInvited` (the address is personal data) in the tenant of the caller, under a new invitation id, because a command cannot append to another namespace while read protection is on. `InvitationPublisher` then appends `UserInvitedToJoinTenant` under the same id to the application's outbox in the default namespace, which is where Ante observes it.
 
-An invitation to create a tenant names no inviting persona, so no command is rendered for it (`STAGE-ONBOARDING-002`); the operator invites a tenant by appending `UserInvitedToCreateTenant` to the outbox.
+Ante v3 reads only outbox events with an `audience` tag matching its `Ante:Audience` setting. Set `Ante:Audience` (`Ante__Audience` as an environment variable) to the same value on the application and on Ante. The application still starts without the setting, but publishing invitations fails with `LobbyAudienceNotConfigured` until it is set. Ante replies under its `Ante:OperatorAudience` when the invitation does not specify a sender audience. The application's subscription to the Ante store does not filter by audience.
+
+An invitation to create a tenant names no inviting persona, so no command is rendered for it (`STAGE-ONBOARDING-002`); the operator invites a tenant by appending `UserInvitedToCreateTenant` to the outbox with the same `audience` tag.
 
 ## Emails
 

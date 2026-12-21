@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Globalization;
 using Cratis.Stage.Contracts.Rendering;
 
 namespace Cratis.Stage.Conformance.Specs.for_RenderOutcomeContract;
@@ -11,10 +12,11 @@ public static class RenderOutcomeContract
 {
     /// <summary>
     /// Finds contract violations using an explicit reviewed code/reason safety table.
-    /// This checker is reusable by corpus migration; it does not classify legacy errors by prefix.
+    /// Safety errors stay plan-wide; each other generation error requires exactly one owner refusal reason.
+    /// Strict degradation promotions are not generation errors.
     /// </summary>
     /// <param name="plan">The original plan under verification.</param>
-    /// <param name="safetyCases">Exact reviewed safety dispositions, not derived from observed errors.</param>
+    /// <param name="safetyCases">Exact reviewed code/reason pairs for plan-wide safety errors, not derived from observed errors.</param>
     /// <returns>Deterministic violation descriptions; empty means the contract is satisfied.</returns>
     public static ImmutableArray<string> Problems(ArtifactRenderPlan plan, ImmutableArray<RenderOutcomeSafetyCase> safetyCases)
     {
@@ -41,10 +43,12 @@ public static class RenderOutcomeContract
             problems.Add($"Unrecorded degradation: {diagnostic.Code}.");
         if (diagnostic.Severity != ArtifactRenderDiagnosticSeverity.Error) return;
         if (plan.Strict && degradation) return;
-        if (!IsSafety(diagnostic, safetyCases))
-            problems.Add($"Unclassified error: {diagnostic.Code}: {diagnostic.Message}");
-        if (!plan.Inventory.Constructs.Any(construct => construct.RefusalReasons.Contains(diagnostic)))
+        if (IsSafety(diagnostic, safetyCases)) return;
+        var count = plan.Inventory.Constructs.SelectMany(construct => construct.RefusalReasons).Count(reason => reason == diagnostic);
+        if (count == 0)
             problems.Add($"Missing refusal evidence: {diagnostic.Code}.");
+        else if (count > 1)
+            problems.Add($"Duplicate refusal evidence: {diagnostic.Code} ({count.ToString(CultureInfo.InvariantCulture)} occurrences).");
     }
 
     static bool IsUnpromoted(ArtifactRenderPlan plan, ArtifactRenderDiagnostic diagnostic) =>
@@ -59,8 +63,10 @@ public static class RenderOutcomeContract
         {
             foreach (var reason in construct.RefusalReasons)
             {
-                if (!IsSafety(reason, safetyCases))
-                    problems.Add($"Unclassified refusal: {reason.Code}: {reason.Message}");
+                if (reason.Severity != ArtifactRenderDiagnosticSeverity.Error || !plan.Diagnostics.Contains(reason))
+                    problems.Add($"Refusal evidence is not an emitted error: {reason.Code}.");
+                else if (IsSafety(reason, safetyCases))
+                    problems.Add($"Safety refusal attributed to an owner: {reason.Code}.");
             }
             if (construct.Degradations.Any(gap => gap.PlaceholderKind != ArtifactRenderPlaceholderKind.GraphProvenOmittedLeaf) &&
                 !plan.Artifacts.Any(artifact => artifact.Sources.Contains(construct.Identity)))

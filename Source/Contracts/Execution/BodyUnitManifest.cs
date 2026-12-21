@@ -43,9 +43,17 @@ public sealed record BodyUnitEntry(
     /// <summary>Gets the full names of the event types a command handler may return, including events without properties.</summary>
     public ImmutableArray<string> EventTypes { get; init; } = [];
 
+    /// <summary>Gets the expected payloads in production order, empty for units without handler reply metadata.</summary>
+    public ImmutableArray<BodyProducedEvent> ProducedEvents { get; init; } = [];
+
     /// <summary>Gets the mapping from a rendered enum's full name and member to its authored value.</summary>
     public ImmutableDictionary<string, string> EnumValues { get; init; } = [];
 }
+
+/// <summary>The compiled shape of one event payload in a command handler reply.</summary>
+/// <param name="EventType">The full name of the rendered event type.</param>
+/// <param name="PropertyIds">The semantic property ids carried by the wire composite, in declaration order.</param>
+public sealed record BodyProducedEvent(string EventType, ImmutableArray<string> PropertyIds);
 
 /// <summary>The immutable compilation result for one model revision.</summary>
 /// <param name="Revision">The model revision the units were compiled for.</param>

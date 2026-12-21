@@ -65,8 +65,7 @@ static class CratisSemanticInventory
         Dictionary<SemanticId, SemanticAddress[]> locations,
         Dictionary<SemanticId, ArtifactRenderConstruct> constructs)
     {
-        var groups = errors.GroupBy(diagnostic => RefusalOwner(context, constructs, diagnostic.Artifact));
-        foreach (var group in groups)
+        foreach (var group in errors.GroupBy(diagnostic => RefusalOwner(context, constructs, diagnostic.Artifact)))
         {
             var (id, kind) = group.Key;
             var construct = constructs.GetValueOrDefault(id) ?? new(id, kind, null, ArtifactRenderOutcome.Refused)

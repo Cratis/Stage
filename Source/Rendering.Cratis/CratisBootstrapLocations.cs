@@ -23,15 +23,6 @@ static class CratisBootstrapLocations
             .Select(owner => (owner.Id, Resolve(catalog, owner.Id, owner.Address, refused?.Contains(owner.Id) == true && unbound.Contains(owner.Address))));
     }
 
-    static HashSet<SemanticAddress> UnboundAddresses(
-        IEnumerable<(SemanticId Id, SemanticAddress Address)> declarations,
-        ArtifactRenderRequest request,
-        SemanticIdentityCatalog catalog) =>
-        declarations.GroupBy(owner => owner.Address).Where(group => group.Count() == 1).Select(group => group.Key)
-            .Except(catalog.Semantics.Select(assignment => assignment.Address))
-            .Except((request.SemanticIdentities.IsDefault ? [] : request.SemanticIdentities).Select(assignment => assignment.Address))
-            .Except(request.ImplementationRequirements.Select(requirement => requirement.Owner)).ToHashSet();
-
     internal static SemanticAddress ResolveScope(SemanticApplicationContext context, SemanticId id, ArtifactRenderConstructKind kind)
     {
         var request = context.Request;
@@ -42,6 +33,15 @@ static class CratisBootstrapLocations
             throw new InvalidArtifactRenderContract("A native catalog address does not resolve to its selected semantic owner.");
         return addresses[0];
     }
+
+    static HashSet<SemanticAddress> UnboundAddresses(
+        IEnumerable<(SemanticId Id, SemanticAddress Address)> declarations,
+        ArtifactRenderRequest request,
+        SemanticIdentityCatalog catalog) =>
+        [.. declarations.GroupBy(owner => owner.Address).Where(group => group.Count() == 1).Select(group => group.Key)
+            .Except(catalog.Semantics.Select(assignment => assignment.Address))
+            .Except((request.SemanticIdentities.IsDefault ? [] : request.SemanticIdentities).Select(assignment => assignment.Address))
+            .Except(request.ImplementationRequirements.Select(requirement => requirement.Owner))];
 
     static SemanticAddress Resolve(SemanticIdentityCatalog catalog, SemanticId identity, SemanticAddress address, bool isUnboundRefusal)
     {

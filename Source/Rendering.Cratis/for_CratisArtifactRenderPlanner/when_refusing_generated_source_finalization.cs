@@ -16,7 +16,7 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 public class when_refusing_generated_source_finalization
 {
     [Fact]
-    void should_convert_the_actual_import_finalizer_throw_into_a_refused_plan_without_artifacts()
+    void should_convert_the_actual_import_finalizer_throw_into_a_refused_plan_without_artifacts_in_strict_mode()
     {
         const string expected = "A member named 'nameof' prevents proving the generated nameof binding.";
         const string controlBody = "var rows = readModels; return rows;";
@@ -29,7 +29,7 @@ public class when_refusing_generated_source_finalization
         Assert.True(controlPlan.CanPublishArtifacts, string.Join("; ", controlPlan.Diagnostics));
         Assert.NotEmpty(controlPlan.Artifacts);
 
-        var request = FinalizerRequest(refusalBody);
+        var request = FinalizerRequest(refusalBody, strict: true);
         var (context, slice) = AdmittedFinalizerContext(request, refusalBody);
         var failure = Assert.Throws<CSharpImportRejected>(() => SemanticStateViewArtifactRenderer.Render(slice, context));
         Assert.Equal(expected, failure.Message);
@@ -37,7 +37,7 @@ public class when_refusing_generated_source_finalization
         var diagnostic = Assert.Single(plan.Diagnostics, diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error);
         Assert.Equal("STAGE-CSHARP-IMPORT", diagnostic.Code);
         Assert.Equal(expected, diagnostic.Message);
-        Assert.Equal(request.Model.Application.Id, diagnostic.Artifact);
+        Assert.Equal(slice.Slice.Id, diagnostic.Artifact);
         Assert.Equal(ArtifactRenderOutcome.Refused, plan.Outcome);
         Assert.False(plan.Success);
         Assert.False(plan.CanPublishArtifacts);
@@ -77,7 +77,7 @@ public class when_refusing_generated_source_finalization
         Assert.Contains(plan.Artifacts, artifact => System.Text.Encoding.UTF8.GetString(artifact.Bytes.AsSpan()).Contains(body, StringComparison.Ordinal));
     }
 
-    static ArtifactRenderRequest FinalizerRequest(string body)
+    internal static ArtifactRenderRequest FinalizerRequest(string body, bool strict = false)
     {
         var source = when_rendering_authoring_documentation.Source;
         var modelStart = source.IndexOf("      readmodel ProjectSummary", StringComparison.Ordinal);
@@ -95,7 +95,7 @@ public class when_refusing_generated_source_finalization
             .Replace("          name = name", "          projectName = name", StringComparison.Ordinal);
         source += $"\n      query AllProjects => ProjectSummary[]\n        performer\n          ```csharp\n          {body}\n          ```\n";
         var loaded = opaque_policy_model.Load(source);
-        return new(loaded.Model, loaded.Plan, CratisRendering.CreateProfile(loaded.Model.Application.Name, new("Projects", "Projects")), new(ArtifactRenderScopeKind.Application, loaded.Model.Application.Id))
+        return new(loaded.Model, loaded.Plan, CratisRendering.CreateProfile(loaded.Model.Application.Name, new("Projects", "Projects") { Strict = strict }), new(ArtifactRenderScopeKind.Application, loaded.Model.Application.Id))
         {
             IdentityCatalog = loaded.IdentityCatalog,
             SemanticIdentities = loaded.SemanticIdentities,

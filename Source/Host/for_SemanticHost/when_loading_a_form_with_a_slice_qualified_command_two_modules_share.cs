@@ -42,6 +42,7 @@ public class when_loading_a_form_with_a_slice_qualified_command_two_modules_shar
                   parcelCount = parcelCount
               event LabelIssued
                 parcelCount Int
+              uses screen Desk
         """;
 
     const string BillingRoute = "/api/billing/invoicing/issue-invoice";

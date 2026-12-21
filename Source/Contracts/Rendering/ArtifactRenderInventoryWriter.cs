@@ -38,7 +38,9 @@ static class ArtifactRenderInventoryWriter
     static void WriteKinds(Utf8JsonWriter writer, ArtifactRenderInventory inventory)
     {
         writer.WriteStartObject("kinds");
-        foreach (var kind in Enum.GetValues<ArtifactRenderConstructKind>().OrderBy(kind => kind.ToString(), StringComparer.Ordinal))
+        var presentKinds = inventory.Constructs.Select(construct => construct.Kind).ToHashSet();
+        var kinds = Enum.GetValues<ArtifactRenderConstructKind>().Where(kind => !ArtifactRenderInventoryValidation.IsScopeKind(kind) || presentKinds.Contains(kind));
+        foreach (var kind in kinds.OrderBy(kind => kind.ToString(), StringComparer.Ordinal))
         {
             writer.WriteStartObject(kind.ToString());
             writer.WriteNumber("weight", ArtifactRenderConstructWeights.For(kind));

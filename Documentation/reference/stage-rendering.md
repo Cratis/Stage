@@ -534,6 +534,12 @@ constructs, inline mismatches, a newer ESM inside an explicitly declared support
 dependency degradation. Their availability is not a claim that the Cratis provider emits all
 five today.
 
+A refused Cratis plan with usable retained semantic identities carries an inventory but emits no reports.
+Each non-safety generation error is recorded once as refusal evidence on its nearest semantic
+owner: the selected construct itself, its containing feature, the named module, or the application
+as a fallback. The diagnostic keeps its original artifact and message. Safety errors stay plan-wide
+and aren't copied into the inventory; profile refusals carry no inventory.
+
 ### A newer ESM inside the declared range
 
 The Cratis renderer declares a compatibility range and audits exact language/semantic pairs; both are listed in [ESM versions and features](esm-feature-matrix.md#audited-esm-pairs). A pair that is neither audited nor inside the range is not admitted. ESM v34 `then invokes` specification expectations outside the admitted single-hop recording subset remain refused per construct with `STAGE-ESM-016`. A

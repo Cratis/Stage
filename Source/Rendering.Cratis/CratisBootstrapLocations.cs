@@ -9,11 +9,27 @@ namespace Cratis.Stage.Rendering.Cratis;
 
 static class CratisBootstrapLocations
 {
-    internal static IEnumerable<SemanticIdentityAssignment> Resolve(SemanticApplicationContext context, ArtifactRenderRequest request)
+    internal static IEnumerable<SemanticIdentityAssignment> Resolve(
+        SemanticApplicationContext context,
+        ArtifactRenderRequest request,
+        IReadOnlySet<SemanticId>? retained = null)
     {
         var catalog = request.IdentityCatalog;
         if (catalog is null) return [];
-        return Addresses(context, catalog.Application, request).Select(owner => Resolve(catalog, owner.Id, owner.Address));
+        return Addresses(context, catalog.Application, request)
+            .Where(owner => retained?.Contains(owner.Id) != true)
+            .Select(owner => Resolve(catalog, owner.Id, owner.Address));
+    }
+
+    internal static SemanticAddress ResolveScope(SemanticApplicationContext context, SemanticId id, ArtifactRenderConstructKind kind)
+    {
+        var request = context.Request;
+        var catalog = request.IdentityCatalog;
+        var application = catalog?.Application ?? ApplicationIdentity.Parse(request.SemanticIdentities[0].Address.Parts[0].Key);
+        var addresses = CratisNearestOwner.ScopeAddresses(context.Application, application, id, kind).ToArray();
+        if (addresses.Length != 1 || (catalog?.ResolveSemantic(addresses[0]) ?? SemanticId.Create(addresses[0])) != id)
+            throw new InvalidArtifactRenderContract("A native catalog address does not resolve to its selected semantic owner.");
+        return addresses[0];
     }
 
     static SemanticIdentityAssignment Resolve(SemanticIdentityCatalog catalog, SemanticId identity, SemanticAddress address)

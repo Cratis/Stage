@@ -23,11 +23,63 @@ static class CratisSemanticInventory
         IReadOnlyDictionary<SemanticId, ImmutableArray<SemanticId>>? omissionCauses = null)
     {
         var context = new SemanticApplicationContext(request, options);
-        var assignments = request.SemanticIdentities.Concat(CratisBootstrapLocations.Resolve(context, request)).GroupBy(assignment => assignment.Id).ToDictionary(group => group.Key, group => group.ToArray());
         var owners = CratisSelectedSemanticOwners.Enumerate(context).Distinct().ToArray();
+        var assignments = Assignments(context, plan.CanPublishArtifacts);
         var deniedCommands = context.Commands.Values.Where(SemanticDeniedValidations.Denies).Select(command => command.Id).ToHashSet();
         var constructs = owners.Select(owner => Construct(owner.Id, owner.Kind, Address(request, assignments, owner.Id), plan, omissionCauses, deniedCommands));
-        return ArtifactRenderInventory.Create([.. constructs]);
+        return ArtifactRenderInventory.Create(plan.CanPublishArtifacts
+            ? [.. constructs]
+            : ContainRefusals(context, plan, assignments, constructs.ToDictionary(construct => construct.Identity)));
+    }
+
+    static Dictionary<SemanticId, SemanticIdentityAssignment[]> Assignments(SemanticApplicationContext context, bool canPublish)
+    {
+        var request = context.Request;
+        var identities = request.SemanticIdentities;
+        if (canPublish) return Index(identities.Concat(CratisBootstrapLocations.Resolve(context, request)));
+
+        // A refused declaration may no longer match the name used in the catalog. Prefer retained identities.
+        identities = (identities.IsDefault ? [] : identities).AddRange(request.IdentityCatalog?.Semantics ?? []);
+        var retained = identities.Select(assignment => assignment.Id).ToHashSet();
+        return Index(identities.Concat(CratisBootstrapLocations.Resolve(context, request, retained)));
+    }
+
+    static Dictionary<SemanticId, SemanticIdentityAssignment[]> Index(IEnumerable<SemanticIdentityAssignment> assignments) =>
+        assignments.GroupBy(assignment => assignment.Id).ToDictionary(group => group.Key, group => group.ToArray());
+
+    static ImmutableArray<ArtifactRenderConstruct> ContainRefusals(
+        SemanticApplicationContext context,
+        ArtifactRenderPlan plan,
+        Dictionary<SemanticId, SemanticIdentityAssignment[]> assignments,
+        Dictionary<SemanticId, ArtifactRenderConstruct> constructs)
+    {
+        // Strict acceptance can promote warnings; only original generation errors are refusal reasons.
+        var diagnostics = plan.Strict ? plan.WithAcceptance(plan.Degradations).Diagnostics : plan.Diagnostics;
+        var groups = diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !CratisSafetyCodes.All.Contains(diagnostic.Code))
+            .GroupBy(diagnostic => RefusalOwner(context, constructs, diagnostic.Artifact));
+        foreach (var group in groups)
+        {
+            var (id, kind) = group.Key;
+            var construct = constructs.GetValueOrDefault(id) ?? new(id, kind, null, ArtifactRenderOutcome.Refused)
+            {
+                SemanticLocator = assignments.ContainsKey(id)
+                    ? Address(context.Request, assignments, id)
+                    : CratisBootstrapLocations.ResolveScope(context, id, kind)
+            };
+            constructs[id] = construct with { Outcome = ArtifactRenderOutcome.Refused, RefusalReasons = [.. group] };
+        }
+        return [.. constructs.Values];
+    }
+
+    static (SemanticId Id, ArtifactRenderConstructKind Kind) RefusalOwner(
+        SemanticApplicationContext context,
+        Dictionary<SemanticId, ArtifactRenderConstruct> constructs,
+        SemanticId artifact)
+    {
+        var owner = CratisNearestOwner.Resolve(context, artifact);
+        return constructs.TryGetValue(owner.Id, out var construct) && construct.Outcome != ArtifactRenderOutcome.Rendered
+            ? CratisNearestOwner.ResolveScope(context, artifact)
+            : owner;
     }
 
     static SemanticAddress Address(ArtifactRenderRequest request, Dictionary<SemanticId, SemanticIdentityAssignment[]> assignments, SemanticId identity)

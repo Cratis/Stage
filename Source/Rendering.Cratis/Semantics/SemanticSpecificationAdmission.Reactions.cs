@@ -30,7 +30,7 @@ internal static partial class SemanticSpecificationAdmission
     /// </summary>
     /// <param name="specification">The specification.</param>
     /// <param name="selected">The selected reaction trigger.</param>
-    /// <returns>Whether the refusal harness renders it; invocation expectations alone stay on the recording scenario.</returns>
+    /// <returns>Whether the refusal harness renders it; invocation expectations alone check the recorded command's result.</returns>
     internal static bool UsesRefusalScenario(SemanticSpecification specification, SemanticReactionSpecification selected) =>
         selected.Trigger.Invokes.Any(invocation => !invocation.OnRefused.IsDefaultOrEmpty) && (specification.ThenInvocations.IsDefaultOrEmpty || HasRefusalOutcome(specification));
 
@@ -82,9 +82,11 @@ internal static partial class SemanticSpecificationAdmission
 
         if (ConstraintTargetAppendRejection(context, specification, active[0]) is { } constraintReason) return constraintReason;
 
-        // Invocation expectations alone record the invoked commands and never refuse them (ValidateInvocations has already gated them); a refusal outcome, or no invocation expectations, runs them for real.
         if (UsesRefusalScenario(specification, active[0]))
             return RefusalSettlementRejection(context, specification, active[0]);
+
+        // Invocation expectations alone check the command's result without running refusal branch effects.
+        if (InvocationRefusalIdentityRejection(context, specification, active[0]) is { } refusalReason) return refusalReason;
 
         // An invocation inside a no-events append, or one whose facts set off further reactions, runs for real until the cascade settles.
         if (UsesSettlementScenario(context, specification, active[0]))
@@ -235,13 +237,20 @@ internal static partial class SemanticSpecificationAdmission
         if (HasDeeperReactionCascade(context, specification, selected))
             return "Generated reactor scenarios do not settle deeper reaction cascades.";
 
-        return !RecordsOnlyHandledInvocation(specification, trigger) && selected.InvokedProductions(specification, context).Any(produced => IsReactionConstraintTarget(context, produced.EventContract))
+        // Protected invocation-only specs assert settlement, including the constraint identity when the command is refused.
+        return SemanticInvocationRefusalAssertion.ProtectedInvocation(specification, trigger) is null &&
+            selected.InvokedProductions(specification, context).Any(produced => IsReactionConstraintTarget(context, produced.EventContract))
             ? "An invoked command produces an append-time constraint target." : null;
     }
 
-    static bool RecordsOnlyHandledInvocation(SemanticSpecification specification, SemanticReactionTrigger trigger) =>
-        !specification.ThenInvocations.IsDefaultOrEmpty && !HasRefusalOutcome(specification) &&
-        trigger.Invokes.Any(invocation => !invocation.OnRefused.IsDefaultOrEmpty);
+    static string? InvocationRefusalIdentityRejection(SemanticApplicationContext context, SemanticSpecification specification, SemanticReactionSpecification selected)
+    {
+        if (SemanticInvocationRefusalAssertion.ProtectedInvocation(specification, selected.Trigger) is not { } invocation) return null;
+        if (invocation.OnRefused.FirstOrDefault(branch => !SemanticInvocationRefusalAssertion.CanMatch(branch)) is { } unsupported)
+            return $"Cannot match refusal selector '{unsupported.Selector}' against the invoked command result.";
+        return UsesRecordingAppendScenario(context, specification, selected)
+            ? "The constraint-target append scenario only records the invocation and cannot assert the invoked command's refusal." : null;
+    }
 
     static bool HasUnsupportedReactionEffects(SemanticReactionTrigger trigger) =>
         trigger.Invokes.Length > 1 || (!trigger.Invokes.IsEmpty && !trigger.Produces.IsEmpty);

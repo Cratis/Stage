@@ -17,9 +17,9 @@ internal static class CratisScaffoldArtifacts
 {
     static readonly JsonSerializerOptions _indented = new() { WriteIndented = true, NewLine = "\n" };
 
-    internal static IEnumerable<PlannedArtifact> Render(ArtifactRenderProfile profile, string rootNamespace, ImmutableArray<SemanticId> sources, string? applicationName = null, bool generatedWorkflows = false, string? contractsFolder = null, bool usesGraphs = false, IReadOnlyDictionary<string, RenderedRehearsalAccess>? rehearsalAccess = null)
+    internal static IEnumerable<PlannedArtifact> Render(ArtifactRenderProfile profile, string rootNamespace, ImmutableArray<SemanticId> sources, string? applicationName = null, bool generatedWorkflows = false, string? contractsFolder = null, bool usesGraphs = false, IReadOnlyDictionary<string, RenderedRehearsalAccess>? rehearsalAccess = null, bool usesLifecycleSpecifications = false)
     {
-        var context = new ScaffoldContext(profile, rootNamespace, sources, applicationName, generatedWorkflows, contractsFolder, usesGraphs, rehearsalAccess ?? new Dictionary<string, RenderedRehearsalAccess>());
+        var context = new ScaffoldContext(profile, rootNamespace, sources, applicationName, generatedWorkflows, contractsFolder, usesGraphs, rehearsalAccess ?? new Dictionary<string, RenderedRehearsalAccess>(), usesLifecycleSpecifications);
         return RenderInputs(context).Concat(RenderRealization(context)).Concat(RenderModelAssets(context)).Concat(RenderAttachments(context));
     }
 
@@ -74,6 +74,11 @@ internal static class CratisScaffoldArtifacts
         planned = context.Realization is null ? planned : RealizationScaffold.Patch(planned, context.Realization, context.RootNamespace, ForwardedIdentitySigning.Settings(context.ApplicationName!, context.Signed));
         planned = context.ContractsFolder is null ? planned : EventContractsScaffold.Patch(planned, context.ContractsFolder);
         planned = context.UsesGraphs && context.ApplicationName is not null ? GraphScaffold.Patch(planned, context.ApplicationName) : planned;
+        if (context.UsesLifecycleSpecifications)
+        {
+            planned = LifecycleSpecificationScaffold.Patch(planned);
+        }
+
         planned = LocalizedComponentsScaffold.Patch(planned, context.Strings);
         planned = SinksScaffold.Patch(planned, context.Sinks);
         return RehearsalsScaffold.Patch(planned, context.Rehearsals, context.RehearsalAccess, context.RootNamespace);
@@ -106,7 +111,7 @@ internal static class CratisScaffoldArtifacts
         }
     }
 
-    sealed record ScaffoldContext(ArtifactRenderProfile Profile, string RootNamespace, ImmutableArray<SemanticId> Sources, string? ApplicationName, bool GeneratedWorkflows, string? ContractsFolder, bool UsesGraphs, IReadOnlyDictionary<string, RenderedRehearsalAccess> RehearsalAccess)
+    sealed record ScaffoldContext(ArtifactRenderProfile Profile, string RootNamespace, ImmutableArray<SemanticId> Sources, string? ApplicationName, bool GeneratedWorkflows, string? ContractsFolder, bool UsesGraphs, IReadOnlyDictionary<string, RenderedRehearsalAccess> RehearsalAccess, bool UsesLifecycleSpecifications)
     {
         internal Contracts.Semantics.ApplicationRealization? Realization { get; } = ApplicationName is null ? null : ApplicationRealizationInput.From(Profile);
         internal bool Signed { get; } = SignedForwardedIdentityInput.IsCarriedBy(Profile);

@@ -68,8 +68,8 @@ describe('reference pickers on the recovery form pipeline', () => {
     it('offers modeled reference labels and submits the key while supplying its own identity', async () => {
         const fetched = fetchedQuery();
         view();
-        await screen.findByRole('option', { name: 'Nordic' });
-        fireEvent.change(screen.getByRole('combobox', { name: 'Organisation' }), { target: { value: 'o2' } });
+        const nordic = await screen.findByRole('option', { name: 'Nordic' }) as HTMLOptionElement;
+        fireEvent.change(screen.getByRole('combobox', { name: 'Organisation' }), { target: { value: nordic.value } });
         expect(screen.queryByLabelText('Opportunity id')).toBeNull();
         const body = await submittedReference(fetched);
         expect(body.organisationId).toBe('o2');
@@ -97,11 +97,11 @@ describe('reference pickers on the recovery form pipeline', () => {
     it('offers an unsupplied optional reference without generating its identity', async () => {
         const fetched = fetchedQuery();
         view({}, { schema: optionalSchema() });
-        await screen.findByRole('option', { name: 'Nordic' });
+        const nordic = await screen.findByRole('option', { name: 'Nordic' }) as HTMLOptionElement;
         const picker = screen.getByRole('combobox', { name: 'Organisation' }) as HTMLSelectElement;
         expect(picker.required).toBe(false);
         expect(globalThis.localStorage.getItem(`${sessionIdentifierPrefix}RecoveryOrganisationId`)).toBeNull();
-        fireEvent.change(picker, { target: { value: 'o2' } });
+        fireEvent.change(picker, { target: { value: nordic.value } });
         expect((await submittedReference(fetched)).organisationId).toBe('o2');
     });
 
@@ -136,9 +136,9 @@ describe('reference pickers on the recovery form pipeline', () => {
     it('ignores a selection for an explicit screen subject', async () => {
         const fetched = fetchedQuery();
         view({}, { actionSubject: 'screen' });
-        await screen.findByRole('option', { name: 'Acme' });
+        const nordic = await screen.findByRole('option', { name: 'Nordic' }) as HTMLOptionElement;
         fireEvent.click(screen.getByRole('button', { name: 'Select own reference' }));
-        fireEvent.change(screen.getByRole('combobox', { name: 'Organisation' }), { target: { value: 'o2' } });
+        fireEvent.change(screen.getByRole('combobox', { name: 'Organisation' }), { target: { value: nordic.value } });
         expect((await submittedReference(fetched)).organisationId).toBe('o2');
     });
 

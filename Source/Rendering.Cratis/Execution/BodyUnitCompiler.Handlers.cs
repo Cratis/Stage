@@ -54,18 +54,29 @@ public static partial class BodyUnitCompiler
         var emitted = compilation.Emit(stream);
         if (!emitted.Success) return BodyUnitAdmission.Refuse(requirement, "STAGE-ESM-021", "Rendered handler compilation failed: " + emitted.Diagnostics.First(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).GetMessage(System.Globalization.CultureInfo.InvariantCulture));
         var pe = stream.ToArray();
+        var stateMembers = StateProperties(context).ToImmutableDictionary(member => HandlerMemberKey(member.Type, member.Property), member => member.Property.Id.ToString());
         var entry = new BodyUnitEntry(requirement.RequirementId, requirement.Role.ToString(), true, UnitHash: hash, PeSha256: Convert.ToHexString(SHA256.HashData(pe)), EntryType: unit.EntryType, EntryMethod: unit.EntryMethod, WrapperType: unit.SnapshotType)
         {
             BodySha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(BodyOf(context, requirement, command)))),
             PropertyNames = HandlerProperties(context, command),
-            StateMembers = StateProperties(context).ToImmutableDictionary(member => $"{member.Type}.{Identifiers.ToPascalCase(member.Property.Name)}", member => member.Property.Id.ToString()),
+            StateMembers = stateMembers,
             EnumValues = EnumValues(context),
             EventTypes = [.. command.Produces.Select(produced => context.Events[produced.EventContract])
-                .Select(@event => SliceType(context, @event.Id, @event.Name)).Distinct(StringComparer.Ordinal)]
+                .Select(@event => SliceType(context, @event.Id, @event.Name)).Distinct(StringComparer.Ordinal)],
+            ProducedEvents = HandlerProducedEvents(context, command, stateMembers)
         };
         BodyUnitCache.Write(cacheDirectory, entry, pe);
         return entry;
     }
+
+    static ImmutableArray<BodyProducedEvent> HandlerProducedEvents(SemanticApplicationContext context, SemanticCommand command, ImmutableDictionary<string, string> stateMembers) =>
+        [.. command.Produces.Select(produced => context.Events[produced.EventContract]).Select(@event =>
+        {
+            var eventType = SliceType(context, @event.Id, @event.Name);
+            return new BodyProducedEvent(eventType, [.. @event.Properties.Select(property => stateMembers[HandlerMemberKey(eventType, property)])]);
+        })];
+
+    static string HandlerMemberKey(string type, SemanticProperty property) => $"{type}.{Identifiers.ToPascalCase(property.Name)}";
 
     static string BodyOf(SemanticApplicationContext context, SemanticImplementationRequirement requirement, SemanticCommand command)
     {

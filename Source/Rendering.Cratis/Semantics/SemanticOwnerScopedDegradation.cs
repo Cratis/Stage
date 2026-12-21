@@ -7,7 +7,11 @@ using Cratis.Stage.Contracts.Rendering;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
-/// <summary>Qualifies unsupported event members for graph-proven omission and describes each omitted owner.</summary>
+/// <summary>Qualifies owner-scoped render failures for graph-proven omission and describes each omitted owner.</summary>
+/// <remarks>
+/// An unsupported event member roots its event (STAGE-DEGRADE-001). A construct or slice that cannot be rendered roots its selected
+/// constructs (STAGE-DEGRADE-002), because a slice artifact cannot be split.
+/// </remarks>
 internal static class SemanticOwnerScopedDegradation
 {
     static readonly Dictionary<Type, string> _kinds = new()
@@ -32,10 +36,8 @@ internal static class SemanticOwnerScopedDegradation
     {
         if (settings.Strict) return null;
         var errors = diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error).ToArray();
-        var unsupported = errors.Where(diagnostic => diagnostic.Code == "STAGE-ESM-012").ToArray();
-        if (!EligibleErrors(context, errors, unsupported)) return null;
-        var roots = unsupported.Select(diagnostic => diagnostic.Artifact).Distinct().OrderBy(owner => owner.ToString(), StringComparer.Ordinal)
-            .ToDictionary(owner => owner, _ => "STAGE-DEGRADE-001");
+        var owned = errors.Where(context.OwnerScopedRefusals.Contains).ToArray();
+        if (!EligibleErrors(context, errors, owned) || RootsOf(context, owned) is not { } roots) return null;
         var omission = SemanticOwnerOmission.Compute(context, index, roots);
         return EligibleClosure(context, omission, settings) ? roots : null;
     }
@@ -61,15 +63,51 @@ internal static class SemanticOwnerScopedDegradation
         return (warnings.ToImmutable(), degradations.ToImmutable(), refusals.ToImmutable());
     }
 
-    static bool EligibleErrors(SemanticApplicationContext context, ArtifactRenderDiagnostic[] errors, ArtifactRenderDiagnostic[] unsupported)
+    static bool EligibleErrors(SemanticApplicationContext context, ArtifactRenderDiagnostic[] errors, ArtifactRenderDiagnostic[] owned)
     {
-        if (unsupported.Length == 0 || unsupported.Any(diagnostic => !IsEventFailure(context, diagnostic))) return false;
-        var otherErrors = errors.Except(unsupported).ToArray();
+        if (owned.Length == 0) return false;
+        var otherErrors = errors.Except(owned).ToArray();
         return otherErrors.Length == 0 || !SemanticRefusalScope.Classify(context, otherErrors).IsEmpty;
     }
 
-    static bool IsEventFailure(SemanticApplicationContext context, ArtifactRenderDiagnostic diagnostic) =>
-        context.OwnerScopedRefusals.Contains(diagnostic) && context.Events.ContainsKey(diagnostic.Artifact);
+    static Dictionary<SemanticId, string>? RootsOf(SemanticApplicationContext context, ArtifactRenderDiagnostic[] owned)
+    {
+        var selected = CratisSelectedSemanticOwners.Enumerate(context).Select(owner => owner.Id).ToHashSet();
+        var roots = new SortedDictionary<SemanticId, string>(Comparer<SemanticId>.Create((left, right) => string.CompareOrdinal(left.ToString(), right.ToString())));
+
+        // An event member root wins over a construct root on the same owner, so its original cause stays visible.
+        foreach (var diagnostic in owned.OrderBy(diagnostic => IsEventMemberFailure(context, diagnostic) ? 0 : 1))
+        {
+            var members = RootMembers(context, diagnostic, selected);
+            if (members.Count == 0) return null;
+            foreach (var member in members) roots.TryAdd(member, IsEventMemberFailure(context, diagnostic) ? ArtifactRenderDegradationCodes.UnknownOwnerMember : ArtifactRenderDegradationCodes.UnsupportedConstruct);
+        }
+        return roots.ToDictionary();
+    }
+
+    static IReadOnlyList<SemanticId> RootMembers(SemanticApplicationContext context, ArtifactRenderDiagnostic diagnostic, HashSet<SemanticId> selected)
+    {
+        if (IsEventMemberFailure(context, diagnostic) || selected.Contains(diagnostic.Artifact)) return [diagnostic.Artifact];
+        return SliceOf(context, diagnostic.Artifact) is { } slice ? [.. SliceConstructs(slice).Where(selected.Contains)] : [];
+    }
+
+    static bool IsEventMemberFailure(SemanticApplicationContext context, ArtifactRenderDiagnostic diagnostic) =>
+        diagnostic.Code == "STAGE-ESM-012" && context.Events.ContainsKey(diagnostic.Artifact);
+
+    static SemanticSlice? SliceOf(SemanticApplicationContext context, SemanticId identity) =>
+        context.AllSlices.Select(located => located.Slice).FirstOrDefault(slice => slice.Id == identity);
+
+    static IEnumerable<SemanticId> SliceConstructs(SemanticSlice slice) =>
+        slice.Commands.Select(command => command.Id).Concat(slice.Events.Select(@event => @event.Id)).Concat(slice.ReadModels.Select(model => model.Id))
+            .Concat(slice.Projections.Select(projection => projection.Id)).Concat(slice.Queries.Select(query => query.Id))
+            .Concat(slice.Reactions.Select(reaction => reaction.Id)).Concat(slice.Captures.Select(capture => capture.Id))
+            .Concat(slice.Specifications.Select(specification => specification.Id));
+
+    // The failure that roots an owner: its own owner-scoped refusal, or the refusal of the slice that renders it.
+    static ArtifactRenderDiagnostic RootCause(SemanticApplicationContext context, SemanticId identity) =>
+        context.OwnerScopedRefusals.FirstOrDefault(diagnostic => diagnostic.Artifact == identity && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error)
+            ?? context.OwnerScopedRefusals.First(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error &&
+                SliceOf(context, diagnostic.Artifact) is { } slice && SliceConstructs(slice).Contains(identity));
 
     static bool EligibleClosure(SemanticApplicationContext context, SemanticOwnerOmission? omission, Settings settings)
     {
@@ -81,6 +119,13 @@ internal static class SemanticOwnerScopedDegradation
 
     static (string Code, string Message, string Remedy) Describe(SemanticApplicationContext context, SemanticOwnerOmission omission, SemanticId identity, (string Kind, string Name) owner)
     {
+        if (omission.Roots.TryGetValue(identity, out var code) && code == ArtifactRenderDegradationCodes.UnsupportedConstruct)
+        {
+            var cause = RootCause(context, identity);
+            var scope = cause.Artifact == identity ? string.Empty : " because its slice cannot be rendered";
+            return (code, $"Omitted {owner.Kind} '{owner.Name}'{scope} ({cause.Code}): {cause.Message}",
+                "Change the modeled construct or its implementation so this Stage version can render it, or upgrade Stage to a version that does.");
+        }
         if (omission.Roots.ContainsKey(identity))
         {
             var original = context.OwnerScopedRefusals.First(diagnostic => diagnostic.Artifact == identity).Message;

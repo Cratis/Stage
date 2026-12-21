@@ -4,6 +4,8 @@
 using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Serialization;
+using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Rendering.Model;
@@ -74,6 +76,10 @@ public sealed record ArtifactRenderDiagnostic(
     /// Gets the slices that reference the artifact, for a diagnostic raised for an event artifact; empty when the diagnostic is not about an event or no slice is known.
     /// </summary>
     public ImmutableArray<SemanticId> ReferencingSlices { get; init; } = [];
+
+    /// <summary>Gets the authored position when it was recoverable from source.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SourceLocation? Source { get; init; }
 
     internal BodyCompilerDiagnostic? WorkerDiagnostic { get; init; }
 }
@@ -470,7 +476,7 @@ public sealed partial class ArtifactRenderPlan
         ImmutableArray<ArtifactRemoval> requiredRemovals)
     {
         if (request is null || request.Model is null || request.ExecutionPlan is null || request.Profile is null || request.Scope is null ||
-            request.ExecutionPlan.Revision != request.Model.Revision || !ScopeMatches(request) ||
+            request.ExecutionPlan.Revision != request.Model.Revision || !request.ReceivedDocumentMatchesModel() || !ScopeMatches(request) ||
             artifacts.IsDefault || diagnostics.IsDefault || artifacts.Any(_ => _ is null) ||
             diagnostics.Any(_ => _ is null || string.IsNullOrWhiteSpace(_.Code) || string.IsNullOrWhiteSpace(_.Message) ||
                 !Enum.IsDefined(_.Severity) || _.Severity == ArtifactRenderDiagnosticSeverity.Unknown))
@@ -503,7 +509,7 @@ public sealed partial class ArtifactRenderPlan
             request.Profile.Renderer,
             request.Profile.RendererVersion,
             request.Model.Application.Name,
-            request.Model.Revision,
+            request.ReceivedDocument?.Revision ?? request.Model.Revision,
             normalized,
             [
                 .. diagnostics
@@ -521,7 +527,9 @@ public sealed partial class ArtifactRenderPlan
             Exclusions = exclusions,
             ExclusionEvidence = exclusionEvidence,
             PlanEvidence = exclusionEvidence,
-            InputVersions = new(request.Model.LanguageVersion, request.Model.SemanticVersion),
+            InputVersions = new(
+                request.ReceivedDocument?.LanguageVersion ?? request.Model.LanguageVersion,
+                request.ReceivedDocument?.SemanticVersion ?? request.Model.SemanticVersion),
             InputProvenance = ArtifactRenderInputProvenance.From(request)
         };
     }
@@ -626,6 +634,28 @@ public sealed partial class ArtifactRenderPlan
             writer.Write(diagnostic.Artifact.ToString());
             writer.Write(diagnostic.Message);
         }
+
+        if (diagnostics.Any(diagnostic => diagnostic.Source is not null))
+        {
+            var located = diagnostics.Where(diagnostic => diagnostic.Source is not null)
+                .OrderBy(diagnostic => diagnostic.Code, StringComparer.Ordinal)
+                .ThenBy(diagnostic => diagnostic.Message, StringComparer.Ordinal)
+                .ThenBy(diagnostic => diagnostic.Source!.Path, StringComparer.Ordinal)
+                .ThenBy(diagnostic => diagnostic.Source!.Line)
+                .ThenBy(diagnostic => diagnostic.Source!.Column)
+                .ToArray();
+            writer.Write(located.Length);
+            foreach (var diagnostic in located)
+            {
+                var source = diagnostic.Source!;
+                writer.Write(diagnostic.Code);
+                writer.Write(diagnostic.Message);
+                writer.Write(source.Path ?? string.Empty);
+                writer.Write(source.Line);
+                writer.Write(source.Column);
+            }
+        }
+
         ArtifactImplementationGapDigest.Write(writer, implementationGaps);
         ArtifactRenderRefusalDigest.Write(writer, refusals);
         ArtifactRemovalDigest.Write(writer, requiredRemovals);

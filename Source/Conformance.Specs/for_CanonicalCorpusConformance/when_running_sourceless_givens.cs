@@ -25,7 +25,8 @@ public class when_running_sourceless_givens : Specification
     async Task Because() => _report = await new SemanticSpecificationExecutor().Run(_plan, new([.. _plan.Specifications.Keys]), new());
 
     [Fact] void should_report_every_specification() => _report.Results.Count.ShouldEqual(_plan.Specifications.Count);
-    [Fact] void should_refuse_only_the_projection_identity_specifications() =>
+    [Fact]
+    void should_refuse_only_the_projection_identity_specifications() =>
         Assert.Equal(
             ["RefusingToInventAnIdentity", "RefusingToProjectAGivenBeforeTheCommand"],
             Refused().Select(result => result.Name).Order(StringComparer.Ordinal));

@@ -60,10 +60,12 @@ public class when_expecting_a_cleared_optional_read_model_member : Specification
 
     void Because() => _plan = invoice_model.Plan(invoice_model.Compile(Source));
 
-    [Fact] void should_not_refuse_the_specification() =>
+    [Fact]
+    void should_not_refuse_the_specification() =>
         _plan.Diagnostics.Where(diagnostic => diagnostic.Code == "STAGE-ESM-011").Select(diagnostic => diagnostic.Message).ShouldBeEmpty();
 
-    [Fact] void should_assert_the_cleared_member_is_null() =>
+    [Fact]
+    void should_assert_the_cleared_member_is_null() =>
         _plan.Artifacts.Select(artifact => System.Text.Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))
             .ShouldContain(text => text.Contains(".LinkedTo.ShouldEqual(null)", StringComparison.Ordinal));
 }

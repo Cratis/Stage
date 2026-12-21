@@ -19,10 +19,12 @@ public class when_choosing_the_grain_storage : a_published_configuration
         }
     }
 
-    [Fact] void should_use_the_storage_connection_for_mongodb() =>
+    [Fact]
+    void should_use_the_storage_connection_for_mongodb() =>
         Options().GrainStorageFor("app-shop")!.ConnectionString.ShouldEqual(_values["Stage:Published:Storage:ConnectionString"]);
 
-    [Fact] void should_name_the_database_after_the_event_store() =>
+    [Fact]
+    void should_name_the_database_after_the_event_store() =>
         Options().GrainStorageFor("app-shop")!.DatabaseName.ShouldEqual("app-shop+silo");
 
     [Fact]

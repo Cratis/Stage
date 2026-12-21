@@ -450,7 +450,18 @@ The output digest adds a `refusals-v1` segment only when `Refusals` is nonempty.
 In audited ESM versions only, an event-owned unsupported property member (`STAGE-ESM-012`)
 can produce a **Degraded** plan: Stage omits the whole event and owners proven to depend on it, while independent,
 supported slices still render. It emits no stub or artifact sourced from an omitted owner.
-This does not permit rendering around arbitrary command, query, reaction, or shared-type errors.
+
+In audited ESM versions only, a slice that fails while rendering degrades the same way. A slice
+failure, such as an unsupported construct the renderer attributes to its owner (`STAGE-ESM-012`), an invalid generated identifier
+(`STAGE-ESM-019`), an invalid typed context (`STAGE-ESM-021`) or an unprovable import
+(`STAGE-CSHARP-IMPORT`), omits every selected construct of that slice, because a slice artifact
+cannot be split. Each omitted construct records a `STAGE-DEGRADE-002` warning that keeps the
+original code and message, and owners proven to depend on it record `STAGE-DEGRADE-005`.
+Rejected inline code (`STAGE-INLINE-INTEGRITY`) and refused authored reaction bodies are safety
+refusals and always refuse the whole render. Admission errors on commands, queries, reactions and shared types, typed-context
+descriptors that cannot be rendered for their operation, and failures in shared output that no
+single owner renders (policies, event sources, shared types, the scaffold, Scene data filters or
+the user interface), still refuse the whole render.
 
 The dependency proof tolerates unknown variants or unresolved identities only in the root
 event's own property-type subtree at supported traversal locations. Unclassified gaps,
@@ -461,7 +472,8 @@ In newer, unaudited ESM versions, undefined enum values retain the security refu
 (`STAGE-ESM-016`); the range warning (`STAGE-DEGRADE-004`) does not permit partial rendering.
 Supported models keep their existing output.
 
-The root warning `STAGE-DEGRADE-001` preserves the original `STAGE-ESM-012` message.
+The root warning `STAGE-DEGRADE-001` preserves the original `STAGE-ESM-012` message of an
+unsupported event member.
 Dependent warnings use `STAGE-DEGRADE-005` and identify their root event or events.
 Upgrade Stage to support the member, or change it to a supported type, to remove the gap.
 See [Render plans](render-plans.md#degraded-owner-omissions) for the omission metadata.
@@ -535,6 +547,12 @@ around: the render is refused with `STAGE-ESM-016` naming the member. A future m
 version, except the audited exact v34.0, v36.0 and v38.0 pairs),
 an out-of-range pair, a malformed pair and an unknown enumeration value are refused with
 `STAGE-ESM-016`; the runtime and specification executor still support only the exact audited pairs.
+
+When [planning from received ESM bytes](plan-from-sources.md#plan-from-received-esm-bytes),
+Stage applies the range to the received version pair and records the received revision, even
+though it renders the known projection. Unknown members at security-relevant positions block
+rendering even when their owners are outside the selection. Other unknown members degrade the
+plan only when their owners are selected.
 
 Plan-level evidence names no selected construct, so it is excluded from the inventory, the
 completeness score and the construct gaps. It does change the plan digest and the outcome.
@@ -1285,7 +1303,9 @@ every planning call. Planning never moves an existing repository; the caller dec
 
 `CratisRendering.PlanRepository` plans those repository files: the shared build files, a solution that
 lists every service and `Source/Composition`, `docker-compose.yml`, and an Aspire application host that
-starts Chronicle and every service. `Composition` is reserved for the host.
+starts Chronicle and every service. `Composition` is reserved for the host. Its `Directory.Packages.props`
+also pins `OrleansTestKit10`, the test harness of generated lifecycle specifications, because a service
+leaves its own central package pins to the repository.
 
 | Diagnostic | Severity | Meaning |
 | --- | --- | --- |

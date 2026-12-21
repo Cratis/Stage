@@ -53,6 +53,12 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     /// <inheritdoc/>
     public ArtifactRenderPlan Plan(ArtifactRenderRequest request)
     {
+        // Admission classifies on the received document, so it must identify the model that is rendered.
+        if (request.ReceivedDocument is { } received && received.Model.Revision != request.Model.Revision)
+        {
+            throw new InvalidArtifactRenderContract("A received document must carry the model it was projected to.");
+        }
+
         var plan = PlanCore(request, out var omissionAttempt);
         var warnings = ReleaseBaselineWarnings.For(request);
 
@@ -64,6 +70,12 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             ? plan.WithPublicationWatchPaths(LocalizationCatalogs.ScopedSourcePaths(request))
             : plan;
     }
+
+    // Only binding and support gaps may be rendered around. Rejected inline code covers failed placement authentication and
+    // structural containment, so it stays a safety error that refuses the whole render. An unsupported variant is owner-scoped only
+    // when it names its owner, as in admission; unowned refusals such as authenticated reaction bodies refuse the whole render.
+    internal static bool IsOwnerScoped(Exception exception) =>
+        exception is UnsupportedSemanticRendering { OwnerScoped: true } or InvalidTypedContext or CSharpImportRejected or InvalidGeneratedIdentifier;
 
     static ArtifactRenderPlan PlanCore(ArtifactRenderRequest request, out OwnerOmissionAttempt? omissionAttempt)
     {
@@ -87,29 +99,14 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             omissionAttempt = result.Attempt;
             return result.Plan;
         }
-        catch (CSharpImportRejected exception)
-        {
-            diagnostics.Add(Error(CSharpImportRejected.Code, exception.Message, request.Model.Application.Id));
-        }
-        catch (InlineCodeRejected exception)
-        {
-            diagnostics.AddRange(exception.Diagnostics.Select(diagnostic => Error(diagnostic.Code, diagnostic.Message, request.Model.Application.Id)));
-        }
-        catch (InvalidTypedContext exception)
-        {
-            diagnostics.Add(Error("STAGE-ESM-021", exception.Message, request.Model.Application.Id));
-        }
         catch (InvalidScreenDataFilter exception)
         {
             diagnostics.Add(Error(InvalidScreenDataFilter.Code, exception.Message, exception.Screen));
         }
-        catch (UnsupportedSemanticRendering exception)
+        catch (Exception exception) when (RenderFailure(exception, request.Model.Application.Id) is { } failure)
         {
-            diagnostics.Add(Error(exception.Code, exception.Message, request.Model.Application.Id));
-        }
-        catch (InvalidGeneratedIdentifier exception)
-        {
-            diagnostics.Add(Error(InvalidGeneratedIdentifier.DiagnosticCode, exception.Message, request.Model.Application.Id));
+            // A failure that names no owner still refuses the whole render.
+            diagnostics.AddRange(failure);
         }
 
         return CreatePlan(request, [], diagnostics);
@@ -155,6 +152,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         var lifecycleRefusals = SemanticLifecycleAdmission.Check(context);
         diagnostics.AddRange(lifecycleRefusals.Select(refusal => Error(refusal.Code, refusal.Message, context.Application.Id)));
+        var lifecycleSpecifications = SemanticLifecycleSpecificationAdmission.Classify(context, lifecycleRefusals.IsEmpty);
+        diagnostics.AddRange(lifecycleSpecifications.Where(example => example.Exclusion is not null)
+            .SelectMany(example => SemanticLifecycleSpecificationAdmission.Warnings(context, example)));
+        var nativeLifecycleSpecifications = lifecycleSpecifications.Where(example => example.Exclusion is null).ToArray();
         diagnostics.AddRange(GraphDiagnostics(request, context));
         var removals = SemanticCratisAdmission.AdmitReducerMigration(context, diagnostics);
         var selectedReducers = omission.Apply(SemanticReducerTypedContexts.Selected(context, slices))
@@ -169,13 +170,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
                     artifacts.Add(Artifact(wrapper));
                 }
             }
-            catch (InvalidTypedContext exception)
+            catch (Exception exception) when (exception is InvalidTypedContext or UnsupportedSemanticRendering && RenderFailure(exception, descriptor.OperationId!.Value) is { } failure)
             {
-                diagnostics.Add(Error("STAGE-ESM-021", exception.Message, descriptor.OperationId!.Value));
-            }
-            catch (UnsupportedSemanticRendering exception)
-            {
-                diagnostics.Add(Error(exception.Code, exception.Message, descriptor.OperationId!.Value));
+                // A descriptor failure is outside any slice artifact, so it refuses the whole render and is never omission-eligible.
+                diagnostics.AddRange(failure);
             }
         }
 
@@ -191,7 +189,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         var evidence = OmissionEvidence(attempt);
         diagnostics.AddRange(evidence.Warnings);
         var refusals = SemanticRefusalScope.Degrade(context, diagnostics);
-        if (PassFailed(diagnostics, refusals, attempt)) return FailedPass(request, options, new(context, diagnostics, removals), attempt);
+        if (PassFailed(diagnostics, refusals, attempt)) return FailedPass(request, options, new(context, diagnostics, removals), range, attempt);
         refusals = refusals.AddRange(evidence.Refusals);
         context.RefuseSpecifications([.. refusals.Select(refusal => refusal.Artifact)]);
 
@@ -242,7 +240,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         artifacts.AddRange(ContextRuntimeArtifacts(context, slices, selectedReducers.Count > 0));
 
-        AddScaffold(request, context, artifacts);
+        AddScaffold(request, context, artifacts, nativeLifecycleSpecifications.Length > 0);
         if (request.Scope.Kind == ArtifactRenderScopeKind.Application && ApplicationRealizationInput.From(request.Profile) is { } realization)
         {
             diagnostics.AddRange(RealizationDiagnostics.For(realization, context.Application.Id, SignedForwardedIdentityInput.IsCarriedBy(request.Profile)));
@@ -298,14 +296,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (SemanticRoleDeclarationRendering.Render(context) is { } roles) artifacts.Add(Artifact(roles));
         artifacts.AddRange(SemanticEventSourceArtifactRenderer.Selected(context, slices).Select(source => SemanticEventSourceIdentityTypesRenderer.Render(source, context)).OfType<RenderedFile>().Select(Artifact));
 
-        foreach (var located in slices)
-        {
-            var renderer = SemanticSliceArtifactRenderers.Ordered.FirstOrDefault(_ => _.Handles(located)) ??
-                throw UnsupportedSemanticRendering.For(nameof(SemanticSliceKind), located.Slice.Kind);
-            artifacts.AddRange(renderer.Render(located, context).Select(Artifact));
-            artifacts.AddRange(SemanticEventContractsArtifactRenderer.Render(located, context).Select(Artifact));
-            artifacts.AddRange(LocalizationCatalogs.RenderSlice(located, context));
-        }
+        if (!RenderSlices(slices, context, artifacts, diagnostics)) return FailedPass(request, options, new(context, diagnostics, removals), range, attempt);
 
         if (request.Scope.Kind == ArtifactRenderScopeKind.Application)
         {
@@ -315,6 +306,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (lifecycleRefusals.IsEmpty && request.Scope.Kind == ArtifactRenderScopeKind.Application)
         {
             artifacts.AddRange(SemanticLifecycleArtifactRenderer.Render(context).Select(Artifact));
+            artifacts.AddRange(SemanticLifecycleSpecificationRenderer.Render(context, nativeLifecycleSpecifications).Select(Artifact));
             diagnostics.AddRange(context.Application.StateMachines.Where(machine => SemanticLifecycleStateResolution.Member(machine, context.ReadModels[machine.ReadModel]) is null).Select(machine => new ArtifactRenderDiagnostic(
                 LifecycleCodes.RestartState,
                 ArtifactRenderDiagnosticSeverity.Warning,
@@ -342,21 +334,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
     static CratisEsmRangeVerdict AdmitModel(ArtifactRenderRequest request, CratisRenderingOptions options)
     {
-        var range = AdmitVersion(request, options);
+        var range = CratisEsmRangeAdmission.Admit(request, options);
         var stateEntryBodies = StateEntryBodyAdmission.Refusals(request.Model.Application)
             .Select(refusal => Error(refusal.Code, refusal.Message, request.Model.Application.Id));
         return range with { Diagnostics = range.Diagnostics.AddRange(stateEntryBodies) };
-    }
-
-    // Only a pair inside the declared range is interpreted; every other unaudited pair is refused before any context is built.
-    static CratisEsmRangeVerdict AdmitVersion(ArtifactRenderRequest request, CratisRenderingOptions options)
-    {
-        var standing = SemanticVersionFeatures.Supports(request.Model)
-            ? EsmVersionStanding.Audited
-            : CratisEsmSupport.Descriptor.Classify(request.Model.LanguageVersion, request.Model.SemanticVersion);
-        return standing == EsmVersionStanding.NewerWithinRange || CratisEsmSupport.Descriptor.ScansMembers(request.Model.LanguageVersion, request.Model.SemanticVersion)
-            ? CratisEsmRangeAdmission.Evaluate(request, new SemanticApplicationContext(request, options))
-            : CratisEsmRangeAdmission.FromFindings(request, new(standing, []));
     }
 
     // The concepts and types an own public event needs render into the contracts project; the Arc validators of those concepts stay in the application.
@@ -437,14 +418,15 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     static void AddScaffold(
         ArtifactRenderRequest request,
         SemanticApplicationContext context,
-        List<PlannedArtifact> artifacts)
+        List<PlannedArtifact> artifacts,
+        bool usesLifecycleSpecifications)
     {
         if (request.Scope.Kind != ArtifactRenderScopeKind.Application)
         {
             return;
         }
 
-        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null, SemanticGraphAdmission.Declares(context.Application), RehearsalAccessRendering.For(context)));
+        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null, SemanticGraphAdmission.Declares(context.Application), RehearsalAccessRendering.For(context), usesLifecycleSpecifications));
     }
 
     // The application's shared UI: the Scene composition, the module binding it to the generated Arc proxies, and the
@@ -665,10 +647,12 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     static bool PassFailed(List<ArtifactRenderDiagnostic> diagnostics, ImmutableArray<ArtifactRenderRefusal> refusals, OwnerOmissionAttempt? attempt) =>
         diagnostics.Exists(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error) && (refusals.IsEmpty || attempt is not null);
 
-    static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) FailedPass(ArtifactRenderRequest request, CratisRenderingOptions options, OwnerOmissionFailure failure, OwnerOmissionAttempt? attempt)
+    static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) FailedPass(ArtifactRenderRequest request, CratisRenderingOptions options, OwnerOmissionFailure failure, CratisEsmRangeVerdict range, OwnerOmissionAttempt? attempt)
     {
         var refused = CreatePlan(request, [], failure.Diagnostics);
-        if (attempt is not null || options.Strict) return (refused, null);
+
+        // Only an audited ESM pair may render around a failure; a newer in-range pair keeps the whole-plan refusal.
+        if (attempt is not null || options.Strict || range.Standing.Version != EsmVersionStanding.Audited) return (refused, null);
         try
         {
             return RetryOmission(request, options, failure, refused);
@@ -735,6 +719,56 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             yield return Artifact(SemanticReducerContextRuntime.Render(context, hasReducers));
             yield return Artifact(TenantTranslationSource.Render(context.RootNamespace, context.GeneratedTypes));
         }
+    }
+
+    // Every slice is attempted so one retry can omit all failing slices together.
+    static bool RenderSlices(IReadOnlyList<LocatedSemanticSlice> slices, SemanticApplicationContext context, List<PlannedArtifact> artifacts, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var rendered = true;
+        foreach (var located in slices)
+        {
+            try
+            {
+                artifacts.AddRange(RenderSlice(located, context));
+            }
+            catch (Exception exception) when (RenderFailure(exception, located.Slice.Id) is { } failure)
+            {
+                if (IsOwnerScoped(exception)) OwnerFailed(context, diagnostics, failure);
+                else diagnostics.AddRange(failure);
+                rendered = false;
+            }
+        }
+        return rendered;
+    }
+
+    static List<PlannedArtifact> RenderSlice(LocatedSemanticSlice located, SemanticApplicationContext context)
+    {
+        var renderer = SemanticSliceArtifactRenderers.Ordered.FirstOrDefault(_ => _.Handles(located)) ??
+            throw UnsupportedSemanticRendering.For(nameof(SemanticSliceKind), located.Slice.Kind);
+
+        // Materialized so a failing slice leaves no partial artifacts behind.
+        return
+        [
+            .. renderer.Render(located, context).Select(Artifact),
+            .. SemanticEventContractsArtifactRenderer.Render(located, context).Select(Artifact),
+            .. LocalizationCatalogs.RenderSlice(located, context)
+        ];
+    }
+
+    static ArtifactRenderDiagnostic[]? RenderFailure(Exception exception, SemanticId owner) => exception switch
+    {
+        UnsupportedSemanticRendering unsupported => [Error(unsupported.Code, unsupported.Message, unsupported.Owner ?? owner)],
+        InvalidTypedContext => [Error("STAGE-ESM-021", exception.Message, owner)],
+        InlineCodeRejected inline => [.. inline.Diagnostics.Select(diagnostic => Error(diagnostic.Code, diagnostic.Message, owner))],
+        CSharpImportRejected => [Error(CSharpImportRejected.Code, exception.Message, owner)],
+        InvalidGeneratedIdentifier => [Error(InvalidGeneratedIdentifier.DiagnosticCode, exception.Message, owner)],
+        _ => null
+    };
+
+    static void OwnerFailed(SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics, ArtifactRenderDiagnostic[] failure)
+    {
+        diagnostics.AddRange(failure);
+        context.OwnerScopedRefusals.AddRange(failure);
     }
 
     static PlannedArtifact Artifact(RenderedFile file) => PlannedArtifact.CreateText(file.RelativePath, file.Content, file.Sources);

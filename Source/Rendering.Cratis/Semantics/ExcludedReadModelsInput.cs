@@ -18,7 +18,7 @@ internal static class ExcludedReadModelsInput
     internal static ArtifactRenderProfile With(ArtifactRenderProfile profile, SemanticCompilation compilation)
     {
         var inputs = profile.Inputs.Where(input => input.Name != Name).ToImmutableArray();
-        var owners = FindOwners(profile, compilation);
+        var owners = FindOwners(compilation);
         if (owners.Length > 0) inputs = inputs.Add(Encode(new(compilation.Model.Revision.ToString(), owners)));
         return inputs.SequenceEqual(profile.Inputs) ? profile :
             ArtifactRenderProfile.Create(profile.Target, profile.TargetVersion, profile.Renderer, profile.RendererVersion, inputs);
@@ -35,18 +35,21 @@ internal static class ExcludedReadModelsInput
             .Select(owner => SemanticId.Parse(owner.ReadModel))];
     }
 
-    static Owner[] FindOwners(ArtifactRenderProfile profile, SemanticCompilation compilation)
+    // Ownership covers every read model the compilation left out, whatever reducer convention the profile carries now: the convention may
+    // be added after this input, and admission matches the final overrides against it and the request's exclusions.
+    static Owner[] FindOwners(SemanticCompilation compilation)
     {
-        if (!ReducerConventionInput.TryRead(profile, compilation.Model.Application.Name, out var convention) || convention.Overrides.IsEmpty) return [];
+        if (ReadSource(compilation) is not { } source) return [];
 
-        HashSet<SemanticId> missing = [.. convention.Overrides.Keys.Except(compilation.SourceMap.Entries.Select(entry => entry.SemanticId))];
-        if (missing.Count == 0 || ReadSource(compilation) is not { } source) return [];
-
+        HashSet<SemanticId> compiled = [.. compilation.Model.Application.Modules.SelectMany(module => module.Features.SelectMany(CompiledReadModels))];
         var catalog = compilation.Documents.IdentityCatalog;
         return [.. source.Modules.SelectMany(module => module.Features.SelectMany(feature => Owners(catalog, module.Name, feature, [feature.Name])))
-            .Where(owner => missing.Contains(SemanticId.Parse(owner.ReadModel)))
+            .Where(owner => !compiled.Contains(SemanticId.Parse(owner.ReadModel)))
             .Distinct().OrderBy(owner => owner.ReadModel, StringComparer.Ordinal)];
     }
+
+    static IEnumerable<SemanticId> CompiledReadModels(SemanticFeature feature) =>
+        feature.Slices.SelectMany(slice => slice.ReadModels.Select(model => model.Id)).Concat(feature.Features.SelectMany(CompiledReadModels));
 
     static ApplicationSyntax? ReadSource(SemanticCompilation compilation)
     {

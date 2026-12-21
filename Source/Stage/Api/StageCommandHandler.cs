@@ -108,6 +108,7 @@ public sealed class StageCommandHandler(
         RequireValidInput(values);
 
         var caller = await ResolveCaller(cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var tenant = tenants.Current;
         var events = ProducedEventPayloads.Build(
             definition.Produces,

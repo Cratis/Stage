@@ -55,7 +55,7 @@ public record StageRoutes(
         [],
         StageModelWalker.Slices(model)
             .Where(located => located.Slice.Command is not null)
-            .Select(located => ($"{located.TypeNamespace}.{located.Slice.Command!.Name}", IntentOf(located.Slice.Command.Schema, located.Slice.Command.Identifier, false), "object")));
+            .Select(located => ($"{located.TypeNamespace}.{located.Slice.Command!.Name}", IntentOf(located.Slice.Command.Schema, located.Slice.Command.Identifier, false), "object", (string?)null)));
 
     internal static StageRoutes For(StageSceneRoutes routes, ExecutableSemanticModel model) => For(routes, model, new SemanticListCreation(model));
 
@@ -64,19 +64,21 @@ public record StageRoutes(
         var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
         var choices = CommandFieldChoices.Read(routes.Scene);
         var keys = CommandSceneKeys.For(model.Application);
-        var metadata = new List<(string Identity, string Schema, string ResponseKind)>();
+        var metadata = new List<(string Identity, string Schema, string ResponseKind, string? ScopedKey)>();
         foreach (var located in SemanticModelWalker.Slices(model))
         {
             foreach (var command in located.Slice.Commands)
             {
-                var identity = $"{located.TypeNamespace}.{command.Name}";
-                var commandChoices = choices.GetValueOrDefault(keys[command.Id]);
+                var key = keys[command.Id];
+                var scopedKey = key == command.Name ? null : key;
+                var identity = $"{located.TypeNamespace}.{(scopedKey is null ? command.Name : ModelNaming.ToIdentifier(command.Name))}";
+                var commandChoices = choices.GetValueOrDefault(key);
                 var schema = CommandFormSchemas.For(model.Application, command.Properties.Where(property => !property.IsGenerated), diagnostics, identity, SourceLocation.Start, commandChoices);
                 if (schema is null) continue;
                 var identifier = command.Properties.SingleOrDefault(property => property.IsIdentifier);
                 schema = IntentOf(schema, identifier?.Name, creation.Creates(command, diagnostics, identity));
                 var kind = ResponseKind(model.Application, command, diagnostics, identity, commandChoices);
-                if (kind is not null) metadata.Add((identity, schema, kind));
+                if (kind is not null) metadata.Add((identity, schema, kind, scopedKey));
             }
         }
         var live = SemanticModelWalker.Slices(model)
@@ -113,18 +115,18 @@ public record StageRoutes(
         return kind == "integer" ? "number" : kind;
     }
 
-    static StageRoutes Create(StageSceneRoutes routes, HashSet<string> liveQueries, IEnumerable<(string Identity, string Schema, string ResponseKind)> metadata)
+    static StageRoutes Create(StageSceneRoutes routes, HashSet<string> liveQueries, IEnumerable<(string Identity, string Schema, string ResponseKind, string? ScopedKey)> metadata)
     {
         var entries = metadata.ToArray();
         var schemas = entries.ToDictionary(entry => entry.Identity, entry => entry.Schema, StringComparer.Ordinal);
         var responses = entries.ToDictionary(entry => entry.Identity, entry => entry.ResponseKind, StringComparer.Ordinal);
-        foreach (var group in schemas.ToArray().GroupBy(entry => StageRouteCandidates.SimpleName(entry.Key), StringComparer.Ordinal))
+        foreach (var group in entries.GroupBy(entry => StageRouteCandidates.SimpleName(entry.Identity), StringComparer.Ordinal))
         {
             var matches = group.ToArray();
-            if (matches.Length == 1)
+            if (matches.Length == 1 && matches[0].ScopedKey is null)
             {
-                schemas[group.Key] = matches[0].Value;
-                responses[group.Key] = responses[matches[0].Key];
+                schemas[group.Key] = matches[0].Schema;
+                responses[group.Key] = matches[0].ResponseKind;
             }
         }
 
@@ -138,11 +140,30 @@ public record StageRoutes(
             commands.TryAdd(route.Key, route.Value);
         }
 
+        AddScopedCommands(entries, commands, schemas, responses);
+
         // A live query's route carries the marker the generated apps' routes carry, so the frontend subscribes to it.
         var queries = routes.QueryRoutes.ToDictionary(
             route => route.Key,
             route => liveQueries.Contains(route.Key) ? $"{route.Value}?waitForFirstResult=true" : route.Value,
             StringComparer.Ordinal);
         return new(commands, queries) { Diagnostics = routes.Diagnostics, CommandSchemas = schemas, CommandResponseKinds = responses };
+    }
+
+    // Toolbar actions name shared commands by Scene key; register that key for the same qualified endpoint.
+    static void AddScopedCommands(
+        IEnumerable<(string Identity, string Schema, string ResponseKind, string? ScopedKey)> entries,
+        Dictionary<string, string> commands,
+        Dictionary<string, string> schemas,
+        Dictionary<string, string> responses)
+    {
+        foreach (var (identity, schema, response, key) in entries)
+        {
+            if (key is null || !commands.TryGetValue(identity, out var route)) continue;
+            if (!schemas.TryAdd(key, schema)) continue;
+
+            responses.Add(key, response);
+            commands.Add(key, route);
+        }
     }
 }

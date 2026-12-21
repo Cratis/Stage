@@ -32,7 +32,8 @@ public class a_request_with_exclusions : for_ArtifactRenderPlan.given.an_artifac
             "Projects/Registration/Kept/Example",
             parent,
             new(12, 1),
-            [Diagnostic.Error("PLAY0053", "Unknown example.", new(12, 1))]) { Cause = SemanticExclusionCause.Dependent, Reason = "Needs the excluded slice.", DependsOn = [new(_slice.Kind, _slice.Address)] };
+            [Diagnostic.Error("PLAY0053", "Unknown example.", new(12, 1))])
+        { Cause = SemanticExclusionCause.Dependent, Reason = "Needs the excluded slice.", DependsOn = [new(_slice.Kind, _slice.Address)] };
         _request = _request with { Exclusions = [_slice, _specification] };
     }
 

@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using Cratis.Screenplay.Diagnostics;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Screenplay.Semantics.Serialization;
 using Cratis.Stage.Contracts.Semantics;
 
 namespace Cratis.Stage.Contracts.Rendering;
@@ -75,12 +76,21 @@ public sealed record ArtifactRenderRequest(
     ArtifactRenderScope Scope)
 {
     /// <summary>
+    /// Gets the received ESM document whose bytes, revision and wire versions identify this render; null for compiled sources.
+    /// </summary>
+    /// <remarks>When supplied, <see cref="Model"/> must be the document's known projection; a plan for any other model is refused as malformed.</remarks>
+    public UnknownPreservingSemanticDocument? ReceivedDocument { get; init; }
+
+    /// <summary>
     /// Gets additional scopes whose slices are unioned with <see cref="Scope"/>. Application scope cannot be combined with others.
     /// </summary>
     public ImmutableArray<ArtifactRenderScope> AdditionalScopes { get; init; } = [];
 
     /// <summary>Gets actual typed semantic address assignments from the source compilation. Empty means unavailable, never inferred.</summary>
     public ImmutableArray<SemanticIdentityAssignment> SemanticIdentities { get; init; } = [];
+
+    /// <summary>Gets the authored lifecycle example positions; empty for direct semantic model inputs.</summary>
+    public ImmutableDictionary<LifecycleExampleIdentity, SourceLocation> LifecycleExampleOrigins { get; init; } = [];
 
     /// <summary>
     /// Gets compiler exclusions removed before this request's executable model was built. Excluded units have no leaf identity
@@ -116,4 +126,10 @@ public sealed record ArtifactRenderRequest(
     /// Gets the optional whole-application baseline assessment. Not supplied preserves unchecked rendering.
     /// </summary>
     public ReleaseBaselineAssessment ReleaseBaseline { get; init; } = ReleaseBaselineAssessment.NotSupplied;
+
+    /// <summary>
+    /// Gets whether the received document, if any, is the document <see cref="Model"/> was projected from.
+    /// </summary>
+    /// <returns>True when there is no received document or its projection has the model's revision.</returns>
+    internal bool ReceivedDocumentMatchesModel() => ReceivedDocument is null || ReceivedDocument.Model.Revision == Model.Revision;
 }

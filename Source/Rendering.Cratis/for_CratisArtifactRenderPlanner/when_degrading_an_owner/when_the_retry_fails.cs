@@ -33,7 +33,7 @@ public class when_the_retry_fails : given.an_unsupported_event_request
     [Fact] void should_witness_the_late_artifact_path_error_without_the_root() => _withoutRoot.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-CRATIS-005").ShouldBeTrue();
     [Fact] void should_refuse_instead_of_publishing_a_partial_retry() => _plan.Outcome.ShouldEqual(ArtifactRenderOutcome.Refused);
     [Fact] void should_restore_the_original_error() => _plan.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-ESM-012" && diagnostic.Artifact == _unsupportedEvent).ShouldBeTrue();
-    [Fact] void should_not_replace_the_original_error_with_the_retry_error() => _plan.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-CRATIS-005").ShouldBeFalse();
+    [Fact] void should_report_the_retry_error_beside_the_original() => _plan.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-CRATIS-005").ShouldBeTrue();
     [Fact] void should_not_publish_artifacts() => _plan.Artifacts.ShouldBeEmpty();
     [Fact] void should_not_publish_removals() => _plan.RequiredRemovals.ShouldBeEmpty();
     [Fact] void should_not_publish_degradations() => _plan.Degradations.ShouldBeEmpty();

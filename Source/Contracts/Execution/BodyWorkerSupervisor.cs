@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Text.Json;
 using Cratis.Screenplay.Semantics;
 
@@ -125,28 +126,6 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         Evaluation = new(code switch { BodyDiagnostics.ExceededTime => "exceeded-time", BodyDiagnostics.ExceededMemory => "exceeded-memory", _ => "faulted" }, Diagnostic: BodyDiagnostics.Format(code, message))
     };
 
-    static BodyWorkerResponse ValidateResponse(BodyWorkerRequest request, BodyWorkerResponse response)
-    {
-        if (!ValidResponse(request, response)) throw new IOException("Worker response did not match the request.");
-        return response;
-    }
-
-    static bool ValidResponse(BodyWorkerRequest request, BodyWorkerResponse response) => response.Id == request.Id && request.Kind switch
-    {
-        "compile" => response.Manifest is not null || response.Evaluation is not null,
-        "shutdown" => true,
-        _ => response.Evaluation is { } evaluation && ValidEvaluation(request.Kind, evaluation)
-    };
-
-    static bool ValidEvaluation(string kind, BodyEvaluation evaluation) => kind switch
-    {
-        "evaluate" => new[] { "satisfied", "unsatisfied", "refused", "faulted", "exceeded-time", "exceeded-memory" }.Contains(evaluation.Outcome, StringComparer.Ordinal),
-        "validate" => ValidationOutcome(evaluation),
-        "reduce" => ReductionOutcome(evaluation),
-        "handle" => HandlerOutcome(evaluation),
-        _ => false
-    };
-
     static bool ValidationOutcome(BodyEvaluation validation) => validation.Outcome switch
     {
         "satisfied" => validation.Messages.IsDefaultOrEmpty,
@@ -161,22 +140,28 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         _ => FailureOutcome(reduction.Outcome)
     };
 
-    static bool HandlerOutcome(BodyEvaluation handler) => handler.Messages.IsDefaultOrEmpty && (handler.Outcome == "produced"
-        ? handler.Value is { } value && IsCompositeArray(value)
+    static bool HandlerOutcome(BodyEvaluation handler, ImmutableArray<BodyProducedEvent> expected) => handler.Messages.IsDefaultOrEmpty && (handler.Outcome == "produced"
+        ? handler.Value is { } value && IsCompositeArray(value, expected)
         : handler.Value is null && FailureOutcome(handler.Outcome));
 
-    // Produced payloads are accepted only when the whole portable structure decodes; anything malformed fails closed.
-    static bool IsCompositeArray(JsonElement wire)
+    // Produced payloads must decode completely, even when an older manifest lacks the shape metadata.
+    static bool IsCompositeArray(JsonElement wire, ImmutableArray<BodyProducedEvent> expected)
     {
         try
         {
-            return SemanticValueWire.Read(wire) is SemanticArrayValue array && array.Values.All(item => item is SemanticCompositeValue);
+            return SemanticValueWire.Read(wire) is SemanticArrayValue array &&
+                (expected.IsDefaultOrEmpty ? array.Values.All(item => item is SemanticCompositeValue) : MatchesShape(array, expected));
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             return false;
         }
     }
+
+    static bool MatchesShape(SemanticArrayValue array, ImmutableArray<BodyProducedEvent> expected) =>
+        array.Values.Length == expected.Length && array.Values.Zip(expected).All(pair =>
+            pair.First is SemanticCompositeValue composite && pair.Second is { PropertyIds.IsDefault: false } schema &&
+            composite.Properties.Select(property => property.TargetProperty.ToString()).ToHashSet(StringComparer.Ordinal).SetEquals(schema.PropertyIds));
 
     static bool FailureOutcome(string outcome) =>
         outcome == "refused" || outcome == "faulted" || outcome == "exceeded-time" || outcome == "exceeded-memory";
@@ -185,14 +170,38 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         ? Failure(id, BodyDiagnostics.ExceededMemory, "Body worker exhausted its memory limit.")
         : Failure(id, BodyDiagnostics.WorkerFailed, $"Body worker failed or returned an invalid response. Exception: {exception.GetType().Name}; phase: {phase}.");
 
+    BodyWorkerResponse ValidateResponse(BodyWorkerRequest request, BodyWorkerResponse response)
+    {
+        if (!ValidResponse(request, response)) throw new IOException("Worker response did not match the request.");
+        return response;
+    }
+
+    bool ValidResponse(BodyWorkerRequest request, BodyWorkerResponse response) => response.Id == request.Id && request.Kind switch
+    {
+        "compile" => response.Manifest is not null || response.Evaluation is not null,
+        "shutdown" => true,
+        _ => response.Evaluation is { } evaluation && ValidEvaluation(request, evaluation)
+    };
+
+    bool ValidEvaluation(BodyWorkerRequest request, BodyEvaluation evaluation) => request.Kind switch
+    {
+        "evaluate" => new[] { "satisfied", "unsatisfied", "refused", "faulted", "exceeded-time", "exceeded-memory" }.Contains(evaluation.Outcome, StringComparer.Ordinal),
+        "validate" => ValidationOutcome(evaluation),
+        "reduce" => ReductionOutcome(evaluation),
+        "handle" => HandlerOutcome(evaluation, CompiledUnit(request.Evaluation?.RequirementId ?? request.Unit?.RequirementId)?.ProducedEvents ?? []),
+        _ => false
+    };
+
     async Task<BodyEvaluation> InvokeAsync(string kind, BodyEvaluationRequest request, CancellationToken cancellationToken)
     {
-        var unit = _manifest?.Entries.FirstOrDefault(entry => entry.RequirementId == request.RequirementId);
+        var unit = CompiledUnit(request.RequirementId);
         if (unit is null) return Failure(string.Empty, BodyDiagnostics.WorkerFailed, "No compiled unit exists for this requirement.").Evaluation!;
         if (!unit.Admitted) return new("refused", Diagnostic: unit.DiagnosticMessage);
         var response = await SendAsync(new(Guid.NewGuid().ToString("N"), kind) { Unit = unit, Evaluation = request, CacheDirectory = Path.GetFullPath(options.CacheDirectory) }, cancellationToken).ConfigureAwait(false);
         return response.Evaluation!;
     }
+
+    BodyUnitEntry? CompiledUnit(string? requirementId) => _manifest?.Entries.FirstOrDefault(entry => entry.RequirementId == requirementId);
 
     BodyWorkerProcess Worker(string kind) => kind == "compile" ? new(options, "compile") : _worker ??= new(options, "execute");
 

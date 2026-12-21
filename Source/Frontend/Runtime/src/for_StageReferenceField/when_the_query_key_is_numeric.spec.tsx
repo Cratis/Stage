@@ -17,7 +17,7 @@ const schema = JSON.stringify({ type: 'object', required: ['categoryId'], proper
     categoryId: { type: 'integer', 'x-reference': reference },
 } });
 const routes = { commands: { RegisterProduct: '/api/product' }, queries: { AllCategories: '/api/categories' } };
-const rows = [{ categoryId: 3, name: 'Tools' }, { categoryId: 7, name: 'Garden' }];
+const rows = [{ categoryId: 42, name: 'Tools' }, { categoryId: '42', name: 'Garden' }];
 const form = element('product', 'Stage:commandForm', { command: 'RegisterProduct', label: 'Register', schema, generationMode: FormGenerationMode.Auto });
 
 function view() {
@@ -45,15 +45,14 @@ describe('when the query key is numeric', () => {
         (screen.queryByText('No choices available') === null).should.equal(true);
     });
 
-    it('should submit the chosen key as a number', async () => {
+    it.each(rows)('should submit the original key for $name even when the keys look alike', async ({ categoryId, name }) => {
         const fetch = fetched();
         view();
-        await screen.findByRole('option', { name: 'Tools' });
-        fireEvent.change(screen.getByRole('combobox', { name: 'Category id' }), { target: { value: '3' } });
-        (screen.getByRole('combobox', { name: 'Category id' }) as HTMLSelectElement).value.should.equal('3');
+        const option = await screen.findByRole('option', { name }) as HTMLOptionElement;
+        fireEvent.change(screen.getByRole('combobox', { name: 'Category id' }), { target: { value: option.value } });
         fireEvent.click(screen.getByRole('button', { name: 'Register' }));
         await waitFor(() => fetch.mock.calls.some(([url]) => String(url).includes('/api/product')).should.equal(true));
         const posted = fetch.mock.calls.find(([url]) => String(url).includes('/api/product'))!;
-        JSON.parse(String(posted[1]?.body)).categoryId.should.equal(3);
+        JSON.parse(String(posted[1]?.body)).categoryId.should.equal(categoryId);
     });
 });

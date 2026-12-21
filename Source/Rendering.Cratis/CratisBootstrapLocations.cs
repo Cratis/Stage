@@ -27,6 +27,7 @@ static class CratisBootstrapLocations
     {
         var request = context.Request;
         var catalog = request.IdentityCatalog;
+        if (catalog is null && request.SemanticIdentities.IsDefaultOrEmpty) throw new InvalidArtifactRenderContract("A scope owner needs a retained application identity.");
         var application = catalog?.Application ?? ApplicationIdentity.Parse(request.SemanticIdentities[0].Address.Parts[0].Key);
         var addresses = CratisNearestOwner.ScopeAddresses(context.Application, application, id, kind).ToArray();
         if (addresses.Length != 1 || (catalog?.ResolveSemantic(addresses[0]) ?? SemanticId.Create(addresses[0])) != id)

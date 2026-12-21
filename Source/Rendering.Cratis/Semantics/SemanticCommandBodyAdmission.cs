@@ -24,6 +24,13 @@ internal static class SemanticCommandBodyAdmission
         ["Occurred"] = SemanticContextRuntimeTokens.DateTime
     };
 
+    /// <summary>Gets the STAGE-ESM-015 refusal of a handler that needs a composite command snapshot, a shape refusal rather than an authorization one.</summary>
+    /// <param name="command">The command.</param>
+    /// <param name="context">The indexed application.</param>
+    /// <returns>The refusal admission emits, or null when the command has no handler with a composite snapshot.</returns>
+    internal static ArtifactRenderDiagnostic? CompositeSnapshotRefusal(SemanticCommand command, SemanticApplicationContext context) =>
+        command.Handler is not null && SemanticCommandHandlerShape.HasCompositeSnapshot(command) ? CompositeSnapshot(command, context) : null;
+
     internal static bool IsCSharp(SemanticCommand command, SemanticApplicationContext context) =>
         SemanticCommandHandlerAdmission.Classify(command, context.Request).Kind == SemanticCommandHandlerAdmission.HandlerKind.CSharp;
 
@@ -43,7 +50,7 @@ internal static class SemanticCommandBodyAdmission
         }
         if (SemanticCommandHandlerShape.HasCompositeSnapshot(command))
         {
-            diagnostics.Add(Error("STAGE-ESM-015", "Composite command snapshots are not available to command handlers.", command, context));
+            diagnostics.Add(CompositeSnapshot(command, context));
             return;
         }
         Analyze(command, context, diagnostics);
@@ -233,6 +240,9 @@ internal static class SemanticCommandBodyAdmission
     static bool ConditionalReceiverIsContext(ExpressionSyntax binding, SemanticModel model, string contextType) =>
         binding.Ancestors().OfType<ConditionalAccessExpressionSyntax>().FirstOrDefault(access => access.WhenNotNull.Span.Contains(binding.Span)) is { } conditional &&
         IsContext(conditional.Expression, model, contextType);
+
+    static ArtifactRenderDiagnostic CompositeSnapshot(SemanticCommand command, SemanticApplicationContext context) =>
+        Error("STAGE-ESM-015", "Composite command snapshots are not available to command handlers.", command, context);
 
     static ArtifactRenderDiagnostic Error(string code, string message, SemanticCommand command, SemanticApplicationContext? context = null) =>
         new(code, ArtifactRenderDiagnosticSeverity.Error, context is null ? message : $"{message} {SemanticCommandHandlerShape.Describe(command, context)}".ReplaceLineEndings(" "), command.Id);

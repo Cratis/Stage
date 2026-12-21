@@ -281,15 +281,19 @@
         "identity": "sem1:0000000000000000000000000000000000000000000000000000000000000001",
         "kind": "Feature",
         "semanticLocator": {
-          "kind": "Concept",
+          "kind": "Feature",
           "parts": [
             {
               "kind": "Application",
               "key": "app1:20ccb167f2400bc55fae1597b1a0f4d19b40841f513bd013a7fa815e9e7f2994"
             },
             {
-              "kind": "Declaration",
-              "key": "Owner1"
+              "kind": "Module",
+              "key": "Projects"
+            },
+            {
+              "kind": "Feature",
+              "key": "Registration"
             }
           ]
         },

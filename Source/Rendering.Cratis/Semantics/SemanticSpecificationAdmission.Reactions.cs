@@ -88,6 +88,10 @@ internal static partial class SemanticSpecificationAdmission
         // Invocation expectations alone check the command's result without running refusal branch effects.
         if (InvocationRefusalIdentityRejection(context, specification, active[0]) is { } refusalReason) return refusalReason;
 
+        // An invocation inside a no-events append, or one whose facts set off further reactions, runs for real until the cascade settles.
+        if (UsesSettlementScenario(context, specification, active[0]))
+            return SettlementScenarioRejection(context, specification, active[0]);
+
         // Screenplay decision 0115: a command another slice owns is decided for its outcome, but its facts are not the specification's.
         var foreign = InvokesForeignCommand(context, specification, active[0]);
         if (foreign && !specification.ThenEvents.IsEmpty)

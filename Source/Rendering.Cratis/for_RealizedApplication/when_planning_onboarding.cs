@@ -34,6 +34,9 @@ public class when_planning_onboarding : given.a_model_with_authentication_and_on
     void should_record_an_invitation_in_the_tenant_of_the_caller_and_publish_it_to_the_outbox_ante_observes() =>
         Text("GeneratedOnboarding/InvitationPublisher.cs").ShouldContain("EventStoreNamespaceName.Default");
     [Fact] void should_publish_an_invitation_once() => Text("GeneratedOnboarding/InvitationPublisher.cs").ShouldContain("new IdempotencyKey($\"invitation:{context.EventSourceId}\")");
+    [Fact]
+    void should_address_the_invitation_to_the_lobby_audience_ante_answers_to() =>
+        Text("GeneratedOnboarding/InvitationPublisher.cs").ShouldContain("new NamedTag(WellKnownTags.Audience, LobbyAudience.Of(configuration))");
     [Fact] void should_protect_the_address_of_the_invitee_in_the_event_log() => Text("GeneratedOnboarding/OnboardingEvents.cs").ShouldContain("[property: PII] string Email");
     [Fact]
     void should_observe_the_seven_outcomes_of_ante() => new[] { "InvitationTokenIssued", "InvitationRejected", "InvitationToJoinTenantAccepted", "InvitationToCreateTenantAccepted", "OrganizationRegistrationCompleted", "OrganizationRegistrationDeclined", "LegalTermsAccepted" }
@@ -46,6 +49,7 @@ public class when_planning_onboarding : given.a_model_with_authentication_and_on
     [Fact] void should_name_the_declined_email_the_way_herald_does() => Has("Emails/signup-declined.json").ShouldBeTrue();
     [Fact] void should_render_the_images_of_the_templates() => _plan.Artifacts.Single(artifact => artifact.RelativePath == "Emails/images/logo.png").Bytes.ToArray().ShouldEqual(Png);
     [Fact] void should_reference_herald_and_the_ante_contracts() => Text($"{Application}.csproj").ShouldContain("Cratis.Showrunner.Herald");
+    [Fact] void should_pin_the_ante_contracts_of_the_lobby_a_performance_deploys() => Text("Directory.Packages.props").ShouldContain("Cratis.Ante.Contracts\" Version=\"3.2.1\"");
     [Fact] void should_register_onboarding_with_the_application() => Text("Program.cs").ShouldContain($"{Application}.GeneratedOnboarding.Registration.Register(builder);");
     [Fact] void should_reference_box_office_for_the_offering() => Text($"{Application}.csproj").ShouldContain("Cratis.Showrunner.BoxOffice\"");
     [Fact] void should_pin_box_office() => Text("Directory.Packages.props").ShouldContain("Cratis.Showrunner.BoxOffice\" Version=\"1.14.0\"");

@@ -18,11 +18,11 @@ public class when_refusing_unsettled_no_event_specifications : Specification
     [InlineData("fan-out", "fan-out")]
     [InlineData("cascade", "deeper reaction cascades")]
     [InlineData("command", "do not settle reactions")]
-    [InlineData("invocation", "production-only")]
+    [InlineData("loop", "feeds back into itself")]
     public void should_omit_the_unsettled_specification_without_refusing_the_application(string form, string reason)
     {
         var observed = form == "no-observer" ? "Finished" : "Started";
-        var effect = form == "invocation" ? "invokes Complete\n            id = id" : "produces Followed\n            for id\n            id = id";
+        var effect = form == "loop" ? "invokes Complete\n            id = id" : "produces Followed\n            for id\n            id = id";
         var extra = form switch
         {
             "fan-out" => """
@@ -36,6 +36,13 @@ public class when_refusing_unsettled_no_event_specifications : Specification
                   reaction Finisher
                     when Followed
                       produces Finished
+                        for id
+                        id = id
+            """,
+            "loop" => """
+                  reaction Repeater
+                    when Followed
+                      produces Followed
                         for id
                         id = id
             """,

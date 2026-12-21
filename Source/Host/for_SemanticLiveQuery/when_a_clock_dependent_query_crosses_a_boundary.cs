@@ -126,7 +126,7 @@ public class when_a_clock_dependent_query_crosses_a_boundary
 
             public ValueTask DisposeAsync()
             {
-                Dispose();
+                _due = null;
                 return ValueTask.CompletedTask;
             }
 

@@ -17,6 +17,9 @@ static class ArtifactRenderInventoryValidation
         return normalized;
     }
 
+    internal static bool IsScopeKind(ArtifactRenderConstructKind kind) =>
+        kind is ArtifactRenderConstructKind.Feature or ArtifactRenderConstructKind.Module or ArtifactRenderConstructKind.Application;
+
     internal static void ValidatePath(string? path)
     {
         if (path is null) return;
@@ -97,7 +100,8 @@ static class ArtifactRenderInventoryValidation
         construct.RefusalReasons.All(candidate => candidate?.Severity == ArtifactRenderDiagnosticSeverity.Warning);
 
     static bool HasKnownIdentity(ArtifactRenderConstruct construct) => construct.Identity.IsSet && Enum.IsDefined(construct.Kind) && Enum.IsDefined(construct.Outcome);
-    static bool IsOwnerError(ArtifactRenderConstruct construct, ArtifactRenderDiagnostic reason) => reason is not null && reason.Artifact == construct.Identity && reason.Severity == ArtifactRenderDiagnosticSeverity.Error;
+    static bool IsOwnerError(ArtifactRenderConstruct construct, ArtifactRenderDiagnostic reason) =>
+        reason?.Severity == ArtifactRenderDiagnosticSeverity.Error && (reason.Artifact == construct.Identity || IsScopeKind(construct.Kind));
     static bool IsInvalidReference(ArtifactRenderGapReference root) => root?.Owner.IsSet != true || string.IsNullOrWhiteSpace(root.Code);
     static bool IsPortable(string path) => !string.IsNullOrWhiteSpace(path) && !path.Any(char.IsControl) && !path.Contains(':') && !path.Contains('\\');
     static bool IsTraversal(string part) => part.Length == 0 || part == "." || part == "..";

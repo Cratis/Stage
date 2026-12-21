@@ -18,7 +18,17 @@ internal static partial class RenderModelBuilder
         var commands = selected.SelectMany(location => location.Slice.Commands.Select(command => Command(command, location, normalizer))).OrderBy(value => value.Id.ToString(), StringComparer.Ordinal);
         var reactions = selected.SelectMany(location => location.Slice.Reactions.Select(reaction => Reaction(reaction, location, normalizer))).OrderBy(value => value.Id.ToString(), StringComparer.Ordinal);
         var scopes = new[] { request.Scope }.Concat(request.AdditionalScopes).Distinct().OrderBy(value => value.Artifact.ToString(), StringComparer.Ordinal).ThenBy(value => value.Kind);
-        var source = new RenderModelSource(request.Model.Application.Id, request.Model.Revision, request.Model.LanguageVersion, request.Model.SemanticVersion, null);
+        if (!request.ReceivedDocumentMatchesModel())
+        {
+            throw new InvalidArtifactRenderContract("A received document must carry the model it was projected to.");
+        }
+
+        var source = new RenderModelSource(
+            request.Model.Application.Id,
+            request.ReceivedDocument?.Revision ?? request.Model.Revision,
+            request.ReceivedDocument?.LanguageVersion ?? request.Model.LanguageVersion,
+            request.ReceivedDocument?.SemanticVersion ?? request.Model.SemanticVersion,
+            null);
         var scope = new RenderModelScope(new(scopes), new(selected.Select(value => new RenderSliceRef(value.Slice.Id, Location(value), new(value.Path)))));
 
         return new(0, source, scope, new([.. commands], [.. reactions]));

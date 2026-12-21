@@ -9,24 +9,17 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 internal static class CratisEsmRangeAdmission
 {
-    internal static CratisEsmRangeVerdict Evaluate(ArtifactRenderRequest request, SemanticApplicationContext context)
-    {
-        var version = CratisEsmSupport.Descriptor.Classify(request.Model.LanguageVersion, request.Model.SemanticVersion);
-        if (version != EsmVersionStanding.NewerWithinRange && !(version == EsmVersionStanding.Audited && CratisEsmSupport.Descriptor.ScansMembers(request.Model.LanguageVersion, request.Model.SemanticVersion))) return FromFindings(request, new(version, []));
-        var slices = context.SelectedSlices();
-        var owners = CratisSelectedSemanticOwners.Enumerate(context).Select(owner => owner.Id).Append(context.Application.Id).ToImmutableHashSet();
-        var selected = slices.Select(located => located.Slice.Id).ToImmutableHashSet();
-        var excluded = context.AllSlices.Select(located => located.Slice.Id).Where(id => !selected.Contains(id)).ToImmutableHashSet();
-        var scope = EsmRangeSurface.Scope(owners, excluded);
-        var standing = EsmSupportStanding.Evaluate(CratisEsmSupport.Descriptor, request.Model, EsmRangeSurface.Known, scope);
-        var verdict = FromFindings(request, SemanticIntervalUnitAdmission.Known(SemanticQueryToneAdmission.Known(SemanticCommandClockAdmission.Known(standing, request.Model), request.Model)));
-        return verdict with { Diagnostics = verdict.Diagnostics.AddRange(RefuseExactEventTags(slices)) };
-    }
+    internal static CratisEsmRangeVerdict Admit(ArtifactRenderRequest request, CratisRenderingOptions options) =>
+        Evaluate(request, () => new SemanticApplicationContext(request, options));
+
+    internal static CratisEsmRangeVerdict Evaluate(ArtifactRenderRequest request, SemanticApplicationContext context) =>
+        Evaluate(request, () => context);
 
     internal static CratisEsmRangeVerdict FromFindings(ArtifactRenderRequest request, EsmSupportStanding standing)
     {
         if (standing.Version == EsmVersionStanding.Audited) return new(standing, [.. standing.UnknownMembers.Select(Finding)], []);
-        var pair = $"{request.Model.LanguageVersion}/{request.Model.SemanticVersion}";
+        var (language, semantics) = InputVersions(request);
+        var pair = $"{language}/{semantics}";
         if (standing.Version != EsmVersionStanding.NewerWithinRange)
         {
             var refused = new ArtifactRenderDiagnostic(
@@ -38,6 +31,39 @@ internal static class CratisEsmRangeAdmission
         }
         return Newer(request, standing, pair);
     }
+
+    static CratisEsmRangeVerdict Evaluate(ArtifactRenderRequest request, Func<SemanticApplicationContext> createContext)
+    {
+        var (language, semantics) = InputVersions(request);
+        var support = CratisEsmSupport.Descriptor;
+        var version = support.Classify(language, semantics);
+        var received = request.ReceivedDocument;
+        var scansMembers = version == EsmVersionStanding.NewerWithinRange || support.ScansMembers(language, semantics);
+        var hasAuditedUnknowns = version == EsmVersionStanding.Audited && received is { Unknowns.IsEmpty: false };
+        if (!scansMembers && !hasAuditedUnknowns) return FromFindings(request, new(version, []));
+
+        var context = createContext();
+        var slices = context.SelectedSlices();
+        var owners = CratisSelectedSemanticOwners.Enumerate(context).Select(owner => owner.Id).Append(context.Application.Id).ToImmutableHashSet();
+        var selected = slices.Select(located => located.Slice.Id).ToImmutableHashSet();
+        var excluded = context.AllSlices.Select(located => located.Slice.Id).Where(id => !selected.Contains(id)).ToImmutableHashSet();
+        var scope = EsmRangeSurface.Scope(owners, excluded);
+        var findings = scansMembers ? SemanticUnknownMembers.Find(request.Model, EsmRangeSurface.Known, scope) : [];
+        var standing = new EsmSupportStanding(version, findings.AddRange(ReceivedFindings(request, owners)));
+        var verdict = FromFindings(request, SemanticIntervalUnitAdmission.Known(SemanticQueryToneAdmission.Known(SemanticCommandClockAdmission.Known(standing, request.Model), request.Model)));
+        return verdict with { Diagnostics = verdict.Diagnostics.AddRange(RefuseExactEventTags(slices)) };
+    }
+
+    static (LanguageVersion Language, SemanticVersion Semantics) InputVersions(ArtifactRenderRequest request) => (
+        request.ReceivedDocument?.LanguageVersion ?? request.Model.LanguageVersion,
+        request.ReceivedDocument?.SemanticVersion ?? request.Model.SemanticVersion);
+
+    static IEnumerable<SemanticUnknownMember> ReceivedFindings(ArtifactRenderRequest request, ImmutableHashSet<SemanticId> owners) =>
+        request.ReceivedDocument is { } document
+            ? document.Unknowns
+                .Where(member => member.IsSecurityRelevant || owners.Contains(member.Owner))
+                .Select(member => new SemanticUnknownMember(member.Owner, "esm", member.Name, member.Path, member.IsSecurityRelevant))
+            : [];
 
     static CratisEsmRangeVerdict Newer(ArtifactRenderRequest request, EsmSupportStanding standing, string pair)
     {

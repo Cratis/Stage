@@ -241,11 +241,11 @@ internal static class SemanticCommandClockAdmission
 
         T? Side<T>(T left, T right, int position)
             where T : class => Segment(position) switch
-        {
-            "Left" => left,
-            "Right" => right,
-            _ => null
-        };
+            {
+                "Left" => left,
+                "Right" => right,
+                _ => null
+            };
 
         T? At<T>(ImmutableArray<T> values, int position, string name)
             where T : class

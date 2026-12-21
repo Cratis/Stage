@@ -60,10 +60,11 @@ internal static partial class CratisRepositoryScaffold
         return services.GroupBy(ResourceName, StringComparer.Ordinal).Any(group => group.Count() > 1) ? "Two services map to the same Aspire resource name." : null;
     }
 
-    // The Aspire pins are the only difference from the single-service file.
+    // The Aspire pins and the lifecycle test-kit pin are the only differences from the single-service file. A service in the layout leaves its
+    // central packages to this file, and which services generate lifecycle specifications is not known here, so the test kit is always pinned.
     static string DirectoryPackages(CratisBackendApplicationScaffoldProfile profile)
     {
-        var text = CratisBackendApplicationScaffold.DirectoryPackagesProps(profile);
+        var text = LifecycleSpecificationScaffold.PinVersion(CratisBackendApplicationScaffold.DirectoryPackagesProps(profile));
         const string End = "  </ItemGroup>";
         var pins = $"    <PackageVersion Include=\"Aspire.Hosting.AppHost\" Version=\"{ScaffoldPackageVersions.AspireAppHost}\" />\n    <PackageVersion Include=\"Cratis.Chronicle.Aspire\" Version=\"{profile.CratisChroniclePackageVersion}\" />\n";
         var index = text.IndexOf(End, StringComparison.Ordinal);

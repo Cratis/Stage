@@ -40,12 +40,17 @@ public class when_describing_same_named_commands : for_StageEndpointMapper.given
 
         sceneRoutes.CommandRoutes.ContainsKey("Register").ShouldBeFalse();
         sceneRoutes.CommandRoutes.Count.ShouldEqual(1);
-        routes.Commands.Count.ShouldEqual(4);
+        routes.Commands.Count.ShouldEqual(semantic ? 6 : 4);
         routes.Commands.ContainsKey("Stage.Billing.Registration.Add.Register").ShouldBeTrue();
         routes.Commands.ContainsKey("Stage.Inventory.Registration.Add.Register").ShouldBeTrue();
         routes.CommandSchemas["Stage.Billing.Registration.Add.Register"].ShouldContain("invoiceNumber");
         routes.CommandSchemas["Stage.Inventory.Registration.Add.Register"].ShouldContain("quantity");
         routes.CommandSchemas.ContainsKey("Register").ShouldBeFalse();
+        if (semantic)
+        {
+            routes.Commands["Billing.Registration.Add.Register"].ShouldEqual(routes.Commands["Stage.Billing.Registration.Add.Register"]);
+            routes.Commands["Inventory.Registration.Add.Register"].ShouldEqual(routes.Commands["Stage.Inventory.Registration.Add.Register"]);
+        }
         routes.Commands.Keys.Where(key => !routes.CommandSchemas.ContainsKey(key)).ShouldBeEmpty();
         sceneRoutes.CommandRoutes.Keys.Where(key => !routes.CommandSchemas.ContainsKey(key)).ShouldBeEmpty();
     }

@@ -23,9 +23,11 @@ public class when_selecting_references_for_the_target_framework : a_register_pro
 
     [Fact] void should_use_the_unchanged_net10_pack_for_version_3() => Assert.Same(PureTransitionAdmission._references.Value, _version3);
     [Fact] void should_use_the_net11_pack_for_version_4() => Assert.Same(PureTransitionAdmission._references11.Value, _version4);
-    [Fact] void should_embed_the_net11_pack_version_in_the_version_4_references() =>
+    [Fact]
+    void should_embed_the_net11_pack_version_in_the_version_4_references() =>
         Assert.Contains(_version4, reference => reference.Display!.StartsWith($"PureTransitionReferences.{PureTransitionAdmission.ReferencePackVersion11}.", StringComparison.Ordinal));
-    [Fact] void should_key_the_pack_version_by_framework() =>
+    [Fact]
+    void should_key_the_pack_version_by_framework() =>
         PureTransitionAdmission.ReferencePackVersionFor("net11.0").ShouldNotEqual(PureTransitionAdmission.ReferencePackVersionFor("net10.0"));
 
     SemanticApplicationContext ContextFor(CratisBackendApplicationScaffoldProfile scaffold) =>

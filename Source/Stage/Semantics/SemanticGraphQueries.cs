@@ -77,12 +77,12 @@ public static class SemanticGraphQueries
         var root = query.Matches[0].Start;
         var collectedNodes = query.Collects.Where(collect => collect.Hop.Node.Alias is not null).ToDictionary(collect => collect.Hop.Node.Alias!, StringComparer.Ordinal);
         var rows = new List<Dictionary<string, SemanticValue>>();
-        foreach (var (key, properties) in state.Nodes(graph.Name, root.Label).OrderBy(node => node.Key, KeyComparer.Instance))
+        foreach (var (key, properties) in state.Nodes(graph.Name, root.Label).OrderBy(node => node.Key, KeyOrder(application, graph, root.Label)))
         {
             var selected = query.Conditions.Where(condition => condition.Alias == root.Alias).All(condition => Holds(properties, condition, arguments)) &&
                 query.Conditions.Where(condition => condition.Alias != root.Alias).GroupBy(condition => condition.Alias, StringComparer.Ordinal).All(group =>
                     collectedNodes.TryGetValue(group.Key, out var collect) &&
-                    Reached(state, graph, key, collect).Any(reached => group.All(condition => Holds(reached.Node, condition, arguments))));
+                    Reached(application, state, graph, key, collect).Any(reached => group.All(condition => Holds(reached.Node, condition, arguments))));
             if (!selected) continue;
 
             var row = new Dictionary<string, SemanticValue>(StringComparer.Ordinal);
@@ -93,7 +93,7 @@ public static class SemanticGraphQueries
 
             foreach (var collect in query.Collects)
             {
-                var items = Reached(state, graph, key, collect).Select(reached => SemanticValue.Composite([.. collect.Members.Select(member =>
+                var items = Reached(application, state, graph, key, collect).Select(reached => SemanticValue.Composite([.. collect.Members.Select(member =>
                     new SemanticPropertyValue(member.Property, (member.Kind == SemanticGraphCollectMemberKind.Property ? reached.Node : reached.Edge).TryGetValue(member.Source, out var value) ? value : SemanticValue.Null))])).ToList();
                 var name = readModel.Properties.First(property => property.Id == collect.Property).Name;
                 row[name] = collect.Cardinality == SemanticGraphCollectCardinality.Many ? SemanticValue.Array([.. items]) : items.FirstOrDefault() ?? SemanticValue.Null;
@@ -107,13 +107,13 @@ public static class SemanticGraphQueries
     }
 
     // The nodes reached from a root along a collect's edge, with the edge followed: ordered by the reached node's key, then the edge's identity.
-    static IEnumerable<(Dictionary<string, SemanticValue> Node, Dictionary<string, SemanticValue> Edge)> Reached(SemanticGraphState state, SemanticGraph graph, string root, SemanticGraphCollect collect)
+    static IEnumerable<(Dictionary<string, SemanticValue> Node, Dictionary<string, SemanticValue> Edge)> Reached(SemanticApplication application, SemanticGraphState state, SemanticGraph graph, string root, SemanticGraphCollect collect)
     {
         var nodes = state.Nodes(graph.Name, collect.Hop.Node.Label).ToDictionary(node => node.Key, node => node.Properties, StringComparer.Ordinal);
         return state.Edges(graph.Name, collect.Hop.Type)
             .Select(edge => (Near: collect.Hop.Outgoing ? edge.Source : edge.Target, Far: collect.Hop.Outgoing ? edge.Target : edge.Source, edge.Identity, edge.Properties))
             .Where(edge => edge.Near == root && nodes.ContainsKey(edge.Far))
-            .OrderBy(edge => edge.Far, KeyComparer.Instance)
+            .OrderBy(edge => edge.Far, KeyOrder(application, graph, collect.Hop.Node.Label))
             .ThenBy(edge => edge.Identity, StringComparer.Ordinal)
             .Select(edge => (nodes[edge.Far], edge.Properties));
     }
@@ -248,16 +248,35 @@ public static class SemanticGraphQueries
         return SemanticGraphFold.Canon(held) == expected;
     }
 
-    // Keys order numerically when both are numbers, otherwise ordinally - a Guid key orders by its string form.
-    sealed class KeyComparer : IComparer<string>
+    // Keys order by the declared type of the node's key: numerically for a number key, otherwise ordinally (as Neo4j orders text), so a
+    // text key that happens to look like a number still sorts as text.
+    static IComparer<string> KeyOrder(SemanticApplication application, SemanticGraph graph, string label)
     {
-        public static readonly KeyComparer Instance = new();
+        var type = graph.Nodes.FirstOrDefault(node => node.Label == label)?.Properties.FirstOrDefault(property => property.IsKey)?.Type;
+        var primitive = type?.Kind switch
+        {
+            SemanticTypeReferenceKind.Concept => application.Concepts.FirstOrDefault(concept => concept.Id == type.Target)?.Primitive,
+            SemanticTypeReferenceKind.Primitive => type.Primitive,
+            _ => null
+        };
+        return primitive is SemanticPrimitiveType.WholeNumber or SemanticPrimitiveType.DecimalNumber ? NumericKeyComparer.Instance : StringComparer.Ordinal;
+    }
 
-        public int Compare(string? x, string? y) =>
-            decimal.TryParse(x, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var left) &&
-            decimal.TryParse(y, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var right)
-                ? left.CompareTo(right)
-                : string.CompareOrdinal(x, y);
+    // Number keys order numerically; a key that does not parse (never written for a number key) orders after every number, ordinally.
+    sealed class NumericKeyComparer : IComparer<string>
+    {
+        public static readonly NumericKeyComparer Instance = new();
+
+        public int Compare(string? x, string? y) => (Parse(x), Parse(y)) switch
+        {
+            ({ } left, { } right) => left.CompareTo(right),
+            ({ }, null) => -1,
+            (null, { }) => 1,
+            _ => string.CompareOrdinal(x, y)
+        };
+
+        static decimal? Parse(string? key) =>
+            decimal.TryParse(key, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : null;
     }
 
     // One path binding: the node and edge elements the aliases stand for, with the key of each node so a hop can continue from it.

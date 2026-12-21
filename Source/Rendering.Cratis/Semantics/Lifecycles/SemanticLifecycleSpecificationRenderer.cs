@@ -13,12 +13,51 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics.Lifecycles;
 /// <summary>Replays authored facts against the generated projection and activated lifecycle grain, without running the reference evaluator.</summary>
 internal static class SemanticLifecycleSpecificationRenderer
 {
-    internal static RenderedFile Render(SemanticApplicationContext context, LifecycleSpecificationCoverage example)
+    internal static IEnumerable<RenderedFile> Render(SemanticApplicationContext context, IReadOnlyList<LifecycleSpecificationCoverage> examples)
+    {
+        var behaviors = Behaviors(examples);
+        return examples.Select((example, index) => Render(context, example, behaviors[index]));
+    }
+
+    // Authored names that differ only in case or separators normalise to the same class and file, so a repeated name takes the first free
+    // ordinal; every name already unique keeps its normalised form, and the first occurrence of a repeated one keeps it too.
+    static string[] Behaviors(IReadOnlyList<LifecycleSpecificationCoverage> examples)
+    {
+        var normalised = examples.Select(Behavior).ToArray();
+        var behaviors = new string[examples.Count];
+        foreach (var machine in Enumerable.Range(0, examples.Count).GroupBy(index => examples[index].Identity.Owner, StringComparer.Ordinal))
+        {
+            var reserved = machine.Select(index => normalised[index]).ToHashSet(StringComparer.Ordinal);
+            var assigned = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var index in machine)
+            {
+                behaviors[index] = assigned.Add(normalised[index]) ? normalised[index] : Unclaimed(normalised[index], reserved, assigned);
+            }
+        }
+
+        return behaviors;
+    }
+
+    static string Unclaimed(string behavior, HashSet<string> reserved, HashSet<string> assigned)
+    {
+        var ordinal = 2;
+        string candidate;
+        do
+        {
+            candidate = string.Create(CultureInfo.InvariantCulture, $"{behavior}_{ordinal++}");
+        }
+        while (reserved.Contains(candidate) || !assigned.Add(candidate));
+        return candidate;
+    }
+
+    static string Behavior(LifecycleSpecificationCoverage example) =>
+        $"when_{Identifiers.ToSnakeCase(example.Identity.Example)}{(example.Identity.Ordinal > 1 ? "_" + example.Identity.Ordinal.ToString(CultureInfo.InvariantCulture) : string.Empty)}";
+
+    static RenderedFile Render(SemanticApplicationContext context, LifecycleSpecificationCoverage example, string behavior)
     {
         var machine = example.Machine!;
         var model = context.ReadModels[machine.ReadModel];
         var lifecycleNamespace = SemanticLifecycleArtifactRenderer.Namespace(context);
-        var behavior = $"when_{Identifiers.ToSnakeCase(example.Identity.Example)}{(example.Identity.Ordinal > 1 ? "_" + example.Identity.Ordinal.ToString(CultureInfo.InvariantCulture) : string.Empty)}";
         var machineName = Identifiers.ToPascalCase(machine.Name);
 
         // The machine lives in the application project, outside the slice inventory, so the specification names it explicitly.

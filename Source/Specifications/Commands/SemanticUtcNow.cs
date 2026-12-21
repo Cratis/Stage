@@ -48,12 +48,12 @@ internal static class SemanticUtcNow
     }
 
     static DateTimeOffset Offset(SemanticClockOperand operand, DateTimeOffset instant) => operand.Unit switch
-        {
-            SemanticClockUnit.Day => instant.AddHours(24d * operand.Amount),
-            SemanticClockUnit.Hour => instant.AddHours(operand.Amount),
-            SemanticClockUnit.Minute => instant.AddMinutes(operand.Amount),
-            _ => throw new UnsupportedSemanticMapping()
-        };
+    {
+        SemanticClockUnit.Day => instant.AddHours(24d * operand.Amount),
+        SemanticClockUnit.Hour => instant.AddHours(operand.Amount),
+        SemanticClockUnit.Minute => instant.AddMinutes(operand.Amount),
+        _ => throw new UnsupportedSemanticMapping()
+    };
 
     static DateTimeOffset Operand(SemanticConditionOperand operand, IReadOnlyDictionary<SemanticId, SemanticValue> values, DateTimeOffset? occurrence)
     {

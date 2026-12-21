@@ -34,7 +34,8 @@ public class when_planning_queries_that_cannot_be_filtered_safely : Specificatio
 
     [Fact] void should_admit_a_model_with_a_fixed_screen_filter() => _fixedFilterPlan.Success.ShouldBeTrue();
 
-    [Fact] void should_refuse_the_generated_membership_query() => AssertRefused(
+    [Fact]
+    void should_refuse_the_generated_membership_query() => AssertRefused(
         _membershipPlan, _membership.Application.Modules.Single().Features.Single().Slices.Single().Queries.Single().Id);
 
     static ArtifactRenderPlan Plan(ExecutableSemanticModel model)

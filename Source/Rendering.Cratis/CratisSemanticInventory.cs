@@ -25,7 +25,7 @@ static class CratisSemanticInventory
         request = Enumerated(request);
         var context = new SemanticApplicationContext(request, options);
         var owners = CratisSelectedSemanticOwners.Enumerate(context).Distinct().ToArray();
-        var errors = plan.CanPublishArtifacts ? [] : RefusalErrors(plan, CratisSafetyRefusals.For(context));
+        var errors = plan.CanPublishArtifacts ? [] : RefusalErrors(plan, context);
         var locations = Locations(context, plan.CanPublishArtifacts, errors);
         var deniedCommands = context.Commands.Values.Where(SemanticDeniedValidations.Denies).Select(command => command.Id).ToHashSet();
         var constructs = owners.Select(owner => Construct(owner.Id, owner.Kind, Address(request, locations, owner.Id), plan, omissionCauses, deniedCommands));
@@ -60,11 +60,13 @@ static class CratisSemanticInventory
         assignments.Select(assignment => (assignment.Id, assignment.Address)).Concat(modelLocations)
             .GroupBy(location => location.Id).ToDictionary(group => group.Key, group => group.Select(location => location.Address).ToArray());
 
-    static ImmutableArray<ArtifactRenderDiagnostic> RefusalErrors(ArtifactRenderPlan plan, Func<ArtifactRenderDiagnostic, bool> isSafety)
+    static ImmutableArray<ArtifactRenderDiagnostic> RefusalErrors(ArtifactRenderPlan plan, SemanticApplicationContext context)
     {
         // Strict acceptance can promote warnings; only original generation errors are refusal reasons.
         var diagnostics = plan.Strict ? plan.WithAcceptance(plan.Degradations).Diagnostics : plan.Diagnostics;
-        return [.. diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !isSafety(diagnostic))];
+        ArtifactRenderDiagnostic[] errors = [.. diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error)];
+        var isSafety = CratisSafetyRefusals.For(context, errors);
+        return [.. errors.Where(diagnostic => !isSafety(diagnostic))];
     }
 
     static ImmutableArray<ArtifactRenderConstruct> ContainRefusals(

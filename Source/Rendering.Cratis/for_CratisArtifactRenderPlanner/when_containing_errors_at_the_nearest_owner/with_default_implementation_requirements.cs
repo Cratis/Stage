@@ -8,6 +8,7 @@ using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_containing_errors_at_the_nearest_owner;
 
+// The fixture's event property has an undefined type kind, which admission never reaches; enrichment must not re-check it.
 public class with_default_implementation_requirements : an_unsupported_event_request
 {
     ArtifactRenderPlan _plan = null!;

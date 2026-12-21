@@ -19,10 +19,11 @@ internal static partial class SemanticAvailabilityRendering
     /// </summary>
     /// <param name="context">The semantic application.</param>
     /// <returns>The gates, one per target.</returns>
+    /// <remarks>Owners omitted by a degraded render are not generated, so their gates are left out.</remarks>
     internal static IReadOnlyList<SemanticAvailabilityGate> Gates(SemanticApplicationContext context)
     {
         var gates = new Dictionary<string, SemanticAvailabilityGate>(StringComparer.Ordinal);
-        foreach (var located in context.AllSlices)
+        foreach (var located in context.AllSlices.Where(located => !context.OmittedOwners.Contains(located.Slice.Id)))
         {
             AddContainingGates(gates, context, located);
             AddSliceGates(gates, context, located);
@@ -50,12 +51,12 @@ internal static partial class SemanticAvailabilityRendering
     {
         var sliceNamespace = SliceNaming.Namespace(context.RootNamespace, located.Path);
         Add(gates, new(sliceNamespace, false, located.Slice.Available, $"slice '{located.Slice.Name}'"));
-        foreach (var command in located.Slice.Commands)
+        foreach (var command in located.Slice.Commands.Where(command => !context.OmittedOwners.Contains(command.Id)))
         {
             Add(gates, new($"{sliceNamespace}.{Identifiers.ToPascalCase(command.Name)}", true, command.Available, $"command '{command.Name}'"));
         }
 
-        foreach (var query in located.Slice.Queries)
+        foreach (var query in located.Slice.Queries.Where(query => !context.OmittedOwners.Contains(query.Id) && !context.OmittedOwners.Contains(query.ReadModel)))
         {
             Add(gates, new($"{sliceNamespace}.{Identifiers.ToPascalCase(context.ReadModels[query.ReadModel].Name)}", true, query.Available, $"query '{query.Name}'"));
         }

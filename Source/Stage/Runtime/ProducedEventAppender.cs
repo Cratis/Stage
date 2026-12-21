@@ -27,16 +27,18 @@ public sealed class ProducedEventAppender(IChronicleClient client, StageEventSto
     const uint FirstGeneration = 1;
 
     /// <inheritdoc/>
-    public async Task Append(string eventSourceId, IReadOnlyList<ProducedEventPayload> events, IReadOnlyDictionary<string, string> identity)
+    public async Task Append(string eventSourceId, IReadOnlyList<ProducedEventPayload> events, IReadOnlyDictionary<string, string> identity, CancellationToken cancellationToken = default)
     {
         if (events.Count == 0)
         {
             return;
         }
 
-        var store = await client.GetEventStore(eventStore.Value);
-        await store.Connection.Connect();
+        // A cancelled request stops while it waits for the store; once the events are sent, the append runs to its outcome.
+        var store = await client.GetEventStore(eventStore.Value).WaitAsync(cancellationToken);
+        await store.Connection.Connect().WaitAsync(cancellationToken);
         var accessor = (IChronicleServicesAccessor)store.Connection;
+        cancellationToken.ThrowIfCancellationRequested();
 
         // 18 moved the event source id to the request: every event in a batch append shares it.
         // Tags are request-scoped too, so the batch carries the union of the per-event tags.

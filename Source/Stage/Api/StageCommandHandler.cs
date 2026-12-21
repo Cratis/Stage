@@ -117,7 +117,7 @@ public sealed class StageCommandHandler(
             caller.Values,
             tenant.IsDefault ? PortableTenantValues.Default : PortableTenantValues.Translate(tenant.Value, TenantId.Default.Value, TenantId.NotSet.Value));
 
-        await appender.Append(EventSourceId(values), events, caller.Values);
+        await appender.Append(EventSourceId(values), events, caller.Values, cancellationToken);
     }
 
     // Each command resolves its own caller; providers without asynchronous resolution are read synchronously.

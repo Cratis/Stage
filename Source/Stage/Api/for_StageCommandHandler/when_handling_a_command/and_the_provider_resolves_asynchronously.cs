@@ -24,7 +24,7 @@ public class and_the_provider_resolves_asynchronously : given.a_command_handler
 #pragma warning restore CA2012
         _identity = _provider;
         _appender
-            .Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>())
+            .Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 _caller = (IReadOnlyDictionary<string, string>)call[2];

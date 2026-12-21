@@ -19,5 +19,5 @@ public class and_a_required_property_is_missing : given.a_command_handler
 
     [Fact] void should_reject_it_as_a_validation_failure() => _error.ShouldBeOfExactType<CommandInputRejected>();
     [Fact] void should_name_the_missing_property() => ((CommandInputRejected)_error).ValidationResult.Members.ShouldContainOnly("authorName");
-    [Fact] void should_append_nothing() => _appender.DidNotReceiveWithAnyArgs().Append(default!, default!, default!);
+    [Fact] void should_append_nothing() => _appender.DidNotReceiveWithAnyArgs().Append(default!, default!, default!, default);
 }

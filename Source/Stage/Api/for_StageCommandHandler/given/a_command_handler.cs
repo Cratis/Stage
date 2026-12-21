@@ -28,7 +28,7 @@ public class a_command_handler : Specification
 
         _appender = Substitute.For<IAppendProducedEvents>();
         _appender
-            .Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>())
+            .Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 _eventSourceId = (string)call[0];

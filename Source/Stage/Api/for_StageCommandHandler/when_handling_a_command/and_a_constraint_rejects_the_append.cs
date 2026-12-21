@@ -18,7 +18,7 @@ public class and_a_constraint_rejects_the_append : given.a_command_handler
     void Establish()
     {
         _rejection = new(ValidationResult.Error("Invoice already exists", reason: ValidationResultReason.ConstraintViolation, reasonDetail: "UniqueInvoice"));
-        _appender.Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>())
+        _appender.Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(_rejection);
     }
 

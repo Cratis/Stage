@@ -23,7 +23,7 @@ public class and_its_event_reads_the_tenant : given.a_command_handler
     int _appendedBeforeCollisions;
     string _withoutHeader = string.Empty;
 
-    void Establish() => _appender.Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>())
+    void Establish() => _appender.Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>())
         .Returns(call =>
         {
             _appended++;

@@ -25,7 +25,8 @@ public class when_evaluating_localization_web_content : a_generated_application
         _none = Items(project, "None");
     }
 
-    [Fact] void should_keep_frontend_catalogs_out_of_backend_content() =>
+    [Fact]
+    void should_keep_frontend_catalogs_out_of_backend_content() =>
         _catalogs.Intersect(_content.Concat(_none), StringComparer.Ordinal).ShouldBeEmpty();
 
     [Fact] void should_keep_unrelated_web_content() => _webFiles.Except(_content, StringComparer.Ordinal).ShouldBeEmpty();

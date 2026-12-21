@@ -157,7 +157,7 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
     // Arc streams what an ISubject<T> emits and types it by T, so the subject is built over the read model type the
     // way a rendered C# query declares it rather than over object.
     SemanticLiveQuery<T> Live<T>(ISemanticWorldChanges changes, Func<Task<object?>> read, T initial, bool many) =>
-        new(changes, async () => (T)(many ? ToTypedArray(await read()) : (await read())!), initial);
+        new(changes, async () => (T)(many ? ToTypedArray(await read()) : (await read())!), initial, (changes as SemanticRuntime)?.LiveQueryCalendar(_query!));
 
     Array ToTypedArray(object? answer)
     {

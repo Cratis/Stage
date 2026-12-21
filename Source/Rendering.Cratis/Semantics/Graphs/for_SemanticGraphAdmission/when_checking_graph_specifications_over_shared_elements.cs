@@ -32,15 +32,18 @@ public class when_checking_graph_specifications_over_shared_elements : Specifica
         _unambiguous = Check(request, sharedNodeApplication, WithElements(specification, "Group", "MEMBER_OF"));
     }
 
-    [Fact] void should_refuse_a_specification_over_a_node_label_another_graph_declares() =>
+    [Fact]
+    void should_refuse_a_specification_over_a_node_label_another_graph_declares() =>
         _sharedNode.ShouldContain(diagnostic => diagnostic.Code == SemanticGraphAdmission.Specification &&
             diagnostic.Message.Contains("node 'Person'", StringComparison.Ordinal) && diagnostic.Message.Contains("'Social'", StringComparison.Ordinal));
 
-    [Fact] void should_refuse_a_specification_over_an_edge_type_another_graph_declares() =>
+    [Fact]
+    void should_refuse_a_specification_over_an_edge_type_another_graph_declares() =>
         _sharedEdge.ShouldContain(diagnostic => diagnostic.Code == SemanticGraphAdmission.Specification &&
             diagnostic.Message.Contains("edge 'MEMBER_OF'", StringComparison.Ordinal) && diagnostic.Message.Contains("'Social'", StringComparison.Ordinal));
 
-    [Fact] void should_report_a_shared_element_once_per_specification() =>
+    [Fact]
+    void should_report_a_shared_element_once_per_specification() =>
         _sharedNode.Count(diagnostic => diagnostic.Message.Contains("node 'Person'", StringComparison.Ordinal)).ShouldEqual(1);
 
     [Fact] void should_admit_a_specification_over_elements_only_its_graph_declares() => _unambiguous.ShouldBeEmpty();

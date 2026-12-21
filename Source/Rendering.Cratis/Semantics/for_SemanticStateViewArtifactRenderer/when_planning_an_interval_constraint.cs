@@ -32,7 +32,8 @@ public class when_planning_an_interval_constraint : Specification
 
     static IEnumerable<SemanticFeature> Flatten(SemanticFeature feature) => feature.Features.SelectMany(Flatten).Prepend(feature);
 
-    [Fact] void should_refuse_the_constraint_as_one_chronicle_cannot_realize() => Assert.Contains(
+    [Fact]
+    void should_refuse_the_constraint_as_one_chronicle_cannot_realize() => Assert.Contains(
         _plan.Diagnostics,
         diagnostic => diagnostic.Code == "STAGE-ESM-014" && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && diagnostic.Message.Contains("rejects overlapping intervals", StringComparison.Ordinal));
 }

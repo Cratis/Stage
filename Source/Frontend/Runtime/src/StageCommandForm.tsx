@@ -65,8 +65,8 @@ function commandFormSubject(element: ExternalComponent, rows: ScreenRows, schema
 }
 
 function useCommandSchema(element: ExternalComponent, routes: StageDataState['routes']) {
-    const schemaText = text(element, 'schema') || routes?.commandSchemas?.[text(element, 'command')];
-    const identitySchema = routes?.commandSchemas?.[text(element, 'command')];
+    const identitySchema = hostCommandSchemaOf(element, routes);
+    const schemaText = text(element, 'schema') || identitySchema;
     const schema = useMemo(() => schemaPropertiesOf(schemaText ?? '', identitySchema), [schemaText, identitySchema]);
     return { schemaText, schema, hasSchemaMetadata: typeof schemaText === 'string' };
 }
@@ -729,6 +729,15 @@ function unsupportedGeometryMessagesFor(layout: CommandFormLayout | undefined, f
         .map(column => `Column ${column.index} combines a fractional width with maxWidth; Stage keeps the fractional track and ignores maxWidth for that column.`);
 
     return [...placementMessages, ...columnMessages];
+}
+
+/**
+ * The schema the host serves for an element's command. A command whose name another module shares is served under its qualified type name,
+ * which the element carries; a plain name the host cannot resolve to one command has no schema.
+ */
+export function hostCommandSchemaOf(element: ExternalComponent, routes: StageDataState['routes']): string | undefined {
+    const typeName = text(element, 'typeName');
+    return (typeName ? routes?.commandSchemas?.[typeName] : undefined) ?? routes?.commandSchemas?.[text(element, 'command')];
 }
 
 function text(element: ExternalComponent, name: string, fallback = ''): string {

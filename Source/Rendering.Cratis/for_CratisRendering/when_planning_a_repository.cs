@@ -38,9 +38,10 @@ public class when_planning_a_repository : Specification
     public void should_share_the_files_of_the_single_service_scaffold(string path) => Text(_result, path).ShouldEqual(Text(_scaffold, path));
 
     [Fact]
-    void should_add_only_the_aspire_pins_to_the_central_packages()
+    void should_add_the_aspire_and_lifecycle_test_kit_pins_to_the_central_packages()
     {
         var expected = Text(_scaffold, "Directory.Packages.props")
+            .Replace("    <PackageVersion Include=\"NSubstitute\"", "    <PackageVersion Include=\"OrleansTestKit10\" Version=\"10.0.0\" />\n    <PackageVersion Include=\"NSubstitute\"", StringComparison.Ordinal)
             .Replace("  </ItemGroup>", $"    <PackageVersion Include=\"Aspire.Hosting.AppHost\" Version=\"{Scaffolding.ScaffoldPackageVersions.AspireAppHost}\" />\n    <PackageVersion Include=\"Cratis.Chronicle.Aspire\" Version=\"{Scaffolding.CratisBackendApplicationScaffoldProfile.Current.CratisChroniclePackageVersion}\" />\n  </ItemGroup>", StringComparison.Ordinal);
         Text(_result, "Directory.Packages.props").ShouldEqual(expected);
     }

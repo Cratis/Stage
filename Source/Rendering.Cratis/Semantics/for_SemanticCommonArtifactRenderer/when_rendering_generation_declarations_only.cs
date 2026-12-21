@@ -35,7 +35,8 @@ public class when_rendering_generation_declarations_only : Specification
         }
     }
 
-    [Fact] void should_not_execute_or_retain_strategy_implementations() => Assert.All(_files, file =>
+    [Fact]
+    void should_not_execute_or_retain_strategy_implementations() => Assert.All(_files, file =>
     {
         Assert.DoesNotContain("GenerateValue.", file.Content);
         Assert.DoesNotContain("return \"Generated\";", file.Content);

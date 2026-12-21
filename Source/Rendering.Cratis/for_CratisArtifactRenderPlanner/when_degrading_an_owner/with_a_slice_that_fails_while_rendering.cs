@@ -29,7 +29,8 @@ public class with_a_slice_that_fails_while_rendering : Specification
     [Fact] void should_keep_no_errors() => _plan.Diagnostics.Any(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error).ShouldBeFalse();
     [Fact] void should_render_the_independent_slice() => _plan.Artifacts.Any(artifact => artifact.RelativePath.EndsWith("RegisterProject.cs", StringComparison.Ordinal)).ShouldBeTrue();
     [Fact] void should_not_emit_the_failing_slice() => _plan.Artifacts.Any(artifact => artifact.Sources.Any(_failingConstructs.Contains)).ShouldBeFalse();
-    [Fact] void should_degrade_each_failing_construct_with_the_original_cause() => _failingConstructs.All(construct => _plan.Degradations.Any(degradation =>
+    [Fact]
+    void should_degrade_each_failing_construct_with_the_original_cause() => _failingConstructs.All(construct => _plan.Degradations.Any(degradation =>
         degradation.Diagnostic.Artifact == construct && degradation.Diagnostic.Code == ArtifactRenderDegradationCodes.UnsupportedConstruct &&
         degradation.Diagnostic.Message.Contains("STAGE-CSHARP-IMPORT", StringComparison.Ordinal))).ShouldBeTrue();
 

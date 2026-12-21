@@ -19,7 +19,7 @@ public class when_planning_a_received_document_with_unknown_semantics : given.a_
     const string UnknownValue = "opaque-payload";
 
     const string Document = """
-        {"schema":"cratis.screenplay.esm","schemaVersion":1,"languageVersion":"1.1","semanticVersion":"1.1","application":{"id":"sem1:0000000000000000000000000000000000000000000000000000000000000001","name":"Projects","concepts":[],"types":[],"modules":[]}}
+        {"schema":"cratis.screenplay.esm","schemaVersion":1,"languageVersion":"1.2","semanticVersion":"1.2","revision":"rev1:0000000000000000000000000000000000000000000000000000000000000000","application":{"id":"sem1:0000000000000000000000000000000000000000000000000000000000000001","name":"Projects","concepts":[],"types":[],"modules":[]}}
         """;
 
     int _packReads;
@@ -30,8 +30,11 @@ public class when_planning_a_received_document_with_unknown_semantics : given.a_
     {
         var root = JsonNode.Parse(Document)!.AsObject();
         root["application"]!["futureDetail"] = UnknownValue;
-        root["revision"] = WireRevision(JsonSerializer.SerializeToUtf8Bytes(root)).ToString();
-        var loaded = SemanticEsmLoader.Load(Encoding.UTF8.GetBytes(root.ToJsonString()), new(1, 0, 1)).Loaded!;
+        var unrevisioned = root.DeepClone().AsObject();
+        unrevisioned.Remove("revision");
+        root["revision"] = WireRevision(JsonSerializer.SerializeToUtf8Bytes(unrevisioned)).ToString();
+        var result = SemanticEsmLoader.Load(Encoding.UTF8.GetBytes(root.ToJsonString()), new(1, 0, 2));
+        var loaded = result.Loaded ?? throw new InvalidOperationException(string.Join("; ", result.Diagnostics.Select(_ => _.Message)));
         loaded.ReceivedDocument!.Unknowns.ShouldNotBeEmpty();
         _request = Request(Profile(Archive())) with
         {

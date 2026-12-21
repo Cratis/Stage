@@ -92,24 +92,27 @@ public static class SceneSynthesizer
         // Each command's form metadata carries the field choices of its own key, so commands sharing a name across modules keep
         // their own pickers. Diagnostics are reported once per name, as the scene's forms reference commands by name.
         var forms = slices
-            .SelectMany(located => located.Slice.Commands)
-            .GroupBy(command => command.Name, StringComparer.Ordinal)
-            .SelectMany(group => group.Select((command, index) => (Command: command, Schema: CommandFormSchemas.For(
+            .SelectMany(located => located.Slice.Commands.Select(command => (Command: command, located.TypeNamespace)))
+            .GroupBy(entry => entry.Command.Name, StringComparer.Ordinal)
+            .SelectMany(group => group.Select((entry, index) => (entry.Command, entry.TypeNamespace, Schema: CommandFormSchemas.For(
                 model.Application,
-                command.Properties.Where(property => !property.IsGenerated),
+                entry.Command.Properties.Where(property => !property.IsGenerated),
                 index == 0 ? diagnostics : new global::Cratis.Scene.Screenplay.ConversionDiagnostics(),
                 group.Key,
                 SourceLocation.Start,
-                choices.GetValueOrDefault(keys[command.Id])))))
+                choices.GetValueOrDefault(keys[entry.Command.Id])))))
             .Where(entry => entry.Schema is not null)
-            .Select(entry => (entry.Command, Metadata: CommandFormRuntimeMetadata.FromSchema(entry.Command.Name, entry.Schema!)))
+            .Select(entry => (entry.Command, Metadata: CommandFormRuntimeMetadata.FromSchema(
+                entry.Command.Name,
+                entry.Schema!,
+                keys[entry.Command.Id] == entry.Command.Name ? null : $"{entry.TypeNamespace}.{ModelNaming.ToIdentifier(entry.Command.Name)}")))
             .ToArray();
         var commandForms = forms.ToDictionary(entry => entry.Command.Id, entry => entry.Metadata);
-        var commands = forms.DistinctBy(entry => entry.Command.Name, StringComparer.Ordinal).ToDictionary(entry => entry.Command.Name, entry => entry.Metadata, StringComparer.Ordinal);
+        var commands = forms.ToDictionary(entry => keys[entry.Command.Id], entry => entry.Metadata, StringComparer.Ordinal);
         scene = ResponseMemberNames.Apply(scene, ResponseMember);
-        var enriched = CommandFormRuntimeMetadata.Apply(scene, forms.ToDictionary(entry => keys[entry.Command.Id], entry => entry.Metadata, StringComparer.Ordinal), commandKeys);
-        enriched = enriched with { CommandSchemas = scene.ReferencesSlices ? commands.OrderBy(command => command.Key, StringComparer.Ordinal).ToDictionary(command => command.Key, command => command.Value.Schema, StringComparer.Ordinal) : null };
-        var schemas = ToolbarSchemas(enriched, model.Application, slices.SelectMany(located => located.Slice.Commands), commands, diagnostics);
+        var enriched = CommandFormRuntimeMetadata.Apply(scene, commands, commandKeys);
+        enriched = ToolbarCommandReferences.Apply(enriched, commandKeys);
+        var schemas = ToolbarSchemas(enriched, model.Application, slices.SelectMany(located => located.Slice.Commands), commandKeys, commands, diagnostics);
         enriched = enriched with
         {
             CommandSchemas = schemas,
@@ -139,13 +142,14 @@ public static class SceneSynthesizer
         SceneApplication scene,
         SemanticApplication application,
         IEnumerable<SemanticCommand> commands,
+        CommandSceneKeys commandKeys,
         IReadOnlyDictionary<string, CommandFormRuntimeCommand> forms,
         global::Cratis.Scene.Screenplay.ConversionDiagnostics diagnostics)
     {
         var actions = ToolbarChoiceSchemas.ItemActions(JsonSerializer.SerializeToNode(scene, SceneJson.Options)!).ToArray();
         if (actions.Length == 0) return scene.CommandSchemas;
 
-        var properties = commands.GroupBy(command => command.Name, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First().Properties, StringComparer.Ordinal);
+        var properties = commands.ToDictionary(command => commandKeys.Keys[command.Id], command => command.Properties, StringComparer.Ordinal);
         var schemas = forms.ToDictionary(entry => entry.Key, entry => entry.Value.Schema, StringComparer.Ordinal);
         foreach (var (action, command) in actions)
         {

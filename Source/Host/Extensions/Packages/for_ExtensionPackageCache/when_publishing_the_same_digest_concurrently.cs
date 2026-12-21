@@ -32,7 +32,8 @@ public class when_publishing_the_same_digest_concurrently : a_cache
 
     [Fact] void should_publish_to_distinct_generations() => _published.Distinct().Count().ShouldEqual(_published.Length);
     [Fact] void should_not_leave_staging_entries() => Directory.EnumerateFileSystemEntries(_cache.Root, "*.tmp").ShouldBeEmpty();
-    [Fact] void should_read_parts_from_the_same_artifact()
+    [Fact]
+    void should_read_parts_from_the_same_artifact()
     {
         var parts = _cache.TryRead(_digest)!.Parts;
         parts[Part].ShouldEqual(parts["signature"]);

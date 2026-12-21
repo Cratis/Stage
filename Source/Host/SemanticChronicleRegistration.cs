@@ -127,14 +127,14 @@ internal static class SemanticChronicleRegistration
         if (!seeds.IsEmpty)
         {
             var appender = new SemanticFactAppender(client, new StageEventStoreName(store.Name), plan, publicationLogger);
-            var (seeded, lostRace) = await Seed(appender, store.Connection, store.Name, replay, seeds, (tail, evidence));
-            if (seeded.Count > 0 && IsEmpty(tail) && !lostRace)
+            var (logged, seededTail, appendedSeed, lostRace) = await Seed(appender, store.Connection, store.Name, replay, seeds, (tail, evidence));
+            if (logged.Count > 0 && IsEmpty(tail) && !lostRace)
             {
                 // The host appended these events itself, moments ago, and holds them in memory: the world is theirs, not read back through storage.
-                return SemanticRebuiltWorld.FromFacts(SemanticWorldRebuilder.Create(replay, SemanticSeeds.Stored(plan, seeded, 0, seeds.Occurred), (ulong)(seeded.Count - 1), exact: false));
+                return new(SemanticWorldRebuilder.Create(replay, logged, seededTail, exact: false), seededTail);
             }
 
-            if (seeded.Count > 0 || lostRace)
+            if (appendedSeed || lostRace)
             {
                 tail = await Tail();
             }
@@ -234,12 +234,13 @@ internal static class SemanticChronicleRegistration
     }
 
     // Each event source is seeded once. Validate the proposed history against the same tail that guards the append.
-    static async Task<(IReadOnlyList<SemanticFact> Appended, bool LostRace)> Seed(SemanticFactAppender appender, IChronicleConnection connection, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, (ulong Tail, SemanticStorageEvidence Evidence) snapshot)
+    static async Task<(IReadOnlyList<ChronicleSequences.AppendedEventResponse> Logged, ulong Tail, bool AppendedSeed, bool LostRace)> Seed(SemanticFactAppender appender, IChronicleConnection connection, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, (ulong Tail, SemanticStorageEvidence Evidence) snapshot)
     {
         var accessor = (IChronicleServicesAccessor)connection;
-        var appended = new List<SemanticFact>();
+        var appended = new List<ChronicleSequences.AppendedEventResponse>();
         var tail = snapshot.Tail;
         var history = await HistoryAtTail();
+        var appendedSeed = false;
         var lostRace = false;
         foreach (var group in seeds.Groups)
         {
@@ -265,7 +266,8 @@ internal static class SemanticChronicleRegistration
                 {
                     tail = nextTail;
                     history = trial;
-                    appended.AddRange(group.Facts);
+                    appended.AddRange(proposed);
+                    appendedSeed = true;
                 }
             }
             catch (SemanticFactTailChanged)
@@ -281,7 +283,7 @@ internal static class SemanticChronicleRegistration
             }
         }
 
-        return (appended, lostRace);
+        return (appended, tail, appendedSeed, lostRace);
 
         bool InHistory(string source) => history.Any(@event => !SemanticDispatchIntents.IsDispatchIntent(@event.Context.EventType) && @event.Context.EventSourceId == source);
 

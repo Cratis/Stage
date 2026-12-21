@@ -24,6 +24,11 @@ internal static class SemanticPublicationTelemetry
         UnrecoverablePublicationsName,
         description: "Batches published without crash recovery because a public event contains personal or secret fields.");
 
-    internal static void UnrecoverablePublication(string eventType) =>
-        _unrecoverable.Add(1, new KeyValuePair<string, object?>(EventTypeTag, eventType));
+    internal static void UnrecoverablePublication(string[] eventTypes)
+    {
+        foreach (var eventType in eventTypes)
+        {
+            _unrecoverable.Add(1, new KeyValuePair<string, object?>(EventTypeTag, eventType));
+        }
+    }
 }

@@ -17,7 +17,7 @@ public class when_executing_invocation_expectations_with_refusal_outcomes(contex
     [Fact] void should_execute_generated_facts() => Assert.True(fixture.Results.Length > 6);
     [Fact] void should_pass_every_fact_when_the_refusal_is_acknowledged_and_nothing_is_appended() => AssertOutcome("when_silent", "Passed");
     [Fact] void should_keep_the_invocation_assertions() => Assert.Contains(fixture.Results, result => result.Matches("when_silent", "should_match_authored_invocation_1_id"));
-    [Fact] void should_fail_when_the_command_succeeds_and_appends() => AssertFailed("when_succeeding", "should_append_exactly_the_expected_events");
+    [Fact] void should_pass_when_the_other_slices_command_succeeds_and_appends_its_own_facts() => AssertOutcome("when_succeeding", "Passed");
     [Fact] void should_fail_when_the_invocation_value_is_wrong() => AssertFailed("when_mismatching", "should_match_authored_invocation_1_id");
 
     void AssertOutcome(string name, string outcome)

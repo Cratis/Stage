@@ -16,8 +16,9 @@ static class CratisPlanReports
         CratisRenderingOptions options,
         IReadOnlyDictionary<SemanticId, ImmutableArray<SemanticId>>? omissionCauses = null)
     {
-        if (!plan.CanPublishArtifacts) return plan;
-        if (request.IdentityCatalog is null && request.SemanticIdentities.IsDefaultOrEmpty) return WithUnsupported(request, plan);
+        var hasIdentities = request.IdentityCatalog is not null || !request.SemanticIdentities.IsDefaultOrEmpty;
+        if (!plan.CanPublishArtifacts) return hasIdentities ? WithRefusedInventory(request, plan, options, omissionCauses) : plan;
+        if (!hasIdentities) return WithUnsupported(request, plan);
         if (!plan.ImplementationGaps.IsEmpty && plan.Degradations.IsEmpty) return WithUnsupported(request, plan);
         plan = plan.WithInventory(CratisSemanticInventory.Create(request, plan, options, omissionCauses));
         var context = new ArtifactRenderReportContext(plan.InputVersions!, Support(plan), [new(request.Profile.Renderer, request.Profile.RendererVersion)]);
@@ -27,6 +28,23 @@ static class CratisPlanReports
         return ArtifactRenderPlan.Create(request, [.. plan.Artifacts, .. placedReports], original.Diagnostics, plan.ImplementationGaps, plan.Refusals, plan.RequiredRemovals)
             .WithInventory(plan.Inventory!).WithPlanEvidence(plan.PlanEvidence).WithAcceptance(plan.Degradations, plan.Strict)
             .WithInlineCodeFingerprint(plan.InlineCodeFingerprint);
+    }
+
+    static ArtifactRenderPlan WithRefusedInventory(
+        ArtifactRenderRequest request,
+        ArtifactRenderPlan plan,
+        CratisRenderingOptions options,
+        IReadOnlyDictionary<SemanticId, ImmutableArray<SemanticId>>? omissionCauses)
+    {
+        try
+        {
+            return plan.WithInventory(CratisSemanticInventory.Create(request, plan, options, omissionCauses));
+        }
+        catch (Exception exception) when (exception is UnsupportedSemanticRendering or InvalidArtifactRenderContract)
+        {
+            // A model that failed indexing or address validation may not have a trustworthy inventory.
+            return plan;
+        }
     }
 
     static ArtifactRenderPlan WithUnsupported(ArtifactRenderRequest request, ArtifactRenderPlan plan)

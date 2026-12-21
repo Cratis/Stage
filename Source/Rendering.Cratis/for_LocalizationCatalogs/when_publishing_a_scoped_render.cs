@@ -37,7 +37,8 @@ public class when_publishing_a_scoped_render : given.a_localized_model
         Assert.IsType<CratisPublicationCheck.RequiresApplicationScope>(check).Paths.ShouldContainOnly(Path);
     }
 
-    [Fact] void should_require_application_scope_when_the_slice_no_longer_has_a_catalog()
+    [Fact]
+    void should_require_application_scope_when_the_slice_no_longer_has_a_catalog()
     {
         var plan = Plan(Strings(), source: _sharedSource, slice: Slice);
 
@@ -56,7 +57,8 @@ public class when_publishing_a_scoped_render : given.a_localized_model
             .ShouldBeOfExactType<CratisPublicationCheck.Compatible>();
     }
 
-    [Fact] void should_allow_an_application_render_to_change_catalog_ownership() =>
+    [Fact]
+    void should_allow_an_application_render_to_change_catalog_ownership() =>
         Check(Plan(Strings(), source: _sharedSource)).ShouldBeOfExactType<CratisPublicationCheck.Compatible>();
 
     CratisPublicationCheck Check(ArtifactRenderPlan plan) =>

@@ -33,6 +33,12 @@ public sealed class DeclarativeArtifactRenderPlanner(IEnumerable<IDeclarativeLan
     /// <inheritdoc/>
     public ArtifactRenderPlan Plan(ArtifactRenderRequest request)
     {
+        // A received document must identify the model it renders before any registered language or kit is consulted.
+        if (request.ReceivedDocument is { } received && received.Model.Revision != request.Model.Revision)
+        {
+            throw new InvalidArtifactRenderContract("A received document must carry the model it was projected to.");
+        }
+
         var admission = DeclarativeAdmission.Admit(request.Profile, _languages, _options);
         if (!admission.Admitted)
         {

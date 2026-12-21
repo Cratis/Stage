@@ -35,6 +35,8 @@ Ante's `Accepted` means published to its outbox, not provisioned in the applicat
 - `InvitationToJoinTenantAccepted` records a member with the personas the invitation granted.
 - `LegalTermsAccepted` records the version of the terms that was accepted.
 
+People see the tenant as their workspace. [Organization, workspace and namespace](/concepts/organization-workspace-namespace/) explains how a tenant relates to an organization and to the Chronicle namespace that stores its events.
+
 The personas granted are checked against what the model allows: an invitation to create a tenant can give only its `as` persona and an invitation to join only the `grant` personas. Ante enforces the same list; the application does it again, and the command that invites a member rejects a persona outside `grant` before anything is published. `MemberPersonaClaims` is the only source of persona roles and claims. It removes persona roles and claims that arrive with the sign-in and adds the ones the member was granted in the tenant of the request. Roles the identity provider sends that no persona uses still reach the application unchanged.
 
 ## Invitations

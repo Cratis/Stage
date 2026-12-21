@@ -15,13 +15,21 @@ namespace Cratis.Stage.Rendering.Declarative.for_DeclarativeArtifactRenderPlanne
 /// </summary>
 /// <param name="version">The pack version it answers to.</param>
 /// <param name="id">The pack identifier it answers to.</param>
-internal sealed class a_test_language(string version = "1.0.0", string id = "test") : IDeclarativeLanguage
+/// <param name="packRead">Called whenever the pack identity is read.</param>
+internal sealed class a_test_language(string version = "1.0.0", string id = "test", Action? packRead = null) : IDeclarativeLanguage
 {
     public const string AmbiguousName = "TEST-001";
     public const string UnsupportedBody = "TEST-002";
     public const string RefusedBody = "TEST-003";
 
-    public LanguagePackVersion Pack => new(id, version);
+    public LanguagePackVersion Pack
+    {
+        get
+        {
+            packRead?.Invoke();
+            return new(id, version);
+        }
+    }
 
     public string String(string value) => JsonSerializer.Serialize(value);
 

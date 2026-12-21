@@ -534,6 +534,12 @@ constructs, inline mismatches, a newer ESM inside an explicitly declared support
 dependency degradation. Their availability is not a claim that the Cratis provider emits all
 five today.
 
+A refused Cratis plan with usable retained semantic identities carries an inventory but emits no reports.
+Each non-safety generation error is recorded once as refusal evidence on its nearest semantic
+owner: the selected construct itself, its containing feature, the named module, or the application
+as a fallback. The diagnostic keeps its original artifact and message. Safety errors stay plan-wide
+and aren't copied into the inventory; profile refusals carry no inventory.
+
 ### A newer ESM inside the declared range
 
 The Cratis renderer declares a compatibility range and audits exact language/semantic pairs; both are listed in [ESM versions and features](esm-feature-matrix.md#audited-esm-pairs). A pair that is neither audited nor inside the range is not admitted. ESM v34 `then invokes` specification expectations outside the admitted single-hop recording subset remain refused per construct with `STAGE-ESM-016`. A
@@ -547,6 +553,12 @@ around: the render is refused with `STAGE-ESM-016` naming the member. A future m
 version, except the audited exact v34.0, v36.0 and v38.0 pairs),
 an out-of-range pair, a malformed pair and an unknown enumeration value are refused with
 `STAGE-ESM-016`; the runtime and specification executor still support only the exact audited pairs.
+
+When [planning from received ESM bytes](plan-from-sources.md#plan-from-received-esm-bytes),
+Stage applies the range to the received version pair and records the received revision, even
+though it renders the known projection. Unknown members at security-relevant positions block
+rendering even when their owners are outside the selection. Other unknown members degrade the
+plan only when their owners are selected.
 
 Plan-level evidence names no selected construct, so it is excluded from the inventory, the
 completeness score and the construct gaps. It does change the plan digest and the outcome.
@@ -1297,7 +1309,9 @@ every planning call. Planning never moves an existing repository; the caller dec
 
 `CratisRendering.PlanRepository` plans those repository files: the shared build files, a solution that
 lists every service and `Source/Composition`, `docker-compose.yml`, and an Aspire application host that
-starts Chronicle and every service. `Composition` is reserved for the host.
+starts Chronicle and every service. `Composition` is reserved for the host. Its `Directory.Packages.props`
+also pins `OrleansTestKit10`, the test harness of generated lifecycle specifications, because a service
+leaves its own central package pins to the repository.
 
 | Diagnostic | Severity | Meaning |
 | --- | --- | --- |

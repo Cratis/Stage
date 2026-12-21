@@ -35,9 +35,11 @@ public class when_a_code_policy_authorizes_a_command_with_a_generated_value : Sp
 
     void Because() => _plan = invoice_model.Plan(invoice_model.Compile(Source));
 
-    [Fact] void should_render_the_typed_policy_context() =>
+    [Fact]
+    void should_render_the_typed_policy_context() =>
         _plan.Diagnostics.Where(diagnostic => diagnostic.Code == "STAGE-ESM-021").Select(diagnostic => diagnostic.Message).ShouldBeEmpty();
 
-    [Fact] void should_report_no_errors_other_than_the_unverified_policy_body() =>
+    [Fact]
+    void should_report_no_errors_other_than_the_unverified_policy_body() =>
         _plan.Diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && diagnostic.Code != "STAGE-ESM-020").Select(diagnostic => $"{diagnostic.Code} {diagnostic.Message}").ShouldBeEmpty();
 }

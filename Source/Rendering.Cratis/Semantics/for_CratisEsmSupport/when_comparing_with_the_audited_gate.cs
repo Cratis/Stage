@@ -158,7 +158,8 @@ public class when_comparing_with_the_audited_gate : Specification
     [Fact] void should_scan_the_v80_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V80, SemanticVersion.V80).ShouldBeTrue();
     [Fact] void should_scan_the_v81_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V81, SemanticVersion.V81).ShouldBeTrue();
     [Fact] void should_scan_the_v82_pair() => CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V82, SemanticVersion.V82).ShouldBeTrue();
-    [Fact] void should_audit_and_scan_the_v83_pair()
+    [Fact]
+    void should_audit_and_scan_the_v83_pair()
     {
         CratisEsmSupport.Descriptor.Classify(LanguageVersion.V83, SemanticVersion.V83).ShouldEqual(EsmVersionStanding.Audited);
         CratisEsmSupport.Descriptor.ScansMembers(LanguageVersion.V83, SemanticVersion.V83).ShouldBeTrue();

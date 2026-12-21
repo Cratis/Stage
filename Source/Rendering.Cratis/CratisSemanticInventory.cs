@@ -14,7 +14,6 @@ static class CratisSemanticInventory
     static readonly ImmutableHashSet<string> _graphProvenCodes = ImmutableHashSet.Create(
         StringComparer.Ordinal,
         ArtifactRenderDegradationCodes.UnknownOwnerMember,
-        ArtifactRenderDegradationCodes.UnsupportedConstruct,
         ArtifactRenderDegradationCodes.DependencyDegradation);
 
     internal static ArtifactRenderInventory Create(
@@ -64,7 +63,7 @@ static class CratisSemanticInventory
     {
         var omission = plan.Refusals.SingleOrDefault(refusal => refusal.Artifact == identity);
         var evidence = plan.Degradations.Where(gap => gap.Diagnostic.Artifact == identity).ToArray();
-        if (omission is not null && !IsGraphProvenOmission(omission, evidence)) return Omitted(plan, kind, address, omission);
+        if (omission is not null && !IsGraphProvenOmission(omission, evidence, omissionCauses)) return Omitted(plan, kind, address, omission);
         var placeholder = kind == ArtifactRenderConstructKind.ReadModel ? ArtifactRenderPlaceholderKind.RetainedSignatureOrType : ArtifactRenderPlaceholderKind.ThrowingOperationBody;
         if (kind == ArtifactRenderConstructKind.Command && deniedCommands.Contains(identity))
         {
@@ -85,8 +84,13 @@ static class CratisSemanticInventory
         };
     }
 
-    static bool IsGraphProvenOmission(ArtifactRenderRefusal omission, ArtifactRenderDegradation[] evidence) =>
-        omission.Codes.Any(_graphProvenCodes.Contains) &&
+    // An unsupported construct is also reported for unrelated warnings, so it proves an omission only for an owner in the omission closure.
+    static bool IsGraphProvenOmission(
+        ArtifactRenderRefusal omission,
+        ArtifactRenderDegradation[] evidence,
+        IReadOnlyDictionary<SemanticId, ImmutableArray<SemanticId>>? omissionCauses) =>
+        (omission.Codes.Any(_graphProvenCodes.Contains) ||
+            (omission.Codes.Contains(ArtifactRenderDegradationCodes.UnsupportedConstruct) && omissionCauses?.ContainsKey(omission.Artifact) == true)) &&
         omission.Codes.All(code => evidence.Any(gap => gap.Diagnostic.Code == code));
 
     static ImmutableArray<ArtifactRenderGapReference> Roots(

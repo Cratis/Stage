@@ -60,7 +60,9 @@ public class when_preserving_reports_for_reducer_migration
         Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-REDUCER-003");
         Assert.Empty(plan.Artifacts);
         Assert.Empty(plan.RequiredRemovals);
-        Assert.Null(plan.Inventory);
+        Assert.NotNull(plan.Inventory);
+        var owner = Assert.Single(plan.Inventory.Constructs, construct => construct.Kind == ArtifactRenderConstructKind.Application);
+        Assert.Contains(plan.Diagnostics.Single(diagnostic => diagnostic.Code == "STAGE-REDUCER-003"), owner.RefusalReasons);
         Assert.Empty(plan.Refusals);
         Assert.Empty(plan.ImplementationGaps);
     }

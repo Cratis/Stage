@@ -29,7 +29,7 @@ public class when_writing_reports : given.an_inventory
     void should_pin_the_entire_weight_table()
     {
         var weights = string.Join(',', Enum.GetValues<ArtifactRenderConstructKind>().Select(kind => $"{kind}:{ArtifactRenderConstructWeights.For(kind)}"));
-        weights.ShouldEqual("Unknown:5,Command:5,Operation:5,Guard:5,Validation:5,Policy:5,Event:3,ReadModel:3,Concept:3,CompositeType:3,Query:3,Projection:3,Reducer:3,Reaction:3,Capture:3,Constraint:3,Screen:1,Specification:1");
+        weights.ShouldEqual("Unknown:5,Command:5,Operation:5,Guard:5,Validation:5,Policy:5,Event:3,ReadModel:3,Concept:3,CompositeType:3,Query:3,Projection:3,Reducer:3,Reaction:3,Capture:3,Constraint:3,Screen:1,Specification:1,Feature:3,Module:3,Application:3");
     }
 
     [Fact]

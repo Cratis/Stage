@@ -24,46 +24,55 @@ static class CratisSemanticInventory
     {
         var context = new SemanticApplicationContext(request, options);
         var owners = CratisSelectedSemanticOwners.Enumerate(context).Distinct().ToArray();
-        var assignments = Assignments(context, plan.CanPublishArtifacts);
+        var errors = plan.CanPublishArtifacts ? [] : RefusalErrors(plan);
+        var locations = Locations(context, plan.CanPublishArtifacts, errors);
         var deniedCommands = context.Commands.Values.Where(SemanticDeniedValidations.Denies).Select(command => command.Id).ToHashSet();
-        var constructs = owners.Select(owner => Construct(owner.Id, owner.Kind, Address(request, assignments, owner.Id), plan, omissionCauses, deniedCommands));
+        var constructs = owners.Select(owner => Construct(owner.Id, owner.Kind, Address(request, locations, owner.Id), plan, omissionCauses, deniedCommands));
         return ArtifactRenderInventory.Create(plan.CanPublishArtifacts
             ? [.. constructs]
-            : ContainRefusals(context, plan, assignments, constructs.ToDictionary(construct => construct.Identity)));
+            : ContainRefusals(context, errors, locations, constructs.ToDictionary(construct => construct.Identity)));
     }
 
-    static Dictionary<SemanticId, SemanticIdentityAssignment[]> Assignments(SemanticApplicationContext context, bool canPublish)
+    static Dictionary<SemanticId, SemanticAddress[]> Locations(SemanticApplicationContext context, bool canPublish, ImmutableArray<ArtifactRenderDiagnostic> errors)
     {
         var request = context.Request;
         var identities = request.SemanticIdentities;
-        if (canPublish) return Index(identities.Concat(CratisBootstrapLocations.Resolve(context, request)));
+        if (canPublish) return Index(identities, CratisBootstrapLocations.Resolve(context, request));
 
         // A refused declaration may no longer match the name used in the catalog. Prefer retained identities.
         identities = (identities.IsDefault ? [] : identities).AddRange(request.IdentityCatalog?.Semantics ?? []);
         var retained = identities.Select(assignment => assignment.Id).ToHashSet();
-        return Index(identities.Concat(CratisBootstrapLocations.Resolve(context, request, retained)));
+        var refused = errors.Select(error => error.Artifact).ToHashSet();
+        return Index(identities, CratisBootstrapLocations.Resolve(context, request, retained, refused));
     }
 
-    static Dictionary<SemanticId, SemanticIdentityAssignment[]> Index(IEnumerable<SemanticIdentityAssignment> assignments) =>
-        assignments.GroupBy(assignment => assignment.Id).ToDictionary(group => group.Key, group => group.ToArray());
+    static Dictionary<SemanticId, SemanticAddress[]> Index(
+        IEnumerable<SemanticIdentityAssignment> assignments,
+        IEnumerable<(SemanticId Id, SemanticAddress Address)> modelLocations) =>
+        assignments.Select(assignment => (assignment.Id, assignment.Address)).Concat(modelLocations)
+            .GroupBy(location => location.Id).ToDictionary(group => group.Key, group => group.Select(location => location.Address).ToArray());
 
-    static ImmutableArray<ArtifactRenderConstruct> ContainRefusals(
-        SemanticApplicationContext context,
-        ArtifactRenderPlan plan,
-        Dictionary<SemanticId, SemanticIdentityAssignment[]> assignments,
-        Dictionary<SemanticId, ArtifactRenderConstruct> constructs)
+    static ImmutableArray<ArtifactRenderDiagnostic> RefusalErrors(ArtifactRenderPlan plan)
     {
         // Strict acceptance can promote warnings; only original generation errors are refusal reasons.
         var diagnostics = plan.Strict ? plan.WithAcceptance(plan.Degradations).Diagnostics : plan.Diagnostics;
-        var groups = diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !CratisSafetyCodes.All.Contains(diagnostic.Code))
-            .GroupBy(diagnostic => RefusalOwner(context, constructs, diagnostic.Artifact));
+        return [.. diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !CratisSafetyCodes.All.Contains(diagnostic.Code))];
+    }
+
+    static ImmutableArray<ArtifactRenderConstruct> ContainRefusals(
+        SemanticApplicationContext context,
+        ImmutableArray<ArtifactRenderDiagnostic> errors,
+        Dictionary<SemanticId, SemanticAddress[]> locations,
+        Dictionary<SemanticId, ArtifactRenderConstruct> constructs)
+    {
+        var groups = errors.GroupBy(diagnostic => RefusalOwner(context, constructs, diagnostic.Artifact));
         foreach (var group in groups)
         {
             var (id, kind) = group.Key;
             var construct = constructs.GetValueOrDefault(id) ?? new(id, kind, null, ArtifactRenderOutcome.Refused)
             {
-                SemanticLocator = assignments.ContainsKey(id)
-                    ? Address(context.Request, assignments, id)
+                SemanticLocator = locations.ContainsKey(id)
+                    ? Address(context.Request, locations, id)
                     : CratisBootstrapLocations.ResolveScope(context, id, kind)
             };
             constructs[id] = construct with { Outcome = ArtifactRenderOutcome.Refused, RefusalReasons = [.. group] };
@@ -82,12 +91,12 @@ static class CratisSemanticInventory
             : owner;
     }
 
-    static SemanticAddress Address(ArtifactRenderRequest request, Dictionary<SemanticId, SemanticIdentityAssignment[]> assignments, SemanticId identity)
+    static SemanticAddress Address(ArtifactRenderRequest request, Dictionary<SemanticId, SemanticAddress[]> locations, SemanticId identity)
     {
         var addresses = new List<SemanticAddress>();
-        if (assignments.TryGetValue(identity, out var candidates))
+        if (locations.TryGetValue(identity, out var candidates))
         {
-            addresses.AddRange(candidates.Select(assignment => assignment.Address));
+            addresses.AddRange(candidates);
         }
         addresses.AddRange(request.ImplementationRequirements.Where(requirement => requirement.Source.SemanticId == identity).Select(requirement => requirement.Owner));
         var distinct = addresses.Distinct().ToArray();

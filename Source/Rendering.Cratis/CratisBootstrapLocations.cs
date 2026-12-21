@@ -9,17 +9,28 @@ namespace Cratis.Stage.Rendering.Cratis;
 
 static class CratisBootstrapLocations
 {
-    internal static IEnumerable<SemanticIdentityAssignment> Resolve(
+    internal static IEnumerable<(SemanticId Id, SemanticAddress Address)> Resolve(
         SemanticApplicationContext context,
         ArtifactRenderRequest request,
-        IReadOnlySet<SemanticId>? retained = null)
+        IReadOnlySet<SemanticId>? retained = null,
+        IReadOnlySet<SemanticId>? refused = null)
     {
         var catalog = request.IdentityCatalog;
         if (catalog is null) return [];
-        return Addresses(context, catalog.Application, request)
-            .Where(owner => retained?.Contains(owner.Id) != true)
-            .Select(owner => Resolve(catalog, owner.Id, owner.Address));
+        var declarations = Addresses(context, catalog.Application, request);
+        var unbound = refused is { Count: > 0 } ? UnboundAddresses(declarations, request, catalog) : [];
+        return declarations.Where(owner => retained?.Contains(owner.Id) != true)
+            .Select(owner => (owner.Id, Resolve(catalog, owner.Id, owner.Address, refused?.Contains(owner.Id) == true && unbound.Contains(owner.Address))));
     }
+
+    static HashSet<SemanticAddress> UnboundAddresses(
+        IEnumerable<(SemanticId Id, SemanticAddress Address)> declarations,
+        ArtifactRenderRequest request,
+        SemanticIdentityCatalog catalog) =>
+        declarations.GroupBy(owner => owner.Address).Where(group => group.Count() == 1).Select(group => group.Key)
+            .Except(catalog.Semantics.Select(assignment => assignment.Address))
+            .Except((request.SemanticIdentities.IsDefault ? [] : request.SemanticIdentities).Select(assignment => assignment.Address))
+            .Except(request.ImplementationRequirements.Select(requirement => requirement.Owner)).ToHashSet();
 
     internal static SemanticAddress ResolveScope(SemanticApplicationContext context, SemanticId id, ArtifactRenderConstructKind kind)
     {
@@ -32,11 +43,12 @@ static class CratisBootstrapLocations
         return addresses[0];
     }
 
-    static SemanticIdentityAssignment Resolve(SemanticIdentityCatalog catalog, SemanticId identity, SemanticAddress address)
+    static SemanticAddress Resolve(SemanticIdentityCatalog catalog, SemanticId identity, SemanticAddress address, bool isUnboundRefusal)
     {
-        var assignment = catalog.ResolveSemanticAssignment(address);
-        if (assignment.Id != identity) throw new InvalidArtifactRenderContract("A native catalog address does not resolve to its selected semantic owner.");
-        return assignment;
+        // An unbound refused declaration has an exact model location, even when its current name would bootstrap a different ID.
+        if (!isUnboundRefusal && catalog.ResolveSemantic(address) != identity)
+            throw new InvalidArtifactRenderContract("A native catalog address does not resolve to its selected semantic owner.");
+        return address;
     }
 
     static IEnumerable<(SemanticId Id, SemanticAddress Address)> Addresses(SemanticApplicationContext context, ApplicationIdentity application, ArtifactRenderRequest request) =>

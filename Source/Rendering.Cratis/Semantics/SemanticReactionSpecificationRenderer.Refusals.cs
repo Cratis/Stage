@@ -70,14 +70,11 @@ internal static partial class SemanticReactionSpecificationRenderer
         var append = prelude.Append;
         var appended = context.Events[append.EventContract];
         var appendArguments = appended.Properties.Select(property => types.Value(append.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
-        var appendSource = types.EventSourceExpression(types.Value(append.EventSource!.Value, append.EventSource.Type), append.EventSource.Type);
         var reactor = ReactorType(prelude, context);
         builder.Line($"var reactor = new {reactor}();")
             .Line($"var @event = new {types.EventType(appended)}({string.Join(", ", appendArguments)});");
-        SemanticSpecificationIdentityRendering.RenderAction(builder, specification.GivenIdentity, $"(await _scenario.EventLog.Append({appendSource}, @event)).IsSuccess.ShouldBeTrue();");
-        builder.Line("var before = await _scenario.EventLog.GetFromSequenceNumber(global::Cratis.Chronicle.Events.EventSequenceNumber.First);")
-            .Line("var initial = before.Count;")
-            .Line("var eventContext = before.Last().Context;")
+        RenderOccurrence(builder, specification, prelude, types);
+        builder
             .Line($"var effects = reactor.{Identifiers.ToPascalCase(appended.Name)}(@event, eventContext);");
         if (recordOnly)
         {
@@ -95,6 +92,7 @@ internal static partial class SemanticReactionSpecificationRenderer
             .Line("var eventStore = (global::Cratis.Chronicle.IEventStore)_scenario.Services.Last(registration => registration.ServiceType == typeof(global::Cratis.Chronicle.IEventStore)).ImplementationInstance!;")
             .Line("var result = await executor.Execute(effects, reactorContext, eventStore);")
             .Line("_settled = result.IsSuccess;");
+        RenderCascade(builder, specification, context, prelude, types);
         if (!specification.ThenInvocations.IsDefaultOrEmpty)
         {
             builder.Line($"_effects = [.. {RecordedEffects("effects")}];");
@@ -166,4 +164,23 @@ internal static partial class SemanticReactionSpecificationRenderer
 
     static string? CommandType(SemanticCommand command, SemanticTypeSystem types) =>
         types.SliceType(command.Id, command.Name);
+
+    static void RenderOccurrence(CSharpCodeBuilder builder, SemanticSpecification specification, SemanticReactionSpecificationPrelude prelude, SemanticTypeSystem types)
+    {
+        if (prelude.Redelivery is { WhenRedelivered: { } redelivery })
+        {
+            builder.Line("// A redelivery hands the reactor the original occurrence again; nothing is appended.")
+                .Line("var before = await _scenario.EventLog.GetFromSequenceNumber(global::Cratis.Chronicle.Events.EventSequenceNumber.First);")
+                .Line("var initial = before.Count;")
+                .Line($"var eventContext = before[{redelivery.Given}].Context;");
+            return;
+        }
+
+        var append = prelude.Append;
+        var appendSource = types.EventSourceExpression(types.Value(append.EventSource!.Value, append.EventSource.Type), append.EventSource.Type);
+        SemanticSpecificationIdentityRendering.RenderAction(builder, specification.GivenIdentity, $"(await _scenario.EventLog.Append({appendSource}, @event)).IsSuccess.ShouldBeTrue();");
+        builder.Line("var before = await _scenario.EventLog.GetFromSequenceNumber(global::Cratis.Chronicle.Events.EventSequenceNumber.First);")
+            .Line("var initial = before.Count;")
+            .Line("var eventContext = before.Last().Context;");
+    }
 }

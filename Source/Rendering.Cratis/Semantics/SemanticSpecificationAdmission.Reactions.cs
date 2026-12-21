@@ -86,6 +86,10 @@ internal static partial class SemanticSpecificationAdmission
         if (UsesRefusalScenario(specification, active[0]))
             return RefusalSettlementRejection(context, specification, active[0]);
 
+        // An invocation inside a no-events append, or one whose facts set off further reactions, runs for real until the cascade settles.
+        if (UsesSettlementScenario(context, specification, active[0]))
+            return SettlementScenarioRejection(context, specification, active[0]);
+
         // Screenplay decision 0115: a command another slice owns is decided for its outcome, but its facts are not the specification's.
         var foreign = InvokesForeignCommand(context, specification, active[0]);
         if (foreign && !specification.ThenEvents.IsEmpty)

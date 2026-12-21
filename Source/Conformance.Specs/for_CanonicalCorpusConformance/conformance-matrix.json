@@ -3606,8 +3606,6 @@
       "executor": { "outcome": "supported" },
       "host": { "outcome": "supported" },
       "renderer": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-ESM-011", "artifact": "sem1:77ba8e17b420e8e23334f05fb36964b94169ccd61308a014fa15a720ebe2cb8e", "issue": 1445 },
-        { "code": "STAGE-ESM-011", "artifact": "sem1:8f059b9ec51acef2f7d26718ae0d829fb86fbf3951ca071108ad8e6cd41b7f4f", "issue": 1445 },
         { "code": "STAGE-ESM-011", "artifact": "sem1:f6ed0e654a53441cf0b0bf9ede9852e05eedc396d7d834c0636153d22e0d55ec", "issue": 14 } ] }
     },
     "RegisterProjectCorpus.LegacyV1": {

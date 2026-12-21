@@ -319,7 +319,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (lifecycleRefusals.IsEmpty && request.Scope.Kind == ArtifactRenderScopeKind.Application)
         {
             artifacts.AddRange(SemanticLifecycleArtifactRenderer.Render(context).Select(Artifact));
-            artifacts.AddRange(nativeLifecycleSpecifications.Select(example => Artifact(SemanticLifecycleSpecificationRenderer.Render(context, example))));
+            artifacts.AddRange(SemanticLifecycleSpecificationRenderer.Render(context, nativeLifecycleSpecifications).Select(Artifact));
             diagnostics.AddRange(context.Application.StateMachines.Where(machine => SemanticLifecycleStateResolution.Member(machine, context.ReadModels[machine.ReadModel]) is null).Select(machine => new ArtifactRenderDiagnostic(
                 LifecycleCodes.RestartState,
                 ArtifactRenderDiagnosticSeverity.Warning,

@@ -86,7 +86,8 @@ public class when_creating_the_current_scaffold : a_current_scaffold
     [Fact] void should_emit_the_exact_arc_chronicle_and_mongodb_settings() => AppSettingsSemantics().ShouldEqual("api|False|1|MyApp|chronicle://chronicle-dev-client:chronicle-dev-secret@localhost:35000|mongodb://localhost:27017|MyApp");
     [Fact] void should_run_the_backend_in_development() => Content("README.md").ShouldContain("dotnet run --project MyApp.csproj -e ASPNETCORE_ENVIRONMENT=Development");
     [Fact] void should_name_the_local_settings_file() => Content("README.md").ShouldContain("`appsettings.Development.json`");
-    [Fact] void should_leave_local_settings_unmanaged() => _first.Concat(new CratisFrontendApplicationScaffold().Create(_request))
+    [Fact]
+    void should_leave_local_settings_unmanaged() => _first.Concat(new CratisFrontendApplicationScaffold().Create(_request))
         .Select(PathOf)
         .Any(path => path.Equals("appsettings.Development.json", StringComparison.OrdinalIgnoreCase)).ShouldBeFalse();
     [Fact] void should_wait_for_a_healthy_chronicle_before_starting_the_backend() => Content("README.md").ShouldContain("docker compose up -d --wait\ndotnet run --project MyApp.csproj");

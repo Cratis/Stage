@@ -55,5 +55,10 @@ public class a_persisted_reducer_override : for_CratisArtifactRenderPlanner.give
     {
         Profile = CratisRendering.WithRealization(CratisRendering.WithReducerConvention(_request.Profile, input), _admissible)
     });
+
+    protected ArtifactRenderPlan PlanWithConventionAfterRealization(ArtifactRenderInput input) => _planner.Plan(_request with
+    {
+        Profile = CratisRendering.WithReducerConvention(CratisRendering.WithRealization(_request.Profile, _admissible), input)
+    });
 }
 #endif

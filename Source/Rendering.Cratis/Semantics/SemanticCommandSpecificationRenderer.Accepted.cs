@@ -22,9 +22,9 @@ internal static partial class SemanticCommandSpecificationRenderer
             RenderExpectedCollections(scope, expected, index);
         }
 
-        if (scope.ReactionPrelude is { } prelude && !specification.ThenInvocations.IsDefaultOrEmpty && prelude.Selection.Trigger.Invokes.Any(invocation => !invocation.OnRefused.IsDefaultOrEmpty))
+        if (scope.ReactionPrelude is { } prelude && SemanticInvocationRefusalAssertion.ProtectedInvocation(specification, prelude.Selection.Trigger) is { } invocation)
         {
-            // The reaction handles a refusal of the invoked command, so that command may be refused: the scenario only records the invocation and asserts neither its outcome nor its facts.
+            SemanticInvocationRefusalAssertion.Render(builder, invocation);
             return;
         }
 

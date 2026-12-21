@@ -101,11 +101,24 @@ internal static partial class SemanticReactionSpecificationRenderer
         }
 
         builder.Line("var persisted = await _scenario.EventLog.GetFromSequenceNumber(global::Cratis.Chronicle.Events.EventSequenceNumber.First);")
-            .Line("_facts = [.. persisted.Skip(initial)];")
+            .Line($"_facts = [.. persisted.Skip(initial){DecidedFactsFilter(specification, context, prelude, located, types)}];")
             .EndBlock().BlankLine();
         RenderRefusalOutcome(builder, specification, context, types);
         RenderInvocationExpectations(builder, specification, context, types, "_effects");
         return Finish(builder, located, behavior, types);
+    }
+
+    // Screenplay decision 0115: a command another slice owns is decided, so its refusal still settles a branch, but the events it appends are that slice's facts, not this specification's.
+    static string DecidedFactsFilter(SemanticSpecification specification, SemanticApplicationContext context, SemanticReactionSpecificationPrelude prelude, LocatedSemanticSlice located, SemanticTypeSystem types)
+    {
+        if (!SemanticSpecificationAdmission.InvokesForeignCommand(context, specification, prelude.Selection)) return string.Empty;
+        var decided = SemanticCommandEventEntries.For(context.Commands[prelude.Selection.Trigger.Invokes[0].Command])
+            .Select(produced => produced.EventContract)
+            .Where(contract => !located.Declares(contract))
+            .Distinct()
+            .Select(contract => types.EventType(context.Events[contract]))
+            .ToArray();
+        return decided.Length == 0 ? string.Empty : $".Where(fact => fact.Content is not ({string.Join(" or ", decided)}))";
     }
 
     static RenderedFile Finish(CSharpCodeBuilder builder, LocatedSemanticSlice located, string behavior, SemanticTypeSystem types)

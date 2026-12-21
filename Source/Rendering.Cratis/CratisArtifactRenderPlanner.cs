@@ -53,6 +53,12 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     /// <inheritdoc/>
     public ArtifactRenderPlan Plan(ArtifactRenderRequest request)
     {
+        // Admission classifies on the received document, so it must identify the model that is rendered.
+        if (request.ReceivedDocument is { } received && received.Model.Revision != request.Model.Revision)
+        {
+            throw new InvalidArtifactRenderContract("A received document must carry the model it was projected to.");
+        }
+
         var plan = PlanCore(request, out var omissionAttempt);
         var warnings = ReleaseBaselineWarnings.For(request);
 
@@ -328,21 +334,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
     static CratisEsmRangeVerdict AdmitModel(ArtifactRenderRequest request, CratisRenderingOptions options)
     {
-        var range = AdmitVersion(request, options);
+        var range = CratisEsmRangeAdmission.Admit(request, options);
         var stateEntryBodies = StateEntryBodyAdmission.Refusals(request.Model.Application)
             .Select(refusal => Error(refusal.Code, refusal.Message, request.Model.Application.Id));
         return range with { Diagnostics = range.Diagnostics.AddRange(stateEntryBodies) };
-    }
-
-    // Only a pair inside the declared range is interpreted; every other unaudited pair is refused before any context is built.
-    static CratisEsmRangeVerdict AdmitVersion(ArtifactRenderRequest request, CratisRenderingOptions options)
-    {
-        var standing = SemanticVersionFeatures.Supports(request.Model)
-            ? EsmVersionStanding.Audited
-            : CratisEsmSupport.Descriptor.Classify(request.Model.LanguageVersion, request.Model.SemanticVersion);
-        return standing == EsmVersionStanding.NewerWithinRange || CratisEsmSupport.Descriptor.ScansMembers(request.Model.LanguageVersion, request.Model.SemanticVersion)
-            ? CratisEsmRangeAdmission.Evaluate(request, new SemanticApplicationContext(request, options))
-            : CratisEsmRangeAdmission.FromFindings(request, new(standing, []));
     }
 
     // The concepts and types an own public event needs render into the contracts project; the Arc validators of those concepts stay in the application.

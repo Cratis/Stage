@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using System.Globalization;
 using Cratis.Screenplay.Diagnostics;
+using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.Agents;
@@ -55,8 +56,8 @@ public static partial class CratisRendering
         var prepared = Prepare(options, scaffoldOnly: false);
 
         return prepared.Diagnostic is not null
-            ? CratisPlanResult.Create(options.ApplicationName, [], [prepared.Diagnostic], loaded.Model.Revision)
-            : PlanLoaded(loaded, selection, options, prepared.Profile!, loaded.LocaleSource is null ? default : loaded.Diagnostics);
+            ? CratisPlanResult.Create(options.ApplicationName, [], [prepared.Diagnostic], Revision(loaded))
+            : PlanLoaded(loaded, selection, options, prepared.Profile!, loaded.LocaleSource is null && loaded.ReceivedDocument is null ? default : loaded.Diagnostics);
     }
 
     /// <summary>
@@ -109,21 +110,21 @@ public static partial class CratisRendering
         ImmutableArray<CratisPlanDiagnostic> sourceDiagnostics = compilationDiagnostics.IsDefault ? [] : [.. compilationDiagnostics.Select(diagnostic => new CratisPlanDiagnostic(diagnostic.Code, RenderSeverity(diagnostic.Severity), diagnostic.Message, default, diagnostic.Source))];
         if (loaded.Model.Application.Name != options.ApplicationName)
         {
-            return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, CratisPlanResult.Error("STAGE-PLAN-030", "The options' application name must match the loaded application.")], loaded.Model.Revision);
+            return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, CratisPlanResult.Error("STAGE-PLAN-030", "The options' application name must match the loaded application.")], Revision(loaded));
         }
         var resolved = PlanSelectionResolver.Resolve(loaded.Model.Application, selection);
-        if (!resolved.Diagnostics.IsEmpty) return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, .. resolved.Diagnostics], loaded.Model.Revision);
+        if (!resolved.Diagnostics.IsEmpty) return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, .. resolved.Diagnostics], Revision(loaded));
         if (options.UserInterface is { } userInterface)
         {
             if (profile.Inputs.Any(input => input.Name == UserInterfaceInput.Name))
             {
-                return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, ProfileError("The caller's profile must omit the user interface input when the UserInterface option is set.")], loaded.Model.Revision);
+                return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, ProfileError("The caller's profile must omit the user interface input when the UserInterface option is set.")], Revision(loaded));
             }
 
             var present = userInterface.Entries.IsDefaultOrEmpty ? ([], []) : PlanSelectionResolver.Resolve(loaded.Model.Application, userInterface);
             if (!present.Diagnostics.IsEmpty)
             {
-                return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, .. present.Diagnostics.Select(diagnostic => diagnostic with { Message = $"User interface selection: {diagnostic.Message}" })], loaded.Model.Revision);
+                return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, .. present.Diagnostics.Select(diagnostic => diagnostic with { Message = $"User interface selection: {diagnostic.Message}" })], Revision(loaded));
             }
 
             profile = UserInterfaceInput.With(profile, PlanSelectionResolver.Slices(loaded.Model.Application, present.Scopes));
@@ -133,7 +134,7 @@ public static partial class CratisRendering
             var (domains, diagnostic) = UserInterfaceDomains(loaded, options, profile);
             if (diagnostic is not null)
             {
-                return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, diagnostic], loaded.Model.Revision);
+                return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, diagnostic], Revision(loaded));
             }
 
             profile = UserInterfaceDomainsInput.With(profile, domains!);
@@ -141,7 +142,7 @@ public static partial class CratisRendering
         (profile, var localeDiagnostics) = AdmitSourceLocale(profile, loaded.LocaleSource);
         if (!localeDiagnostics.IsEmpty)
         {
-            return CratisPlanResult.Create(options.ApplicationName, [], sourceDiagnostics.AddRange(localeDiagnostics), loaded.Model.Revision);
+            return CratisPlanResult.Create(options.ApplicationName, [], sourceDiagnostics.AddRange(localeDiagnostics), Revision(loaded));
         }
 
         profile = Realization.ApplicationRealizationInput.With(profile, loaded.Realization);
@@ -149,19 +150,19 @@ public static partial class CratisRendering
         profile = PassiveReadModelsInput.With(profile, loaded.PassiveReadModels);
         profile = Realization.SinksInput.With(profile, loaded.Realization.Sinks);
         profile = Realization.RehearsalsInput.With(profile, loaded.Realization.Rehearsals);
-        var request = LoadedRequest(loaded, profile, resolved.Scopes[0]) with { AdditionalScopes = resolved.Scopes.RemoveAt(0) };
+        var request = LoadedRequest(loaded, profile, resolved.Scopes[0]) with { AdditionalScopes = resolved.Scopes.RemoveAt(0), ReceivedDocument = loaded.ReceivedDocument };
         if (!CratisArtifactRenderProfileAdmission.Matches(request, options.ProfileVersion, out var admittedOptions, out var mismatch))
         {
-            return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, ProfileError(mismatch)], loaded.Model.Revision);
+            return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, ProfileError(mismatch)], Revision(loaded));
         }
         if (admittedOptions != new CratisRenderingOptions(options.ProjectName, options.RootNamespace) { Refusals = admittedOptions.Refusals, Strict = admittedOptions.Strict, RepositoryRoot = options.RepositoryRoot, ServiceLayout = options.ServiceLayout, SignedForwardedIdentity = admittedOptions.SignedForwardedIdentity, FileHeader = admittedOptions.FileHeader })
         {
-            return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, ProfileError("The caller's profile project and root namespace must match the plan options.")], loaded.Model.Revision);
+            return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, ProfileError("The caller's profile project and root namespace must match the plan options.")], Revision(loaded));
         }
         var context = new SemanticApplicationContext(request, admittedOptions);
         if (context.SelectedSlices().Count == 0)
         {
-            return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, CratisPlanResult.Error("STAGE-PLAN-014", "The selection matches no slices.")], loaded.Model.Revision);
+            return CratisPlanResult.Create(options.ApplicationName, [], [.. sourceDiagnostics, CratisPlanResult.Error("STAGE-PLAN-014", "The selection matches no slices.")], Revision(loaded));
         }
         var plan = new CratisArtifactRenderPlanner().Plan(request);
 
@@ -182,6 +183,8 @@ public static partial class CratisRendering
         diagnostics = AgentsSuggestion.AppendIfRequested(diagnostics, options.SuggestAgents, plan, loaded.Model.Application);
         return CratisPlanResult.Create(plan.ApplicationName, plan.Artifacts, diagnostics, plan.SemanticRevision, plan);
     }
+
+    static SemanticRevision Revision(LoadedSemanticModel loaded) => loaded.ReceivedDocument?.Revision ?? loaded.Model.Revision;
 
     static (ArtifactRenderProfile Profile, ImmutableArray<CratisPlanDiagnostic> Diagnostics) AdmitSourceLocale(ArtifactRenderProfile profile, ModelLocaleSource? source)
     {

@@ -58,7 +58,8 @@ public class when_the_browser_reaches_a_screen : an_activator
     [Fact] void should_name_the_backends_the_screen_needs() => _body.GetProperty("backends")[0].GetProperty("system").GetString().ShouldEqual("Mail");
     [Fact] void should_start_the_backend() => _state.ShouldEqual(BackendState.Active);
     [Fact] void should_accept_a_screen_that_places_nothing_and_start_nothing() => (_otherStatus, _runtime.Starts.Count).ShouldEqual((HttpStatusCode.Accepted, 1));
-    [Fact] void should_report_the_tier_state_and_policy_of_each_backend() => (
+    [Fact]
+    void should_report_the_tier_state_and_policy_of_each_backend() => (
         _statusJson.GetProperty("backends")[0].GetProperty("tier").GetString(),
         _statusJson.GetProperty("backends")[0].GetProperty("state").GetString(),
         _statusJson.GetProperty("backends")[0].GetProperty("activation").GetString()).ShouldEqual(("SharedHost", "Active", "on demand, idle after 00:10:00"));

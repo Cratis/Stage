@@ -39,11 +39,13 @@ public class when_attributing_event_diagnostics_to_slices : Specification
         _plan = CratisRendering.Plan(model, SemanticExecutionPlan.Compile(model).Plan, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("Contracts", "Contracts"));
     }
 
-    [Fact] void should_attribute_the_event_to_every_slice_that_references_it() =>
+    [Fact]
+    void should_attribute_the_event_to_every_slice_that_references_it() =>
         _plan.Diagnostics.Single(diagnostic => diagnostic.Code == "STAGE-ESM-033" && diagnostic.Artifact == _foreign.Id).ReferencingSlices
             .ShouldContainOnly([_declaring.Id, .. _releasing.Select(slice => slice.Id)]);
 
-    [Fact] void should_leave_diagnostics_that_are_not_about_an_event_unattributed() =>
+    [Fact]
+    void should_leave_diagnostics_that_are_not_about_an_event_unattributed() =>
         _plan.Diagnostics.Where(diagnostic => diagnostic.Artifact != _foreign.Id && !_plan.Diagnostics.Any(other => other.Artifact == diagnostic.Artifact && other.ReferencingSlices.Length > 0))
             .ShouldEachConformTo(diagnostic => diagnostic.ReferencingSlices.IsEmpty);
 }

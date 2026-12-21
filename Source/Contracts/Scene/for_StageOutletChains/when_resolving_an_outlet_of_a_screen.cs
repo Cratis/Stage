@@ -25,7 +25,8 @@ public class when_resolving_an_outlet_of_a_screen : given.a_translated_catalog
         _detailTabs = StageOutletChains.Resolve(_application, "ProductCatalog", "detailTabs");
     }
 
-    [Fact] void should_chain_the_levels_down_to_the_slice_and_then_the_screen() =>
+    [Fact]
+    void should_chain_the_levels_down_to_the_slice_and_then_the_screen() =>
         _chain.Chain.Select(level => $"{level.Kind}:{level.Name}").ShouldEqual(["Layout:Application", "Template:ListPage", "Module:Catalog", "Feature:Products", "Slice:ProductCatalog", "Screen:ProductCatalog"]);
 
     // An own item never goes above an inherited one: `before refresh` puts it first after the inherited items, with a warning.

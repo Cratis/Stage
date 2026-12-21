@@ -22,9 +22,10 @@ static class CratisSemanticInventory
         CratisRenderingOptions options,
         IReadOnlyDictionary<SemanticId, ImmutableArray<SemanticId>>? omissionCauses = null)
     {
+        request = Enumerated(request);
         var context = new SemanticApplicationContext(request, options);
         var owners = CratisSelectedSemanticOwners.Enumerate(context).Distinct().ToArray();
-        var errors = plan.CanPublishArtifacts ? [] : RefusalErrors(plan);
+        var errors = plan.CanPublishArtifacts ? [] : RefusalErrors(plan, CratisSafetyRefusals.For(context));
         var locations = Locations(context, plan.CanPublishArtifacts, errors);
         var deniedCommands = context.Commands.Values.Where(SemanticDeniedValidations.Denies).Select(command => command.Id).ToHashSet();
         var constructs = owners.Select(owner => Construct(owner.Id, owner.Kind, Address(request, locations, owner.Id), plan, omissionCauses, deniedCommands));
@@ -33,6 +34,13 @@ static class CratisSemanticInventory
             : ContainRefusals(context, errors, locations, constructs.ToDictionary(construct => construct.Identity)));
     }
 
+    // Admission refuses a default or null-bearing identity or requirement sidecar; enrich a refused plan from what can be enumerated.
+    static ArtifactRenderRequest Enumerated(ArtifactRenderRequest request) => request with
+    {
+        SemanticIdentities = request.SemanticIdentities.IsDefault ? [] : [.. request.SemanticIdentities.Where(assignment => assignment is not null)],
+        ImplementationRequirements = request.ImplementationRequirements.IsDefault ? [] : [.. request.ImplementationRequirements.Where(requirement => requirement is not null)]
+    };
+
     static Dictionary<SemanticId, SemanticAddress[]> Locations(SemanticApplicationContext context, bool canPublish, ImmutableArray<ArtifactRenderDiagnostic> errors)
     {
         var request = context.Request;
@@ -40,7 +48,7 @@ static class CratisSemanticInventory
         if (canPublish) return Index(identities, CratisBootstrapLocations.Resolve(context, request));
 
         // A refused declaration may no longer match the name used in the catalog. Prefer retained identities.
-        identities = (identities.IsDefault ? [] : identities).AddRange(request.IdentityCatalog?.Semantics ?? []);
+        identities = identities.AddRange(request.IdentityCatalog?.Semantics ?? []);
         var retained = identities.Select(assignment => assignment.Id).ToHashSet();
         var refused = errors.Select(error => error.Artifact).ToHashSet();
         return Index(identities, CratisBootstrapLocations.Resolve(context, request, retained, refused));
@@ -52,11 +60,11 @@ static class CratisSemanticInventory
         assignments.Select(assignment => (assignment.Id, assignment.Address)).Concat(modelLocations)
             .GroupBy(location => location.Id).ToDictionary(group => group.Key, group => group.Select(location => location.Address).ToArray());
 
-    static ImmutableArray<ArtifactRenderDiagnostic> RefusalErrors(ArtifactRenderPlan plan)
+    static ImmutableArray<ArtifactRenderDiagnostic> RefusalErrors(ArtifactRenderPlan plan, Func<ArtifactRenderDiagnostic, bool> isSafety)
     {
         // Strict acceptance can promote warnings; only original generation errors are refusal reasons.
         var diagnostics = plan.Strict ? plan.WithAcceptance(plan.Degradations).Diagnostics : plan.Diagnostics;
-        return [.. diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !CratisSafetyCodes.All.Contains(diagnostic.Code))];
+        return [.. diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !isSafety(diagnostic))];
     }
 
     static ImmutableArray<ArtifactRenderConstruct> ContainRefusals(

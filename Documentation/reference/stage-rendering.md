@@ -539,6 +539,14 @@ Each non-safety generation error is recorded once as refusal evidence on its nea
 owner: the selected construct itself, its containing feature, the named module, or the application
 as a fallback. The diagnostic keeps its original artifact and message. Safety errors stay plan-wide
 and aren't copied into the inventory; profile refusals carry no inventory.
+An error is a safety refusal when its source decides so: the profile, authorization and policy context,
+state-change destinations, protected identities, body integrity, rejected inline code, and the
+`STAGE-ESM-016` version and audit trust refusals. Other `STAGE-ESM-016` errors, such as unsupported
+specification shapes, are owner evidence.
+
+The inventory JSON lists a `kinds` entry for every construct kind except the scope owners. The optional
+`Feature`, `Module` and `Application` keys appear only when the inventory contains such an owner, each with
+weight 3, the same as the other non-operation kinds.
 
 ### A newer ESM inside the declared range
 

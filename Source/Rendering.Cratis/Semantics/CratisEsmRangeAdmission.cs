@@ -9,6 +9,8 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 internal static class CratisEsmRangeAdmission
 {
+    internal const string TrustRefusalCode = "STAGE-ESM-016";
+
     internal static CratisEsmRangeVerdict Admit(ArtifactRenderRequest request, CratisRenderingOptions options) =>
         Evaluate(request, () => new SemanticApplicationContext(request, options));
 
@@ -23,7 +25,7 @@ internal static class CratisEsmRangeAdmission
         if (standing.Version != EsmVersionStanding.NewerWithinRange)
         {
             var refused = new ArtifactRenderDiagnostic(
-                "STAGE-ESM-016",
+                TrustRefusalCode,
                 ArtifactRenderDiagnosticSeverity.Error,
                 $"ESM pair {pair} is not admitted by the Cratis range >=32.0 <33.",
                 request.Model.Application.Id);
@@ -95,7 +97,7 @@ internal static class CratisEsmRangeAdmission
             specification.Id));
 
     static ArtifactRenderDiagnostic Finding(SemanticUnknownMember member) => new(
-        member.SecurityRelevant ? "STAGE-ESM-016" : ArtifactRenderDegradationCodes.UnknownOwnerMember,
+        member.SecurityRelevant ? TrustRefusalCode : ArtifactRenderDegradationCodes.UnknownOwnerMember,
         member.SecurityRelevant ? ArtifactRenderDiagnosticSeverity.Error : ArtifactRenderDiagnosticSeverity.Warning,
         EsmRangeSurface.RefusalReason(member),
         member.Owner);

@@ -40,7 +40,7 @@ static class CratisBootstrapLocations
         SemanticIdentityCatalog catalog) =>
         [.. declarations.GroupBy(owner => owner.Address).Where(group => group.Count() == 1).Select(group => group.Key)
             .Except(catalog.Semantics.Select(assignment => assignment.Address))
-            .Except((request.SemanticIdentities.IsDefault ? [] : request.SemanticIdentities).Select(assignment => assignment.Address))
+            .Except(request.SemanticIdentities.Select(assignment => assignment.Address))
             .Except(request.ImplementationRequirements.Select(requirement => requirement.Owner))];
 
     static SemanticAddress Resolve(SemanticIdentityCatalog catalog, SemanticId identity, SemanticAddress address, bool isUnboundRefusal)

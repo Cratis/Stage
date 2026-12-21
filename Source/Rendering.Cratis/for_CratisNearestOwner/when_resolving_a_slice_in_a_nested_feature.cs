@@ -30,12 +30,13 @@ public class when_resolving_a_slice_in_a_nested_feature : for_CratisSemanticInve
         {
             Modules = [module with { Features = [nested] }]
         });
-        _context = new(_request with
+        var request = _request with
         {
             Model = model,
             ExecutionPlan = SemanticExecutionPlan.Compile(model).Plan,
             Scope = new(ArtifactRenderScopeKind.Slice, _registration.Id)
-        }, _options);
+        };
+        _context = new(request, _options);
     }
 
     void Because() => _owner = CratisNearestOwner.Resolve(_context, _registration.Id);

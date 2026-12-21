@@ -4,7 +4,7 @@ using Cratis.Chronicle.EventSequences;
 namespace __Root__.GeneratedOnboarding;
 
 /// <summary>
-/// Hands an invitation to Ante. Ante observes the application's outbox in one fixed namespace, whatever tenant the invitation was issued in.
+/// Addresses an invitation to Ante's lobby audience. Ante observes the application's outbox in one fixed namespace, whatever tenant the invitation was issued in.
 /// </summary>
 /// <param name="client">The Chronicle client.</param>
 /// <param name="configuration">The application configuration.</param>
@@ -20,10 +20,11 @@ public class InvitationPublisher(IChronicleClient client, IConfiguration configu
     {
         var store = await client.GetEventStore(Provisioning.StoreName(configuration), EventStoreNamespaceName.Default);
         var invited = new UserInvitedToJoinTenant(new Email(@event.Email), new TenantName(@event.Tenant), [.. @event.Personas.Select(persona => new RoleName(persona))]);
-        var result = await store.GetEventSequence(EventSequenceId.Outbox).AppendOnce(
+        var result = await store.GetEventSequence(EventSequenceId.Outbox).AppendOnceWithNamedTags(
             context.EventSourceId,
             invited,
             new IdempotencyKey($"invitation:{context.EventSourceId}"),
+            [new NamedTag(WellKnownTags.Audience, LobbyAudience.Of(configuration))],
             subject: new Cratis.Chronicle.Subject(context.EventSourceId.Value));
         if (!result.IsSuccess)
         {
@@ -37,3 +38,34 @@ public class InvitationPublisher(IChronicleClient client, IConfiguration configu
 /// </summary>
 /// <param name="invitation">The identifier of the invitation.</param>
 public class InvitationNotPublished(string invitation) : Exception($"Invitation {invitation} could not be appended to the outbox.");
+
+/// <summary>
+/// Reads the audience of the application's Ante lobby.
+/// </summary>
+public static class LobbyAudience
+{
+    const string Key = "Ante:Audience";
+
+    /// <summary>
+    /// Gets the configured lobby audience for an invitation.
+    /// </summary>
+    /// <param name="configuration">The application configuration.</param>
+    /// <returns>The lobby audience.</returns>
+    /// <exception cref="LobbyAudienceNotConfigured">No lobby audience is configured.</exception>
+    public static string Of(IConfiguration configuration)
+    {
+        var audience = configuration[Key];
+        if (string.IsNullOrWhiteSpace(audience))
+        {
+            throw new LobbyAudienceNotConfigured();
+        }
+
+        return audience.Trim();
+    }
+}
+
+/// <summary>
+/// The exception that is thrown when an invitation cannot be addressed because the lobby audience is not configured.
+/// </summary>
+public class LobbyAudienceNotConfigured()
+    : Exception("The audience of the application's lobby is not configured. Set Ante:Audience (Ante__Audience) to the same value as Ante's own Ante:Audience.");

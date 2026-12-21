@@ -9,8 +9,8 @@
     <TelemetryAbstractionsVersionNet11>11.0.1</TelemetryAbstractionsVersionNet11>
     <TelemetryAbstractionsVersion>$(TelemetryAbstractionsVersionNet11)</TelemetryAbstractionsVersion>
     <TelemetryAbstractionsVersion Condition="'$(TargetFramework)' == 'net10.0' Or '$(TargetFramework)' == 'netstandard2.0'">$(TelemetryAbstractionsVersionNet10)</TelemetryAbstractionsVersion>
-    <!-- Cratis.Ante.Contracts requires this Chronicle client or later. Only an application rendered with onboarding pins it; every other render stays on the Chronicle pin below. -->
-    <AnteContractsChronicleVersion>19.129.0</AnteContractsChronicleVersion>
+    <!-- Cratis.Ante.Contracts 3.2.1 requires Chronicle 19.261.0 or later. Only renders with onboarding apply this floor to the Chronicle pin below. -->
+    <AnteContractsChronicleVersion>19.261.0</AnteContractsChronicleVersion>
   </PropertyGroup>
   <ItemGroup>
     <!-- Cratis -->
@@ -60,7 +60,7 @@
     <PackageVersion Include="Microsoft.Orleans.Streaming" Version="10.4.2" />
     <PackageVersion Include="MongoDB.Driver" Version="3.14.2" />
     <!-- Referenced only by an application rendered with onboarding; Stage itself does not reference them. -->
-    <PackageVersion Include="Cratis.Ante.Contracts" Version="1.7.0" />
+    <PackageVersion Include="Cratis.Ante.Contracts" Version="3.2.1" />
     <PackageVersion Include="Cratis.Showrunner.BoxOffice" Version="1.14.0" />
     <PackageVersion Include="Cratis.Showrunner.GuestList" Version="2.27.0" />
     <PackageVersion Include="Cratis.Showrunner.GuestList.Availability" Version="2.27.0" />

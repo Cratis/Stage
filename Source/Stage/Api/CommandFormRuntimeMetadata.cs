@@ -51,17 +51,30 @@ static class CommandFormRuntimeMetadata
 
     // Commands sharing a name are keyed by their qualified slice path, and a screen names them by the shared name. Within a screen
     // the name means the command it resolves to from the screen's scope, as the generated application resolves it. A name that
-    // does not single out one command gets no command's metadata.
+    // does not single out one command gets no command's metadata. A name qualified by a trailing slice path resolves the same way,
+    // as toolbar actions resolve it.
     static Dictionary<string, CommandFormRuntimeCommand> WithinScreen(IReadOnlyDictionary<string, CommandFormRuntimeCommand> commands, CommandSceneKeys keys, SceneScreens.Screen screen)
     {
         var scope = keys.ScopeOf(screen.Name, screen.Path, screen.Owner);
         var within = commands.ToDictionary(StringComparer.Ordinal);
-        foreach (var name in keys.SharedNames)
+        foreach (var reference in keys.SharedNames.Concat(References(screen)).Distinct(StringComparer.Ordinal))
         {
-            if (keys.Resolve(name, scope).Key is { } key && commands.TryGetValue(key, out var command)) within[name] = command;
+            if (keys.Resolve(reference, scope).Key is { } key && commands.TryGetValue(key, out var command)) within[reference] = command;
         }
 
         return within;
+    }
+
+    static IEnumerable<string> References(SceneScreens.Screen screen) => screen.Forms.Select(form => form.ForCommand)
+        .Concat(screen.SlotContent.Values.SelectMany(elements => elements.SelectMany(References)))
+        .Concat(screen.Contributions.SelectMany(contribution => References(contribution.Content)));
+
+    static IEnumerable<string> References(SceneElements.SceneElement element)
+    {
+        if (element is not SceneElements.ExternalComponent component) return [];
+
+        string[] own = component.Properties.GetValueOrDefault("command") is string { Length: > 0 } command ? [command] : [];
+        return own.Concat(component.Slots.Values.SelectMany(children => children.SelectMany(References)));
     }
 
     static SceneScreens.Screen Apply(SceneScreens.Screen screen, IReadOnlyDictionary<string, CommandFormRuntimeCommand> commands)

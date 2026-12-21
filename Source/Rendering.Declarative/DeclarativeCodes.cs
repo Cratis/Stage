@@ -72,4 +72,9 @@ public static class DeclarativeCodes
     /// The assembled text of a file cannot be a text artifact, for example because it starts with a byte order mark.
     /// </summary>
     public const string OutputText = "STAGE-DECL-013";
+
+    /// <summary>
+    /// A received ESM document carries members the declarative planner does not understand, so artifacts would silently drop their semantics.
+    /// </summary>
+    public const string UnknownSemantics = "STAGE-DECL-014";
 }

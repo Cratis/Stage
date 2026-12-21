@@ -263,6 +263,7 @@ public static class SemanticGraphQueries
     }
 
     // Number keys order numerically; a key that does not parse (never written for a number key) orders after every number, ordinally.
+    // The fold writes decimals with G29, which uses exponent notation for small magnitudes (1E-06), so exponents must parse.
     sealed class NumericKeyComparer : IComparer<string>
     {
         public static readonly NumericKeyComparer Instance = new();
@@ -276,7 +277,7 @@ public static class SemanticGraphQueries
         };
 
         static decimal? Parse(string? key) =>
-            decimal.TryParse(key, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : null;
+            decimal.TryParse(key, System.Globalization.NumberStyles.Number | System.Globalization.NumberStyles.AllowExponent, System.Globalization.CultureInfo.InvariantCulture, out var value) ? value : null;
     }
 
     // One path binding: the node and edge elements the aliases stand for, with the key of each node so a hop can continue from it.

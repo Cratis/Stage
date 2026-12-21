@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using Cratis.Screenplay.Semantics;
+using Cratis.Screenplay.Semantics.Serialization;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Rendering.Model;
 
@@ -37,6 +38,15 @@ public sealed class DeclarativeArtifactRenderPlanner(IEnumerable<IDeclarativeLan
         if (request.ReceivedDocument is { } received && received.Model.Revision != request.Model.Revision)
         {
             throw new InvalidArtifactRenderContract("A received document must carry the model it was projected to.");
+        }
+
+        // The declarative profile has no audited member surface: any unknown semantics would be dropped from the artifacts.
+        if (request.ReceivedDocument is { Unknowns.IsEmpty: false } carrying)
+        {
+            return Refuse(request, [.. carrying.Unknowns
+                .OrderBy(unknown => unknown.Path, StringComparer.Ordinal)
+                .ThenBy(unknown => unknown.Owner.ToString(), StringComparer.Ordinal)
+                .Select(UnknownSemantics)]);
         }
 
         var admission = DeclarativeAdmission.Admit(request.Profile, _languages, _options);
@@ -94,6 +104,12 @@ public sealed class DeclarativeArtifactRenderPlanner(IEnumerable<IDeclarativeLan
             return null;
         }
     }
+
+    static ArtifactRenderDiagnostic UnknownSemantics(UnknownEsmMember unknown) => new(
+        DeclarativeCodes.UnknownSemantics,
+        ArtifactRenderDiagnosticSeverity.Error,
+        $"The declarative planner does not understand ESM member {unknown.Name} at {unknown.Path}; rendering it would drop its semantics.",
+        unknown.Owner);
 
     static ArtifactRenderPlan Refuse(ArtifactRenderRequest request, ImmutableArray<ArtifactRenderDiagnostic> errors) => ArtifactRenderPlan.Create(request, [], errors);
 }

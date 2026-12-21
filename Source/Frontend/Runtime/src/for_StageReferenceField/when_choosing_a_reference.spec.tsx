@@ -54,8 +54,8 @@ describe('when choosing a reference', () => {
     it('should show names from the registered query and submit only the selected key', async () => {
         const fetched = fetchedQuery();
         view();
-        await screen.findByRole('option', { name: 'Nordic' });
-        fireEvent.change(screen.getByRole('combobox', { name: 'Organisation id' }), { target: { value: 'o2' } });
+        const nordic = await screen.findByRole('option', { name: 'Nordic' }) as HTMLOptionElement;
+        fireEvent.change(screen.getByRole('combobox', { name: 'Organisation id' }), { target: { value: nordic.value } });
         fireEvent.click(screen.getByRole('button', { name: 'Register' }));
         await waitFor(() => fetched.mock.calls.some(([url]) => String(url).includes('/api/opportunity')).should.equal(true));
         const posted = fetched.mock.calls.find(([url]) => String(url).includes('/api/opportunity'))!;
@@ -65,12 +65,11 @@ describe('when choosing a reference', () => {
     it('should filter names without replacing the selected key', async () => {
         fetchedQuery();
         view();
-        await screen.findByRole('option', { name: 'Nordic' });
-        fireEvent.change(screen.getByRole('combobox', { name: 'Organisation id' }), { target: { value: 'o2' } });
+        const nordic = await screen.findByRole('option', { name: 'Nordic' }) as HTMLOptionElement;
+        fireEvent.change(screen.getByRole('combobox', { name: 'Organisation id' }), { target: { value: nordic.value } });
         fireEvent.change(screen.getByRole('searchbox', { name: 'Filter Organisation id' }), { target: { value: 'acm' } });
         screen.getByRole('option', { name: 'Acme' });
-        screen.getByRole('option', { name: 'Nordic' });
-        (screen.getByRole('combobox') as HTMLSelectElement).value.should.equal('o2');
+        screen.getByRole('option', { name: 'Nordic', selected: true });
         fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
         (screen.getByRole('combobox') as HTMLSelectElement).value.should.equal('');
         (screen.queryByRole('option', { name: 'Nordic' }) === null).should.equal(true);

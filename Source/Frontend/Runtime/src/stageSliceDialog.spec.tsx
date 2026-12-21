@@ -87,8 +87,8 @@ describe('the task dialog of a toolbar slice button', () => {
         registerTestQueries(routes.queries);
         dialog('LendBook');
 
-        await screen.findByRole('option', { name: 'The Hobbit' });
-        fireEvent.change(screen.getByRole('combobox', { name: 'Book id' }), { target: { value: 'b1' } });
+        const book = await screen.findByRole('option', { name: 'The Hobbit' }) as HTMLOptionElement;
+        fireEvent.change(screen.getByRole('combobox', { name: 'Book id' }), { target: { value: book.value } });
         fireEvent.click(screen.getByRole('button', { name: 'LendBook' }));
         await waitFor(() => expect(submitted(fetched, '/api/lend')).toEqual({ bookId: 'b1' }));
     });

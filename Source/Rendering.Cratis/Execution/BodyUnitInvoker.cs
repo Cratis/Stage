@@ -81,7 +81,13 @@ public static class BodyUnitInvoker
         canonical.Admitted && ScalarIdentity(canonical) == ScalarIdentity(unit) &&
         MapEquals(canonical.PropertyPaths, unit.PropertyPaths) && MapEquals(canonical.PropertyNames, unit.PropertyNames) &&
         MapEquals(canonical.StateMembers, unit.StateMembers) && MapEquals(canonical.EnumValues, unit.EnumValues) &&
-        canonical.EventTypes.AsEnumerable().SequenceEqual(unit.EventTypes.AsEnumerable(), StringComparer.Ordinal);
+        canonical.EventTypes.AsEnumerable().SequenceEqual(unit.EventTypes.AsEnumerable(), StringComparer.Ordinal) &&
+        ProducedEventsMatch(canonical, unit);
+
+    static bool ProducedEventsMatch(BodyUnitEntry canonical, BodyUnitEntry unit) =>
+        canonical.ProducedEvents.Length == unit.ProducedEvents.Length && canonical.ProducedEvents.Zip(unit.ProducedEvents).All(pair =>
+            pair.First is { PropertyIds.IsDefault: false } left && pair.Second is { PropertyIds.IsDefault: false } right &&
+            left.EventType == right.EventType && left.PropertyIds.SequenceEqual(right.PropertyIds, StringComparer.Ordinal));
 
     // The renderer's reducer helper is private (classic) or internal (self-reducing); every other entry is public.
     static BindingFlags EntryBinding(BodyUnitEntry unit) => unit.Role == nameof(SemanticImplementationRole.ReducerTransition)

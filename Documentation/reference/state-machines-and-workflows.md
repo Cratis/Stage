@@ -136,5 +136,12 @@ When no single member qualifies, or two do, the generated `ResolveState` returns
 reactivation, and the render plan reports a `STAGE-LIFECYCLE-009` warning for that machine. Add one text `Status` member whose
 values are the state names to resume from the read model.
 
-Specifications inside a state machine or workflow are not emitted as generated specifications. Before generating an
-application, check [Cratis renderer compatibility](renderer-compatibility.md) as well as the lifecycle refusals above.
+Application renders generate Debug specifications for state machine examples that replay explicit event sources on the
+default route, use one generated projection for the followed read model, and assert only the resulting state without
+triggering entry effects. The generated specifications replay the events through that projection and deliver them to
+an activated instance of the generated state machine. They do not run Stage's reference evaluator.
+
+Workflow examples and state machine examples outside this subset remain available to the reference verifier. The render
+plan reports `STAGE-LIFECYCLE-012` for each uncovered expectation, with the reason and its authored location when the
+plan has `.play` source information. These warnings do not block runtime rendering. Before generating an application,
+check [Cratis renderer compatibility](renderer-compatibility.md) as well as the lifecycle refusals above.

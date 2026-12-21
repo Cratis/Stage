@@ -89,6 +89,9 @@ public sealed record ArtifactRenderRequest(
     /// <summary>Gets actual typed semantic address assignments from the source compilation. Empty means unavailable, never inferred.</summary>
     public ImmutableArray<SemanticIdentityAssignment> SemanticIdentities { get; init; } = [];
 
+    /// <summary>Gets the authored lifecycle example positions; empty for direct semantic model inputs.</summary>
+    public ImmutableDictionary<LifecycleExampleIdentity, SourceLocation> LifecycleExampleOrigins { get; init; } = [];
+
     /// <summary>
     /// Gets compiler exclusions removed before this request's executable model was built. Excluded units have no leaf identity
     /// and are not inventory owners. Stage retains all supplied entries as parent-owned plan evidence and does not discover

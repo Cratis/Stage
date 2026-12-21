@@ -161,6 +161,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         var lifecycleRefusals = SemanticLifecycleAdmission.Check(context);
         diagnostics.AddRange(lifecycleRefusals.Select(refusal => Error(refusal.Code, refusal.Message, context.Application.Id)));
+        var lifecycleSpecifications = SemanticLifecycleSpecificationAdmission.Classify(context, lifecycleRefusals.IsEmpty);
+        diagnostics.AddRange(lifecycleSpecifications.Where(example => example.Exclusion is not null)
+            .SelectMany(example => SemanticLifecycleSpecificationAdmission.Warnings(context, example)));
+        var nativeLifecycleSpecifications = lifecycleSpecifications.Where(example => example.Exclusion is null).ToArray();
         diagnostics.AddRange(GraphDiagnostics(request, context));
         var removals = SemanticCratisAdmission.AdmitReducerMigration(context, diagnostics);
         var selectedReducers = omission.Apply(SemanticReducerTypedContexts.Selected(context, slices))
@@ -248,7 +252,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
         artifacts.AddRange(ContextRuntimeArtifacts(context, slices, selectedReducers.Count > 0));
 
-        AddScaffold(request, context, artifacts);
+        AddScaffold(request, context, artifacts, nativeLifecycleSpecifications.Length > 0);
         if (request.Scope.Kind == ArtifactRenderScopeKind.Application && ApplicationRealizationInput.From(request.Profile) is { } realization)
         {
             diagnostics.AddRange(RealizationDiagnostics.For(realization, context.Application.Id, SignedForwardedIdentityInput.IsCarriedBy(request.Profile)));
@@ -321,6 +325,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (lifecycleRefusals.IsEmpty && request.Scope.Kind == ArtifactRenderScopeKind.Application)
         {
             artifacts.AddRange(SemanticLifecycleArtifactRenderer.Render(context).Select(Artifact));
+            artifacts.AddRange(nativeLifecycleSpecifications.Select(example => Artifact(SemanticLifecycleSpecificationRenderer.Render(context, example))));
             diagnostics.AddRange(context.Application.StateMachines.Where(machine => SemanticLifecycleStateResolution.Member(machine, context.ReadModels[machine.ReadModel]) is null).Select(machine => new ArtifactRenderDiagnostic(
                 LifecycleCodes.RestartState,
                 ArtifactRenderDiagnosticSeverity.Warning,
@@ -432,14 +437,15 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     static void AddScaffold(
         ArtifactRenderRequest request,
         SemanticApplicationContext context,
-        List<PlannedArtifact> artifacts)
+        List<PlannedArtifact> artifacts,
+        bool usesLifecycleSpecifications)
     {
         if (request.Scope.Kind != ArtifactRenderScopeKind.Application)
         {
             return;
         }
 
-        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null, SemanticGraphAdmission.Declares(context.Application), RehearsalAccessRendering.For(context)));
+        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null, SemanticGraphAdmission.Declares(context.Application), RehearsalAccessRendering.For(context), usesLifecycleSpecifications));
     }
 
     // The application's shared UI: the Scene composition, the module binding it to the generated Arc proxies, and the

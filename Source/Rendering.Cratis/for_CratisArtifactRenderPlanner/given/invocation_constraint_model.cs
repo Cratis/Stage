@@ -36,6 +36,9 @@ internal static class invocation_constraint_model
               command Complete
                 completion CompletionId generated identifier
                 id String
+                validate
+                  require id != "blocked"
+                    message "blocked"
                 produces Completed
                   for completion
                   id = id
@@ -61,6 +64,16 @@ internal static class invocation_constraint_model
                   id = "fine"
                 then invokes Complete
                   id = "fine"
+        """;
+
+    internal const string Blocked = """
+              specification Blocked
+                given generated Complete.completion = "c0ffee00-0000-7000-8000-000000000001"
+                when append Started
+                  for "blocked"
+                  id = "blocked"
+                then invokes Complete
+                  id = "blocked"
         """;
 
     internal const string Mismatched = """

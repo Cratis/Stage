@@ -19,7 +19,7 @@ public class with_an_emitted_source_overlap : given.an_unsupported_event_request
         object?[] arguments = [_request, null];
         _retry = (ArtifactRenderPlan)Method("PlanCore").Invoke(null, arguments);
         var contaminated = ArtifactRenderPlan.Create(_request, [.. _retry.Artifacts, PlannedArtifact.CreateText("leaked-owner.cs", "unsupported", [_unsupportedEvent])], []);
-        var range = Method("AdmitVersion").Invoke(null, [_request, _options]);
+        var range = Method("AdmitModel").Invoke(null, [_request, _options]);
         _error = Assert.Throws<TargetInvocationException>(() => Method("CompletePass").Invoke(null, [contaminated, range, arguments[1]])).InnerException;
     }
 
@@ -27,5 +27,7 @@ public class with_an_emitted_source_overlap : given.an_unsupported_event_request
     [Fact] void should_reject_the_retry_at_the_planner_boundary() => _error.ShouldBeOfExactType<InvalidArtifactRenderContract>();
     [Fact] void should_identify_the_omitted_owner_overlap() => _error.Message.ShouldEqual("An artifact realizes an omitted semantic owner.");
 
-    static MethodInfo Method(string name) => typeof(CratisArtifactRenderPlanner).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)!;
+    static MethodInfo Method(string name) =>
+        typeof(CratisArtifactRenderPlanner).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)
+        ?? throw new MissingMethodException(nameof(CratisArtifactRenderPlanner), name);
 }

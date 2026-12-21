@@ -9,21 +9,23 @@ using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 using Xunit;
 
-using context = Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_executing_invocation_expectations_with_constraints.context;
+using context = Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_executing_invocation_expectations_with_constraint_refusals.context;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 
-public class when_executing_invocation_expectations_with_constraints(context fixture) : IClassFixture<context>
+public class when_executing_invocation_expectations_with_constraint_refusals(context fixture) : IClassFixture<context>
 {
-    [Fact] void should_match_the_invocation_for_an_available_value() => AssertInvocation("when_recorded", "Passed");
-    [Fact] void should_match_the_invocation_for_an_already_claimed_value() => AssertInvocation("when_claimed", "Passed");
-    [Fact] void should_reject_a_mismatched_invocation() => AssertInvocation("when_mismatched", "Failed");
-    [Fact] void should_pass_every_positive_generated_fact() => Assert.All(fixture.Results.Where(result => !result.Matches(className: "when_mismatched")), result => Assert.Equal("Passed", result.Outcome));
-
-    void AssertInvocation(string className, string outcome)
+    [Theory]
+    [InlineData("when_recorded", "Passed", "Passed")]
+    [InlineData("when_claimed", "Passed", "Passed")]
+    [InlineData("when_blocked", "Passed", "Failed")]
+    [InlineData("when_mismatched", "Failed", "Passed")]
+    public void should_check_invocation_values_and_reject_unhandled_refusals(string className, string invocationOutcome, string settlementOutcome)
     {
-        var result = Assert.Single(fixture.Results.Where(result => result.Matches(className: className, methodName: "should_match_authored_invocation_1_id")));
-        Assert.Equal(outcome, result.Outcome);
+        var results = fixture.Results.Where(result => result.Matches(className: className)).ToDictionary(result => result.MethodName, result => result.Outcome);
+        Assert.Equal(invocationOutcome, results["should_match_authored_invocation_1_id"]);
+        Assert.Equal(settlementOutcome, results["should_succeed_or_return_a_handled_refusal"]);
+        Assert.All(results.Where(result => result.Key is not "should_match_authored_invocation_1_id" and not "should_succeed_or_return_a_handled_refusal"), result => Assert.Equal("Passed", result.Value));
     }
 
     public class context : a_generated_application
@@ -37,7 +39,7 @@ public class when_executing_invocation_expectations_with_constraints(context fix
             {
                 var source = invocation_constraint_model.Source.Replace(
                     "    slice StateChange Completion",
-                    invocation_constraint_model.Claimed + "\n" + invocation_constraint_model.Mismatched + "\n    slice StateChange Completion",
+                    $"{invocation_constraint_model.Claimed}\n{invocation_constraint_model.Blocked}\n{invocation_constraint_model.Mismatched}\n    slice StateChange Completion",
                     StringComparison.Ordinal);
                 var model = Semantics.for_SemanticAutomationArtifactRenderer.given.an_automation.Compile(source);
                 var execution = SemanticExecutionPlan.Compile(model);

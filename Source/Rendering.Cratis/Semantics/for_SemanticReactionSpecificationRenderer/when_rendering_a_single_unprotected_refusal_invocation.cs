@@ -20,5 +20,6 @@ public class when_rendering_a_single_unprotected_refusal_invocation : given.a_re
     [Fact] void should_let_arc_select_decision_reads() => _source.ShouldNotContain("UseDecisionReads");
     [Fact] void should_not_suppress_obsolescence() => _source.ShouldNotContain("#pragma warning");
     [Fact] void should_execute_the_concrete_command() => _source.ShouldContain("_scenario.Execute((Complete)call.ArgAt<object>(0))");
+    [Fact] void should_assert_the_facts_of_a_command_in_the_same_slice() => _source.ShouldContain("_facts = [.. persisted.Skip(initial)];");
     [Fact] void should_not_use_the_legacy_event_scenario() => _source.ShouldNotContain("EventScenario");
 }

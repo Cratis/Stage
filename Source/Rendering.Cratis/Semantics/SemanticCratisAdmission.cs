@@ -29,7 +29,7 @@ internal static partial class SemanticCratisAdmission
         var diagnostics = new List<ArtifactRenderDiagnostic>();
 
         // Standalone admission callers still need the version gates; the planner has already run them.
-        if (!SemanticVersionFeatures.Supports(context.Request.Model))
+        if (context.Request.ReceivedDocument is not null || !SemanticVersionFeatures.Supports(context.Request.Model))
         {
             var range = CratisEsmRangeAdmission.Evaluate(context.Request, context);
             diagnostics.AddRange(range.Diagnostics);

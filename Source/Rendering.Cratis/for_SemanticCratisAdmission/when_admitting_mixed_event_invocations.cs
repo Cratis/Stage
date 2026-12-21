@@ -17,6 +17,7 @@ public class when_admitting_mixed_event_invocations : given.a_mixed_reaction_tri
     // The member gate rejects the ability before this admission pass in a render request.
     void Because() => SemanticCratisAdmission.Evaluate(_context, [_located], _diagnostics);
 
-    [Fact] void should_still_refuse_the_command_refusal_value() =>
+    [Fact]
+    void should_still_refuse_the_command_refusal_value() =>
         _diagnostics.Where(diagnostic => diagnostic.Artifact == _reaction.Id).Select(diagnostic => diagnostic.Code).ShouldContainOnly(["STAGE-ESM-039"]);
 }

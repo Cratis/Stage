@@ -11,7 +11,8 @@ public class and_the_reducer_override_is_for_an_unknown_read_model : given.a_per
 {
     void Because() => _plan = PlanWith(PersistedOverride(SemanticId.Create(SemanticKind.ReadModel, "unknown-view")));
 
-    [Fact] void should_refuse_the_override_even_if_its_previous_path_is_in_the_excluded_slice() =>
+    [Fact]
+    void should_refuse_the_override_even_if_its_previous_path_is_in_the_excluded_slice() =>
         Assert.Contains(_plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-REDUCER-001");
 }
 #endif

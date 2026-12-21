@@ -15,6 +15,7 @@ public class and_keeping_the_warning_on_one_line : given.a_request_with_exclusio
 
     void Because() => _result = Create();
 
-    [Fact] void should_not_carry_control_or_line_separator_characters() =>
+    [Fact]
+    void should_not_carry_control_or_line_separator_characters() =>
         _result.Diagnostics.Single().Message.Any(character => char.IsControl(character) || character is '\u2028' or '\u2029').ShouldBeFalse();
 }

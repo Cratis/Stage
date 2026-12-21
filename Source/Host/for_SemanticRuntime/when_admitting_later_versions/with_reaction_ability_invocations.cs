@@ -18,7 +18,8 @@ public class with_reaction_ability_invocations : Specification
     void Establish() => _plan = SemanticExecutionPlan.Compile(SemanticModelSerializer.Deserialize(EsmGoldenVectors.Get(51).Bytes.AsSpan()), []).Plan;
     void Because() => _admission = new(_plan);
 
-    [Fact] void should_explain_that_live_execution_needs_durable_answer_recovery() => _admission.Blocking.ShouldContain(entry =>
+    [Fact]
+    void should_explain_that_live_execution_needs_durable_answer_recovery() => _admission.Blocking.ShouldContain(entry =>
         entry.Details?.StartsWith("STAGE-ESM-016:", StringComparison.Ordinal) == true &&
         entry.Details.Contains("durable invocation ledger", StringComparison.Ordinal) &&
         entry.Details.Contains("answer recovery", StringComparison.Ordinal) &&

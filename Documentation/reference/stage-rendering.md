@@ -548,6 +548,12 @@ version, except the audited exact v34.0, v36.0 and v38.0 pairs),
 an out-of-range pair, a malformed pair and an unknown enumeration value are refused with
 `STAGE-ESM-016`; the runtime and specification executor still support only the exact audited pairs.
 
+When [planning from received ESM bytes](plan-from-sources.md#plan-from-received-esm-bytes),
+Stage applies the range to the received version pair and records the received revision, even
+though it renders the known projection. Unknown members at security-relevant positions block
+rendering even when their owners are outside the selection. Other unknown members degrade the
+plan only when their owners are selected.
+
 Plan-level evidence names no selected construct, so it is excluded from the inventory, the
 completeness score and the construct gaps. It does change the plan digest and the outcome.
 

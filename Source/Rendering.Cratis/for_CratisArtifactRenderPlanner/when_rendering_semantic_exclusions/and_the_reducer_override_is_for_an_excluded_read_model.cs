@@ -18,7 +18,8 @@ public class and_the_reducer_override_is_for_an_excluded_read_model : given.a_pe
     void Because() => _plan = PlanWith(_persisted);
 
     [Fact] void should_keep_rendering_without_removing_the_previous_reducer() => (_plan.Success, _plan.RequiredRemovals.IsEmpty).ShouldEqual((true, true));
-    [Fact] void should_reemit_the_persisted_reducer_override_unchanged() => Text(_plan.Artifacts.Single(artifact => artifact.RelativePath == ReducerConventionInput.RelativePath))
+    [Fact]
+    void should_reemit_the_persisted_reducer_override_unchanged() => Text(_plan.Artifacts.Single(artifact => artifact.RelativePath == ReducerConventionInput.RelativePath))
         .ShouldEqual(Encoding.UTF8.GetString(_persisted.Bytes.AsSpan()));
 }
 #endif

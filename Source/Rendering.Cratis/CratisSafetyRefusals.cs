@@ -36,7 +36,7 @@ static class CratisSafetyRefusals
     /// </remarks>
     internal static Func<ArtifactRenderDiagnostic, bool> For(SemanticApplicationContext context, IReadOnlyCollection<ArtifactRenderDiagnostic> errors)
     {
-        HashSet<(string Code, string Message, SemanticId Artifact)>? trust = errors.Any(error => error.Code == CratisEsmRangeAdmission.TrustRefusalCode) ? TrustRefusals(context) : [];
+        var trust = errors.Any(error => error.Code == CratisEsmRangeAdmission.TrustRefusalCode) ? TrustRefusals(context) : [];
         var shapes = errors
             .Where(error => _sharedCodes.Contains(error.Code) && context.Commands.ContainsKey(error.Artifact))
             .Select(error => error.Artifact)

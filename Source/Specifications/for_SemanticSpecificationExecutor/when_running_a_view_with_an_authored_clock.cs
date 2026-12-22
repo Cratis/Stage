@@ -45,6 +45,9 @@ public class when_running_a_view_with_an_authored_clock : Specification
     }
 
     const string Source = """
+        type Entry
+          code String
+          detailedAt DateTime
         module Stock
           feature Tracking
             slice StateChange Changes
@@ -123,9 +126,6 @@ public class when_running_a_view_with_an_authored_clock : Specification
                   id = "one"
                   observedAt = "2026-07-01T00:00:00Z"
             slice StateView Collections
-              type Entry
-                code String
-                detailedAt DateTime
               readmodel Collection
                 id String key
                 entries Entry[]

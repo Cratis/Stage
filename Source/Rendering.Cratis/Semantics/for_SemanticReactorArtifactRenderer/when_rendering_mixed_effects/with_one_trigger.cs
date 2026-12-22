@@ -92,7 +92,7 @@ public class with_one_trigger : for_SemanticAutomationArtifactRenderer.given.an_
         _plan.Artifacts.ShouldBeEmpty();
         var diagnostic = _plan.Diagnostics.Single(item => item.Code == "STAGE-ESM-037");
         diagnostic.Message.ShouldContain("Worker");
-        diagnostic.Message.ShouldContain("Cratis/Arc#3561");
+        diagnostic.Message.ShouldContain("Cratis/Arc#4338");
     }
 
     RenderedFile[] Files() => [.. _plan.Artifacts

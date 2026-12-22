@@ -15,11 +15,10 @@ public class when_accounting_for_registered_versions : Specification
 
     SemanticVersion[] _registered = [];
 
-    void Because() => _registered = typeof(SemanticVersion)
+    void Because() => _registered = [.. typeof(SemanticVersion)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Select(field => field.GetValue(null))
-        .OfType<SemanticVersion>()
-        .ToArray();
+        .OfType<SemanticVersion>()];
 
     [Fact] void should_read_registered_versions() => _registered.ShouldNotBeEmpty();
 

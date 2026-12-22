@@ -54,7 +54,7 @@ internal static class CratisEsmSupport
 
         // Consecutive majors have the same difference between their major number and their index.
         var ranges = majors
-            .Select((version, index) => (Version: version, Range: (long)version.Major - index))
+            .Select((version, index) => (Version: version, Range: version.Major - index))
             .GroupBy(entry => entry.Range, entry => entry.Version)
             .Select(range => range.ToArray())
             .Select(range => range.Length == 1 ? range[0].ToString() : $"{range[0]}-{range[^1]}");

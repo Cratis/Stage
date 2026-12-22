@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Text;
 using System.Text.Json;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.Semantics;
@@ -83,7 +84,7 @@ internal static class OriginContractsInput
             references = candidate;
             return true;
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or EncoderFallbackException or InvalidGeneratedIdentifier)
         {
             return false;
         }

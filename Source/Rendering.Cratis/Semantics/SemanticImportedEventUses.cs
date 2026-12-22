@@ -38,7 +38,9 @@ internal static class SemanticImportedEventUses
             .SelectMany(element => element.Handlers).Select(handler => (handler.Event, $"graph projection '{projection.Name}'")))
         .Concat(application.Workflows.SelectMany(workflow => workflow.Nodes
             .Where(node => node is { Kind: SemanticWorkflowNodeKind.Trigger, TriggerKind: SemanticWorkflowTriggerKind.Event } or { Kind: SemanticWorkflowNodeKind.Wait, Duration: null })
-            .Select(node => (node.Event, $"{(node.Kind == SemanticWorkflowNodeKind.Wait ? "wait" : "trigger")} in workflow '{workflow.Name}'"))));
+            .Select(node => (node.Event, $"{(node.Kind == SemanticWorkflowNodeKind.Wait ? "wait" : "trigger")} in workflow '{workflow.Name}'"))))
+        .Concat((application.StateMachines.IsDefault ? [] : application.StateMachines).SelectMany(machine => machine.Transitions
+            .Select(transition => (transition.Event, $"transition in state machine '{machine.Name}'"))));
 
     static IEnumerable<(SemanticId Event, string Construct)> InSlice(SemanticSlice slice) =>
         slice.Projections.SelectMany(projection =>
@@ -57,8 +59,8 @@ internal static class SemanticImportedEventUses
             .Concat((slice.Reactions.IsDefault ? [] : slice.Reactions).SelectMany(ReactionUses));
 
     static IEnumerable<(SemanticId Event, string Construct)> ReactionUses(SemanticReaction reaction) =>
-        reaction.Triggers.Where(trigger => trigger.RequirementId is not null && SemanticVersionFeatures.HasStandaloneEventBody(reaction, trigger))
-            .Select(trigger => (trigger.Source, $"authored body of reaction '{reaction.Name}'"))
+        reaction.Triggers.Where(trigger => trigger.Kind == SemanticReactionTriggerKind.Event)
+            .Select(trigger => (trigger.Source, $"trigger of reaction '{reaction.Name}'"))
             .Concat(reaction.Triggers.SelectMany(SemanticReactionProductions.For)
                 .Select(produced => (produced.EventContract, $"production by reaction '{reaction.Name}'")));
 }

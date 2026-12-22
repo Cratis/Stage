@@ -816,28 +816,28 @@ Any mismatch is `STAGE-IMPORT-001` and produces no artifacts.
 
 ### Supported uses
 
-Imported events work in captures, in reactors that read them, and in the generated
-specifications for those. They also work in state machine transitions, which render
-only at application scope.
+Imported events work as the source of a capture and in the generated specifications
+for that capture.
 
 These uses are refused with `STAGE-IMPORT-001`, naming the event and the construct:
 
 - production by a command or a reaction;
 - capture `append`;
-- an authored reaction body;
+- a reaction's trigger, with or without an authored body;
+- a state machine transition;
 - projections, including graph projections, and reducers;
 - constraints;
 - a workflow's event trigger or event wait.
 
-Graph projections and workflows are checked only at application scope; scoped plans do
-not render them.
+Graph projections, state machines and workflows are checked only at application scope;
+scoped plans do not render them.
 
 ### Switch from generated copies
 
 1. Render the origin at application scope.
 2. Render the consumer at application scope with `WithOriginContracts`, run the
-   [publication check](#publication-check), and publish. This rewrites slice and
-   application-only output, such as state machines, to use the origin's types.
+   [publication check](#publication-check), and publish. This rewrites the
+   capture output to use the origin's types.
 3. Remove any manual reference to the contracts project from
    `Customizations/Dependencies.props`.
 4. Build the consumer.

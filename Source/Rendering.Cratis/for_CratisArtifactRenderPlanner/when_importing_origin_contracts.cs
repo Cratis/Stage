@@ -2,12 +2,14 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 #if DEBUG
+using System.Text.Json;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.Naming;
+using Cratis.Stage.Rendering.Cratis.Realization;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 using Xunit;
 
@@ -77,6 +79,49 @@ public class when_importing_origin_contracts : given.a_translation_specification
         result.Success.ShouldBeFalse();
         Assert.Empty(result.Artifacts);
         result.Diagnostics.Single().Code.ShouldEqual("STAGE-PLAN-035");
+    }
+
+    [Fact]
+    void should_refuse_a_profile_with_a_property_that_has_no_valid_generated_name()
+    {
+        var manifest = Manifest("Uuid");
+        var contract = manifest.Events.Single();
+        var property = contract.Properties.Single() with { Name = "_\u0301x" };
+        var reference = new OriginContractsReference(ProjectPath, manifest with { Events = [contract with { Shape = OriginContractsManifest.Shape([property]), Properties = [property] }] });
+        var profile = CratisRendering.CreateProfile("Contracts", new CratisRenderingOptions("Contracts", "Contracts"));
+        var input = ArtifactRenderInput.Create(OriginContractsInput.Name, "1", [.. JsonSerializer.SerializeToUtf8Bytes(new[] { reference }, OriginContractsManifest.StrictJson)]);
+
+        OriginContractsInput.TryRead(ArtifactRenderProfile.Create(profile.Target, profile.TargetVersion, profile.Renderer, profile.RendererVersion, [.. profile.Inputs, input]), out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    void should_refuse_an_imported_event_as_a_reaction_trigger()
+    {
+        var reaction = new SemanticReaction(SemanticId.Create(SemanticKind.Reaction, "imported-trigger"), "NotifyCustomer", [new(SemanticReactionTriggerKind.Event) { Source = ForeignEvent().Id }]);
+
+        RefusedUse(_model, slice => slice with { Reactions = [reaction] }).ShouldContain("trigger of reaction 'NotifyCustomer'");
+    }
+
+    [Fact]
+    void should_refuse_an_imported_event_in_a_state_machine_transition()
+    {
+        var machine = new SemanticStateMachine("OrderLifecycle", SemanticId.Create(SemanticKind.ReadModel, "order"), [], [new("Packed", ForeignEvent().Id, null, "Shipped")]);
+        var model = ExecutableSemanticModel.Create(_model.LanguageVersion, _model.SemanticVersion, _model.Application with { StateMachines = [machine] });
+
+        RefusedUse(model, slice => slice).ShouldContain("transition in state machine 'OrderLifecycle'");
+    }
+
+    string RefusedUse(ExecutableSemanticModel model, Func<SemanticSlice, SemanticSlice> change)
+    {
+        var options = new CratisRenderingOptions("Contracts", "Contracts");
+        var request = new ArtifactRenderRequest(model, SemanticExecutionPlan.Compile(_model).Plan, CratisRendering.CreateProfile(model.Application.Name, options), new(ArtifactRenderScopeKind.Application, model.Application.Id));
+        var context = new SemanticApplicationContext(request, options);
+        var located = context.SelectedSlices().Single(candidate => candidate.Slice.Name == "TrackShipments");
+        var imports = new Dictionary<SemanticId, OriginContractEvent> { [ForeignEvent().Id] = Manifest("Uuid").Events.Single() };
+
+        var refusal = SemanticImportedEventUses.Refused(context, [located with { Slice = change(located.Slice) }], imports).Single();
+        refusal.Code.ShouldEqual("STAGE-IMPORT-001");
+        return refusal.Message;
     }
 
     CratisPlanResult PlanImport(string path, string text) => CratisRendering.PlanFrom(

@@ -43,7 +43,7 @@ internal sealed record WorkflowComputeSnapshot(
         }
 
         var contract = trigger.TriggerKind == SemanticWorkflowTriggerKind.Event ? plan.Events[trigger.Event] : null;
-        if (contract is not null && contract.Revision.Value > int.MaxValue) throw new InvalidOperationException(StartRefusal);
+        if (contract?.Revision.Value > int.MaxValue) throw new InvalidOperationException(StartRefusal);
 
         return new(
             SemanticValueWire.Write(subject.IsDefault ? SemanticValue.Null : SemanticValue.Composite(subject)),

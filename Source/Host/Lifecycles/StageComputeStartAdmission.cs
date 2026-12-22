@@ -26,7 +26,7 @@ internal sealed class StageComputeStartAdmission(SemanticExecutionPlan? plan = n
             ? plan?.Model.Application.Workflows.FirstOrDefault(candidate => candidate.Name == workflow.Workflow.Value)
             : null;
         return Task.FromResult<IEnumerable<WorkflowAdmissionRejection>>(
-            model is not null && model.Nodes.Any(node => node.Kind == SemanticWorkflowNodeKind.Compute) && !Matches(model, trigger)
+            model?.Nodes.Any(node => node.Kind == SemanticWorkflowNodeKind.Compute) == true && !Matches(model, trigger)
                 ? [new(WorkflowComputeSnapshot.StartRefusal)]
                 : []);
     }

@@ -291,7 +291,7 @@ export { StageCommandForm };
 
 /** Executes a modeled command against the route the Stage registered for it. */
 export function StageAction({ element, interactions, slots }: RegisteredProps) {
-    return <StageActionPresentation element={element}>{isGuardedAction(element)
+    return <StageActionPresentation element={element}>{element.properties.metadataStatus !== 'ambiguous' && isGuardedAction(element)
         ? <StageGuardedAction element={element} interactions={interactions} />
         : <StageCommandAction element={element} interactions={interactions} slots={slots} />}</StageActionPresentation>;
 }
@@ -342,7 +342,8 @@ function StageSuspended({ id }: { id: string }) {
 function StageCommandAction({ element: input, interactions }: RegisteredProps) {
     const { element, subject, properties, selectedRows } = useCommandAction(input);
     const label = text(element, 'label') || humanize(text(element, 'command'));
-    const command = registeredCommand(text(element, 'command'), text(element, 'typeName'), text(element, 'route'));
+    const ambiguous = element.properties.metadataStatus === 'ambiguous';
+    const command = ambiguous ? undefined : registeredCommand(text(element, 'command'), text(element, 'typeName'), text(element, 'route'));
     const awaiting = useIdentifiersAwaitingSelection(element, subject);
     const row = subjectRowOf(subject, selectedRows);
     const data = useStageData();
@@ -360,7 +361,8 @@ function StageCommandAction({ element: input, interactions }: RegisteredProps) {
     if (withheld.kind === 'suspended') return <StageSuspended id={element.id} />;
 
     if (!command) {
-        return <StageActionTrigger id={element.id} sceneId={element.id} label={label} disabled title='This command is not exposed as an API yet' interactions={interactions} />;
+        const title = ambiguous ? text(element, 'metadataError') : 'This command is not exposed as an API yet';
+        return <StageActionTrigger id={element.id} sceneId={element.id} label={label} disabled title={title} interactions={ambiguous ? undefined : interactions} />;
     }
 
     // An explicit `for item` acts on exactly one selected row, even when the screen has no table to select from.

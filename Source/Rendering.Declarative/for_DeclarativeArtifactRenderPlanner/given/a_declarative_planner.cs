@@ -66,7 +66,10 @@ public class a_declarative_planner : Specification
         var compilation = new SemanticModelCompiler().Compile("Sample", SemanticDocumentSet.Create([document], catalog));
         Assert.True(compilation.Success, string.Join(Environment.NewLine, compilation.Diagnostics));
         var model = compilation.Value.Model;
-        return new(model, SemanticExecutionPlan.Compile(model).Plan, profile, new(ArtifactRenderScopeKind.Application, model.Application.Id));
+        return new(model, SemanticExecutionPlan.Compile(model).Plan, profile, new(ArtifactRenderScopeKind.Application, model.Application.Id))
+        {
+            SourceCompilation = compilation.Value
+        };
     }
 
     internal static ArtifactRenderPlan PlanWith(Dictionary<string, string> templates)

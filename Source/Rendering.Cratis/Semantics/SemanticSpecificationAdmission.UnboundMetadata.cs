@@ -25,14 +25,19 @@ internal static partial class SemanticSpecificationAdmission
         return false;
     }
 
-    static bool AssertsUncontrolledProjectionContext(SemanticApplicationContext context, SemanticSpecification specification) =>
-        specification.ThenReadModels.Concat(specification.ThenQueries.SelectMany(expected => expected.Results)).Any(expected =>
+    static bool AssertsUncontrolledProjectionContext(SemanticApplicationContext context, SemanticSpecification specification)
+    {
+        var controlsOccurrence = specification.ThenQueries.IsEmpty
+            ? SemanticSpecificationClock.TryGetViewOccurrence(specification, out _)
+            : CanRenderClockedViewQuery(specification, context);
+        return specification.ThenReadModels.Concat(specification.ThenQueries.SelectMany(expected => expected.Results)).Any(expected =>
             context.Projections.Values.Any(projection => projection.ReadModel == expected.ReadModel && projection.Scope is { } scope &&
-                UncontrolledMappings(scope).Any(mapping => expected.Values.Any(value => mapping.Target.Contains(value.TargetProperty)))));
+                UncontrolledMappings(scope, controlsOccurrence).Any(mapping => expected.Values.Any(value => mapping.Target.Contains(value.TargetProperty)))));
+    }
 
-    static IEnumerable<SemanticProjectionMapping> UncontrolledMappings(SemanticProjectionScope scope) =>
+    static IEnumerable<SemanticProjectionMapping> UncontrolledMappings(SemanticProjectionScope scope, bool controlsOccurrence) =>
         scope.From.SelectMany(from => from.Mappings).Concat(scope.Every?.Mappings ?? [])
             .Concat(scope.Joins.SelectMany(join => join.Mappings))
             .Where(mapping => mapping.Source is SemanticProjectionEventContextValue value &&
-                (value.Path == "occurred" || value.Path == "correlationId" || value.Path == "sequenceNumber"));
+                (value.Path is "correlationId" or "sequenceNumber" || (value.Path == "occurred" && !controlsOccurrence)));
 }

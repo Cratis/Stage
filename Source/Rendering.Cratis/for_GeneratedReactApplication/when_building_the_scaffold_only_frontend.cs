@@ -53,7 +53,11 @@ public class when_building_the_scaffold_only_frontend(when_building_the_scaffold
             File.WriteAllText(Path.Combine(customizations.FullName, "index.ts"),
                 """
                 import type { StageCustomize } from '@cratis/stage.runtime';
-                export const customize: StageCustomize = stage => stage.components({ Status: () => null });
+                export const customize: StageCustomize = stage => {
+                    stage.components({ Status: () => null });
+                    stage.rowClass(({ readModel, row }) => readModel === 'InvoiceSummary' && row.overdue ? 'overdue' : undefined);
+                    stage.fieldWrapper(({ children }) => children);
+                };
                 """);
         }
 

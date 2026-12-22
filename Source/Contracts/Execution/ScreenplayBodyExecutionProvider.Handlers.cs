@@ -26,7 +26,7 @@ public sealed partial class ScreenplayBodyExecutionProvider
     {
         try
         {
-            return verdict is { Outcome: "produced", Value: { } value } && SemanticValueWire.Read(value) is SemanticArrayValue payloads
+            return string.Equals(verdict.Outcome, "produced", StringComparison.Ordinal) && verdict.Value is { } value && SemanticValueWire.Read(value) is SemanticArrayValue payloads
                 ? SemanticCommandBodyResult.Produced(payloads.Values)
                 : SemanticCommandBodyResult.Unsupported(verdict.Diagnostic ?? BodyDiagnostics.Format(Code(verdict.Outcome), "Body execution did not produce command events."));
         }

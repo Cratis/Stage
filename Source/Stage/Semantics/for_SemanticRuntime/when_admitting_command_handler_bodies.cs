@@ -31,7 +31,7 @@ public class when_admitting_command_handler_bodies : Specification
 
     [Fact] void should_support_the_command_with_unconditional_productions() => Entry("Register").Status.ShouldEqual("supported");
     [Fact] void should_refuse_the_may_produce_command() => Entry("Choose").Status.ShouldEqual("unsupported");
-    [Fact] void should_name_the_refusal() => Assert.Contains("STAGE-IMPL-002", Entry("Choose").Details!, StringComparison.Ordinal);
+    [Fact] void should_name_the_refusal() => Assert.Contains("STAGE-IMPL-002", Entry("Choose").Details, StringComparison.Ordinal);
 
     SemanticAdmissionEntry Entry(string command)
     {

@@ -7,7 +7,6 @@ using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Contracts.Specifications.Semantic;
-using NSubstitute;
 
 namespace Cratis.Stage.Specifications.for_SemanticSpecificationExecutor;
 
@@ -24,7 +23,7 @@ public class when_running_command_handler_bodies : Specification
         var loaded = await Load();
         var requirement = Assert.Single(loaded.ImplementationRequirements);
         var property = loaded.Plan.Events.Values.Single().Properties.Single().Id;
-        var other = loaded.Plan.Commands.Values.Single().Properties.First().Id;
+        var other = loaded.Plan.Commands.Values.Single().Properties[0].Id;
         ImmutableArray<SemanticPropertyValue> values = reply switch
         {
             "unknown" => [new(property, SemanticValue.Text("Ada")), new(other, SemanticValue.Text("Ada"))],
@@ -35,8 +34,7 @@ public class when_running_command_handler_bodies : Specification
         var verdict = reply == "faulted"
             ? new BodyEvaluation("faulted")
             : new BodyEvaluation("produced", SemanticValueWire.Write(SemanticValue.Array([SemanticValue.Composite(values)])));
-        var worker = Substitute.For<IBodyWorkerClient>();
-        worker.HandleAsync(Arg.Any<BodyEvaluationRequest>(), Arg.Any<CancellationToken>()).Returns(verdict);
+        var worker = new HandlerWorker(verdict);
         var manifest = new BodyUnitManifest("revision", [new(requirement.RequirementId, requirement.Role.ToString(), true) { BodySha256 = requirement.ContentHash }]);
         await using var bodies = SemanticBodyExecution.From(loaded, manifest, () => worker);
         var facts = -1;
@@ -66,7 +64,7 @@ public class when_running_command_handler_bodies : Specification
                       for id
                   event Registered
                     name String
-                  specification Registering someone
+                  specification RegisteringSomeone
                     when Register
                       id = "one"
                       name = "Ada"
@@ -85,5 +83,12 @@ public class when_running_command_handler_bodies : Specification
         {
             Directory.Delete(directory, true);
         }
+    }
+
+    sealed class HandlerWorker(BodyEvaluation verdict) : IBodyWorkerClient
+    {
+        public Task<BodyUnitManifest> CompileAsync(string modelPath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<BodyEvaluation> EvaluateAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<BodyEvaluation> HandleAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => Task.FromResult(verdict);
     }
 }

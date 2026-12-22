@@ -24,8 +24,7 @@ public class when_refusing_a_payload_before_a_command_handler_body : Specificati
     {
         var loaded = await Load();
         var requirement = loaded.ImplementationRequirements.Single();
-        var worker = Substitute.For<IBodyWorkerClient, IAsyncDisposable>();
-        worker.HandleAsync(Arg.Any<BodyEvaluationRequest>(), Arg.Any<CancellationToken>()).Returns(new BodyEvaluation("faulted"));
+        var worker = new HandlerWorker(new("faulted"));
         var manifest = new BodyUnitManifest("revision", [new(requirement.RequirementId, requirement.Role.ToString(), true) { BodySha256 = requirement.ContentHash }]);
         var bodies = SemanticBodyExecution.From(loaded, manifest, () => worker);
         var appender = Substitute.For<IAppendSemanticFacts, ISemanticFactTail>();
@@ -36,7 +35,7 @@ public class when_refusing_a_payload_before_a_command_handler_body : Specificati
         var result = await runtime.Execute(loaded.Plan.Commands.Values.Single(), JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(payload)!, principal, new(DateTimeOffset.UnixEpoch, "owner", "Owner", "owner"), false);
 
         Assert.Equal(rejection, (result as SemanticRejected)?.Category);
-        await worker.Received(calls).HandleAsync(Arg.Any<BodyEvaluationRequest>(), Arg.Any<CancellationToken>());
+        worker.Calls.ShouldEqual(calls);
         await appender.DidNotReceive().Append(Arg.Any<IReadOnlyList<SemanticFact>>(), Arg.Any<SemanticCommandOccurrence>());
     }
 
@@ -71,6 +70,18 @@ public class when_refusing_a_payload_before_a_command_handler_body : Specificati
         finally
         {
             Directory.Delete(directory, true);
+        }
+    }
+
+    sealed class HandlerWorker(BodyEvaluation verdict) : IBodyWorkerClient
+    {
+        public int Calls { get; private set; }
+        public Task<BodyUnitManifest> CompileAsync(string modelPath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<BodyEvaluation> EvaluateAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<BodyEvaluation> HandleAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult(verdict);
         }
     }
 }

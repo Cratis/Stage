@@ -394,10 +394,11 @@ export const customize: StageCustomize = stage => {
 
 | Hook | Receives | Applies to |
 | --- | --- | --- |
-| `stage.rowClass(provider)` | The screen, the read model name and the values of the row | Every row of Stage's tables. Return CSS class names, or `undefined` for none. Boards are not affected. |
-| `stage.fieldWrapper(component)` | The command name, the property name and the field as `children` | Every field of Stage's command forms. The component must render `children`; otherwise the field is missing from the form. |
+| `stage.rowClass(provider)` | The screen the table is placed on, the read model name when the table declares one, and the values of the row | Every row of Stage's tables. Return CSS class names, or `undefined` for none. Boards are not affected. |
+| `stage.fieldWrapper(component)` | The command name, the property name and the field as `children` | Every top-level field of Stage's command forms, not each editor inside a nested value. The component must render `children`; otherwise the field is missing from the form. |
 
-Each hook holds one registration, and the last one wins. Put the CSS for your classes in `Customizations/styles.css`.
+Each hook holds one registration, and the last one wins. If a provider or wrapper throws while rendering, the row gets
+no class or the field is shown without the wrapper, and the error is logged to the browser console. Put the CSS for your classes in `Customizations/styles.css`.
 Both hooks work without changes to `.frontend/main.tsx`, so an application whose scaffold you edited gets them when
 it uses a version of `@cratis/stage.runtime` that has them.
 

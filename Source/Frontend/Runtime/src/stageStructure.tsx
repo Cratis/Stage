@@ -13,6 +13,8 @@ interface StageStructure {
 
 const StageStructureContext = createContext<StageStructure>({ screens: [] });
 
+const ScreenNameContext = createContext<string | undefined>(undefined);
+
 /** Gives the screens and dialogs below the structure of the application, so they can declare which slice they are. */
 export function StageStructureProvider({ structure, screens, children }: StageStructure & { children: ReactNode }) {
     return <StageStructureContext.Provider value={{ structure, screens }}>{children}</StageStructureContext.Provider>;
@@ -23,11 +25,17 @@ export function useStageScreens(): Screen[] {
     return useContext(StageStructureContext).screens;
 }
 
+/** The name of the screen this is placed on, which in a slot is the screen of the slot. */
+export function useScreenName(): string | undefined {
+    return useContext(ScreenNameContext);
+}
+
 /** Declares the slice a screen shows, so the markers and the application context know where the user is. */
 export function ScreenSlice({ screen, children }: { screen: string | undefined; children: ReactNode }) {
     const { structure, screens } = useContext(StageStructureContext);
     const location = locateScreen(structure, screens.find(candidate => candidate.name === screen));
-    return location ? <Slice module={location.module} feature={location.feature} slice={location.slice}>{children}</Slice> : <>{children}</>;
+    const content = <ScreenNameContext.Provider value={screen}>{children}</ScreenNameContext.Provider>;
+    return location ? <Slice module={location.module} feature={location.feature} slice={location.slice}>{content}</Slice> : content;
 }
 
 /** Declares the slice a dialog was opened for, named by its qualified name or by its command. */

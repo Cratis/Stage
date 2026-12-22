@@ -8,24 +8,25 @@ import { FormGenerationMode } from '@cratis/scene.model';
 import { StageDataProvider } from './stageData';
 import { loadStageCustomizations, type StageCustomize } from './stageCustomizations';
 import type { StageFieldWrapperProps } from './stagePresentation';
+import { ScreenSlice } from './stageStructure';
 import { element } from './testElements';
 import { RegisteredForm, commandResult } from './testing/commands';
 import { RegisteredTable, registerTestQueries, queryResult } from './testing/queries';
 
 const customizeWith = (customize: StageCustomize) => loadStageCustomizations({ '../Customizations/index.tsx': async () => ({ customize }) });
 
-const renderTable = () => {
+const renderTable = (typeName: string | undefined = 'InvoiceSummary', slotScreen?: string) => {
     const routes = { commands: {}, queries: { ListInvoices: '/api/invoices' } };
     registerTestQueries(routes.queries);
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: async () => queryResult({ data: [{ number: 'A-1', overdue: true }, { number: 'A-2', overdue: false }] }) })));
     globalThis.location.hash = '#/Invoices';
-    const table = element('invoices', 'core:table', { query: 'ListInvoices', typeName: 'InvoiceSummary' }, {
+    const table = element('invoices', 'core:table', { query: 'ListInvoices', ...(typeName ? { typeName } : {}) }, {
         columns: [element('number', 'core:column', { property: 'number', label: 'Number' })],
     });
     render(
         <PrimeReactProvider>
             <StageDataProvider routes={routes} locale='en' locales={['en']} screen='Invoices'>
-                <RegisteredTable element={table} slots={{}} />
+                {slotScreen ? <ScreenSlice screen={slotScreen}><RegisteredTable element={table} slots={{}} /></ScreenSlice> : <RegisteredTable element={table} slots={{}} />}
             </StageDataProvider>
         </PrimeReactProvider>,
     );
@@ -46,7 +47,7 @@ const renderForm = () => render(
 const Wrapper = ({ command, field, children }: StageFieldWrapperProps) => <div data-testid={`${command}.${field}`}>{children}</div>;
 
 describe('the presentation hooks of the customizations', () => {
-    afterEach(async () => { vi.unstubAllGlobals(); globalThis.localStorage?.clear(); await loadStageCustomizations({}); });
+    afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllGlobals(); globalThis.localStorage?.clear(); await loadStageCustomizations({}); });
 
     it('gives each table row the class its provider returns', async () => {
         await customizeWith(stage => stage.rowClass(({ screen: name, readModel, row }) => row.overdue ? `${name}-${readModel}` : undefined));
@@ -54,6 +55,37 @@ describe('the presentation hooks of the customizations', () => {
 
         expect((await rowOf('A-1')).className).toBe('Invoices-InvoiceSummary');
         expect((await rowOf('A-2')).hasAttribute('class')).toBe(false);
+    });
+
+    it('names the screen of the slot a table is placed in', async () => {
+        await customizeWith(stage => stage.rowClass(({ screen: name }) => name));
+        renderTable('InvoiceSummary', 'OverdueInvoices');
+
+        expect((await rowOf('A-1')).className).toBe('OverdueInvoices');
+    });
+
+    it('gives no read model name when the table declares none', async () => {
+        await customizeWith(stage => stage.rowClass(({ readModel }) => readModel === undefined ? 'unnamed' : 'named'));
+        renderTable('');
+
+        expect((await rowOf('A-1')).className).toBe('unnamed');
+    });
+
+    it('keeps the rows when the row class provider fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        await customizeWith(stage => stage.rowClass(() => { throw new Error('provider'); }));
+        renderTable();
+
+        expect((await rowOf('A-1')).hasAttribute('class')).toBe(false);
+    });
+
+    it('keeps the fields when the field wrapper fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        await customizeWith(stage => stage.fieldWrapper(() => { throw new Error('wrapper'); }));
+        renderForm();
+
+        expect(screen.getByLabelText('Name')).toBeDefined();
+        expect(screen.getByLabelText('Owner id')).toBeDefined();
     });
 
     it('wraps every form field and still submits what the user entered', async () => {

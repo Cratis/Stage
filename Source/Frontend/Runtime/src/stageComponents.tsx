@@ -32,7 +32,8 @@ import { BoundToolbarCommand, itemToolbarAction, toolbarChoiceSchema } from './s
 import { useStageFilterArguments } from './stageSceneRouting';
 import { useTableSearch } from './stageTableSearch';
 import { fixedDataFilters } from './stageDataSources';
-import { stagePresentation } from './stagePresentation';
+import { stageRowClass } from './stagePresentation';
+import { useScreenName } from './stageStructure';
 import { StageConfirmDialog } from './StageConfirmDialog';
 import { stageConfirmDialogComponent } from './stageDialogScreens';
 import { StageKanbanBoard, kanbanBoardKey } from './stageItemChange';
@@ -152,6 +153,7 @@ function rowIdentity(row: Record<string, unknown>, dataKey: string): unknown {
  */
 export function StageTable({ element, slots }: RegisteredProps) {
     const data = useStageData();
+    const screenName = useScreenName() ?? data.screen;
     const queryName = text(element, 'query', text(element, 'typeName', element.id));
     const route = (text(element, 'query') ? data.routes?.queries?.[text(element, 'query')] : undefined) ?? text(element, 'route');
     const filters = useStageFilterArguments(text(element, 'query') || undefined);
@@ -250,7 +252,7 @@ export function StageTable({ element, slots }: RegisteredProps) {
                         const rowTone = toneField ? row[toneField] : undefined;
                         return (
                             <tr
-                                className={stagePresentation().rowClass?.({ screen: data.screen, readModel: text(element, 'typeName'), row })}
+                                className={stageRowClass({ screen: screenName, readModel: text(element, 'typeName') || undefined, row })}
                                 data-tone={typeof rowTone === 'string' ? rowTone : undefined}
                                 key={String(rowIdentity(row, dataKey) ?? index)}
                                 aria-selected={isSelected}

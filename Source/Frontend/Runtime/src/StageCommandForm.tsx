@@ -24,7 +24,7 @@ import { StageValueField } from './StageValueFields';
 import { useScreenRows } from './stageScreenTables';
 import { withReferenceField } from './StageReferenceField';
 import { useInteractionScope } from '@cratis/scene.react';
-import { stagePresentation } from './stagePresentation';
+import { StageFieldFrame } from './StageFieldFrame';
 import { formContinuation } from './stageFormContinuation';
 import { useStageScreens } from './stageStructure';
 
@@ -285,7 +285,6 @@ function renderField(command: string, field: FormField, schema: SchemaProperty[]
     })());
 
     const style = placementStyle(placement);
-    const FieldWrapper = stagePresentation().fieldWrapper;
     return (
         <span
             key={field.name}
@@ -295,7 +294,7 @@ function renderField(command: string, field: FormField, schema: SchemaProperty[]
             data-column={placement?.column}
             data-width-unit={placement?.width?.unit}
             style={style}>
-            {FieldWrapper ? <FieldWrapper command={command} field={property}>{fieldElement}</FieldWrapper> : fieldElement}
+            <StageFieldFrame command={command} field={property}>{fieldElement}</StageFieldFrame>
         </span>
     );
 }

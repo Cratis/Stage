@@ -8,8 +8,8 @@ export interface StageTableRow {
     /** The screen the table is on. */
     screen: string;
 
-    /** The name of the read model the table lists. */
-    readModel: string;
+    /** The name of the read model the table lists, when the table declares one. */
+    readModel?: string;
 
     /** The values of the row. */
     row: Readonly<Record<string, unknown>>;
@@ -46,4 +46,14 @@ export function registerStagePresentation(presentation: StagePresentation): void
 /** The presentation the application's customizations registered. */
 export function stagePresentation(): StagePresentation {
     return current;
+}
+
+/** The CSS classes the application gives a row. A provider that fails leaves the row without any. */
+export function stageRowClass(row: StageTableRow): string | undefined {
+    try {
+        return current.rowClass?.(row);
+    } catch (error) {
+        console.error('The row class provider of the customizations failed.', error);
+        return undefined;
+    }
 }

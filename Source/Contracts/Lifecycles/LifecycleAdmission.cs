@@ -31,7 +31,7 @@ public static class LifecycleAdmission
             var found = graph.Refusals.ToList();
             foreach (var trigger in graph.Workflow.Nodes.Where(node => node.Kind == SemanticWorkflowNodeKind.Trigger && node.TriggerKind == SemanticWorkflowTriggerKind.Schedule))
             {
-                found.Add(new(LifecycleCodes.ScheduledTrigger, graph.Workflow.Name, $"Trigger '{trigger.Name}' of workflow '{graph.Workflow.Name}' is a schedule; the runtime starts runs from events, states and by hand only."));
+                found.Add(new(LifecycleCodes.ScheduledTrigger, graph.Workflow.Name, $"Trigger '{trigger.Name}' of workflow '{graph.Workflow.Name}' is a schedule; the runtime starts runs from events, states and by hand only.") { Artifact = trigger.Id });
             }
 
             if (found.Count > 0) refusedWorkflows.Add(graph.Workflow.Name);

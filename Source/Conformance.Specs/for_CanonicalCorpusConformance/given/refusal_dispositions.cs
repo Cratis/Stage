@@ -79,10 +79,16 @@ public static class refusal_dispositions
         ]),
         (["EsmGoldenVectors.V36", "EsmGoldenVectors.LifecycleV36R2", "EsmGoldenVectors.V76"], conformance_surface.Renderer,
         [
-            new("STAGE-LIFECYCLE-001", null, "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6"),
-            new("STAGE-LIFECYCLE-005", null, "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6"),
-            new("STAGE-LIFECYCLE-007", null, "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6"),
-            new("STAGE-LIFECYCLE-010", null, "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6")
+            new("STAGE-LIFECYCLE-001", null, "sem1:794a5bafee338368be5f0b67d053de2b81c2115a1463a2799bf22dba3b49ad3e"),
+            new("STAGE-LIFECYCLE-005", null, "sem1:4246ca3950d9cce211aa48c9a35bc184f7ef159d8dc6128f308089fede488641"),
+            new("STAGE-LIFECYCLE-005", null, "sem1:ee97df3ed08e2fc14644ae7176bdb233f06845f0dc6840ba87b8cd18f846c8cc"),
+            new("STAGE-LIFECYCLE-007", null, "sem1:91bc058911cb56b682cc5aace9ada874135c6c5b1009e2c4071799888e00cc79"),
+            new("STAGE-LIFECYCLE-007", null, "sem1:c4cfb1847cac799d437fa88ac07e50fde073349508ad45d8f8e4efea3b91fab8"),
+            new("STAGE-LIFECYCLE-010", null, "sem1:4246ca3950d9cce211aa48c9a35bc184f7ef159d8dc6128f308089fede488641"),
+            new("STAGE-LIFECYCLE-010", null, "sem1:6eedf03be37c31d125f3bca83eabbea66769799ad5f92d7762ed0cbdad9a7a18"),
+            new("STAGE-LIFECYCLE-010", null, "sem1:8f61f2cb89029cdefbf5db865032bdd0117f6690d611ffe4365f222dbe1e48bf"),
+            new("STAGE-LIFECYCLE-010", null, "sem1:c67a5cbe0e68c119102ba3d234999e0140bfa8374e8fb90fbd0cfce93f6b04a2"),
+            new("STAGE-LIFECYCLE-010", null, "sem1:ee97df3ed08e2fc14644ae7176bdb233f06845f0dc6840ba87b8cd18f846c8cc")
         ])
     ];
 

@@ -183,12 +183,13 @@ internal static class SemanticLifecycleSpecificationRenderer
 
     // A null contract is a projection that consumes every event.
     static HashSet<SemanticId?> DeliveredEvents(SemanticApplicationContext context, SemanticStateMachine machine) =>
-        context.Projections.Values
+    [
+        .. context.Projections.Values
             .Where(projection => projection.Target == SemanticProjectionTargetKind.ReadModel && projection.ReadModel == machine.ReadModel)
             .SelectMany(projection => projection.GetAffectedInstances())
-            .Select(affected => affected.EventContract)
-            .Concat(machine.Transitions.Select(transition => (SemanticId?)transition.Event))
-            .ToHashSet();
+            .Select(affected => affected.EventContract),
+        .. machine.Transitions.Select(transition => (SemanticId?)transition.Event)
+    ];
 
     static string Source(SemanticTypeSystem types, SemanticSpecificationEvent fact)
     {

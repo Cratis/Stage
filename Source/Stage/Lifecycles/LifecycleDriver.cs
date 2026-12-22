@@ -111,12 +111,13 @@ public sealed class LifecycleDriver(SemanticExecutionPlan plan, ISemanticRuntime
 
     // A null contract is a projection that consumes every event.
     static HashSet<SemanticId?> ObservedEvents(SemanticExecutionPlan plan, SemanticStateMachine machine) =>
-        plan.Projections.Values
+    [
+        .. plan.Projections.Values
             .Where(projection => projection.Target == SemanticProjectionTargetKind.ReadModel && projection.ReadModel == machine.ReadModel)
             .SelectMany(projection => projection.GetAffectedInstances())
-            .Select(affected => affected.EventContract)
-            .Concat(machine.Transitions.Select(transition => (SemanticId?)transition.Event))
-            .ToHashSet();
+            .Select(affected => affected.EventContract),
+        .. machine.Transitions.Select(transition => (SemanticId?)transition.Event)
+    ];
 
     async Task Enter(StateEntryInvocation entry, Func<SemanticId, Task<ImmutableArray<SemanticPropertyValue>>> subject)
     {

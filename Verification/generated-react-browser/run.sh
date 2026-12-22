@@ -71,7 +71,8 @@ chronicle_port=$(docker port "$container" 35000/tcp | head -n 1 | sed 's/.*://')
 # startup can stop retrying, so the host would stay unhealthy for the whole run even after the kernel is up.
 kernel_ready=0
 for _ in $(seq 1 90); do
-    if docker logs "$container" 2>&1 | grep -q 'Chronicle Server started successfully'; then
+    # No pipe into grep -q: it stops reading at the match, docker logs then fails on a long log, and pipefail hides the match.
+    if [[ "$(docker logs "$container" 2>&1)" == *'Chronicle Server started successfully'* ]]; then
         kernel_ready=1
         break
     fi

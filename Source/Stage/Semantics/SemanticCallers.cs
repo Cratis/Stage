@@ -28,8 +28,11 @@ internal static class SemanticCallers
         UserName = principal.Identity?.IsAuthenticated == true ? UserName(principal) : null
     };
 
-    static string? UserName(ClaimsPrincipal principal) =>
-        principal.Identity?.Name is { Length: > 0 } name ? name : Values(principal, "preferred_username") is [var value] ? value : null;
+    static string? UserName(ClaimsPrincipal principal)
+    {
+        if (principal.Identity?.Name is { Length: > 0 } name) return name;
+        return Values(principal, "preferred_username") is [var value] ? value : null;
+    }
 
     static string? CallerId(ClaimsPrincipal principal)
     {

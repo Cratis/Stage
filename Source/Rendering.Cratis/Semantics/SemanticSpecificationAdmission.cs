@@ -87,13 +87,14 @@ internal static partial class SemanticSpecificationAdmission
             return;
         }
 
+        if (TryRefuseUnboundEventMetadata(context, specification, diagnostics)) return;
+
         if (UnimplementedQuery(context, specification) is { } query)
         {
             diagnostics.Add(new("STAGE-ESM-011", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' needs results from unimplemented query '{query.Name}'.", specification.Id));
             return;
         }
 
-        if (TryRefuseUnboundEventMetadata(context, specification, diagnostics)) return;
         if (TryValidateProjectedFacts(context, specification, diagnostics)) return;
         if (TryRefuseAppend(context, specification, diagnostics)) return;
 

@@ -212,8 +212,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         }
 
         var queryCalendar = slices.SelectMany(located => located.Slice.Queries)
-            .Where(query => !context.UnimplementedQueries.ContainsKey(query.Id))
-            .Any(SemanticQueryCalendarSupport.UsesContextClock);
+            .Any(query => !context.UnimplementedQueries.ContainsKey(query.Id) && SemanticQueryCalendarSupport.UsesContextClock(query));
         if (queryCalendar || slices.Any(slice => slice.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
         {
             artifacts.Add(Artifact(CommandCalendarRendering.Render(context.RootNamespace)));

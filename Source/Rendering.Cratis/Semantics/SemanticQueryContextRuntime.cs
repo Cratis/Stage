@@ -66,6 +66,11 @@ internal static class SemanticQueryContextRuntime
     }
 
     /// <summary>Retains the public query signature without reading rows or taking a store dependency.</summary>
+    /// <param name="builder">The output source builder.</param>
+    /// <param name="query">The query whose contract is retained.</param>
+    /// <param name="model">The generated read-model type name.</param>
+    /// <param name="method">The generated endpoint method name.</param>
+    /// <param name="types">The application type renderer.</param>
     internal static void RenderPlaceholder(CSharpCodeBuilder builder, SemanticKeyedQuery query, string model, string method, SemanticTypeSystem types)
     {
         var parameters = Arguments(query).Where(argument => argument.Source is null).Select(argument => Parameter(argument, types));

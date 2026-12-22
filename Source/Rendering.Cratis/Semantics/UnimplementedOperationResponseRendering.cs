@@ -12,18 +12,17 @@ internal static class UnimplementedOperationResponseRendering
     internal const string TypeName = "StageUnimplementedOperationResponseMapper";
 
     /// <summary>Renders the mapper next to the generated policy types.</summary>
+    /// <param name="context">The generated application context.</param>
+    /// <returns>The generated mapper source.</returns>
     internal static RenderedFile Render(SemanticApplicationContext context) => new(
         $"GeneratedPolicies/{TypeName}.cs",
         context.CodeBuilder().Namespace(context.PoliciesNamespace)
-            .Using("Cratis.Arc.Exceptions")
-            .Using("System.Diagnostics.CodeAnalysis")
-            .Using("System.Net")
             .Summary("Maps Stage's unimplemented operation placeholders to a safe public response.")
-            .OpenBlock($"public sealed class {TypeName} : IExceptionResponseMapper")
+            .OpenBlock($"public sealed class {TypeName} : global::Cratis.Arc.Exceptions.IExceptionResponseMapper")
             .Line("/// <inheritdoc/>")
-            .OpenBlock("public bool TryMap(global::System.Exception exception, [NotNullWhen(true)] out ExceptionResponse? response)")
+            .OpenBlock("public bool TryMap(global::System.Exception exception, [global::System.Diagnostics.CodeAnalysis.NotNullWhenAttribute(true)] out global::Cratis.Arc.Exceptions.ExceptionResponse? response)")
             .OpenBlock("if (exception.GetType() == typeof(global::System.NotSupportedException) && (exception.Message is \"STAGE-DEGRADE-002\" or \"STAGE-DEGRADE-003\"))")
-            .Line("response = new(HttpStatusCode.NotImplemented, \"stage_not_implemented\");")
+            .Line("response = new(global::System.Net.HttpStatusCode.NotImplemented, \"stage_not_implemented\");")
             .Line("return true;")
             .EndBlock()
             .BlankLine()

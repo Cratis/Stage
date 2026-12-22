@@ -49,11 +49,16 @@ public class when_calling_an_unimplemented_query
         Assert.NotNull(endpoints);
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.AddCratisArc(options =>
-        {
-            options.GeneratedApis = endpoints.GeneratedApis;
-            options.ExposeExceptionDetails = true;
-        }, arc => arc.WithoutControllers());
+        // This host exercises endpoint dispatch and throwing bodies, without registering a Chronicle store.
+#pragma warning disable ARCCHR0005
+        builder.AddCratisArc(
+            options =>
+            {
+                options.GeneratedApis = endpoints.GeneratedApis;
+                options.ExposeExceptionDetails = true;
+            },
+            arc => arc.WithoutControllers());
+#pragma warning restore ARCCHR0005
         builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, Credentials>("Test", _ => { });
         builder.Services.AddAuthorization();
         var registration = assembly.GetTypes().Single(type => type.FullName?.EndsWith(".GeneratedPolicies.Registration", StringComparison.Ordinal) == true);
@@ -98,8 +103,12 @@ public class when_calling_an_unimplemented_query
         {
             var method = readModel.GetMethod(name);
             Assert.NotNull(method);
-            return (IQueryPerformer)new ModelBoundQueryPerformer(readModel, readModel.ToString(), method,
-                services.GetRequiredService<IServiceProviderIsService>(), services.GetRequiredService<IServiceScopeFactory>(),
+            return (IQueryPerformer)new ModelBoundQueryPerformer(
+                readModel,
+                readModel.ToString(),
+                method,
+                services.GetRequiredService<IServiceProviderIsService>(),
+                services.GetRequiredService<IServiceScopeFactory>(),
                 scope => scope.GetRequiredService<IAuthorizationEvaluator>());
         }).ToArray();
         var catalog = Substitute.For<IQueryPerformerProviders>();

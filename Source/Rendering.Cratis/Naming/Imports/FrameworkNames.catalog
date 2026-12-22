@@ -10,8 +10,8 @@ pin	Cratis.Choreography.Chronicle	2.13.1
 pin	Cratis.Chronicle	19.261.0
 pin	Cratis.Chronicle.AspNetCore	19.261.0
 pin	Cratis.Chronicle.Testing	19.261.0
-pin	Cratis.Screenplay	7.42.1
-pin	Cratis.Screenplay.Matching	7.42.1
+pin	Cratis.Screenplay	7.43.0
+pin	Cratis.Screenplay.Matching	7.43.0
 pin	Cratis.Specifications	5.4.1
 pin	Cratis.Specifications.XUnit	5.4.1
 pin	Microsoft.NET.Test.Sdk	18.13.0
@@ -51,9 +51,9 @@ package	AS	Cratis.Chronicle.Testing	19.261.0
 package	AS	Cratis.Fundamentals	7.38.0
 package	AS	Cratis.Metrics.Roslyn	7.38.0
 package	AS	Cratis.Observability.SourceGenerators	7.38.0
-package	AS	Cratis.Screenplay	7.42.1
-package	AS	Cratis.Screenplay.Contexts	7.42.1
-package	AS	Cratis.Screenplay.Matching	7.42.1
+package	AS	Cratis.Screenplay	7.43.0
+package	AS	Cratis.Screenplay.Contexts	7.43.0
+package	AS	Cratis.Screenplay.Matching	7.43.0
 package	AS	Cratis.Specifications	5.4.1
 package	AS	Cratis.Specifications.XUnit	5.4.1
 package	AS	DnsClient	1.8.0
@@ -17685,7 +17685,7 @@ base	AS	Cratis.Screenplay.Syntax.ProducesSyntax	Cratis.Screenplay.Syntax.SyntaxN
 base	AS	Cratis.Screenplay.Syntax.ProfileAppearanceSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Accent AccentLocation ColorScheme ColorSchemeLocation Corners CornersLocation Deconstruct EqualityContract Equals Font FontLocation GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.ProfileIdentitySyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode LogoKind LogoLocation LogoValue Name NameLocation PrintMembers ShowName ShowNameLocation ToString	-
 base	AS	Cratis.Screenplay.Syntax.Projections.AddMappingSyntax	Cratis.Screenplay.Syntax.Projections.MappingSyntax	Deconstruct EqualityContract Equals Factor GetHashCode PrintMembers ToString Value	-
-base	AS	Cratis.Screenplay.Syntax.Projections.AllSyntax	Cratis.Screenplay.Syntax.Projections.ProjectionBlockSyntax	AutoMap Deconstruct EqualityContract Equals GetHashCode Mappings PrintMembers ToString	-
+base	AS	Cratis.Screenplay.Syntax.Projections.AllSyntax	Cratis.Screenplay.Syntax.Projections.ProjectionBlockSyntax	AutoMap Deconstruct EqualityContract Equals GetHashCode IncludeUnmatchedJoins Mappings PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.Projections.CausedByExpressionSyntax	Cratis.Screenplay.Syntax.ExpressionSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers Property ToString	-
 base	AS	Cratis.Screenplay.Syntax.Projections.ChildrenOrderingSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Direction EqualityContract Equals GetHashCode Placement PrintMembers SortBy ToString	-
 base	AS	Cratis.Screenplay.Syntax.Projections.ChildrenSyntax	Cratis.Screenplay.Syntax.Projections.ProjectionBlockSyntax	AutoMap Blocks Deconstruct EqualityContract Equals GetHashCode IdentifiedBy Ordering PrintMembers Property ToString	-

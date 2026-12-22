@@ -146,6 +146,8 @@ public static class ProjectionConverter
                         context.Every = new(mappings, every.IncludeChildren, Resolve(every.AutoMap, rootAutoMap));
                     }
                     break;
+                case AllSyntax { IncludeUnmatchedJoins: true }:
+                    throw new UnsupportedProjectionConversion("all with 'include unmatched joins'");
                 case AllSyntax all:
                     context.Every = new(Mappings(all.Mappings), IncludeChildren: true, Resolve(all.AutoMap, rootAutoMap));
                     context.SubscribesToAllEvents = true;

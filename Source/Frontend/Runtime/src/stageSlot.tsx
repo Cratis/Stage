@@ -60,8 +60,8 @@ export function StageSlot({ element }: RegisteredComponentProps) {
         if (!router || !shows || !showsBy) return;
         const current = router.state.slots[shape.name];
         if (selection === undefined) {
-            // A screen something else opened in the slot is not the selection's to close.
-            if (previous !== undefined && current && (current.screen ?? shows) === shows) router.closeSlot(shape.name);
+            // A screen something else opened in the slot is not the selection's to close, and neither is a record the address went back to.
+            if (previous !== undefined && current && (current.screen ?? shows) === shows && current.parameters[showsBy] === previous) router.closeSlot(shape.name);
             return;
         }
 

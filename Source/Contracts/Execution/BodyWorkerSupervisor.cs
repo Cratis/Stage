@@ -72,6 +72,9 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
     /// <inheritdoc/>
     public Task<BodyEvaluation> HandleAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => InvokeAsync("handle", request, cancellationToken);
 
+    /// <inheritdoc/>
+    public Task<BodyEvaluation> ComputeAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => InvokeAsync("compute", request, cancellationToken);
+
     /// <summary>Issues one correlated request. Only a subsequent call can restart a failed execute worker.</summary>
     /// <param name="request">The correlated worker request.</param>
     /// <param name="cancellationToken">The caller cancellation.</param>
@@ -190,6 +193,7 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         "evaluate" => new[] { "satisfied", "unsatisfied", "refused", "faulted", "exceeded-time", "exceeded-memory" }.Contains(evaluation.Outcome, StringComparer.Ordinal),
         "validate" => ValidationOutcome(evaluation),
         "reduce" => ReductionOutcome(evaluation),
+        "compute" => BodyComputeWire.Valid(evaluation, request.Unit?.Compute),
         "handle" => HandlerOutcome(evaluation, (request.Unit ?? CompiledUnit(request.Evaluation?.RequirementId))?.ProducedEvents ?? []),
         _ => false
     };

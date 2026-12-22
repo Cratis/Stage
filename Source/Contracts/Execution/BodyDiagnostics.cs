@@ -45,7 +45,9 @@ public static partial class BodyDiagnostics
 
     /// <summary>Names the unexecuted body kind and its planned delivery slice.</summary>
     /// <param name="role">The body role that is not executed.</param>
-    public static string NotExecuted(SemanticImplementationRole role) => role == SemanticImplementationRole.CommandHandler
+    public static string NotExecuted(SemanticImplementationRole role) => role == SemanticImplementationRole.WorkflowCompute
+        ? "WorkflowCompute is not executed by `cratis run` yet (Stage#1325 slice S3)."
+        : role == SemanticImplementationRole.CommandHandler
         ? $"This {role} is not executed by `cratis run`. {DescribedCommandHandlerGuidance}"
         : $"{role} is not executed by `cratis run` yet (Stage#891 slice {_slices.GetValueOrDefault(role, "not scheduled")}).";
 

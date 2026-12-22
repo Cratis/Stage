@@ -136,17 +136,39 @@ public class when_comparing_projection_property_name_admission
         Assert.True(compiled.Success, string.Join("; ", compiled.Issues));
         var plan = compiled.Plan;
         var specification = plan.Specifications.Values.Single(value => value.Name == "RegisteringAProject");
-        var rendered = CratisRendering.Plan(model, plan, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("Projects", "Projects"));
+        var scope = new ArtifactRenderScope(ArtifactRenderScopeKind.Application, model.Application.Id);
+        var options = new CratisRenderingOptions("Projects", "Projects");
+        var rendered = CratisRendering.Plan(model, plan, scope, options);
         var executed = Assert.Single((await new SemanticSpecificationExecutor().Run(plan, new([specification.Id]), new())).Results);
 
-        Assert.Equal(safe, rendered.Success);
         Assert.Equal(safe, executed.Outcome == SemanticSpecificationOutcome.Passed);
-        if (!safe)
+        if (safe)
         {
+            Assert.True(rendered.Success);
+            return;
+        }
+
+        Assert.Equal(SemanticSpecificationOutcome.Unsupported, executed.Outcome);
+        Assert.Equal(StageExecutionCapability.Projection, executed.Unsupported?.Capability);
+        var strict = CratisRendering.Plan(model, plan, scope, options with { Strict = true });
+        Assert.False(strict.Success);
+        if (path == "event" && authored != "Week()")
+        {
+            var projection = Assert.Single(view.Projections);
+            Assert.Equal(ArtifactRenderOutcome.Degraded, rendered.Outcome);
+            var warning = Assert.Single(rendered.Diagnostics, diagnostic => diagnostic.Artifact == projection.Id && diagnostic is
+                { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Warning } &&
+                diagnostic.Message.Contains("STAGE-ESM-017", StringComparison.Ordinal));
+            Assert.Contains(rendered.Degradations, gap => gap.Diagnostic == warning);
+            Assert.DoesNotContain(rendered.Artifacts.SelectMany(artifact => artifact.Sources), sourceId => sourceId == projection.Id);
+            Assert.Contains(strict.Diagnostics, diagnostic => diagnostic.Artifact == projection.Id && diagnostic is
+                { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Error });
+        }
+        else
+        {
+            Assert.Equal(ArtifactRenderOutcome.Refused, rendered.Outcome);
             Assert.Empty(rendered.Artifacts);
             Assert.Contains(rendered.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017");
-            Assert.Equal(SemanticSpecificationOutcome.Unsupported, executed.Outcome);
-            Assert.Equal(StageExecutionCapability.Projection, executed.Unsupported?.Capability);
         }
     }
 

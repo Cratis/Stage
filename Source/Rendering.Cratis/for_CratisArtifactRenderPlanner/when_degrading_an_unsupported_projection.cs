@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text;
+using Cratis.Screenplay.Semantics;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
@@ -28,15 +29,14 @@ public class when_degrading_an_unsupported_projection : Specification
                   title = title
               query AllHealthyRows => HealthyRow[]
         """;
-    const string ReadingCommand = """
+    const string ProducingCommand = """
 
             slice StateChange RecordContext
-              event Recorded
               command Record
                 correlation Uuid identifier
-                reads ContextTotal by correlation
-                produces Recorded
+                produces ContextRecorded
                   for correlation
+                  correlation = correlation
         """;
     const string SpecificationSource = """
 
@@ -78,7 +78,7 @@ public class when_degrading_an_unsupported_projection : Specification
     [Fact]
     public void should_skip_a_specification_expecting_the_read_model()
     {
-        var plan = event_context_projection_model.Plan(Unsupported + SpecificationSource);
+        var plan = event_context_projection_model.Plan(Unsupported + SpecificationSource + ProducingCommand);
         Assert.Equal(ArtifactRenderOutcome.Degraded, plan.Outcome);
         Assert.True(plan.CanPublishArtifacts);
         var refusal = Assert.Single(plan.Refusals);
@@ -87,13 +87,26 @@ public class when_degrading_an_unsupported_projection : Specification
     }
 
     [Fact]
-    public void should_refuse_degradation_when_read_by_a_command() => AssertProjectionRefused(event_context_projection_model.Plan("command reads protected\n" + Unsupported + ReadingCommand));
+    public void should_refuse_degradation_when_read_by_a_command() => AssertProjectionRefused(event_context_projection_model.Plan(
+        event_context_projection_model.ReadByACommand
+            .Replace("seen DateTime optional", "seen String optional", StringComparison.Ordinal)
+            .Replace("$eventContext.occurred", "$eventContext.causedBy.name", StringComparison.Ordinal)));
 
     [Fact]
     public void should_refuse_degradation_with_an_attached_body_elsewhere_in_the_application()
     {
         var plan = handler_model.Plan(handler_model.Request(source: Unsupported + "\n" + handler_model.Source, retainIdentities: true));
         AssertProjectionRefused(plan);
+    }
+
+    internal static void AssertProjectionOmitted(ArtifactRenderPlan plan, SemanticId projection)
+    {
+        Assert.Equal(ArtifactRenderOutcome.Degraded, plan.Outcome);
+        var warning = Assert.Single(plan.Diagnostics, diagnostic => diagnostic.Artifact == projection && diagnostic is
+            { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Warning } &&
+            diagnostic.Message.Contains("STAGE-ESM-017", StringComparison.Ordinal));
+        Assert.Contains(plan.Degradations, gap => gap.Diagnostic == warning);
+        Assert.DoesNotContain(plan.Artifacts.SelectMany(artifact => artifact.Sources), source => source == projection);
     }
 
     internal static ArtifactRenderDiagnostic AssertProjectionUnavailable(ArtifactRenderPlan plan, string originalCode = "STAGE-ESM-017")

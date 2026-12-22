@@ -12,7 +12,7 @@ using Xunit;
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 
 /// <summary>
-/// Ensures unsupported scope behavior fails admission without producing artifacts.
+/// Ensures unsupported scopes are never rendered as active projections.
 /// </summary>
 public class when_rejecting_unsupported_scoped_projections : Specification
 {
@@ -299,10 +299,22 @@ public class when_rejecting_unsupported_scoped_projections : Specification
         {
             var changedExecution = SemanticExecutionPlan.Compile(model);
             Assert.True(changedExecution.Success, string.Join(Environment.NewLine, changedExecution.Issues));
-            var blocked = CratisRendering.Plan(model, changedExecution.Plan, new(ArtifactRenderScopeKind.Application, model.Application.Id), options);
-            Assert.False(blocked.Success);
-            Assert.Empty(blocked.Artifacts);
-            Assert.Contains(blocked.Diagnostics, item => item.Code == "STAGE-ESM-017");
+            var scope = new ArtifactRenderScope(ArtifactRenderScopeKind.Application, model.Application.Id);
+            var rendered = CratisRendering.Plan(model, changedExecution.Plan, scope, options);
+            var strict = CratisRendering.Plan(model, changedExecution.Plan, scope, options with { Strict = true });
+            Assert.False(strict.Success);
+            Assert.Contains(strict.Diagnostics, item => item.Artifact == projection.Id && item.Severity == ArtifactRenderDiagnosticSeverity.Error &&
+                (item.Code == "STAGE-ESM-017" || item.Code == ArtifactRenderDegradationCodes.UnsupportedConstruct));
+            if (Variant(variant, "expression-event-property", "flat-expression-event-property", "expression-read-model-property", "root-id-collision", "flat-expression-read-model-property"))
+            {
+                Assert.Equal(ArtifactRenderOutcome.Refused, rendered.Outcome);
+                Assert.Empty(rendered.Artifacts);
+                Assert.Contains(rendered.Diagnostics, item => item.Code == "STAGE-ESM-017");
+            }
+            else
+            {
+                when_degrading_an_unsupported_projection.AssertProjectionOmitted(rendered, projection.Id);
+            }
         }
     }
 
@@ -398,7 +410,7 @@ public class when_rejecting_unsupported_scoped_projections : Specification
     [Theory]
     [InlineData("score = null")]
     [InlineData("clear score")]
-    public void should_reject_clear_in_all(string mapping)
+    public void should_not_render_a_projection_with_clear_in_all(string mapping)
     {
         var source = all_literal_projection.Source.Replace("score = 12.5", mapping, StringComparison.Ordinal);
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("Projects"));
@@ -414,11 +426,14 @@ public class when_rejecting_unsupported_scoped_projections : Specification
         Assert.Null(clear.Source);
         var execution = SemanticExecutionPlan.Compile(model);
         Assert.True(execution.Success, string.Join(Environment.NewLine, execution.Issues));
-        var plan = CratisRendering.Plan(model, execution.Plan, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("Projects", "Projects"));
-        Assert.False(plan.Success);
-        Assert.Empty(plan.Artifacts);
-        var diagnostic = Assert.Single(plan.Diagnostics, item => item.Code == "STAGE-ESM-017" && item.Artifact == projection.Id);
-        Assert.Contains("Every mappings need a Chronicle fluent equivalent", diagnostic.Message, StringComparison.Ordinal);
+        var scope = new ArtifactRenderScope(ArtifactRenderScopeKind.Application, model.Application.Id);
+        var options = new CratisRenderingOptions("Projects", "Projects");
+        var plan = CratisRendering.Plan(model, execution.Plan, scope, options);
+        when_degrading_an_unsupported_projection.AssertProjectionOmitted(plan, projection.Id);
+        var strict = CratisRendering.Plan(model, execution.Plan, scope, options with { Strict = true });
+        Assert.False(strict.Success);
+        Assert.Contains(strict.Diagnostics, diagnostic => diagnostic.Artifact == projection.Id && diagnostic is
+            { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Error });
     }
 #endif
 

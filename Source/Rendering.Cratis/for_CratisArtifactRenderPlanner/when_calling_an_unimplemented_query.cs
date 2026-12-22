@@ -24,6 +24,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -156,6 +157,15 @@ public class when_calling_an_unimplemented_query
             },
             arc => arc.WithoutControllers());
 #pragma warning restore ARCCHR0005
+        // Use only the generated command/query catalogs; Arc validates all discovered operations at startup.
+        builder.Services.RemoveAll<ICommandHandlerProviders>();
+        builder.Services.RemoveAll<IQueryPerformerProviders>();
+        var commands = Substitute.For<ICommandHandlerProviders>();
+        commands.Handlers.Returns([]);
+        var queries = Substitute.For<IQueryPerformerProviders>();
+        queries.Performers.Returns([]);
+        builder.Services.AddSingleton(commands);
+        builder.Services.AddSingleton(queries);
         builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, Credentials>("Test", _ => { });
         builder.Services.AddAuthorization();
         var registration = assembly.GetTypes().Single(type => type.FullName?.EndsWith(".GeneratedPolicies.Registration", StringComparison.Ordinal) == true);

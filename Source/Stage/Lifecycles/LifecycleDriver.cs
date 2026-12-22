@@ -14,7 +14,8 @@ namespace Cratis.Stage.Lifecycles;
 /// </summary>
 /// <remarks>
 /// A state machine is derived from the facts with the reference evaluator, so the runtime takes exactly the transitions the
-/// specifications pin. When a fact moves an instance into a state, the entering actions run: a command is sent, a workflow is
+/// specifications pin. The first fact the followed read model or a transition uses activates an instance in the state the read model
+/// has after that fact, which counts as entering it. When a fact moves an instance into a state, the entering actions run: a command is sent, a workflow is
 /// started. Workflows start on the event their trigger names or on the state their trigger waits to see entered, and a fact that a
 /// wait node waits for resumes the runs holding it. Only facts committed after the driver started act; history is never replayed
 /// into side effects.
@@ -28,6 +29,7 @@ namespace Cratis.Stage.Lifecycles;
 public sealed class LifecycleDriver(SemanticExecutionPlan plan, ISemanticRuntime runtime, ISemanticWorldFacts facts, ILifecycleEffects effects, IReadOnlySet<string> executableWorkflows, ILogger logger) : IDisposable
 {
     readonly SemaphoreSlim _pumping = new(1, 1);
+    readonly Lazy<ImmutableArray<ObservingMachine>> _machines = new(() => [.. plan.Model.Application.StateMachines.Select(machine => new ObservingMachine(machine, ObservedEvents(plan, machine)))]);
     IDisposable? _subscription;
     int _processed;
 
@@ -104,6 +106,19 @@ public sealed class LifecycleDriver(SemanticExecutionPlan plan, ISemanticRuntime
             _ => false
         };
 
+    static EnteredState Enters(SemanticStateMachine machine, string state) =>
+        new(machine, state, machine.States.Single(candidate => candidate.Name == state).Entering);
+
+    // A null contract is a projection that consumes every event.
+    static HashSet<SemanticId?> ObservedEvents(SemanticExecutionPlan plan, SemanticStateMachine machine) =>
+    [
+        .. plan.Projections.Values
+            .Where(projection => projection.Target == SemanticProjectionTargetKind.ReadModel && projection.ReadModel == machine.ReadModel)
+            .SelectMany(projection => projection.GetAffectedInstances())
+            .Select(affected => affected.EventContract),
+        .. machine.Transitions.Select(transition => (SemanticId?)transition.Event)
+    ];
+
     async Task Enter(StateEntryInvocation entry, Func<SemanticId, Task<ImmutableArray<SemanticPropertyValue>>> subject)
     {
         var effect = entry.Effect;
@@ -159,15 +174,31 @@ public sealed class LifecycleDriver(SemanticExecutionPlan plan, ISemanticRuntime
     {
         var fact = committed[index];
         var entered = new List<EnteredState>();
-        foreach (var machine in plan.Model.Application.StateMachines.Where(machine => machine.Transitions.Any(transition => transition.Event == fact.EventContract)))
+        foreach (var observing in _machines.Value.Where(candidate => candidate.Observes(fact)))
         {
-            var previous = SemanticLifecycleRunner.Derive(plan, machine, committed[..index], fact.Destination).State;
-            var (state, entering) = SemanticLifecycleRunner.Derive(plan, machine, committed[..(index + 1)], fact.Destination);
-            if (state != previous) entered.Add(new(machine, state, entering));
+            var machine = observing.Machine;
+            string previous;
+            if (committed[..index].Any(earlier => Equals(earlier.Destination, fact.Destination) && observing.Observes(earlier)))
+            {
+                previous = SemanticLifecycleRunner.Derive(plan, machine, committed[..index], fact.Destination).State;
+            }
+            else
+            {
+                previous = ActivationState(machine, committed[..(index + 1)], fact.Destination);
+                entered.Add(Enters(machine, previous));
+            }
+
+            var state = SemanticLifecycleRunner.Derive(plan, machine, committed[..(index + 1)], fact.Destination).State;
+            if (state != previous) entered.Add(Enters(machine, state));
         }
 
         return entered;
     }
+
+    // The evaluator reports only where a fact leaves the machine. Without a state to leave from, no transition applies, so what remains is
+    // the state the instance activated in.
+    string ActivationState(SemanticStateMachine machine, ImmutableArray<SemanticFact> through, SemanticValue key) =>
+        SemanticLifecycleRunner.Derive(plan, machine with { Transitions = [.. machine.Transitions.Select(transition => transition with { From = string.Empty })] }, through, key).State;
 
     async Task Observe(
         SemanticWorkflow workflow,
@@ -187,6 +218,11 @@ public sealed class LifecycleDriver(SemanticExecutionPlan plan, ISemanticRuntime
         {
             await effects.Resume(workflow, node.Name, fact.Destination);
         }
+    }
+
+    sealed record ObservingMachine(SemanticStateMachine Machine, HashSet<SemanticId?> Events)
+    {
+        public bool Observes(SemanticFact fact) => Events.Contains(null) || Events.Contains(fact.EventContract);
     }
 
     sealed record EnteredState(SemanticStateMachine Machine, string State, ImmutableArray<SemanticStateEntry> Effects);

@@ -94,6 +94,13 @@ internal static class SemanticLifecycleSpecificationAdmission
         var delivered = facts.Select(fact => fact.EventContract).ToHashSet();
         var targets = machine.Transitions.Where(transition => delivered.Contains(transition.Event)).Select(transition => transition.To).ToHashSet(StringComparer.Ordinal);
         targets.Add(machine.States.Single(state => state.IsInitial).Name);
+
+        // The first delivered event activates the machine in the state the read model names, which can be any of them.
+        if (SemanticLifecycleStateResolution.Member(machine, context.ReadModels[machine.ReadModel]) is not null)
+        {
+            targets.UnionWith(machine.States.Select(state => state.Name));
+        }
+
         if (machine.States.Any(state => targets.Contains(state.Name) && !state.Entering.IsDefaultOrEmpty) || StartsWorkflow(context, machine, targets))
         {
             return "Replaying the fixture can enter a state with side effects.";

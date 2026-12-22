@@ -29,8 +29,8 @@ internal static class SemanticCommandHandlerRendering
     {
         if (command.Handler is null) return;
         RenderContext(builder, command, context);
-        var inline = SemanticInlineCodeRendering.CommandBody(command, context);
-        if (inline.Refused) throw UnsupportedSemanticRendering.For("command handler", string.Join(Environment.NewLine, inline.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        var inline = SemanticCommandHandlerAdmission.DegradablePendingRequirement(command, context) is not null ? null : SemanticInlineCodeRendering.CommandBody(command, context);
+        if (inline is { Refused: true }) throw UnsupportedSemanticRendering.For("command handler", string.Join(Environment.NewLine, inline.Diagnostics.Select(diagnostic => diagnostic.Message)));
         var parameters = ContextParameter(command, context);
         var v2 = SemanticCommandEventEntries.IsResultV2(command);
         if (v2)
@@ -40,6 +40,12 @@ internal static class SemanticCommandHandlerRendering
         }
 
         builder.OpenBlock($"private static {(v2 ? "void" : ReturnType(command, context))} {Method(command, context)}({parameters})");
+        if (inline is null)
+        {
+            builder.Line(CSharpInlineLanguagePack.MissingHandlerBodyPlaceholder).EndBlock().BlankLine();
+            return;
+        }
+
         var code = context.RetainInlineInput(inline);
         if (inline.Degraded)
         {

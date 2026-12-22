@@ -25,6 +25,7 @@ internal sealed record InlineCodePresentationOptions(int Indent, bool Verbatim, 
 internal static class CSharpInlineLanguagePack
 {
     internal const string Language = "csharp";
+    internal const string MissingHandlerBodyPlaceholder = "throw new global::System.NotSupportedException(\"STAGE-DEGRADE-002\");";
     internal const string LanguageMismatchPlaceholder = "throw new global::System.NotSupportedException(\"STAGE-DEGRADE-003\");";
     static readonly HashSet<string> _roles = new(["command", "operation", "generation", "reaction", "guard", "validation", "builder"], StringComparer.Ordinal);
 

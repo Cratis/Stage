@@ -83,7 +83,7 @@ public class with_a_described_handler
     [Theory]
     [InlineData(ImplementationGapMode.Refuse)]
     [InlineData(ImplementationGapMode.Stub)]
-    public void should_reject_strict_acceptance_without_changing_the_bytes(ImplementationGapMode mode)
+    public void should_reject_strict_acceptance_without_changing_the_generated_files(ImplementationGapMode mode)
     {
         var request = Request(mode: mode);
         var normal = handler_model.Plan(request with { Profile = Profile(ImplementationGapMode.Refuse) });
@@ -93,7 +93,7 @@ public class with_a_described_handler
         strict.Outcome.ShouldEqual(ArtifactRenderOutcome.Degraded);
         strict.CanPublishArtifacts.ShouldBeTrue();
         strict.Diagnostics.Single(diagnostic => diagnostic.Code == GapCode).Severity.ShouldEqual(ArtifactRenderDiagnosticSeverity.Error);
-        strict.Artifacts.Select(artifact => artifact.Sha256).SequenceEqual(normal.Artifacts.Select(artifact => artifact.Sha256)).ShouldBeTrue();
+        Assert.Equal(GeneratedFiles(normal), GeneratedFiles(strict));
     }
 
     [Fact]
@@ -162,6 +162,7 @@ public class with_a_described_handler
         var request = Request("policy Guests\n  require anonymous\n" + handler_model.Source);
         var command = Command(request);
         var production = command.Produces.Single();
+
         // Mutate the compiler-owned fixture to exercise render admission on production shapes
         // that the source binder would otherwise reject or normalize.
         switch (change)
@@ -177,7 +178,7 @@ public class with_a_described_handler
             case "unsupported mapping":
                 var mapping = production.Mappings.Single() with
                 {
-                    Source = new SemanticEventContextExpression(SemanticEventContextValueKind.Occurred, command.Properties.First().Type)
+                    Source = new SemanticEventContextExpression(SemanticEventContextValueKind.Occurred, command.Properties[0].Type)
                 };
                 typeof(SemanticProducedEvent).GetProperty(nameof(SemanticProducedEvent.Mappings))!.SetValue(production, ImmutableArray.Create(mapping));
                 break;
@@ -227,6 +228,10 @@ public class with_a_described_handler
 
     static ArtifactRenderProfile Profile(ImplementationGapMode mode, bool strict = false) =>
         CratisRendering.CreateProfile("HandlerModel", new("HandlerApp", "Orders") { ImplementationGaps = mode, Strict = strict });
+
+    // The reports record the acceptance setting, so only the generated files are independent of strict mode.
+    static (string Path, string Sha256)[] GeneratedFiles(ArtifactRenderPlan plan) =>
+        [.. plan.Artifacts.Where(artifact => artifact.RelativePath is not (".stage/completeness.json" or "UNSUPPORTED.md")).Select(artifact => (artifact.RelativePath, artifact.Sha256))];
 
     static string Text(PlannedArtifact artifact) => Encoding.UTF8.GetString(artifact.Bytes.AsSpan());
 

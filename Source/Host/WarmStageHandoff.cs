@@ -100,7 +100,7 @@ public sealed class WarmStageHandoff(string modelDirectory) : IDisposable
             _accepted = true;
             try
             {
-                RecreateModelDirectory();
+                ClearModelDirectory();
                 foreach (var (path, content) in files)
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -147,12 +147,18 @@ public sealed class WarmStageHandoff(string modelDirectory) : IDisposable
         return resolved;
     }
 
-    void RecreateModelDirectory()
+    void ClearModelDirectory()
     {
-        if (Directory.Exists(modelDirectory))
+        // The directory itself stays: a non-root user cannot remove it from the container root, and a mount point cannot be removed.
+        var directory = Directory.CreateDirectory(modelDirectory);
+        foreach (var file in directory.EnumerateFiles())
         {
-            Directory.Delete(modelDirectory, true);
+            file.Delete();
         }
-        Directory.CreateDirectory(modelDirectory);
+
+        foreach (var subdirectory in directory.EnumerateDirectories())
+        {
+            subdirectory.Delete(true);
+        }
     }
 }

@@ -46,4 +46,7 @@ public static class LifecycleCodes
 
     /// <summary>A lifecycle example has no generated specification.</summary>
     public const string SpecificationNotRendered = "STAGE-LIFECYCLE-012";
+
+    /// <summary>A workflow compute node, whose body the runtime does not execute.</summary>
+    public const string ComputeNode = "STAGE-LIFECYCLE-013";
 }

@@ -96,9 +96,14 @@ internal static class SemanticModelBoundProjectionRenderer
             var @event = context.Events[from.EventContract];
             var name = types.EventType(@event);
             var payloadKey = PayloadKey(from, @event);
-            yield return payloadKey is null
+            var arguments = payloadKey is null ? string.Empty : $"nameof({name}.{payloadKey})";
+            if (from.UpdateOnly)
+            {
+                arguments = SemanticFlatModelBoundProjectionValues.Append(arguments, "updateOnly: true");
+            }
+            yield return arguments.Length == 0
                 ? $"{Namespace}.FromEventAttribute<{name}>"
-                : $"{Namespace}.FromEventAttribute<{name}>(nameof({name}.{payloadKey}))";
+                : $"{Namespace}.FromEventAttribute<{name}>({arguments})";
         }
 
         yield return "global::Cratis.Chronicle.Projections.NoAutoMapAttribute";

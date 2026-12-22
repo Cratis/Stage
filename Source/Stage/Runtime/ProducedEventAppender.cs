@@ -22,21 +22,27 @@ namespace Cratis.Stage.Runtime;
 /// <param name="client">The <see cref="IChronicleClient"/> for the running event store.</param>
 /// <param name="eventStore">The name of the event store the engine runs against.</param>
 /// <param name="logger">The logger used to report a failed append.</param>
-public sealed class ProducedEventAppender(IChronicleClient client, StageEventStoreName eventStore, ILogger<ProducedEventAppender> logger) : IAppendProducedEvents
+public sealed class ProducedEventAppender(IChronicleClient client, StageEventStoreName eventStore, ILogger<ProducedEventAppender> logger) : IAppendProducedEvents, IAppendProducedEventsUnlessCancelled
 {
     const uint FirstGeneration = 1;
 
     /// <inheritdoc/>
-    public async Task Append(string eventSourceId, IReadOnlyList<ProducedEventPayload> events, IReadOnlyDictionary<string, string> identity)
+    public Task Append(string eventSourceId, IReadOnlyList<ProducedEventPayload> events, IReadOnlyDictionary<string, string> identity) =>
+        Append(eventSourceId, events, identity, CancellationToken.None);
+
+    /// <inheritdoc/>
+    public async Task Append(string eventSourceId, IReadOnlyList<ProducedEventPayload> events, IReadOnlyDictionary<string, string> identity, CancellationToken cancellationToken)
     {
         if (events.Count == 0)
         {
             return;
         }
 
-        var store = await client.GetEventStore(eventStore.Value);
-        await store.Connection.Connect();
+        // A cancelled request stops while it waits for the store; once the events are sent, the append runs to its outcome.
+        var store = await client.GetEventStore(eventStore.Value).WaitAsync(cancellationToken);
+        await store.Connection.Connect().WaitAsync(cancellationToken);
         var accessor = (IChronicleServicesAccessor)store.Connection;
+        cancellationToken.ThrowIfCancellationRequested();
 
         // 18 moved the event source id to the request: every event in a batch append shares it.
         // Tags are request-scoped too, so the batch carries the union of the per-event tags.

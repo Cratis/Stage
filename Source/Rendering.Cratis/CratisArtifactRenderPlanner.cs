@@ -151,7 +151,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (diagnostics.Exists(LocalizationCatalogs.BlocksRender)) return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
 
         var lifecycleRefusals = SemanticLifecycleAdmission.Check(context);
-        diagnostics.AddRange(lifecycleRefusals.Select(refusal => Error(refusal.Code, refusal.Message, context.Application.Id)));
+        diagnostics.AddRange(lifecycleRefusals.Select(refusal => Error(refusal.Code, refusal.Message, refusal.Artifact.IsSet ? refusal.Artifact : context.Application.Id)));
         var lifecycleSpecifications = SemanticLifecycleSpecificationAdmission.Classify(context, lifecycleRefusals.IsEmpty);
         diagnostics.AddRange(lifecycleSpecifications.Where(example => example.Exclusion is not null)
             .SelectMany(example => SemanticLifecycleSpecificationAdmission.Warnings(context, example)));
@@ -672,6 +672,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (!HasCompleteCauses(omission)) return (refused, null);
         var attempt = new OwnerOmissionAttempt(omission, failure.Context, refused);
         var result = PlanAdmitted(request, options, [], attempt);
+        var retryErrors = result.Plan.Diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !failure.Diagnostics.Contains(diagnostic)).ToArray();
+        if (retryErrors.Length > 0) return (CreatePlan(request, [], [.. failure.Diagnostics, .. retryErrors]), null);
         return result.Plan.Diagnostics.Any(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error) ? (refused, null) : result;
     }
 

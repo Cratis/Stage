@@ -77,7 +77,7 @@ public class when_refusing_generated_source_finalization
         Assert.Contains(plan.Artifacts, artifact => System.Text.Encoding.UTF8.GetString(artifact.Bytes.AsSpan()).Contains(body, StringComparison.Ordinal));
     }
 
-    internal static ArtifactRenderRequest FinalizerRequest(string body, bool strict = false)
+    internal static ArtifactRenderRequest FinalizerRequest(string body, bool strict = false, Func<string, string>? adjust = null)
     {
         var source = when_rendering_authoring_documentation.Source;
         var modelStart = source.IndexOf("      readmodel ProjectSummary", StringComparison.Ordinal);
@@ -94,6 +94,7 @@ public class when_refusing_generated_source_finalization
             .Replace("projection ProjectSummaryProjection =>", "projection ProjectSummary =>", StringComparison.Ordinal)
             .Replace("          name = name", "          projectName = name", StringComparison.Ordinal);
         source += $"\n      query AllProjects => ProjectSummary[]\n        performer\n          ```csharp\n          {body}\n          ```\n";
+        source = adjust?.Invoke(source) ?? source;
         var loaded = opaque_policy_model.Load(source);
         return new(loaded.Model, loaded.Plan, CratisRendering.CreateProfile(loaded.Model.Application.Name, new("Projects", "Projects") { Strict = strict }), new(ArtifactRenderScopeKind.Application, loaded.Model.Application.Id))
         {

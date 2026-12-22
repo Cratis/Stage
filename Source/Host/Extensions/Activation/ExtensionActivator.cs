@@ -17,6 +17,8 @@ namespace Cratis.Stage.Host.Extensions.Activation;
 /// <param name="logger">The logger.</param>
 public sealed class ExtensionActivator(ActivatedSystems systems, IEnumerable<IBackendRuntime> runtimes, IOptions<ExtensionOptions> options, TimeProvider time, ILogger<ExtensionActivator> logger) : IBackendActivity, IAsyncDisposable
 {
+    const int MaximumPortAttempts = 3;
+
     /// <summary>
     /// Occurs when a backend is no longer running, so whoever holds a connection to it lets go.
     /// </summary>
@@ -174,20 +176,12 @@ public sealed class ExtensionActivator(ActivatedSystems systems, IEnumerable<IBa
 
         slot.State = BackendState.Starting;
         ActivationLog.Activating(logger, slot.System, slot.Plan.Tier, reason);
-        var execution = options.Value.Execution;
-        var address = IPAddress.Parse(execution.ListenAddress);
-        var container = runtime as ContainerBackendRuntime;
-
-        // The port picked for native and shared-host backends remains unowned until the backend binds it.
-        var requestedAddress = container is null
-            ? new Uri($"http://{execution.ListenAddress}:{BackendReadiness.FreePort(address)}")
-            : new UriBuilder(Uri.UriSchemeHttp, address.ToString(), 0).Uri;
-        var launch = new BackendLaunch(slot.System, slot.Package, slot.Plan, requestedAddress);
+        var address = IPAddress.Parse(options.Value.Execution.ListenAddress);
         try
         {
-            var (backend, uri) = container is not null
-                ? await container.StartWithAssignedPort(launch, cancellationToken)
-                : (await runtime.Start(launch, cancellationToken), requestedAddress);
+            var (backend, uri) = runtime is ContainerBackendRuntime container
+                ? await container.StartWithAssignedPort(new(slot.System, slot.Package, slot.Plan, new UriBuilder(Uri.UriSchemeHttp, address.ToString(), 0).Uri), cancellationToken)
+                : await StartOnFreePort(slot, runtime, address, cancellationToken);
             slot.Backend = backend;
             slot.Address = uri;
             slot.State = BackendState.Active;
@@ -204,6 +198,25 @@ public sealed class ExtensionActivator(ActivatedSystems systems, IEnumerable<IBa
             slot.State = BackendState.Inactive;
             ActivationLog.StartFailed(logger, slot.System, exception.Message);
             return new(null, exception.Message);
+        }
+    }
+
+    // The port picked for native and shared-host backends remains unowned until the backend binds it. A failed start has been cleaned up when it is reported, so a port that is
+    // still taken belongs to someone else and the backend gets another one. A port that is free again means the backend failed for a reason of its own.
+    async Task<(StartedBackend Backend, Uri Address)> StartOnFreePort(BackendSlot slot, IBackendRuntime runtime, IPAddress address, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var port = BackendReadiness.FreePort(address);
+            var uri = new Uri($"http://{options.Value.Execution.ListenAddress}:{port}");
+            try
+            {
+                return (await runtime.Start(new(slot.System, slot.Package, slot.Plan, uri), cancellationToken), uri);
+            }
+            catch (BackendStartException exception) when (attempt < MaximumPortAttempts && !BackendReadiness.IsFree(address, port))
+            {
+                ActivationLog.PortTaken(logger, slot.System, port, exception.Message);
+            }
         }
     }
 

@@ -30,7 +30,7 @@ internal static class SemanticLifecycleAdmission
         foreach (var workflow in context.Application.Workflows)
         {
             refusals.AddRange(WorkflowGraphSpecs.For(context.Request.ExecutionPlan, workflow).Refusals);
-            refusals.AddRange(workflow.Nodes.Select(node => CheckNode(context, workflow, node)).OfType<LifecycleRefusal>());
+            refusals.AddRange(workflow.Nodes.Select(node => CheckNode(context, workflow, node) is { } refusal ? refusal with { Artifact = node.Id } : null).OfType<LifecycleRefusal>());
         }
 
         return refusals.ToImmutable();

@@ -69,12 +69,13 @@ internal static partial class SemanticSpecificationAdmission
     {
         foreach (var specification in specifications)
         {
-            if (specification.When is { } action && context.Commands.TryGetValue(action.Command, out var command) && SemanticIdentityDetailSupport.Uses(command))
+            if (specification.When is { } action && context.Commands.TryGetValue(action.Command, out var command) && SemanticIdentityDetailSupport.Uses(command) &&
+                SemanticIdentityDetailSpecification.Rejection(context, specification, command) is { } reason)
             {
-                diagnostics.Add(new("STAGE-ESM-016", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' calls a command that reads identity details; generated specifications do not supply claim details.", specification.Id));
+                diagnostics.Add(new("STAGE-ESM-016", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' calls a command that reads identity details and cannot render: {reason}", specification.Id));
                 continue;
             }
-            yield return specification;
+            yield return SemanticIdentityDetailSpecification.Complete(context, specification);
         }
     }
 

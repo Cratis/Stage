@@ -654,8 +654,14 @@ Rendered date-time claims must include an offset or `Z`; Stage does not infer a 
 remain refused in the renderer (`STAGE-ESM-016`).
 
 Both targets refuse reads of details from `ClaimTypes.Role` (including case variants), query, code or file sources
-with `STAGE-ESM-016`, naming the detail. Generated specifications and rendered reaction invocations that reach
-claim-reading commands also remain refused with `STAGE-ESM-016`.
+with `STAGE-ESM-016`, naming the detail. Rendered reaction invocations that reach claim-reading commands also
+remain refused with `STAGE-ESM-016`: a reaction has no caller.
+
+A generated specification that runs a claim-reading command directly uses the claims of its `given caller`.
+Without one it runs as an unauthenticated caller, so every detail is absent. Such a specification can expect
+events, an error or a denial. Stage refuses it with `STAGE-ESM-016` when the command's events trigger a reaction,
+when it expects a response, read model or query, or when the generated application could not be shown to agree
+with Screenplay's reference evaluator on a claim value.
 
 ## Generated C# whole numbers
 

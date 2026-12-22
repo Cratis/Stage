@@ -62,7 +62,8 @@ owned by another system is never reported. Models below v80 need no migration.
 With [ESM v81](schemas/esm-v81.schema.json), an application can declare an `identity` block of caller details, each
 with one source: a token claim, a keyed read-model query, or code. A command can read a detail in a produced-event
 mapping (`$identity.<detail>`). The sandbox and renderer resolve non-role claim sources from the current caller.
-Generated specifications and rendered reaction invocations that reach these commands remain refused (`STAGE-ESM-016`).
+Generated specifications run these commands directly with the `given caller` claims. Rendered reaction invocations
+that reach them remain refused (`STAGE-ESM-016`).
 See [Claim-sourced event properties](stage-rendering.md#claim-sourced-event-properties) for claim handling.
 A model that only declares the block is admitted; the block is carried but not rendered. Models below v81 need no migration.
 

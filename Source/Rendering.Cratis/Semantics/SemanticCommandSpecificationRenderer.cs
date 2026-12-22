@@ -23,6 +23,7 @@ internal static partial class SemanticCommandSpecificationRenderer
     /// <returns>The generated specification source.</returns>
     public static RenderedFile Render(SemanticSpecification specification, SemanticApplicationContext context, SemanticReactionSpecificationPrelude? reaction = null)
     {
+        specification = SemanticIdentityDetailSpecification.Complete(context, specification);
         var when = specification.When!;
         var command = context.Commands[when.Command];
         var located = context.DeclaringSlice(specification.Id);
@@ -194,7 +195,9 @@ internal static partial class SemanticCommandSpecificationRenderer
             return;
         }
         var execute = $"_result = await _scenario.Execute(new {commandName}({string.Join(", ", scope.Arguments)}));";
-        if (scope.Specification is { GivenCaller: null, GivenIdentity: null })
+        // A command reading identity details runs as an explicit anonymous caller, never as an ambient principal.
+        var anonymous = scope.Specification.GivenCaller is null && SemanticIdentityDetailSupport.Uses(scope.Command);
+        if (!anonymous && scope.Specification is { GivenCaller: null, GivenIdentity: null })
         {
             builder.Line($"async global::System.Threading.Tasks.Task Because() => {execute}").BlankLine();
             return;
@@ -208,6 +211,11 @@ internal static partial class SemanticCommandSpecificationRenderer
             builder.Line($"var principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}));")
                 .Line("var principalOverride = new global::Cratis.Arc.Authorization.CurrentPrincipalAccessor(new global::Cratis.Arc.Http.HttpRequestContextAccessor());")
                 .Line("using var scope = principalOverride.BeginScope(principal);");
+        }
+        else if (anonymous)
+        {
+            builder.Line("var principalOverride = new global::Cratis.Arc.Authorization.CurrentPrincipalAccessor(new global::Cratis.Arc.Http.HttpRequestContextAccessor());")
+                .Line("using var scope = principalOverride.BeginScope(new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity()));");
         }
 
         SemanticSpecificationIdentityRendering.RenderAction(builder, scope.Specification.GivenIdentity, execute);

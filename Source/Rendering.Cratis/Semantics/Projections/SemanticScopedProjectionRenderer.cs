@@ -64,6 +64,10 @@ internal static class SemanticScopedProjectionRenderer
             code.OpenBlock($"{receiver}.From<{eventName}>(from =>")
                 .Line("// Explicit mappings preserve the bound projection; no event-to-model AutoMap is inferred.");
             RenderKey(code, from.Key, @event, context, "from", "UsingKey", composite, properties);
+            if (from.UpdateOnly)
+            {
+                code.Line("from.UpdateOnly();");
+            }
             if (from.ParentKey is not null)
             {
                 RenderKey(code, from.ParentKey, @event, context, "from", "UsingParentKey");

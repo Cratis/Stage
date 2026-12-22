@@ -74,6 +74,12 @@ internal static partial class SemanticRunProjections
         };
     }
 
+    // The Screenplay contract and run admission restrict update-only handlers to a scalar payload key.
+    static SemanticValue UpdateOnlyKey(SemanticProjectionKey key, SemanticSpecificationEvent fact) =>
+        key is SemanticProjectionValueKey { Value: SemanticProjectionEventProperty { Path: [var property] } }
+            ? fact.Values.SingleOrDefault(value => value.TargetProperty == property)?.Value ?? SemanticValue.Null
+            : SemanticValue.Null;
+
     static SemanticValue FixturePart(IEnumerable<SemanticPropertyValue> values, IEnumerable<SemanticId> path)
     {
         var value = SemanticValue.Null;

@@ -61,8 +61,10 @@ COPY Source/Host/out ./
 COPY --from=frontend /frontend/dist ./wwwroot
 
 # Create the directory the Screenplay .play files are provided in. /eventmodel is plain so the model can be
-# injected through the container archive API as well as bind-mounted.
-RUN mkdir -p /eventmodel
+# injected through the container archive API as well as bind-mounted. A warm Stage writes the handed model here, so
+# the directory is writable for whichever user the sandbox runs as; the sticky bit keeps users from removing each
+# other's files, as in /tmp. Published mode reads its model from the application package, never from here.
+RUN mkdir -p /eventmodel && chmod 1777 /eventmodel
 
 # Copy Stage-specific configuration
 COPY Source/Host/appsettings.Docker.json /stage/appsettings.Docker.json

@@ -11,6 +11,7 @@ using Cratis.Stage.Host.Extensions.Activation;
 using Cratis.Stage.Host.Extensions.Components;
 using Cratis.Stage.Host.Extensions.Packages;
 using Cratis.Stage.Host.Extensions.Packages.given;
+using Cratis.Stage.Host.for_StageOrleansConfiguration.given;
 using Cratis.Stage.Host.Invocations;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
@@ -18,7 +19,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using Orleans.Configuration;
 using Orleans.Hosting;
 using Xunit;
 
@@ -72,50 +72,7 @@ public abstract class an_extension_host : an_extension_application
         };
         _runtime = new(_backend);
 
-        var builder = WebApplication.CreateBuilder();
-        builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Configuration["Stage:Invocations:AllowVolatileOnce"] = "true";
-        builder.Configuration["Stage:Extensions:HostPort"] = FreePort().ToString();
-        builder.Configuration["systems:Notifier:channel"] = "ops";
-        builder.Configuration["systems:Notifier:token"] = "s3cret";
-        builder.Services.AddAuthorization();
-        builder.Services.AddStageInvocations(builder.Configuration).ComposeWithAbilities();
-        var siloPort = FreePort();
-        builder.AddCratisChoreography(new CratisChoreographyOptions
-        {
-            Clustering = ClusteringMode.Localhost,
-            Storage = GrainStorageMode.InMemory,
-            ClusterId = "extension-spec",
-            ServiceId = "extension-spec",
-            Workflows = true
-        });
-        builder.Services.Configure<EndpointOptions>(options =>
-        {
-            options.SiloPort = siloPort;
-            options.GatewayPort = FreePort();
-        });
-        builder.Services.Configure<DevelopmentClusterMembershipOptions>(options => options.PrimarySiloEndpoint = new IPEndPoint(IPAddress.Loopback, siloPort));
-        builder.Services.AddStageExtensions(builder.Configuration);
-
-        // What SemanticHost does once the packages are loaded and the model is compiled.
-        ExtensionModelHosting.Add(builder.Services, _loaded.Model.Application, _uiContract, _modelPackages);
-        PinnedAbilityCatalog.AddExtensionPackages(builder.Services, _modelPackages);
-        var overrides = new ModelActivationOverrides(SystemActivationOverrides.Read(_modelFolder));
-        builder.Services.Replace(ServiceDescriptor.Singleton(provider => new ActivatedSystems(_modelPackages, overrides, provider.GetRequiredService<IOptions<ExtensionOptions>>())));
-        builder.Services.PostConfigure<ExtensionOptions>(options =>
-        {
-            options.Execution.Sharing.Publishers = [PackageFixtures.Publisher];
-            options.Execution.Hosts["dotnet"] = new() { Command = "unused" };
-        });
-
-        // Raising a signal needs the workflow engine, which this host leaves out: a signal waits for Scene's trigger.
-        builder.Services.Replace(ServiceDescriptor.Singleton(Substitute.For<IContractTriggers>()));
-        builder.Services.RemoveAll<IBackendRuntime>();
-        builder.Services.AddSingleton<IBackendRuntime>(_runtime);
-
-        _app = builder.Build();
-        await _app.StartAsync();
+        _app = await a_local_silo.Start(Build);
     }
 
     protected new async Task Destroy()
@@ -134,5 +91,46 @@ public abstract class an_extension_host : an_extension_application
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         return port;
+    }
+
+    WebApplication Build(int siloPort, int gatewayPort)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Configuration["Stage:Invocations:AllowVolatileOnce"] = "true";
+        builder.Configuration["Stage:Extensions:HostPort"] = FreePort().ToString();
+        builder.Configuration["systems:Notifier:channel"] = "ops";
+        builder.Configuration["systems:Notifier:token"] = "s3cret";
+        builder.Services.AddAuthorization();
+        builder.Services.AddStageInvocations(builder.Configuration).ComposeWithAbilities();
+        builder.AddCratisChoreography(new CratisChoreographyOptions
+        {
+            Clustering = ClusteringMode.Localhost,
+            Storage = GrainStorageMode.InMemory,
+            ClusterId = "extension-spec",
+            ServiceId = "extension-spec",
+            Workflows = true
+        });
+        a_local_silo.ListenOn(builder.Services, siloPort, gatewayPort);
+        builder.Services.AddStageExtensions(builder.Configuration);
+
+        // What SemanticHost does once the packages are loaded and the model is compiled.
+        ExtensionModelHosting.Add(builder.Services, _loaded.Model.Application, _uiContract, _modelPackages);
+        PinnedAbilityCatalog.AddExtensionPackages(builder.Services, _modelPackages);
+        var overrides = new ModelActivationOverrides(SystemActivationOverrides.Read(_modelFolder));
+        builder.Services.Replace(ServiceDescriptor.Singleton(provider => new ActivatedSystems(_modelPackages, overrides, provider.GetRequiredService<IOptions<ExtensionOptions>>())));
+        builder.Services.PostConfigure<ExtensionOptions>(options =>
+        {
+            options.Execution.Sharing.Publishers = [PackageFixtures.Publisher];
+            options.Execution.Hosts["dotnet"] = new() { Command = "unused" };
+        });
+
+        // Raising a signal needs the workflow engine, which this host leaves out: a signal waits for Scene's trigger.
+        builder.Services.Replace(ServiceDescriptor.Singleton(Substitute.For<IContractTriggers>()));
+        builder.Services.RemoveAll<IBackendRuntime>();
+        builder.Services.AddSingleton<IBackendRuntime>(_runtime);
+
+        return builder.Build();
     }
 }

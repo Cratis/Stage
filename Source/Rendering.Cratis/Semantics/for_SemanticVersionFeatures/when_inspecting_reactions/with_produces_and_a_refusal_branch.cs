@@ -17,6 +17,6 @@ public class with_produces_and_a_refusal_branch : given.an_event_reaction
         _trigger = _trigger with { Invokes = [invocation with { OnRefused = [new("any", null, produces ? _trigger.Produces : [])] }] };
         var mixed = Inspect().Where(feature => feature.Code == "STAGE-ESM-037").ToArray();
         mixed.Length.ShouldEqual(produces ? 1 : 0);
-        if (produces) mixed.Single().Message.ShouldContain("Cratis/Arc#3561");
+        if (produces) mixed.Single().Message.ShouldContain("Cratis/Arc#4338");
     }
 }

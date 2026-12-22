@@ -35,12 +35,16 @@ function optionId(key: string | number): string {
     return key === '' ? '' : `${typeof key}:${key}`;
 }
 
+/** One choice per typed key: a repeated row keeps the first row's label, so every option is unambiguous. */
 function choicesOf(rows: Record<string, unknown>[], reference: SchemaReference): Choice[] {
-    return rows.flatMap(row => {
+    const choices = new Map<string, Choice>();
+    for (const row of rows) {
         const key = row[reference.value];
-        if (typeof key !== 'string' && typeof key !== 'number') return [];
-        return [{ key, value: optionId(key), label: String(row[reference.label] ?? key) }];
-    });
+        if (typeof key !== 'string' && typeof key !== 'number') continue;
+        const value = optionId(key);
+        if (!choices.has(value)) choices.set(value, { key, value, label: String(row[reference.label] ?? key) });
+    }
+    return [...choices.values()];
 }
 
 function FilterableChoices({ id, onChange, onBlur, invalid, title, required, disabled, selected, choices, loading }: ReferenceInputProps & { selected: string | number; choices: Choice[]; loading: boolean }) {

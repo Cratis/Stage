@@ -568,8 +568,19 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
 
+      # A stalled download is cut off and tried once more; a second failure fails the job.
       - name: Download Debug build output
-        timeout-minutes: 10
+        id: download
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          digest-mismatch: warn
+          name: debug-build-output
+
+      - name: Download Debug build output again
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 4
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           digest-mismatch: warn
@@ -770,7 +781,16 @@ jobs:
           mode: restore
 
       - name: Download Debug build output
-        timeout-minutes: 10
+        id: download
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: debug-build-output
+
+      - name: Download Debug build output again
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 4
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: debug-build-output
@@ -1083,7 +1103,16 @@ jobs:
           mode: restore
 
       - name: Download Debug build output
-        timeout-minutes: 10
+        id: download
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: debug-build-output
+
+      - name: Download Debug build output again
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 4
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: debug-build-output
@@ -1139,7 +1168,16 @@ jobs:
           mode: restore
 
       - name: Download Debug build output
-        timeout-minutes: 10
+        id: download
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: debug-build-output
+
+      - name: Download Debug build output again
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 4
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: debug-build-output
@@ -1357,7 +1395,16 @@ jobs:
           mode: restore
 
       - name: Download Debug build output
-        timeout-minutes: 10
+        id: download
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: debug-build-output
+
+      - name: Download Debug build output again
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 4
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: debug-build-output
@@ -1451,7 +1498,16 @@ jobs:
           mode: restore
 
       - name: Download Debug build output
-        timeout-minutes: 10
+        id: download
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: debug-build-output
+
+      - name: Download Debug build output again
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 4
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: debug-build-output

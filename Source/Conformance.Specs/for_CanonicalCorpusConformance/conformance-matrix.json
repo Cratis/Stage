@@ -162,10 +162,16 @@
         { "code": "STAGE-LIFECYCLE-001", "kind": "stateMachine", "artifact": "InvoiceLifecycle", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
         { "code": "STAGE-LIFECYCLE-001", "kind": "workflow", "artifact": "Collect", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] },
       "renderer": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-LIFECYCLE-001", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
-        { "code": "STAGE-LIFECYCLE-005", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
-        { "code": "STAGE-LIFECYCLE-007", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
-        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] }
+        { "code": "STAGE-LIFECYCLE-001", "artifact": "sem1:794a5bafee338368be5f0b67d053de2b81c2115a1463a2799bf22dba3b49ad3e", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-005", "artifact": "sem1:4246ca3950d9cce211aa48c9a35bc184f7ef159d8dc6128f308089fede488641", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-005", "artifact": "sem1:ee97df3ed08e2fc14644ae7176bdb233f06845f0dc6840ba87b8cd18f846c8cc", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-007", "artifact": "sem1:91bc058911cb56b682cc5aace9ada874135c6c5b1009e2c4071799888e00cc79", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-007", "artifact": "sem1:c4cfb1847cac799d437fa88ac07e50fde073349508ad45d8f8e4efea3b91fab8", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:4246ca3950d9cce211aa48c9a35bc184f7ef159d8dc6128f308089fede488641", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:6eedf03be37c31d125f3bca83eabbea66769799ad5f92d7762ed0cbdad9a7a18", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:8f61f2cb89029cdefbf5db865032bdd0117f6690d611ffe4365f222dbe1e48bf", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:c67a5cbe0e68c119102ba3d234999e0140bfa8374e8fb90fbd0cfce93f6b04a2", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:ee97df3ed08e2fc14644ae7176bdb233f06845f0dc6840ba87b8cd18f846c8cc", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] }
     },
     "EsmGoldenVectors.LifecycleV57R2": {
       "loader": { "outcome": "supported" },
@@ -173,7 +179,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2236,10 +2242,16 @@
         { "code": "STAGE-LIFECYCLE-001", "kind": "stateMachine", "artifact": "InvoiceLifecycle", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
         { "code": "STAGE-LIFECYCLE-001", "kind": "workflow", "artifact": "Collect", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] },
       "renderer": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-LIFECYCLE-001", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
-        { "code": "STAGE-LIFECYCLE-005", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
-        { "code": "STAGE-LIFECYCLE-007", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
-        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] }
+        { "code": "STAGE-LIFECYCLE-001", "artifact": "sem1:794a5bafee338368be5f0b67d053de2b81c2115a1463a2799bf22dba3b49ad3e", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-005", "artifact": "sem1:4246ca3950d9cce211aa48c9a35bc184f7ef159d8dc6128f308089fede488641", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-005", "artifact": "sem1:ee97df3ed08e2fc14644ae7176bdb233f06845f0dc6840ba87b8cd18f846c8cc", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-007", "artifact": "sem1:91bc058911cb56b682cc5aace9ada874135c6c5b1009e2c4071799888e00cc79", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-007", "artifact": "sem1:c4cfb1847cac799d437fa88ac07e50fde073349508ad45d8f8e4efea3b91fab8", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:4246ca3950d9cce211aa48c9a35bc184f7ef159d8dc6128f308089fede488641", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:6eedf03be37c31d125f3bca83eabbea66769799ad5f92d7762ed0cbdad9a7a18", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:8f61f2cb89029cdefbf5db865032bdd0117f6690d611ffe4365f222dbe1e48bf", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:c67a5cbe0e68c119102ba3d234999e0140bfa8374e8fb90fbd0cfce93f6b04a2", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:ee97df3ed08e2fc14644ae7176bdb233f06845f0dc6840ba87b8cd18f846c8cc", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] }
     },
     "EsmGoldenVectors.V37": {
       "loader": { "outcome": "supported" },
@@ -2449,7 +2461,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "application", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "issue": 809 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:a71d62c6c589cdc64b49de0b017e04e7f767806489c5b51c32a142d6c62a9d53", "issue": 1342 },
@@ -2465,7 +2477,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "application", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "issue": 809 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:a71d62c6c589cdc64b49de0b017e04e7f767806489c5b51c32a142d6c62a9d53", "issue": 1342 },
@@ -2481,7 +2493,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:a71d62c6c589cdc64b49de0b017e04e7f767806489c5b51c32a142d6c62a9d53", "issue": 1342 },
@@ -2500,7 +2512,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:a71d62c6c589cdc64b49de0b017e04e7f767806489c5b51c32a142d6c62a9d53", "issue": 1342 },
@@ -2519,7 +2531,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2540,7 +2552,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2561,7 +2573,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2582,7 +2594,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2603,7 +2615,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2692,7 +2704,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2713,7 +2725,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1118 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2734,7 +2746,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1118 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2755,7 +2767,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1118 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2776,7 +2788,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1118 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2797,7 +2809,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1118 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2818,7 +2830,7 @@
         { "code": "STAGE-LIFECYCLE-011", "artifact": "ParcelFlow", "issue": 1342 } ] },
       "host": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "kind": "slice", "artifact": "sem1:9a5be988631b8aed52fd90e8259417550f725201dc30b1704bcefc2d2204d7f3", "issue": 1118 },
-        { "code": "STAGE-LIFECYCLE-002", "kind": "workflow", "artifact": "Pickup", "issue": 1118 },
+        { "code": "STAGE-LIFECYCLE-013", "kind": "workflow", "artifact": "Pickup", "issue": 1325 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:2e13ee6dbbeea5e71298e0b9733fd8e567128ded49aaecd5d471d3fba58efb5b", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:66f66049eca5fa663300bd7351d84a283b7ba631c9555d6b3220892dbe17beb2", "issue": 1342 },
         { "code": "STAGE-LIFECYCLE-011", "kind": "specification", "artifact": "sem1:92f2d70ee66540e926048129c68aebcc8e8fff6f3ef21c3fdc88602e8472e508", "issue": 1342 },
@@ -2979,10 +2991,16 @@
         { "code": "STAGE-LIFECYCLE-001", "kind": "stateMachine", "artifact": "InvoiceLifecycle", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
         { "code": "STAGE-LIFECYCLE-001", "kind": "workflow", "artifact": "Collect", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] },
       "renderer": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-LIFECYCLE-001", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
-        { "code": "STAGE-LIFECYCLE-005", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
-        { "code": "STAGE-LIFECYCLE-007", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
-        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:0d66f7db76b825fd33d71ddbc8e7ff0cffe609aaf15192b8ad0351d43bdd9bb6", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] }
+        { "code": "STAGE-LIFECYCLE-001", "artifact": "sem1:794a5bafee338368be5f0b67d053de2b81c2115a1463a2799bf22dba3b49ad3e", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-005", "artifact": "sem1:4246ca3950d9cce211aa48c9a35bc184f7ef159d8dc6128f308089fede488641", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-005", "artifact": "sem1:ee97df3ed08e2fc14644ae7176bdb233f06845f0dc6840ba87b8cd18f846c8cc", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-007", "artifact": "sem1:91bc058911cb56b682cc5aace9ada874135c6c5b1009e2c4071799888e00cc79", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-007", "artifact": "sem1:c4cfb1847cac799d437fa88ac07e50fde073349508ad45d8f8e4efea3b91fab8", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:4246ca3950d9cce211aa48c9a35bc184f7ef159d8dc6128f308089fede488641", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:6eedf03be37c31d125f3bca83eabbea66769799ad5f92d7762ed0cbdad9a7a18", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:8f61f2cb89029cdefbf5db865032bdd0117f6690d611ffe4365f222dbe1e48bf", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:c67a5cbe0e68c119102ba3d234999e0140bfa8374e8fb90fbd0cfce93f6b04a2", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" },
+        { "code": "STAGE-LIFECYCLE-010", "artifact": "sem1:ee97df3ed08e2fc14644ae7176bdb233f06845f0dc6840ba87b8cd18f846c8cc", "byDesign": "Stage runs a state machine or workflow only for the single-trigger, paired-join, event-triggered shapes it renders; this golden vector exercises the shapes it refuses by design" } ] }
     },
     "EsmGoldenVectors.V77": {
       "loader": { "outcome": "supported" },

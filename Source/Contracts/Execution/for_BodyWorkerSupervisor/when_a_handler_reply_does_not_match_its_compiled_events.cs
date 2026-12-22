@@ -43,6 +43,14 @@ public class when_a_handler_reply_does_not_match_its_compiled_events : Specifica
         processId.ShouldNotBeNull();
     }
 
+    [Fact]
+    async Task should_check_the_reply_against_the_dispatched_unit_rather_than_the_manifest()
+    {
+        var (result, processId) = await ReplyWith(Payload("wrong-id"), hasCompiledShape: true, manifestHasShape: false);
+        result.Outcome.ShouldEqual("faulted");
+        processId.ShouldBeNull();
+    }
+
     static SemanticValue Payload(string mismatch) => SemanticValue.Array(mismatch switch
     {
         "empty" => [],
@@ -56,7 +64,7 @@ public class when_a_handler_reply_does_not_match_its_compiled_events : Specifica
         _ => [_first, _second]
     });
 
-    static async Task<(BodyEvaluation Result, int? ProcessId)> ReplyWith(SemanticValue payload, bool hasCompiledShape)
+    static async Task<(BodyEvaluation Result, int? ProcessId)> ReplyWith(SemanticValue payload, bool hasCompiledShape, bool? manifestHasShape = null)
     {
         var root = Path.GetFullPath("../../../../..", AppContext.BaseDirectory);
         var cache = Path.Combine(root, ".ai-work", "1472", "specs", Guid.NewGuid().ToString("N"));
@@ -64,10 +72,11 @@ public class when_a_handler_reply_does_not_match_its_compiled_events : Specifica
         {
             ProducedEvents = hasCompiledShape ? [new("Fixture.First", [_expectedProperty.ToString()]), new("Fixture.Second", [_otherProperty.ToString()])] : []
         };
+        var listed = unit with { ProducedEvents = (manifestHasShape ?? hasCompiledShape) ? unit.ProducedEvents : [] };
         var response = new BodyWorkerResponse("probe") { Evaluation = new("produced", SemanticValueWire.Write(payload)) };
         var hello = JsonSerializer.Serialize(new BodyWorkerHello("hello", BodyWorkerMessages.ProtocolVersion, "fixture"), BodyWorkerMessages.Json);
         var script = $"printf '%s\\n' '{hello}'\nread -r line\nprintf '%s\\n' '{JsonSerializer.Serialize(response, BodyWorkerMessages.Json)}'\nread -r another";
-        await using var worker = new BodyWorkerSupervisor(new(string.Empty, cache) { Launch = new("/bin/sh", ["-c", script]), TimeoutMs = 10000 }, new("fixture", [unit]));
+        await using var worker = new BodyWorkerSupervisor(new(string.Empty, cache) { Launch = new("/bin/sh", ["-c", script]), TimeoutMs = 10000 }, new("fixture", [listed]));
         var result = await worker.SendAsync(new("probe", "handle") { Unit = unit, Evaluation = new(unit.RequirementId, []) });
         return (result.Evaluation!, worker.ProcessId);
     }

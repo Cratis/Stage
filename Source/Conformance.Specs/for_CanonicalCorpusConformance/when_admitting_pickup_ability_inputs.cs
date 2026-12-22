@@ -33,6 +33,6 @@ public class when_admitting_pickup_ability_inputs : Specification
     [Fact] void should_translate_ability_actions() => Assert.All(_graphs, graph => graph.Nodes.Any(node => node.Capability?.StartsWith(AbilityInputs.CapabilityPrefix, StringComparison.Ordinal) == true).ShouldBeTrue());
     [Fact] void should_refuse_the_compute_node_first() => Assert.All(_graphs, graph => Assert.Contains("Compute", graph.Refusals[0].Message, StringComparison.Ordinal));
     [Fact] void should_not_refuse_ability_inputs() => Assert.All(_graphs, graph => graph.Refusals.Any(refusal => refusal.Code == LifecycleCodes.AbilityNode).ShouldBeFalse());
-    [Fact] void should_report_the_unknown_node_with_the_workflow_identity() => Assert.All(_observations, observation => observation.Refusals.Single(refusal => refusal.Kind == "workflow" && refusal.Artifact == "Pickup").ShouldEqual(new refusal_fingerprint(LifecycleCodes.UnknownNode, "workflow", "Pickup")));
+    [Fact] void should_report_the_compute_node_with_the_workflow_identity() => Assert.All(_observations, observation => observation.Refusals.Single(refusal => refusal.Kind == "workflow" && refusal.Artifact == "Pickup").ShouldEqual(new refusal_fingerprint(LifecycleCodes.ComputeNode, "workflow", "Pickup")));
 }
 #endif

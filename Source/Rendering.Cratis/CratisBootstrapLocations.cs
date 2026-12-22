@@ -27,6 +27,7 @@ static class CratisBootstrapLocations
     {
         var request = context.Request;
         var catalog = request.IdentityCatalog;
+        if (catalog is null && request.SemanticIdentities.IsDefaultOrEmpty) throw new InvalidArtifactRenderContract("A scope owner needs a retained application identity.");
         var application = catalog?.Application ?? ApplicationIdentity.Parse(request.SemanticIdentities[0].Address.Parts[0].Key);
         var addresses = CratisNearestOwner.ScopeAddresses(context.Application, application, id, kind).ToArray();
         if (addresses.Length != 1 || (catalog?.ResolveSemantic(addresses[0]) ?? SemanticId.Create(addresses[0])) != id)
@@ -40,7 +41,7 @@ static class CratisBootstrapLocations
         SemanticIdentityCatalog catalog) =>
         [.. declarations.GroupBy(owner => owner.Address).Where(group => group.Count() == 1).Select(group => group.Key)
             .Except(catalog.Semantics.Select(assignment => assignment.Address))
-            .Except((request.SemanticIdentities.IsDefault ? [] : request.SemanticIdentities).Select(assignment => assignment.Address))
+            .Except(request.SemanticIdentities.Select(assignment => assignment.Address))
             .Except(request.ImplementationRequirements.Select(requirement => requirement.Owner))];
 
     static SemanticAddress Resolve(SemanticIdentityCatalog catalog, SemanticId identity, SemanticAddress address, bool isUnboundRefusal)

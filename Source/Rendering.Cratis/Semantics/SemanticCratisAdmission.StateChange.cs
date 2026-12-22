@@ -14,6 +14,17 @@ internal static partial class SemanticCratisAdmission
 {
     const string UnallocatedDestination = "STAGE-ESM-053";
 
+    /// <summary>Gets the STAGE-ESM-006 production refusals of a command that are about its shape rather than its event routing.</summary>
+    /// <param name="context">The indexed application.</param>
+    /// <param name="command">The command.</param>
+    /// <returns>The shape refusals, as admission emits them when it refuses the command.</returns>
+    internal static IEnumerable<ArtifactRenderDiagnostic> ProductionShapeRefusals(SemanticApplicationContext context, SemanticCommand command)
+    {
+        if (command.Produces.Any(produced => HasUnsupportedArithmetic(produced, command, context))) yield return UnsupportedArithmetic(command);
+        SemanticProducedEvent[] unrenderable = [.. UnrenderableProductions(context, command)];
+        if (unrenderable.Length > 0 && unrenderable.All(produced => HasRenderableRouting(produced, command, context))) yield return UnrenderableProduction(command);
+    }
+
     static void ValidateStateChange(
         SemanticApplicationContext context,
         SemanticSlice slice,
@@ -105,17 +116,35 @@ internal static partial class SemanticCratisAdmission
             diagnostics.Add(Error(UnallocatedDestination, $"Produced event '{eventName}' of command '{command.Name}' has no destination: the model names no event source, and Stage does not yet render event-source identity allocation (Stage#629).", command.Id));
         }
 
-        foreach (var produced in command.Produces.Where(produced => SemanticConditionArithmetic.Uses(produced.When) && !HasRenderableProductionCondition(produced, command, context)))
+        foreach (var produced in command.Produces.Where(produced => HasUnsupportedArithmetic(produced, command, context)))
         {
-            diagnostics.Add(Error("STAGE-ESM-006", $"Produced event of command '{command.Name}' uses an unsupported {nameof(SemanticConditionOperand.Arithmetic)} operand shape. Use numeric scalar operands with arithmetic on the left of the comparison.", command.Id));
+            diagnostics.Add(UnsupportedArithmetic(command));
         }
 
-        if (entries.Any(produced => !HasUnallocatedDestination(context, command, produced) && !HasRenderableProductionShape(produced, command, context) &&
-            (!SemanticConditionArithmetic.Uses(produced.When) || HasRenderableProductionCondition(produced, command, context))))
+        if (UnrenderableProductions(context, command).Any())
         {
-            diagnostics.Add(Error("STAGE-ESM-006", $"Produced event of command '{command.Name}' cannot be rendered without changing its destination or mappings.", command.Id));
+            diagnostics.Add(UnrenderableProduction(command));
         }
     }
+
+    static bool HasUnsupportedArithmetic(SemanticProducedEvent produced, SemanticCommand command, SemanticApplicationContext context) =>
+        SemanticConditionArithmetic.Uses(produced.When) && !HasRenderableProductionCondition(produced, command, context);
+
+    static IEnumerable<SemanticProducedEvent> UnrenderableProductions(SemanticApplicationContext context, SemanticCommand command) =>
+        SemanticCommandEventEntries.For(command).Where(produced => !HasUnallocatedDestination(context, command, produced) && !HasRenderableProductionShape(produced, command, context) &&
+            (!SemanticConditionArithmetic.Uses(produced.When) || HasRenderableProductionCondition(produced, command, context)));
+
+    // A production whose destination and mappings render is refused only for its shape (a condition, duplicate tags, or an event type).
+    static bool HasRenderableRouting(SemanticProducedEvent produced, SemanticCommand command, SemanticApplicationContext context) =>
+        HandlerOwnsProduction(context, command) || (SemanticCommandEventEntries.IsResultV2(command)
+            ? HasRenderableResultDestination(command, produced)
+            : context.Events.TryGetValue(produced.EventContract, out var @event) && HasRenderableDestinationAndMappings(produced, command, @event, context.Application));
+
+    static ArtifactRenderDiagnostic UnsupportedArithmetic(SemanticCommand command) =>
+        Error("STAGE-ESM-006", $"Produced event of command '{command.Name}' uses an unsupported {nameof(SemanticConditionOperand.Arithmetic)} operand shape. Use numeric scalar operands with arithmetic on the left of the comparison.", command.Id);
+
+    static ArtifactRenderDiagnostic UnrenderableProduction(SemanticCommand command) =>
+        Error("STAGE-ESM-006", $"Produced event of command '{command.Name}' cannot be rendered without changing its destination or mappings.", command.Id);
 
     static bool HasUnallocatedDestination(SemanticApplicationContext context, SemanticCommand command, SemanticProducedEvent produced) =>
         !HandlerOwnsProduction(context, command) && SemanticDestinations.Of(command, produced) is null;

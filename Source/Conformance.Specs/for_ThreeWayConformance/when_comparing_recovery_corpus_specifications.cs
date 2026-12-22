@@ -19,7 +19,7 @@ namespace Cratis.Stage.Conformance.Specs.for_ThreeWayConformance;
 public class when_comparing_recovery_corpus_specifications : Specification
 {
     [Fact]
-    public async Task should_compare_unmodified_corpus_including_sourceless_givens_and_render_refusals()
+    public async Task should_compare_unmodified_corpus_including_sourceless_givens_and_settled_redeliveries()
     {
         var corpus = RecoverySpecificationsCorpus.V17;
         var model = SemanticModelSerializer.Deserialize(corpus.EsmBytes.AsSpan());
@@ -41,11 +41,19 @@ public class when_comparing_recovery_corpus_specifications : Specification
             reference.Execution.World.Facts.Length.ShouldEqual(expectation.WorldFactCount!.Value);
             AssertMatchingExecution(Assert.IsType<SemanticAccepted>(reference.Execution), stage, specification.Name);
 
-            // The generated scenario still cannot settle these shapes.
             var selected = a_recovery_plan.WithSpecification(model, specification);
             var rendered = CratisRendering.Plan(selected, SemanticExecutionPlan.Compile(selected).Plan!, new(ArtifactRenderScopeKind.Application, selected.Application.Id), new("Recovery", "Recovery"));
             rendered.Success.ShouldBeTrue();
             rendered.Outcome.ShouldEqual(ArtifactRenderOutcome.Complete);
+
+            // The generated settlement scenario runs the invoked command and the cascade it sets off; an append nothing observes still cannot settle.
+            if (sourcelessGivens.Contains(specification.Name))
+            {
+                rendered.Refusals.ShouldBeEmpty();
+                rendered.Artifacts.SelectMany(artifact => artifact.Sources).ShouldContain(specification.Id);
+                continue;
+            }
+
             rendered.Refusals.Single().Artifact.ShouldEqual(specification.Id);
             rendered.Artifacts.SelectMany(artifact => artifact.Sources).ShouldNotContain(specification.Id);
             var refusal = rendered.Diagnostics.Single(diagnostic => diagnostic.Code == "STAGE-ESM-011" && diagnostic.Artifact == specification.Id);

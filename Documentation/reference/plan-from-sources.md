@@ -653,6 +653,148 @@ Chronicle development image in `docker-compose.yml`. Update frontend versions in
 `VersionOverride` through the [customization import](../guides/customize-rendered-application.md#add-project-and-package-references).
 No third-party analyzer packages, CI workflow, devcontainer, or Aspire project is emitted.
 
+## Import an origin's event contracts
+
+When your application consumes public events from another event store (the *origin*),
+you can use the origin's generated event contracts project instead of generating a
+local copy of those events. The planner then emits the origin's C# types in the code it
+renders for your application.
+
+The application that consumes the events is called the *consumer* below. The names
+`Shipping` (origin) and `Billing` (consumer) are illustrative.
+
+### 1. Render the origin and get its manifest
+
+An application-scope render of the origin writes two files in the same folder:
+
+| File | Content |
+| --- | --- |
+| `{ProjectName}.Events.Contracts/{ProjectName}.Events.Contracts.csproj` | The public event types and the types they use. |
+| `{ProjectName}.Events.Contracts/{ProjectName}.Events.Contracts.json` | The manifest: event store name, project file name, and each event's type id, generation, C# type name and properties. |
+
+`PlanFrom` selects modules, features and slices, so it never writes these files. Use
+`CratisRendering.Plan` with `ArtifactRenderScopeKind.Application`, or a publisher that
+renders the whole application. Render the origin again after its public events change;
+a scoped plan does not refresh the manifest.
+
+Stage writes neither file when the origin has no public events of its own, or when one
+needs a concept carrying metadata that the contracts project cannot reference.
+
+### 2. Reference the contracts project from the consumer
+
+A scoped plan does not write the consumer's project file, so add the reference yourself
+in `Customizations/Dependencies.props`
+([project references](../guides/customize-rendered-application.md#add-project-and-package-references)):
+
+```xml title="Customizations/Dependencies.props"
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildProjectDirectory)/../Shipping/Shipping.Events.Contracts/Shipping.Events.Contracts.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+The origin's contracts project must be present wherever the consumer builds, including
+container build contexts and CI checkouts. Include the build files it inherits from its
+own application root, such as `Directory.Build.props` and `Directory.Packages.props`.
+
+Your application discovers every event type in the referenced assembly, including
+events it does not consume.
+
+### 3. Pass the import when planning
+
+This excerpt assumes a `repositoryRoot` directory containing `Billing` and `Shipping`
+folders, the consumer's sources in `screenplayRoot`, and a `cancellationToken`.
+
+```csharp
+using Cratis.Stage.Rendering.Cratis;
+
+var manifest = await File.ReadAllTextAsync(
+    Path.Combine(repositoryRoot, "Shipping", "Shipping.Events.Contracts", "Shipping.Events.Contracts.json"),
+    cancellationToken);
+
+var options = new CratisPlanOptions("Billing", "Billing", "Acme.Billing")
+{
+    OriginContracts =
+    [
+        new OriginContractsImport(
+            "../Shipping/Shipping.Events.Contracts/Shipping.Events.Contracts.csproj",
+            manifest)
+    ]
+};
+
+var result = await CratisRendering.PlanFrom(
+    new PlaySources(screenplayRoot, ["billing.play"]),
+    new PlanSelection([PlanSelectionEntry.Module("Invoicing")]),
+    options,
+    cancellationToken);
+```
+
+`OriginContractsImport(ProjectPath, Manifest)` takes the path to the contracts project
+and the manifest's JSON text, not the manifest's file path. `ProjectPath`:
+
+- is relative to the consumer's final application `.csproj`;
+- uses `/`, with any `..` segments first; absolute paths and MSBuild expressions are refused;
+- ends with the project file name recorded in the manifest.
+
+You can import up to 16 event stores, one import for each. A manifest is limited to
+1 MiB and 4096 events. A caller-supplied `Profile` must not already carry origin
+contracts. `PlanScaffold` refuses imports because it has no source model.
+
+Pass the same imports on every later plan. A plan without them generates the local
+event types again.
+
+### Matching rules
+
+For each imported store, Stage matches every foreign event the consumer declares from
+that store, whether or not the selected slices use it:
+
+| Item | Rule |
+| --- | --- |
+| Event store | The manifest's store is the origin name in the consumer model. At least one foreign event must use it. |
+| Event | Type id (the `id` pin, otherwise the name) and generation must both match. |
+| Declared property | Must exist at the origin under the same name, with the same primitive type. A concept matches through its underlying primitive. |
+| Optionality | An optional origin property cannot be declared required. |
+| Extra origin property | Allowed. Generated specifications give it `default!`. |
+| Property kind | Every property, on both sides, must be a primitive or a concept. Enums, composite types and collections are refused. |
+| Collisions | Origin event type ids and C# type names must not clash with the consumer's own or with another import. |
+
+Any mismatch is `STAGE-IMPORT-001` and produces no artifacts.
+
+### Supported uses
+
+Imported events work in captures, in reactors that read them, and in the generated
+specifications for those. The renderer also accepts them in state machine transitions,
+but state machines render only at application scope, which no public API can currently
+combine with an import.
+
+These uses are refused with `STAGE-IMPORT-001`, naming the event and the construct:
+
+- production by a command or a reaction;
+- capture `append`;
+- an authored reaction body;
+- projections, including graph projections, and reducers;
+- constraints;
+- a workflow's event trigger or event wait.
+
+Graph projections and workflows are checked only at application scope; scoped plans do
+not render them.
+
+### Switch from generated copies
+
+1. Render the origin at application scope.
+2. Add the project reference to the consumer.
+3. Add the import to your planning options.
+4. Plan every slice that declares or uses the imported events (selecting every module
+   covers them all), run the [publication check](#publication-check), and publish. The
+   rewritten files no longer declare those events.
+5. Build the consumer.
+
+Application-only output, such as state machines, workflows and graphs, is not rewritten
+by a scoped plan. If it uses a locally generated copy of an imported event, this switch
+is not supported: an application-scope render without the import brings the local types
+back.
+
 ## Publication check
 
 Before writing a plan at any scope, publishers must call:

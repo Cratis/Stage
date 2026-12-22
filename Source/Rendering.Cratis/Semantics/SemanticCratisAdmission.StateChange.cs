@@ -92,11 +92,14 @@ internal static partial class SemanticCratisAdmission
         {
             var previous = diagnostics.Count;
             ValidateCommandProductions(context, command, diagnostics);
-            if (diagnostics.Count == previous) SemanticCommandBodyAdmission.Verify(command, context, diagnostics);
+            if (diagnostics.Count == previous && SemanticCommandBodyAdmission.Verify(command, context, diagnostics) is { } pending)
+            {
+                SemanticCommandBodyAdmission.WarnOnMissingBody(command, pending, context, diagnostics);
+            }
             return;
         }
 
-        SemanticCommandBodyAdmission.Verify(command, context, diagnostics);
+        var pendingHandler = SemanticCommandBodyAdmission.Verify(command, context, diagnostics);
 
         if (CommandResultError(context, command) is { } resultError)
         {
@@ -104,7 +107,12 @@ internal static partial class SemanticCratisAdmission
             return;
         }
 
+        var beforeProductions = diagnostics.Count;
         ValidateCommandProductions(context, command, diagnostics);
+        if (pendingHandler is not null && diagnostics.Count == beforeProductions)
+        {
+            SemanticCommandBodyAdmission.WarnOnMissingBody(command, pendingHandler, context, diagnostics);
+        }
     }
 
     static void ValidateCommandProductions(SemanticApplicationContext context, SemanticCommand command, List<ArtifactRenderDiagnostic> diagnostics)
@@ -138,7 +146,7 @@ internal static partial class SemanticCratisAdmission
     static bool HasRenderableRouting(SemanticProducedEvent produced, SemanticCommand command, SemanticApplicationContext context) =>
         HandlerOwnsProduction(context, command) || (SemanticCommandEventEntries.IsResultV2(command)
             ? HasRenderableResultDestination(command, produced)
-            : context.Events.TryGetValue(produced.EventContract, out var @event) && HasRenderableDestinationAndMappings(produced, command, @event, context.Application));
+            : context.Events.TryGetValue(produced.EventContract, out var @event) && HasRenderableDestinationAndMappings(produced, command, @event, context));
 
     static ArtifactRenderDiagnostic UnsupportedArithmetic(SemanticCommand command) =>
         Error("STAGE-ESM-006", $"Produced event of command '{command.Name}' uses an unsupported {nameof(SemanticConditionOperand.Arithmetic)} operand shape. Use numeric scalar operands with arithmetic on the left of the comparison.", command.Id);
@@ -149,10 +157,13 @@ internal static partial class SemanticCratisAdmission
     static bool HasUnallocatedDestination(SemanticApplicationContext context, SemanticCommand command, SemanticProducedEvent produced) =>
         !HandlerOwnsProduction(context, command) && SemanticDestinations.Of(command, produced) is null;
 
-    // Only a handler refused with STAGE-IMPL-002 (pending, or resolved in a language other than C#) owns the production; that refusal replaces these checks.
-    // A resolved C# handler returns payloads only, so its destination and mappings are validated like any other production.
-    static bool HandlerOwnsProduction(SemanticApplicationContext context, SemanticCommand command) =>
-        SemanticCommandHandlerAdmission.Classify(command, context.Request).Kind is SemanticCommandHandlerAdmission.HandlerKind.Pending or SemanticCommandHandlerAdmission.HandlerKind.Foreign;
+    // A refused handler replaces these checks; a renderable handler does not own its production's destination or mappings.
+    static bool HandlerOwnsProduction(SemanticApplicationContext context, SemanticCommand command)
+    {
+        var classification = SemanticCommandHandlerAdmission.Classify(command, context.Request);
+        return (classification.Kind is SemanticCommandHandlerAdmission.HandlerKind.Pending or SemanticCommandHandlerAdmission.HandlerKind.Foreign) &&
+            !SemanticCommandHandlerAdmission.CanDegrade(command, context, classification);
+    }
 
     static bool HasRenderableProductionShape(SemanticProducedEvent produced, SemanticCommand command, SemanticApplicationContext context) =>
         context.Events.TryGetValue(produced.EventContract, out var @event) && produced.Condition is null &&
@@ -162,7 +173,7 @@ internal static partial class SemanticCratisAdmission
             (!property.Type.IsOptional || SemanticIdentityDetailRendering.OptionalTargets(context, @event.Id).Contains(property.Id))) &&
         (HandlerOwnsProduction(context, command) || (SemanticCommandEventEntries.IsResultV2(command)
             ? HasRenderableResultDestination(command, produced)
-            : HasRenderableDestinationAndMappings(produced, command, @event, context.Application)));
+            : HasRenderableDestinationAndMappings(produced, command, @event, context)));
 
     static bool HasRenderableResultDestination(SemanticCommand command, SemanticProducedEvent entry) =>
         SemanticDestinations.Of(command, entry) is SemanticOneOfExpression oneOf
@@ -170,9 +181,16 @@ internal static partial class SemanticCratisAdmission
                 property.Type.Kind is SemanticTypeReferenceKind.Primitive or SemanticTypeReferenceKind.Concept)
             : IsProperty(SemanticDestinations.Of(command, entry), SemanticExpressionRootKind.Command, EventSourceProperties(command));
 
-    static bool HasRenderableDestinationAndMappings(SemanticProducedEvent produced, SemanticCommand command, SemanticEventContract @event, SemanticApplication application) =>
+    static bool HasRenderableDestinationAndMappings(SemanticProducedEvent produced, SemanticCommand command, SemanticEventContract @event, SemanticApplicationContext context) =>
         IsProperty(SemanticDestinations.Of(command, produced), SemanticExpressionRootKind.Command, EventSourceProperties(command)) &&
-        !InvalidPayloadMappings(command, produced, @event, application);
+        !InvalidPayloadMappings(command, produced, @event, context.Application) &&
+        HasRenderablePendingMappings(produced, command, @event, context);
+
+    // A handler need not declare mappings for its payload, but authored mappings on a placeholder still need to be supported.
+    static bool HasRenderablePendingMappings(SemanticProducedEvent produced, SemanticCommand command, SemanticEventContract @event, SemanticApplicationContext context) =>
+        produced.Mappings.IsEmpty || SemanticCommandHandlerAdmission.DegradablePendingRequirement(command, context) is null ||
+        produced.Mappings.All(mapping => @event.Properties.Any(property =>
+            property.Id == mapping.TargetProperty && SupportsPayloadSource(mapping.Source, property.Type, command, context.Application)));
 
     // ESM v30 lets a production address any required, non-collection scalar command property as its event source, not only the identifier.
     static IEnumerable<SemanticId> EventSourceProperties(SemanticCommand command) =>

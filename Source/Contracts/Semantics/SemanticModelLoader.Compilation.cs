@@ -36,7 +36,7 @@ public static partial class SemanticModelLoader
         var executable = Executable(compiled, allowRefusedSpecifications);
         if (executable is null)
         {
-            return new(null, [new("STAGE-PLAN-003", "Screenplay compilation failed."), .. diagnostics]);
+            return new(null, [new("STAGE-PLAN-003", "Screenplay compilation failed."), .. diagnostics, .. AttachmentErrors(attachmentDiagnostics, sources)]);
         }
 
         // Screenplay reports the descriptors of a model with a refused specification beside the refused value, not on the compiled result.
@@ -91,6 +91,17 @@ public static partial class SemanticModelLoader
         };
 
         return new(loaded, diagnostics);
+    }
+
+    // Screenplay warns about an attachment it cannot read, because a model can compile without it. When compilation fails, the
+    // compiler only says that the body is absent, so the reason is reported as an error beside it. A workspace also reports
+    // attachments of documents outside the selection, which cannot have caused the failure.
+    static IEnumerable<SemanticModelLoadDiagnostic> AttachmentErrors(ImmutableArray<Diagnostic> attachmentDiagnostics, PhysicalSources? sources)
+    {
+        var selected = sources?.Files.Select(file => Path.GetRelativePath(sources.Root, file).Replace('\\', '/')).ToHashSet(StringComparer.Ordinal);
+        return attachmentDiagnostics
+            .Where(diagnostic => diagnostic.Location.Path is not { } path || selected?.Contains(path) != false)
+            .Select(diagnostic => new SemanticModelLoadDiagnostic(diagnostic.Code, diagnostic.Message, $"{diagnostic.Location.Path}({diagnostic.Location.Line},{diagnostic.Location.Column})"));
     }
 
     static (SemanticCompilation Compilation, ImmutableArray<string> Refusals) WithExecutableScreens(SemanticCompilation compilation)

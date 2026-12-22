@@ -25,6 +25,8 @@ internal sealed record InlineCodePresentationOptions(int Indent, bool Verbatim, 
 internal static class CSharpInlineLanguagePack
 {
     internal const string Language = "csharp";
+    internal const string MissingHandlerBodyPlaceholder = "throw new global::System.NotSupportedException(\"STAGE-DEGRADE-002\");";
+    internal const string LanguageMismatchPlaceholder = "throw new global::System.NotSupportedException(\"STAGE-DEGRADE-003\");";
     static readonly HashSet<string> _roles = new(["command", "operation", "generation", "reaction", "guard", "validation", "builder"], StringComparer.Ordinal);
 
     internal static InlineCodePresentation Present(InlineCode code, int indent = 0, bool verbatim = false)
@@ -85,7 +87,7 @@ internal static class CSharpInlineLanguagePack
     static InlineCodePresentation Placeholder(InlineCode code, CSharpContainmentProof proof)
     {
         if (string.Equals(code.Placement.Role, "guard", StringComparison.Ordinal) || string.Equals(code.Placement.Role, "validation", StringComparison.Ordinal)) return Refuse("The enclosing operation must be denied before effects; no body-only guard placeholder is safe.");
-        return new("throw new global::System.NotSupportedException(\"STAGE-DEGRADE-003\");\n", true, [new("STAGE-DEGRADE-003", proof.Reason ?? "The body language does not match csharp.")]);
+        return new(LanguageMismatchPlaceholder + "\n", true, [new("STAGE-DEGRADE-003", proof.Reason ?? "The body language does not match csharp.")]);
     }
 
     static InlineCodePresentation Refuse(string message) => new(null, false, [new("STAGE-INLINE-INTEGRITY", message)]);

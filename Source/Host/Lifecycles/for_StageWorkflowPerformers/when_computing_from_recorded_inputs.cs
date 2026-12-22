@@ -99,6 +99,43 @@ public class when_computing_from_recorded_inputs
         Assert.Null(await StageWorkflowDefinitions.For(loaded.Plan, bodies: bodies).GetActive(key));
     }
 
+    [Theory]
+    [InlineData(BodyDiagnostics.ExceededTime, "exceeded its time limit")]
+    [InlineData(BodyDiagnostics.ExceededMemory, "exceeded its memory limit")]
+    public async Task should_name_an_exceeded_worker_limit_without_worker_text(string code, string reason)
+    {
+        var loaded = await a_compute_workflow.Load();
+        await using var bodies = a_compute_workflow.Bodies(loaded, _ => new("faulted", Diagnostic: BodyDiagnostics.Format(code, "body /private/path")));
+        var (performer, invocation) = SetUp(loaded.Plan, bodies);
+        var outcome = await performer.Perform(invocation, CancellationToken.None);
+        outcome.Status.ShouldEqual(WorkflowNodeOutcomeStatus.Failed);
+        outcome.Reason.Value.Contains(reason, StringComparison.Ordinal).ShouldBeTrue();
+        outcome.Reason.Value.Contains("/private/path", StringComparison.Ordinal).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task should_only_pass_on_a_cancellation_the_engine_asked_for(bool requested)
+    {
+        var loaded = await a_compute_workflow.Load();
+        using var cancellation = new CancellationTokenSource();
+        await using var bodies = a_compute_workflow.Bodies(loaded, _ =>
+        {
+            if (requested) cancellation.Cancel();
+            throw new OperationCanceledException();
+        });
+        var (performer, invocation) = SetUp(loaded.Plan, bodies);
+        if (requested)
+        {
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => performer.Perform(invocation, cancellation.Token));
+        }
+        else
+        {
+            (await performer.Perform(invocation, cancellation.Token)).Status.ShouldEqual(WorkflowNodeOutcomeStatus.Failed);
+        }
+    }
+
     [Fact]
     public async Task should_refuse_a_manual_start_for_an_event_compute_workflow()
     {

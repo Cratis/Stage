@@ -141,7 +141,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         }
         var importedEvents = context.ImportedEvents;
         diagnostics.AddRange(SemanticVersionFeatureAdmission.Verify(context, slices));
-        diagnostics.AddRange(SemanticImplementationAdmission.Verify(request));
+        var degradablePendingHandlers = slices.SelectMany(located => located.Slice.Commands)
+            .Select(command => SemanticCommandHandlerAdmission.DegradablePendingRequirement(command, context))
+            .OfType<SemanticImplementationRequirement>().Select(requirement => requirement.RequirementId).ToHashSet(StringComparer.Ordinal);
+        diagnostics.AddRange(SemanticImplementationAdmission.Verify(request, degradablePendingHandlers));
         diagnostics.AddRange(SemanticTypedContextAdmission.Verify(request, out var descriptors));
         diagnostics.AddRange(SemanticEventLineageAdmission.Verify(request));
 

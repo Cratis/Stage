@@ -34,26 +34,27 @@ internal static class SemanticCommandBodyAdmission
     internal static bool IsCSharp(SemanticCommand command, SemanticApplicationContext context) =>
         SemanticCommandHandlerAdmission.Classify(command, context.Request).Kind == SemanticCommandHandlerAdmission.HandlerKind.CSharp;
 
-    internal static void Verify(SemanticCommand command, SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
+    internal static SemanticImplementationRequirement? Verify(SemanticCommand command, SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
     {
-        if (!HasVerifiedBody(command, context, diagnostics)) return;
-        if (!SemanticCommandHandlerShape.HasUnconditionalOutputs(command))
-        {
-            diagnostics.Add(Error("STAGE-ESM-019", "Command handlers require unconditional, declared event outputs.", command, context));
-            return;
-        }
-        var descriptors = context.Request.TypedContextDescriptors.Where(descriptor => descriptor.RequirementId == command.Handler!.RequirementId && descriptor.OperationId == command.Id).ToArray();
-        if (descriptors.Length != 1 || !Matches(descriptors[0], command))
-        {
-            diagnostics.Add(Error("STAGE-ESM-021", "The command handler needs its wrapper-ready Command snapshot descriptor from this compilation.", command));
-            return;
-        }
-        if (SemanticCommandHandlerShape.HasCompositeSnapshot(command))
-        {
-            diagnostics.Add(CompositeSnapshot(command, context));
-            return;
-        }
-        Analyze(command, context, diagnostics);
+        if (command.Handler is null) return null;
+        var classification = SemanticCommandHandlerAdmission.Classify(command, context.Request);
+        var pending = SemanticCommandHandlerAdmission.DegradablePendingRequirement(command, context, classification);
+        var admitted = pending is not null ? HasPendingEnvelope(command, pending, diagnostics) : HasVerifiedBody(command, context, classification, diagnostics);
+        if (!admitted || !HasSupportedShape(command, context, diagnostics)) return null;
+
+        if (classification.Kind == SemanticCommandHandlerAdmission.HandlerKind.CSharp) Analyze(command, context, diagnostics);
+        return pending;
+    }
+
+    internal static void WarnOnMissingBody(SemanticCommand command, SemanticImplementationRequirement requirement, SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var warning = new ArtifactRenderDiagnostic(
+            ArtifactRenderDegradationCodes.UnsupportedConstruct,
+            ArtifactRenderDiagnosticSeverity.Warning,
+            $"Command handler for '{command.Name}' (requirement {requirement.RequirementId}) has no body. Its rendered body throws until a C# body is supplied.",
+            command.Id);
+        diagnostics.Add(warning);
+        context.Degradations.Add(new(warning, "Add a csharp body to render it with the Cratis target."));
     }
 
     internal static RenderedFile RenderDescriptor(SemanticTypedContextDescriptor descriptor, SemanticApplicationContext context)
@@ -128,18 +129,58 @@ internal static class SemanticCommandBodyAdmission
     static bool ReachesBody(SemanticSpecification specification, SemanticApplicationContext context) =>
         specification.When is { } action && context.Commands.TryGetValue(action.Command, out var command) && command.Handler is not null;
 
-    static bool HasVerifiedBody(SemanticCommand command, SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
+    static bool HasPendingEnvelope(SemanticCommand command, SemanticImplementationRequirement requirement, List<ArtifactRenderDiagnostic> diagnostics)
     {
-        if (command.Handler is null) return false;
-        var classification = SemanticCommandHandlerAdmission.Classify(command, context.Request);
-        if (classification.Kind is SemanticCommandHandlerAdmission.HandlerKind.Pending or SemanticCommandHandlerAdmission.HandlerKind.Foreign) return false;
-        if (classification.Kind != SemanticCommandHandlerAdmission.HandlerKind.CSharp)
+        if (SemanticInlineCodeRendering.CommandEnvelope(requirement, command)) return true;
+        diagnostics.Add(Error("STAGE-ESM-019", "The command handler envelope has an invalid role, version or capability.", command));
+        return false;
+    }
+
+    static bool HasSupportedShape(SemanticCommand command, SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        if (!SemanticCommandHandlerShape.HasUnconditionalOutputs(command))
+        {
+            diagnostics.Add(Error("STAGE-ESM-019", "Command handlers require unconditional, declared event outputs.", command, context));
+            return false;
+        }
+        var descriptors = context.Request.TypedContextDescriptors.Where(descriptor => descriptor.RequirementId == command.Handler!.RequirementId && descriptor.OperationId == command.Id).ToArray();
+        if (descriptors.Length != 1 || !Matches(descriptors[0], command))
+        {
+            diagnostics.Add(Error("STAGE-ESM-021", "The command handler needs its wrapper-ready Command snapshot descriptor from this compilation.", command));
+            return false;
+        }
+        if (SemanticCommandHandlerShape.HasCompositeSnapshot(command))
+        {
+            diagnostics.Add(CompositeSnapshot(command, context));
+            return false;
+        }
+        return true;
+    }
+
+    static bool HasVerifiedBody(
+        SemanticCommand command,
+        SemanticApplicationContext context,
+        SemanticCommandHandlerAdmission.Classification classification,
+        List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var degrades = SemanticCommandHandlerAdmission.CanDegrade(command, context, classification);
+        if (classification.Kind == SemanticCommandHandlerAdmission.HandlerKind.Pending ||
+            (classification.Kind == SemanticCommandHandlerAdmission.HandlerKind.Foreign && !degrades))
+        {
+            return false;
+        }
+        if (classification.Kind != SemanticCommandHandlerAdmission.HandlerKind.CSharp && !degrades)
         {
             diagnostics.Add(Error("STAGE-ESM-019", classification.Reason ?? "Invalid command handler attachment.", command, context));
             return false;
         }
         var inline = SemanticInlineCodeRendering.CommandBody(command, context);
         diagnostics.AddRange(inline.Diagnostics);
+        if (inline.Degraded)
+        {
+            var warning = inline.Diagnostics.Single(diagnostic => diagnostic.Code == ArtifactRenderDegradationCodes.InlineMismatch);
+            context.Degradations.Add(new(warning, "Add a csharp body to render it with the Cratis target."));
+        }
         return !inline.Refused;
     }
 

@@ -27,7 +27,11 @@ Stage admits a model whose language and semantic versions are the same audited p
 | Other unaudited pairs, including 33.x, 34.x, 42, 50, 52 and 86 or later | Refused |
 | Language and semantic versions that differ | Refused |
 
+Stage refuses new ESM versions until it audits them; see [the declared range](stage-rendering.md#a-newer-esm-inside-the-declared-range).
+
 The Cratis renderer supports ESM v35 C# handlers with result contract v2 (`may produce`). The semantic runtime still refuses them per command with `STAGE-IMPL-002`.
+
+The Cratis renderer degrades a clean pending described handler to a throwing body with `STAGE-DEGRADE-002`. This applies in Refuse and Stub modes. Strict acceptance rejects the plan. Reaction-invoked described handlers stay refused.
 
 The semantic runtime and specification executor run C# handler bodies with result contract v1, inline or from a file, when every `produces` is unconditional. They refuse described handlers, non-C# handlers, `may produce` and conditional productions. A body can run more than once per request, so it must be pure.
 

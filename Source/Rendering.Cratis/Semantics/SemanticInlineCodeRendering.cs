@@ -65,6 +65,15 @@ internal static class SemanticInlineCodeRendering
             diagnostics.Add(new("STAGE-ESM-019", ArtifactRenderDiagnosticSeverity.Error, "The command handler envelope has an invalid role, version or capability.", command.Id));
             return new(null, placement, diagnostics.ToImmutable());
         }
+        if (SemanticCommandHandlerAdmission.CanDegrade(command, context, SemanticCommandHandlerAdmission.Classify(command, context.Request)))
+        {
+            diagnostics.Add(new(
+                ArtifactRenderDegradationCodes.InlineMismatch,
+                ArtifactRenderDiagnosticSeverity.Warning,
+                $"Command handler for '{command.Name}' (requirement {requirement.RequirementId}) has a body in '{code!.Language}', not C#. Its rendered body throws until a C# body is supplied.",
+                command.Id));
+            return new(code, placement, diagnostics.ToImmutable());
+        }
         if (CarriageReturnLiterals.Find(code!.Text) is { } literal)
         {
             // PlannedArtifact.CreateText publishes LF; a CR inside a literal would silently change its value.
@@ -84,7 +93,7 @@ internal static class SemanticInlineCodeRendering
         return new(presentation.Text is null ? null : code, placement, diagnostics.ToImmutable());
     }
 
-    static bool CommandEnvelope(SemanticImplementationRequirement requirement, SemanticCommand command) =>
+    internal static bool CommandEnvelope(SemanticImplementationRequirement requirement, SemanticCommand command) =>
         requirement.Role == SemanticImplementationRole.CommandHandler && requirement.ContextVersion == 1 &&
         requirement.ResultVersion == command.Handler!.ResultVersion &&
         (requirement.ResultVersion == 1 || SemanticCommandEventEntries.IsResultV2(command)) &&

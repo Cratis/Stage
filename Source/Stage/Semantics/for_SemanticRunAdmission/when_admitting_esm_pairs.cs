@@ -33,7 +33,7 @@ public class when_admitting_esm_pairs : Specification
     [Fact] void should_keep_running_v34() => SemanticRunAdmission.SupportsRun(_v34).ShouldBeTrue();
     [Fact] void should_not_run_a_future_major() => SemanticRunAdmission.SupportsRun(_future).ShouldBeFalse();
     [Fact] void should_admit_a_newer_minor_without_unaudited_members() => SemanticRunAdmission.ModelFeatures(_newer).ShouldBeEmpty();
-    [Fact] void should_refuse_a_future_major_naming_the_range() => SemanticRunAdmission.ModelFeatures(_future).Single().Details.Contains(">=32.0 <33", StringComparison.Ordinal).ShouldBeTrue();
+    [Fact] void should_refuse_a_future_major_naming_the_pair() => SemanticRunAdmission.ModelFeatures(_future).Single().Details.ShouldContain("39.0/39.0");
     [Fact] void should_refuse_the_owner_of_an_unaudited_member() => SemanticRunAdmission.ModelFeatures(_unaudited).Single().Artifact.ShouldEqual(_unaudited.Application.Id.ToString());
     [Fact] void should_name_the_member_without_the_declaration() => SemanticRunAdmission.ModelFeatures(_unaudited).Single().Details.Contains("Sensitive policy", StringComparison.Ordinal).ShouldBeFalse();
 }

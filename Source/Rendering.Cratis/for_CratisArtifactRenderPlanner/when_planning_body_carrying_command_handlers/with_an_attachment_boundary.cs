@@ -46,16 +46,21 @@ public class with_an_attachment_boundary
         AssertBlocked(request, "STAGE-ESM-021");
     }
 
-    [Theory]
-    [InlineData("typescript", null)]
-    [InlineData("csharp", "handler.ts")]
-    public void should_keep_foreign_and_inconsistent_language_envelopes_refused(string language, string? file)
+    [Fact]
+    public void should_degrade_a_typescript_handler()
+    {
+        var request = with_attached_bodies_beside_productions.Request("return [42];", "typescript");
+        var plan = handler_model.Plan(request);
+        Assert.Equal(ArtifactRenderOutcome.Degraded, plan.Outcome);
+        Assert.Equal(ArtifactRenderDegradationCodes.InlineMismatch, Assert.Single(plan.Degradations).Diagnostic.Code);
+    }
+
+    [Fact]
+    public void should_keep_inconsistent_language_envelopes_refused()
     {
         var request = handler_model.Request();
-        request = request with { ImplementationRequirements = [request.ImplementationRequirements.Single() with { Language = language, File = file }] };
+        request = request with { ImplementationRequirements = [request.ImplementationRequirements.Single() with { File = "handler.ts" }] };
         AssertBlocked(request, "STAGE-IMPL-LANGUAGE");
-        Assert.Contains(handler_model.Plan(request).Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPL-LANGUAGE" &&
-            diagnostic.Message.Contains(language, StringComparison.Ordinal) && diagnostic.Message.Contains("Add a csharp body to render it with the Cratis target.", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -71,7 +76,7 @@ public class with_an_attachment_boundary
     }
 
     [Fact]
-    public void should_keep_pending_handlers_refused()
+    public void should_degrade_a_clean_pending_handler()
     {
         var request = handler_model.Request();
         request = request with
@@ -79,7 +84,9 @@ public class with_an_attachment_boundary
             ImplementationContents = [],
             ImplementationRequirements = [request.ImplementationRequirements.Single() with { AttachmentResolution = SemanticAttachmentResolution.Pending, ContentHash = string.Empty, Language = null }]
         };
-        AssertBlocked(request, "STAGE-IMPL-002");
+        var plan = handler_model.Plan(request);
+        Assert.Equal(ArtifactRenderOutcome.Degraded, plan.Outcome);
+        Assert.Equal(ArtifactRenderDegradationCodes.UnsupportedConstruct, Assert.Single(plan.Degradations).Diagnostic.Code);
     }
 
     [Fact]

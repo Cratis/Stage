@@ -15,7 +15,6 @@ public class when_a_body_kind_is_not_executed : Specification
     [InlineData(SemanticImplementationRole.ConceptValidation, "S2")]
     [InlineData(SemanticImplementationRole.ReducerTransition, "S3")]
     [InlineData(SemanticImplementationRole.PolicyPredicate, "S4")]
-    [InlineData(SemanticImplementationRole.CommandHandler, "S5")]
     [InlineData(SemanticImplementationRole.ReactionEffect, "S6")]
     [InlineData(SemanticImplementationRole.QueryPerformer, "S7")]
     void should_name_the_kind_and_its_slice(SemanticImplementationRole role, string slice)
@@ -23,6 +22,14 @@ public class when_a_body_kind_is_not_executed : Specification
         var message = BodyDiagnostics.NotExecuted(role);
         message.ShouldContain(role.ToString());
         message.ShouldContain($"slice {slice}");
-        message.Contains("expected C# handler shape", StringComparison.OrdinalIgnoreCase).ShouldEqual(role == SemanticImplementationRole.CommandHandler);
+    }
+
+    [Fact]
+    void should_guide_a_command_handler_without_promising_a_later_slice()
+    {
+        var message = BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler);
+        message.ShouldContain(nameof(SemanticImplementationRole.CommandHandler));
+        message.ShouldContain(BodyDiagnostics.DescribedCommandHandlerGuidance);
+        message.Contains("slice", StringComparison.OrdinalIgnoreCase).ShouldBeFalse();
     }
 }

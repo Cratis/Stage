@@ -34,6 +34,21 @@ internal static class SemanticConceptValues
             .FirstOrDefault(failure => failure is not null);
     }
 
+    // Shape only, as the reference evaluator checks a body's payload: concept rules do not run on produced values.
+    internal static string? ShapeFailure(SemanticExecutionPlan plan, SemanticTypeReference type, SemanticValue value, string description)
+    {
+        try
+        {
+            ValidateShape(value, type, new ShapeContext(plan, description, 0));
+        }
+        catch (InvalidSemanticContract exception)
+        {
+            return exception.Message;
+        }
+
+        return null;
+    }
+
     static IEnumerable<SemanticValidationFailure> Validate(SemanticTypeReference type, SemanticValue value, ConceptContext context)
     {
         if (type.IsCollection) return ValidateElements(type, value, context);

@@ -35,7 +35,6 @@ public static partial class BodyDiagnostics
         [SemanticImplementationRole.ConceptValidation] = "S2",
         [SemanticImplementationRole.ReducerTransition] = "S3",
         [SemanticImplementationRole.PolicyPredicate] = "S4",
-        [SemanticImplementationRole.CommandHandler] = "S5",
         [SemanticImplementationRole.ReactionEffect] = "S6",
         [SemanticImplementationRole.QueryPerformer] = "S7"
     };
@@ -45,14 +44,10 @@ public static partial class BodyDiagnostics
     private static partial Regex Paths { get; }
 
     /// <summary>Names the unexecuted body kind and its planned delivery slice.</summary>
-    /// <param name="role">The body role that has no executor yet.</param>
-    public static string NotExecuted(SemanticImplementationRole role)
-    {
-        var message = $"{role} is not executed by `cratis run` yet (Stage#891 slice {_slices.GetValueOrDefault(role, "not scheduled")}).";
-        return role == SemanticImplementationRole.CommandHandler
-            ? $"{message} {DescribedCommandHandlerGuidance}"
-            : message;
-    }
+    /// <param name="role">The body role that is not executed.</param>
+    public static string NotExecuted(SemanticImplementationRole role) => role == SemanticImplementationRole.CommandHandler
+        ? $"This {role} is not executed by `cratis run`. {DescribedCommandHandlerGuidance}"
+        : $"{role} is not executed by `cratis run` yet (Stage#891 slice {_slices.GetValueOrDefault(role, "not scheduled")}).";
 
     /// <summary>Formats one sanitized line without file paths or stack frames.</summary>
     /// <param name="code">The stable diagnostic code.</param>

@@ -58,6 +58,22 @@ internal sealed class SemanticBodyRuleSession : IAsyncDisposable
         }
     }
 
+    internal SemanticCommandBodyResult Handle(SemanticCommand command, SemanticCommandContext context, CancellationToken cancellationToken)
+    {
+        if (!_bodies.TryGetValue(command.Handler!.RequirementId, out var body)) return UnsupportedHandler("Command handler body is unavailable.");
+        try
+        {
+            return _provider.Value.HandleAsync(body, context, cancellationToken).AsTask().GetAwaiter().GetResult();
+        }
+        catch (Exception exception)
+        {
+            return UnsupportedHandler(exception.Message);
+        }
+    }
+
+    static SemanticCommandBodyResult UnsupportedHandler(string message) =>
+        SemanticCommandBodyResult.Unsupported(BodyDiagnostics.Format(BodyDiagnostics.WorkerFailed, message));
+
     static SemanticRuleCheck Unsupported(SemanticValidationRule rule, string message) =>
         new(SemanticRuleStatus.NotEvaluable, rule, BodyDiagnostics.Format(BodyDiagnostics.WorkerFailed, message));
 }

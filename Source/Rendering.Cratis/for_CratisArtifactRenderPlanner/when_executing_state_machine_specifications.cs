@@ -18,6 +18,7 @@ public class when_executing_state_machine_specifications(when_executing_state_ma
     [Theory]
     [InlineData("Allowed", "when_allowed", true)]
     [InlineData("GuardDeclines", "when_guard_declines", true)]
+    [InlineData("ActivatesInTheProjectedState", "when_activates_in_the_projected_state", true)]
     [InlineData("WrongState", "when_wrong_state", false)]
     void should_match_the_reference_verdict(string example, string generatedClass, bool passed)
     {
@@ -101,6 +102,11 @@ public class when_executing_state_machine_specifications(when_executing_state_ma
                 when append EnrollmentAccepted
                   for "9c858901-8a57-4791-81fe-4c455b099bc9"
                 then is Pending
+
+              specification ActivatesInTheProjectedState
+                when append EnrollmentAccepted
+                  for "9c858901-8a57-4791-81fe-4c455b099bc9"
+                then is Accepted
 
               specification WrongState
                 given EnrollmentRegistered

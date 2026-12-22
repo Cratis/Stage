@@ -404,7 +404,7 @@ internal static class SemanticSurfaceLedger
 
         // ESM v82 update-only root From renders natively. The feature gate (STAGE-ESM-093) refuses child/nested From,
         // parent keys and events shared with Join or RemovedWithJoin. UpdateOnly on FromDerivatives, FromEventProperty
-        // or a graph projection has no representation in Screenplay 7.39.0.
+        // or a graph projection has no representation in Screenplay 7.42.1.
         Add(entries, "SemanticProjectionFrom", rendered, "UpdateOnly");
         Add(entries, "SemanticProjectionJoin", rendered, "EventContract Key Mappings On");
         Add(entries, "SemanticProjectionJoinRemoval", rendered, "EventContract Key");

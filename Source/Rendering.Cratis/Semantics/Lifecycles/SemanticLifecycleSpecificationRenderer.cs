@@ -91,14 +91,16 @@ internal static class SemanticLifecycleSpecificationRenderer
             .Line($"readModels.GetInstanceById<{modelType}>(subject).Returns(_ => global::System.Threading.Tasks.Task.FromResult(projection.InstanceForEventSourceId(subject)!));")
             .Line("silo.AddService(eventStores);")
             .Line("var key = new global::Cratis.Choreography.Chronicle.StateMachines.StateMachineKey(\"specification\", \"default\", subject);")
-            .Line($"var machine = await silo.CreateGrainAsync<{grainType}>(key.ToString());")
+            .Line($"{grainType}? machine = null;")
             .BlankLine()
             .OpenBlock("try");
-        RenderFacts(builder, context, types, example.Specification);
-        builder.Line("_state = (await machine.GetCurrentState()).GetType();")
+        var activate = $"machine ??= await silo.CreateGrainAsync<{grainType}>(key.ToString());";
+        RenderFacts(builder, context, types, example, activate);
+        builder.Line(activate)
+            .Line("_state = (await machine.GetCurrentState()).GetType();")
             .EndBlock()
             .OpenBlock("finally")
-            .Line("await silo.DeactivateAsync(machine);")
+            .Line("if (machine is not null) await silo.DeactivateAsync(machine);")
             .EndBlock()
             .EndBlock();
 
@@ -149,8 +151,12 @@ internal static class SemanticLifecycleSpecificationRenderer
         return mapping.Root.Length == 0 ? display : $"{mapping.Root}/{display}";
     }
 
-    static void RenderFacts(CSharpCodeBuilder builder, SemanticApplicationContext context, SemanticTypeSystem types, SemanticLifecycleSpecification specification)
+    // The generated reactor delivers an event only after the followed read model has handled it, and only when the projection or a transition
+    // consumes it. The first delivery activates the grain, so the state it starts in comes from the read model after that event.
+    static void RenderFacts(CSharpCodeBuilder builder, SemanticApplicationContext context, SemanticTypeSystem types, LifecycleSpecificationCoverage example, string activate)
     {
+        var specification = example.Specification;
+        var delivered = DeliveredEvents(context, example.Machine!);
         var sequence = 0;
         foreach (var fact in specification.Given.Add(specification.WhenAppended!))
         {
@@ -159,14 +165,30 @@ internal static class SemanticLifecycleSpecificationRenderer
             var arguments = contract.Properties.Select(property => types.Value(fact.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
             var source = string.Create(CultureInfo.InvariantCulture, $"source{sequence}");
             builder.Line($"global::Cratis.Chronicle.Events.EventSourceId {source} = {Source(types, fact)};")
-                .Line($"await projection.Given.ForEventSourceId({source}).Events(new {eventType}({string.Join(", ", arguments)}));")
-                .OpenBlock($"if ({source} == subject)")
+                .Line($"await projection.Given.ForEventSourceId({source}).Events(new {eventType}({string.Join(", ", arguments)}));");
+            if (!delivered.Contains(null) && !delivered.Contains(fact.EventContract))
+            {
+                sequence++;
+                continue;
+            }
+
+            builder.OpenBlock($"if ({source} == subject)")
+                .Line(activate)
                 .Line($"var context = global::Cratis.Chronicle.Events.EventContext.From(\"specification\", \"default\", typeof({eventType}).GetEventType(), global::Cratis.Chronicle.Events.EventSourceType.Default, subject, global::Cratis.Chronicle.Events.EventStreamType.All, global::Cratis.Chronicle.Events.EventStreamId.Default, {sequence.ToString(System.Globalization.CultureInfo.InvariantCulture)}UL, global::Cratis.Execution.CorrelationId.New());")
                 .Line($"await machine.Refresh(global::Cratis.Choreography.Chronicle.StateMachines.StateMachineRefresh.For(typeof({eventType}), context));")
                 .EndBlock();
             sequence++;
         }
     }
+
+    // A null contract is a projection that consumes every event.
+    static HashSet<SemanticId?> DeliveredEvents(SemanticApplicationContext context, SemanticStateMachine machine) =>
+        context.Projections.Values
+            .Where(projection => projection.Target == SemanticProjectionTargetKind.ReadModel && projection.ReadModel == machine.ReadModel)
+            .SelectMany(projection => projection.GetAffectedInstances())
+            .Select(affected => affected.EventContract)
+            .Concat(machine.Transitions.Select(transition => (SemanticId?)transition.Event))
+            .ToHashSet();
 
     static string Source(SemanticTypeSystem types, SemanticSpecificationEvent fact)
     {

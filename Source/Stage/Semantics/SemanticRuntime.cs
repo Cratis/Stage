@@ -307,6 +307,11 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
         try
         {
             var values = SemanticJsonValues.Bind(command.Properties.Where(property => !property.IsGenerated), payload, Plan.Model);
+            if (unknown is not null && _bodies?.Runs(command) == true)
+            {
+                return RefuseBeforeHandler(WithValues(values), $"Unknown command property '{unknown}'.");
+            }
+
             var decision = _evaluator.Decide(Plan, _world, WithValues(values));
 
             return world => SettleCommand(decision, (command, request), unknown, world);
@@ -320,11 +325,25 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
         {
             // Authorization is the evaluator's first decision, even for payloads the JSON binder cannot represent.
             var emptyValues = command.Properties.Where(property => !property.IsGenerated).Select(property => new SemanticPropertyValue(property.Id, SemanticValue.Null)).ToImmutableArray();
+            if (_bodies?.Runs(command) == true)
+            {
+                return RefuseBeforeHandler(WithValues(emptyValues), exception.Message);
+            }
+
             var authorization = _evaluator.Execute(Plan, _world, WithValues(emptyValues));
             return world => authorization is SemanticRejected { Category: SemanticRejectionCategory.Unauthorized } or SemanticUnsupported
                 ? authorization with { World = world }
                 : new SemanticRejected(world, SemanticRejectionCategory.Contract, null, exception.Message);
         }
+    }
+
+    // The payload is already refused, so only authorization is decided: an evaluator without bodies never runs the handler.
+    Func<SemanticWorld, SemanticExecutionResult> RefuseBeforeHandler(SemanticExecutionRequest request, string details)
+    {
+        var authorization = new SemanticEvaluator().Execute(Plan, _world, request);
+        return world => authorization is SemanticRejected { Category: SemanticRejectionCategory.Unauthorized }
+            ? authorization with { World = world }
+            : new SemanticRejected(world, SemanticRejectionCategory.Contract, null, details);
     }
 
     SemanticExecutionResult SettleCommand(SemanticDecision decision, (SemanticCommand Command, SemanticExecutionRequest Request) invocation, string? unknown, SemanticWorld world)

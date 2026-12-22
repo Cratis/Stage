@@ -71,6 +71,9 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
     internal string Tenant => options.Tenant;
     internal SemanticExecutionResponse? Response { get; private set; }
     internal bool HandlerBodyReached { get; set; }
+
+    // Default until an admitted handler body has produced checked facts for this command.
+    internal ImmutableArray<(SemanticSpecificationEvent Fact, SemanticValue Destination)> HandlerFacts { get; set; }
     internal SemanticProjectionLoweringRefused? ProjectionLoweringRefusal { get; set; }
 
     public ValueTask DisposeAsync() => _bodyRules?.DisposeAsync() ?? ValueTask.CompletedTask;
@@ -197,7 +200,20 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
 
     internal bool Holds(SemanticProducedEvent produced) => produced.When is null || SemanticRuleEvaluation.Condition(produced.When, Inputs(), Reads.Values, SemanticDateComparisons.Participants(Plan.Model.Application, Command), CommandClock);
 
+    internal SemanticCommandBodyResult InvokeHandler()
+    {
+        var values = new SemanticCompositeValue([.. Inputs().Select(input => new SemanticPropertyValue(input.Key, input.Value))]);
+        return BodyRules!.Handle(command, new(values, null, null, null, null, null), BodyCancellation);
+    }
+
     internal (SemanticSpecificationEvent Fact, SemanticValue Destination) Produce(SemanticProducedEvent produced)
+    {
+        var inputs = Inputs();
+        return ProduceWith(produced, [.. produced.Mappings.Select(mapping => new SemanticPropertyValue(mapping.TargetProperty, MappingValue(mapping.Source, inputs)))]);
+    }
+
+    // Destination, identity and route are the same whether mappings or a handler body supplied the values.
+    internal (SemanticSpecificationEvent Fact, SemanticValue Destination) ProduceWith(SemanticProducedEvent produced, ImmutableArray<SemanticPropertyValue> values)
     {
         var inputs = Inputs();
         var expression = produced.Destination ?? command.Destination?.Value;
@@ -206,7 +222,6 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
             ? command.Properties.Single(property => property.Id == resolved.Target).Type
             : command.Destination?.Type ?? specification.When!.EventSource?.Type;
         var identity = identityType is not null ? new SemanticEventSourceIdentity(identityType, destination) : null;
-        var values = produced.Mappings.Select(mapping => new SemanticPropertyValue(mapping.TargetProperty, MappingValue(mapping.Source, inputs))).ToImmutableArray();
         return (new(produced.EventContract, values) { EventSource = identity, Route = (produced.Route ?? command.Route) is { } route ? _routes[route] : null }, destination);
     }
 

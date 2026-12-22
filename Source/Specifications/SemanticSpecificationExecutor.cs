@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Security.Claims;
 using System.Text.Json;
 using Cratis.Arc.Authorization;
@@ -362,7 +363,10 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
             return new(Unsupported(slice, expected, new(StageExecutionCapability.IdentityAllocation, context.Command.Id.ToString(), "An accepted command requires an explicit destination.")));
         }
 
-        return context.Command.Handler is null ? CommandAppendOutcome(run, collectRefusalDetails) : null;
+        if (context.Command.Handler is null) return CommandAppendOutcome(run, collectRefusalDetails);
+
+        // Authorization and every validation have passed, so only now may an admitted handler body run.
+        return context.BodyExecution?.Runs(context.Command) == true ? HandlerAppendOutcome(run, collectRefusalDetails) : null;
     }
 
     static string? CommandClockFailure(SemanticRunContext context) => SemanticCommandClockSupport.Uses(context.Command) && context.AuthoredOccurrence is null
@@ -370,19 +374,40 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         : SemanticCommandClockSupport.RuntimeZone(context.Plan.Model.Application, context.Command, context.Specification.GivenTimeZone).Failure;
 
     static bool NeedsExplicitDestination(SemanticRunContext context) =>
-        context.Command.Handler is null && context.Specification.When!.EventSource is null && context.Command.Destination?.Value is null && context.Command.Produces.Where(context.Holds).Any(produced => produced.Destination is null);
+        (context.Command.Handler is null || context.BodyExecution?.Runs(context.Command) == true) && context.Specification.When!.EventSource is null && context.Command.Destination?.Value is null && context.Command.Produces.Where(context.Holds).Any(produced => produced.Destination is null);
 
     static SemanticInvocationOutcome? CommandAppendOutcome(SemanticCommandRun run, bool collectRefusalDetails)
     {
         var (context, slice, expected) = (run.Context, run.Slice, run.Expected);
-        var history = context.Facts.Select((fact, index) => new SemanticConstraintEvaluator.Fact(fact.EventContract, context.Destinations[index], fact.Values)).ToArray();
         var productions = context.Command.Produces.Where(context.Holds).ToArray();
         if (context.ClockMappingOverflows(productions))
         {
             var rejection = new SemanticRejection("A clock mapping result is outside the supported date range.") { Category = SemanticRejectionCategory.Contract };
             return new(Rejected(slice, expected, rejection, contract: true), collectRefusalDetails ? new("contract", [], rejection.Message) : null);
         }
-        var produced = productions.Select(context.Produce).ToArray();
+        return ProducedOutcome(run, [.. productions.Select(context.Produce)], collectRefusalDetails);
+    }
+
+    static SemanticInvocationOutcome? HandlerAppendOutcome(SemanticCommandRun run, bool collectRefusalDetails)
+    {
+        var context = run.Context;
+        var result = context.InvokeHandler();
+        context.BodyCancellation.ThrowIfCancellationRequested();
+        var (facts, failure) = SemanticHandlerFacts.Create(context, result);
+        if (failure is not null)
+        {
+            var detail = $"{failure} Command '{context.Command.Name}' (requirement {context.Command.Handler!.RequirementId}).".ReplaceLineEndings(" ");
+            return new(Unsupported(run.Slice, run.Expected, new(StageExecutionCapability.ImplementationBody, context.Command.Id.ToString(), detail)));
+        }
+
+        context.HandlerFacts = facts;
+        return ProducedOutcome(run, facts, collectRefusalDetails);
+    }
+
+    static SemanticInvocationOutcome? ProducedOutcome(SemanticCommandRun run, ImmutableArray<(SemanticSpecificationEvent Fact, SemanticValue Destination)> produced, bool collectRefusalDetails)
+    {
+        var (context, slice, expected) = (run.Context, run.Slice, run.Expected);
+        var history = context.Facts.Select((fact, index) => new SemanticConstraintEvaluator.Fact(fact.EventContract, context.Destinations[index], fact.Values)).ToArray();
         var candidates = produced.Select(item => new SemanticConstraintEvaluator.Fact(item.Fact.EventContract, item.Destination, item.Fact.Values)).ToArray();
         if (ReusesGeneratedSource(context, candidates.Select(candidate => candidate.Destination)))
         {

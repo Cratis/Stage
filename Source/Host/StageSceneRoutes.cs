@@ -219,7 +219,9 @@ public sealed class StageSceneRoutes(SceneApplication scene, IServiceProvider se
         var typeName = Text(component, SceneSynthesizer.TypeNameProperty);
         if (IsCommandComponent(component.ComponentName))
         {
-            // A synthesized action carries the command's full type name; an authored one only its name.
+            if (Text(component, CommandFormRuntimeMetadata.MetadataStatusProperty) == CommandFormRuntimeMetadata.AmbiguousStatus) return null;
+
+            // Qualified bindings carry the command's full type name. Without one, resolve the authored name.
             if (typeName is not null)
             {
                 return new("POST", identity => StageRouteCandidates.Names(identity, typeName), $"Command type '{typeName}'");

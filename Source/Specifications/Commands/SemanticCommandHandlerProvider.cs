@@ -36,7 +36,8 @@ internal sealed class SemanticCommandHandlerProvider(IEnumerable<SemanticRunCont
         public async ValueTask<object?> Handle(CommandContext commandContext)
         {
             commandContext.CancellationToken.ThrowIfCancellationRequested();
-            if (context.Command.Handler is not null)
+            var handled = context.HandlerFacts;
+            if (context.Command.Handler is not null && handled.IsDefault)
             {
                 context.HandlerBodyReached = true;
                 return null;
@@ -44,10 +45,21 @@ internal sealed class SemanticCommandHandlerProvider(IEnumerable<SemanticRunCont
 
             // A command another slice owns is that slice's behavior: in an isolated run it is decided, but its facts are not kept.
             var adopted = !context.IsInvocation || context.Plan.Runs(context.Command.Id);
-            foreach (var produced in context.Command.Produces.Where(context.Holds))
+            if (handled.IsDefault)
             {
-                var (fact, destination) = context.Produce(produced);
-                if (adopted) await context.Append(fact, destination, (context.AuthoredOccurrence, produced.Tags), commandContext.CancellationToken);
+                foreach (var produced in context.Command.Produces.Where(context.Holds))
+                {
+                    var (fact, destination) = context.Produce(produced);
+                    if (adopted) await context.Append(fact, destination, (context.AuthoredOccurrence, produced.Tags), commandContext.CancellationToken);
+                }
+            }
+            else if (adopted)
+            {
+                // The body already ran and its payloads were checked while preparing the command.
+                foreach (var (produced, (fact, destination)) in context.Command.Produces.Zip(handled))
+                {
+                    await context.Append(fact, destination, (context.AuthoredOccurrence, produced.Tags), commandContext.CancellationToken);
+                }
             }
 
             context.CompleteResponse();

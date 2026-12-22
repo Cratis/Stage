@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Cratis.Scene.Model;
 using Cratis.Scene.Screenplay.Forward;
 using Cratis.Screenplay.Diagnostics;
@@ -103,7 +104,7 @@ public static class SceneSynthesizer
                 choices.GetValueOrDefault(keys[entry.Command.Id])))))
             .Where(entry => entry.Schema is not null)
             .Select(entry => (entry.Command, Metadata: CommandFormRuntimeMetadata.FromSchema(
-                entry.Command.Name,
+                keys[entry.Command.Id],
                 entry.Schema!,
                 keys[entry.Command.Id] == entry.Command.Name ? null : $"{entry.TypeNamespace}.{ModelNaming.ToIdentifier(entry.Command.Name)}")))
             .ToArray();
@@ -117,7 +118,11 @@ public static class SceneSynthesizer
         {
             CommandSchemas = schemas,
             ConversionDiagnostics = [.. scene.ConversionDiagnostics, .. diagnostics.All],
-            ResponseContracts = new CommandResponseContracts(model.Application).FromScreens(JsonSerializer.SerializeToNode(scene.Screens, _responseContractJson)!.AsArray(), ResponseMember, property => property.Name)
+            ResponseContracts = new CommandResponseContracts(model.Application).From(
+                new JsonObject { ["screens"] = JsonSerializer.SerializeToNode(scene.Screens, _responseContractJson) },
+                ResponseMember,
+                property => property.Name,
+                command => keys[command.Id])
         };
 
         return Synthesize(enriched, slices.Select(located =>

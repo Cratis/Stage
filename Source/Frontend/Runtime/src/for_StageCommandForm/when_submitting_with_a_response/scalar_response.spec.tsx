@@ -26,18 +26,18 @@ const contracts = stageResponseContracts({
     screenInputs: { Details: { orderId: { kind: 'string' } } },
 });
 
-function form(result: Record<string, unknown>, responseContracts: ResponseValidationContracts = contracts, actions: InteractionAction[] = onSubmit) {
+function form(result: Record<string, unknown>, responseContracts: ResponseValidationContracts = contracts, actions: InteractionAction[] = onSubmit, commandKey?: string) {
     const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => commandResult(result) });
     vi.stubGlobal('fetch', fetch);
     const navigate = vi.fn();
     const findings = vi.fn();
-    const responseContract = responseContracts.commandResponse('PlaceOrder');
+    const responseContract = responseContracts.commandResponse(commandKey ?? 'PlaceOrder');
     const kind = responseContract?.kind === 'value' ? responseContract.type.kind : 'object';
     registerStageCommands({ ...routes, commandSchemas: { PlaceOrder: schema }, commandResponseKinds: { PlaceOrder: kind } });
     render(<PrimeReactProvider>
         <StageDataProvider routes={routes} locale='en' locales={['en']} screen='Create'>
             <InteractionScope dispatcher={createBrowserDispatcher({ navigate })} context={{ resolve: () => 'request-or-selected-row', responseContracts }} attachments={[]} onFindings={findings}>
-                <StageCommandForm element={element('place', 'Stage:commandForm', { command: 'PlaceOrder', submitLabel: 'Submit', schema, generationMode: FormGenerationMode.Auto, fields: [{ name: 'sku', label: 'Product' }], onSubmit: actions })} />
+                <StageCommandForm element={element('place', 'Stage:commandForm', { command: 'PlaceOrder', commandKey, submitLabel: 'Submit', schema, generationMode: FormGenerationMode.Auto, fields: [{ name: 'sku', label: 'Product' }], onSubmit: actions })} />
             </InteractionScope>
         </StageDataProvider>
     </PrimeReactProvider>);
@@ -57,6 +57,20 @@ describe('a native command form response continuation', () => {
         submit();
         await waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith('Details', { orderId: returnedId }));
         expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ sku: 'ACM-1001' });
+    });
+
+    it('validates a continuation against the resolved Scene key rather than the authored command name', async () => {
+        const key = 'Sales.Fulfillment.Orders.PlaceOrder';
+        const qualified = stageResponseContracts({
+            commands: { [key]: { kind: 'value', type: { kind: 'string' } } },
+            commandInputs: {},
+            screenInputs: { Details: { orderId: { kind: 'string' } } },
+        });
+
+        const { navigate } = form({ response: returnedId }, qualified, onSubmit, key);
+        submit();
+
+        await waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith('Details', { orderId: returnedId }));
     });
 
     it('projects the named response field', async () => {

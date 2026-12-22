@@ -33,12 +33,8 @@ internal sealed record OriginContractsManifest(
     /// <summary>The maximum UTF-8 size of an imported manifest.</summary>
     internal const int MaxBytes = 1024 * 1024;
 
-    const int MaxEvents = 4096;
-    const int MaxTypes = 4096;
-    const int MaxProperties = 256;
-
-    static readonly UTF8Encoding _utf8 = new(false, true);
-    static readonly JsonSerializerOptions _strictJson = new()
+    /// <summary>The JSON rules shared by the manifest and profile representations.</summary>
+    internal static readonly JsonSerializerOptions StrictJson = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         RespectRequiredConstructorParameters = true,
@@ -46,10 +42,13 @@ internal sealed record OriginContractsManifest(
         AllowDuplicateProperties = false,
         MaxDepth = 16
     };
-    static readonly JsonSerializerOptions _indented = new(_strictJson) { WriteIndented = true, NewLine = "\n" };
 
-    /// <summary>Gets the JSON rules shared by the manifest and profile representations.</summary>
-    internal static JsonSerializerOptions StrictJson => _strictJson;
+    const int MaxEvents = 4096;
+    const int MaxTypes = 4096;
+    const int MaxProperties = 256;
+
+    static readonly UTF8Encoding _utf8 = new(false, true);
+    static readonly JsonSerializerOptions _indented = new(StrictJson) { WriteIndented = true, NewLine = "\n" };
 
     /// <summary>Hashes the property list in constructor order.</summary>
     /// <param name="properties">The constructor properties.</param>
@@ -69,7 +68,7 @@ internal sealed record OriginContractsManifest(
         {
             if (_utf8.GetByteCount(text) > MaxBytes) return false;
             var candidate = JsonSerializer.Deserialize<OriginContractsManifest>(_utf8.GetBytes(text), StrictJson);
-            if (candidate is null || !candidate.IsValid()) return false;
+            if (candidate?.IsValid() != true) return false;
             manifest = candidate.Canonical();
             return true;
         }
@@ -132,7 +131,7 @@ internal sealed record OriginContractsManifest(
         Enum.TryParse<SemanticPrimitiveType>(primitive, out var parsed) && Enum.IsDefined(parsed) && parsed.ToString() == primitive;
 
     static bool IsProjectName(string? project) => IsText(project) && project.Length > ".csproj".Length &&
-        project.EndsWith(".csproj", StringComparison.Ordinal) && !project.Any(character => "/\\:$%@*?;<>\"|".Contains(character));
+        project.EndsWith(".csproj", StringComparison.Ordinal) && !project.Any("/\\:$%@*?;<>\"|".Contains);
 
     static bool IsClrName(string? name) => IsText(name) && !name.Any(character => char.IsSurrogate(character) || char.GetUnicodeCategory(character) == System.Globalization.UnicodeCategory.Format) &&
         name.Split('.').All(part => part.Length > 0 && part[0] != '@' && SyntaxFacts.IsValidIdentifier(part) && SyntaxFacts.GetKeywordKind(part) == SyntaxKind.None);

@@ -25,7 +25,7 @@ internal static class SemanticOriginContracts
         List<ArtifactRenderDiagnostic> diagnostics)
     {
         var localEvents = context.Events.Values.ToLookup(SemanticOriginContractsExport.EventId, StringComparer.Ordinal);
-        var foreignEvents = context.Events.Values.Where(@event => @event.Origin is not null).ToLookup(@event => @event.Origin!, StringComparer.Ordinal);
+        var foreignEvents = context.Events.Values.Where(@event => @event.Origin is not null).ToLookup(@event => @event.Origin, StringComparer.Ordinal);
         var clrNames = context.GeneratedTypes.Select(type => $"{type.Namespace}.{type.Name}").ToHashSet(StringComparer.Ordinal);
         var importedIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var reference in references)

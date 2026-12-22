@@ -70,9 +70,12 @@ internal static class OriginContractsInput
         {
             var candidate = JsonSerializer.Deserialize<ImmutableArray<OriginContractsReference>>(bytes, OriginContractsManifest.StrictJson);
             if (candidate.IsDefaultOrEmpty || candidate.Length > MaxImports ||
-                candidate.Any(reference => reference is null || reference.Manifest is null || !reference.Manifest.IsValid() ||
+                candidate.Any(reference => reference?.Manifest?.IsValid() != true ||
                     !ValidPath(reference.ProjectPath, reference.Manifest.Project)) ||
-                !Unique(candidate) || !bytes.SequenceEqual(Serialize(candidate))) return false;
+                !Unique(candidate) || !bytes.SequenceEqual(Serialize(candidate)))
+            {
+                return false;
+            }
 
             references = candidate;
             return true;
@@ -97,7 +100,10 @@ internal static class OriginContractsInput
     static bool ValidPath(string? path, string project)
     {
         if (string.IsNullOrEmpty(path) || path.Length > MaxPathLength || path.Any(character =>
-            char.IsControl(character) || char.IsSurrogate(character) || "\\:$%@*?;<>\"|".Contains(character))) return false;
+            char.IsControl(character) || char.IsSurrogate(character) || "\\:$%@*?;<>\"|".Contains(character)))
+        {
+            return false;
+        }
 
         var parts = path.Split('/');
         return parts[^1] == project && parts.SkipWhile(part => part == "..").All(part =>

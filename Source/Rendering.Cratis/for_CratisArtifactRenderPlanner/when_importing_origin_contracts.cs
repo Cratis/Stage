@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 #if DEBUG
+using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.Naming;
@@ -79,7 +80,7 @@ public class when_importing_origin_contracts : given.a_translation_application
         new([PlanSelectionEntry.Module(_model.Application.Modules.Single().Name)]),
         new(_model.Application.Name, "Contracts", "Contracts") { OriginContracts = [new(path, text)] });
 
-    Cratis.Screenplay.Semantics.SemanticEventContract ForeignEvent() =>
+    SemanticEventContract ForeignEvent() =>
         _model.Application.Modules.Single().Features.Single().Slices.SelectMany(slice => slice.Events).Single(contract => contract.Origin is not null);
 
     OriginContractsManifest Manifest(string originPrimitive)

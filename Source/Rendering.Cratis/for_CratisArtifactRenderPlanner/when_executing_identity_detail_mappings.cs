@@ -57,15 +57,18 @@ public class when_executing_identity_detail_mappings
                 floor Int optional
         """;
 
+    static readonly string[] _eventTypes = ["RequiredRecorded", "OptionalRecorded"];
+
     static readonly JsonSerializerOptions _json = new(JsonSerializerDefaults.Web);
 
     static readonly Lazy<Assembly> _application = new(() =>
     {
         var plan = invoice_model.Plan(invoice_model.Compile(Source));
         Assert.True(plan.Success && plan.Degradations.IsEmpty, string.Join(Environment.NewLine, plan.Diagnostics));
-        return RenderedOutput.Load(plan.Artifacts.Where(artifact => artifact.RelativePath.EndsWith(".cs", StringComparison.Ordinal) &&
-                !artifact.RelativePath.EndsWith("Program.cs", StringComparison.Ordinal))
-            .Select(artifact => new RenderedFile(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))), clientOnly: true);
+        var files = plan.Artifacts
+            .Where(artifact => artifact.RelativePath.EndsWith(".cs", StringComparison.Ordinal) && !artifact.RelativePath.EndsWith("Program.cs", StringComparison.Ordinal))
+            .Select(artifact => new RenderedFile(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan())));
+        return RenderedOutput.Load(files, clientOnly: true);
     });
 
     [Theory]
@@ -198,7 +201,7 @@ public class when_executing_identity_detail_mappings
     {
         var defaults = new ChronicleDefaults(new InMemoryClientArtifactsProvider
         {
-            EventTypes = [.. _application.Value.GetTypes().Where(type => type.Name is "RequiredRecorded" or "OptionalRecorded")]
+            EventTypes = [.. _application.Value.GetTypes().Where(type => _eventTypes.Contains(type.Name, StringComparer.Ordinal))]
         });
         using var store = (EventStoreForTesting)defaults.EventStore;
         await using var scenario = new CommandScenario<TCommand>();

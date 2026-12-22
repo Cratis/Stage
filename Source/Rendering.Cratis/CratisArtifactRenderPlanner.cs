@@ -431,7 +431,12 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             return;
         }
 
-        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null, SemanticGraphAdmission.Declares(context.Application), RehearsalAccessRendering.For(context), usesLifecycleSpecifications));
+        var contractsFolder = context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null;
+        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), contractsFolder, SemanticGraphAdmission.Declares(context.Application), RehearsalAccessRendering.For(context), usesLifecycleSpecifications));
+        if (contractsFolder is not null)
+        {
+            artifacts.Add(SemanticOriginContractsExport.Render(context));
+        }
     }
 
     // The application's shared UI: the Scene composition, the module binding it to the generated Arc proxies, and the

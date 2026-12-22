@@ -9,6 +9,7 @@ using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Lifecycles.for_LifecycleAdmission.given;
 using Cratis.Stage.Host.for_SemanticRuntime.given;
 using Cratis.Stage.Lifecycles;
+using Cratis.Stage.Semantics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 

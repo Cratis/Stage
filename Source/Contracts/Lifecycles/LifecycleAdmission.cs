@@ -77,7 +77,7 @@ public static class LifecycleAdmission
     {
         var starters = plan.Model.Application.StateMachines.SelectMany(machine => machine.States.SelectMany(state => state.Entering)
             .Where(entry => entry.Kind == SemanticStateEntryKind.StartWorkflow && entry.Workflow is not null)
-            .Select(entry => (Workflow: entry.Workflow!, Machine: machine.Name)))
+            .Select(entry => (entry.Workflow, Machine: machine.Name)))
             .ToLookup(entry => entry.Workflow, entry => entry.Machine, StringComparer.Ordinal);
         return WorkflowGraphSpecs.ForRuntime(plan, (workflow, node) => ComputeRefusal(workflow, node, starters[workflow.Name], bodies));
     }
@@ -85,7 +85,7 @@ public static class LifecycleAdmission
     static string? ComputeRefusal(SemanticWorkflow workflow, SemanticWorkflowNode node, IEnumerable<string> starters, SemanticBodyExecution? bodies)
     {
         var unit = bodies?.Manifest.Entries.FirstOrDefault(entry => entry.RequirementId == node.RequirementId);
-        var unavailable = bodies is null || !bodies.IsAdmitted(node.RequirementId) || unit is not { Role: nameof(SemanticImplementationRole.WorkflowCompute), Compute: not null } ||
+        var unavailable = bodies?.IsAdmitted(node.RequirementId) != true || unit is not { Role: nameof(SemanticImplementationRole.WorkflowCompute), Compute: not null } ||
             !bodies.Bodies.Any(body => body.Requirement.RequirementId == node.RequirementId);
         var refusal = unavailable
             ? $"{WorkflowGraphSpecs.OpaqueCompute(node)} {unit?.DiagnosticMessage ?? BodyDiagnostics.Format(unit?.DiagnosticCode ?? BodyDiagnostics.WorkerFailed, "No admitted workflow compute unit is available.")}"

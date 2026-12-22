@@ -1,13 +1,11 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Net;
-using System.Net.Sockets;
 using Cratis.Choreography.Hosting;
 using Cratis.Specifications;
 using Cratis.Stage.Host.Extensions.Inbound;
+using Cratis.Stage.Host.for_StageOrleansConfiguration.given;
 using Microsoft.Extensions.Options;
-using Orleans.Configuration;
 using Orleans.Hosting;
 using Xunit;
 
@@ -24,7 +22,9 @@ public class when_the_silo_restarts_activations : Specification
     IReadOnlyList<InboundDelivery> _dueAfterwards = null!;
     int _open;
 
-    async Task Establish()
+    async Task Establish() => _app = await a_local_silo.Start(Build);
+
+    static WebApplication Build(int siloPort, int gatewayPort)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
@@ -32,7 +32,6 @@ public class when_the_silo_restarts_activations : Specification
         builder.Services.AddSingleton(Options.Create(new ExtensionOptions()));
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<IInboundDeliveries, GrainInboundDeliveries>();
-        var siloPort = FreePort();
         builder.AddCratisChoreography(new CratisChoreographyOptions
         {
             Clustering = ClusteringMode.Localhost,
@@ -41,14 +40,8 @@ public class when_the_silo_restarts_activations : Specification
             ServiceId = "inbound-spec",
             Workflows = true
         });
-        builder.Services.Configure<EndpointOptions>(options =>
-        {
-            options.SiloPort = siloPort;
-            options.GatewayPort = FreePort();
-        });
-        builder.Services.Configure<DevelopmentClusterMembershipOptions>(options => options.PrimarySiloEndpoint = new IPEndPoint(IPAddress.Loopback, siloPort));
-        _app = builder.Build();
-        await _app.StartAsync();
+        a_local_silo.ListenOn(builder.Services, siloPort, gatewayPort);
+        return builder.Build();
     }
 
     async Task Because()
@@ -69,15 +62,6 @@ public class when_the_silo_restarts_activations : Specification
     }
 
     async Task Destroy() => await _app.DisposeAsync();
-
-    static int FreePort()
-    {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
-    }
 
     [Fact] void should_store_a_new_request() => (!_first.Replay && _first.Delivery.Status == InboundStatus.Pending).ShouldBeTrue();
     [Fact] void should_keep_the_raw_request_across_a_restart() => (_afterwards?.Body.SequenceEqual(new byte[] { 1, 2, 3 }) == true && _afterwards.Headers[0].Values[0] == "abc").ShouldBeTrue();

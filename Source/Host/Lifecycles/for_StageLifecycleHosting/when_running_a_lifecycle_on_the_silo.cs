@@ -2,8 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
-using System.Net;
-using System.Net.Sockets;
 using System.Security.Claims;
 using System.Text.Json;
 using Cratis.Choreography.Hosting;
@@ -11,10 +9,10 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Lifecycles.for_LifecycleAdmission.given;
 using Cratis.Stage.Host.for_SemanticRuntime.given;
+using Cratis.Stage.Host.for_StageOrleansConfiguration.given;
 using Cratis.Stage.Host.Invocations;
 using Cratis.Stage.Lifecycles;
 using Cratis.Stage.Semantics;
-using Orleans.Configuration;
 using Orleans.Hosting;
 using Xunit;
 
@@ -153,33 +151,22 @@ public class when_running_a_lifecycle_on_the_silo
         var plan = a_lifecycle_source.Plan(source);
         var log = new a_semantic_fact_log();
         var runtime = log.Runtime(plan, SemanticWorld.Empty);
+        var app = await a_local_silo.Start((siloPort, gatewayPort) => Build(plan, runtime, siloPort, gatewayPort));
+        var driver = await StageLifecycleHosting.Start(app.Services, plan);
+        return new(app, runtime, log, plan, driver!);
+    }
+
+    static WebApplication Build(SemanticExecutionPlan plan, SemanticRuntime runtime, int siloPort, int gatewayPort)
+    {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddSingleton<ISemanticRuntime>(runtime);
         StageLifecycleHosting.Add(builder.Services, plan);
         builder.Services.AddStageInvocations(builder.Configuration).ComposeWithAbilities();
-        var siloPort = FreePort();
         builder.AddCratisChoreography(new CratisChoreographyOptions { Clustering = ClusteringMode.Localhost, Storage = GrainStorageMode.InMemory, ClusterId = "lifecycle-spec", ServiceId = "lifecycle-spec", Workflows = true });
-        builder.Services.Configure<EndpointOptions>(options =>
-        {
-            options.SiloPort = siloPort;
-            options.GatewayPort = FreePort();
-        });
-        builder.Services.Configure<DevelopmentClusterMembershipOptions>(options => options.PrimarySiloEndpoint = new IPEndPoint(IPAddress.Loopback, siloPort));
-        var app = builder.Build();
-        await app.StartAsync();
-        var driver = await StageLifecycleHosting.Start(app.Services, plan);
-        return new(app, runtime, log, plan, driver!);
-    }
-
-    static int FreePort()
-    {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
+        a_local_silo.ListenOn(builder.Services, siloPort, gatewayPort);
+        return builder.Build();
     }
 
     sealed class Lifecycle(WebApplication app, SemanticRuntime runtime, a_semantic_fact_log log, SemanticExecutionPlan plan, LifecycleDriver driver) : IAsyncDisposable

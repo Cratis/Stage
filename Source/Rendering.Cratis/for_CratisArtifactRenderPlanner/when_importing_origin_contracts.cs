@@ -5,6 +5,7 @@
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Specifications;
+using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Semantics;
@@ -27,6 +28,10 @@ public class when_importing_origin_contracts : given.a_translation_specification
         Assert.Empty(result.Artifacts);
         result.Diagnostics.Single(diagnostic => diagnostic.Code == "STAGE-IMPORT-001").Artifact.ShouldEqual(ForeignEvent().Id);
     }
+
+    [Fact]
+    void should_reject_an_invalid_manifest_for_a_profile() =>
+        Assert.Throws<InvalidArtifactRenderContract>(() => CratisRendering.WithOriginContracts(CratisRendering.CreateProfile("Contracts", new CratisRenderingOptions("Contracts", "Contracts")), [new(ProjectPath, "{}")]));
 
     [Theory]
     [InlineData("unknown version")]

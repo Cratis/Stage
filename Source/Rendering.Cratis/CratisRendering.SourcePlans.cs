@@ -285,7 +285,7 @@ public static partial class CratisRendering
             }
             if (!OriginContractsInput.TryWith(profile, options.OriginContracts, out profile))
             {
-                return (null, CratisPlanResult.Error(OriginContractsInput.InvalidImportCode, "Origin contracts require valid, supported manifests with unique event stores and relative project paths matching the manifest project names."));
+                return (null, CratisPlanResult.Error(OriginContractsInput.InvalidImportCode, OriginContractsInput.InvalidImport));
             }
             if (scaffoldOnly && !options.OriginContracts.IsDefaultOrEmpty)
             {

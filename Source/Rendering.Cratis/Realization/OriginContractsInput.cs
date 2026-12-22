@@ -19,6 +19,9 @@ internal static class OriginContractsInput
     /// <summary>The source planning diagnostic for refused import options.</summary>
     internal const string InvalidImportCode = "STAGE-PLAN-035";
 
+    /// <summary>The explanation for refused import options.</summary>
+    internal const string InvalidImport = "Origin contracts require valid, supported manifests with unique event stores and relative project paths matching the manifest project names.";
+
     const string Version = "1";
     const int MaxImports = 16;
     const int MaxPathLength = 1024;

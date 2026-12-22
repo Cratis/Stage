@@ -33,7 +33,7 @@ public class when_only_a_suffix_sharing_command_route_is_registered : Specificat
         var endpoints = new CompositeEndpointDataSource(routes.DataSources);
 
         var routed = StageSceneRoutes.WithRoutes(new SceneApplication([], [], [], [], [], [screen]), endpoints, NullLogger.Instance);
-        _properties = ((ExternalComponent)routed.Screens.Single().SlotContent["content"].Single()).Properties;
+        _properties = routed.Screens.Single().SlotContent["content"].OfType<ExternalComponent>().Single().Properties;
     }
 
     [Fact] void should_not_attach_a_route() => _properties.ContainsKey(SceneSynthesizer.RouteProperty).ShouldBeFalse();

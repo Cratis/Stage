@@ -10,6 +10,7 @@ using System.Text.Json.Serialization;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.Naming;
+using Cratis.Stage.Rendering.Cratis.Naming.Imports;
 using Microsoft.CodeAnalysis.CSharp;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
@@ -83,6 +84,11 @@ internal sealed record OriginContractsManifest(
     /// <summary>Writes the canonical manifest artifact as readable JSON with LF line endings.</summary>
     /// <returns>The artifact text.</returns>
     internal string Write() => JsonSerializer.Serialize(Canonical(), _indented) + '\n';
+
+    /// <summary>Lists every type the contracts project declares, for binding the names that generated files refer to.</summary>
+    /// <returns>The declared types.</returns>
+    internal IEnumerable<GeneratedTypeName> TypeNames() => Types.Concat(Events.Select(@event => @event.Type)).Distinct(StringComparer.Ordinal)
+        .Select(name => new GeneratedTypeName(CatalogNames.Parent(name), name[(name.LastIndexOf('.') + 1)..]));
 
     /// <summary>Orders the type and event inventories while preserving constructor order.</summary>
     /// <returns>The canonical manifest.</returns>

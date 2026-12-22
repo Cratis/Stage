@@ -90,6 +90,7 @@ internal sealed partial class SemanticApplicationContext
         _generatedTypes = new(() =>
         [
             .. _generatedTypeSeed.Value,
+            .. ImportedTypes,
             .. SemanticCratisAdmission.GeneratedResponseDeclarations(this, [.. _slices.Values]).Select(type =>
                 new GeneratedTypeName(type.Namespace.Length == 0 ? RootNamespace : CatalogNames.Qualify(RootNamespace, type.Namespace), type.Name))
         ]);
@@ -207,6 +208,11 @@ internal sealed partial class SemanticApplicationContext
     internal IReadOnlyDictionary<SemanticId, OriginContractEvent> ImportedEvents { get; set; } = ImmutableDictionary<SemanticId, OriginContractEvent>.Empty;
 
     /// <summary>
+    /// Gets every type the imported origin contracts projects declare. Generated files refer to them, so the import resolver must know them.
+    /// </summary>
+    internal ImmutableArray<GeneratedTypeName> ImportedTypes { get; init; } = [];
+
+    /// <summary>
     /// Gets why a performed query cannot render, by the identity of the read model it returns.
     /// </summary>
     internal IReadOnlyDictionary<SemanticId, string> PerformedQueryRejections { get; }
@@ -232,7 +238,7 @@ internal sealed partial class SemanticApplicationContext
     internal List<ArtifactRenderDiagnostic> OwnerScopedRefusals { get; } = [];
 
     /// <summary>
-    /// Gets the generated-type inventory: the admitted declarations and the command response types and, once admission has assigned
+    /// Gets the generated-type inventory: the admitted declarations, the types of imported origin contracts and the command response types and, once admission has assigned
     /// <see cref="RefusedSpecifications"/>, the classes of exactly the specifications that are rendered.
     /// </summary>
     internal IReadOnlyList<GeneratedTypeName> GeneratedTypes => (_admittedGeneratedTypes ?? _generatedTypes).Value;

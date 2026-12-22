@@ -158,7 +158,11 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
                     .Where(group => group.Count() == 1).Select(group => group.Single())],
             TypedContextDescriptors = descriptors
         };
-        context = new SemanticApplicationContext(admittedRequest, options) { ImportedEvents = importedEvents };
+        context = new SemanticApplicationContext(admittedRequest, options)
+        {
+            ImportedEvents = importedEvents,
+            ImportedTypes = [.. origins.SelectMany(origin => origin.Manifest.TypeNames())]
+        };
         context.ScopeFlatProjections();
         context.DegradeEventContextMappings(diagnostics);
         context.DenyUnsupportedValidations(diagnostics);

@@ -61,6 +61,20 @@ public class when_running_a_lifecycle_on_the_silo
     }
 
     [Fact]
+    public async Task should_start_a_workflow_once_from_the_event_that_triggers_it()
+    {
+        await using var lifecycle = await Start(a_lifecycle_source.RenderableSource);
+        await lifecycle.Execute("RegisterInvoice", Register);
+        await lifecycle.Execute("MarkInvoiceOverdue");
+
+        // The invoice was never sent, so no state entry can have started a workflow.
+        await lifecycle.Eventually(() => lifecycle.Count("InvoiceTagged") == 1);
+        Assert.Equal(1, await lifecycle.Runs("Nudge"));
+        Assert.Equal(0, await lifecycle.Runs("Collect"));
+        Assert.Equal(0, lifecycle.Count("LateFeeCharged"));
+    }
+
+    [Fact]
     public async Task should_reject_approval_decisions_for_signal_waits_and_unknown_targets()
     {
         await using var lifecycle = await Start(_fast);
@@ -188,6 +202,8 @@ public class when_running_a_lifecycle_on_the_silo
 
         public async Task<IReadOnlyList<string>> WaitingAt(string workflow) =>
             [.. (await Effects.Runs(workflow)).SelectMany(run => run.WaitingAt)];
+
+        public async Task<int> Runs(string workflow) => (await Effects.Runs(workflow)).Count;
 
         public async Task<IReadOnlyList<string>> States() =>
             [.. (await driver.States(plan.Model.Application.StateMachines.Single())).Select(item => item.State.ToLowerInvariant())];

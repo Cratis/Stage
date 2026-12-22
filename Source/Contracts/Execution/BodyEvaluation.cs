@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Cratis.Stage.Contracts.Execution;
 
@@ -18,6 +19,10 @@ public sealed record BodyEvaluationRequest(string RequirementId, ImmutableDictio
 /// <param name="Diagnostic">The sanitized diagnostic line for a non-successful outcome.</param>
 public sealed record BodyEvaluation(string Outcome, JsonElement? Value = null, ImmutableArray<string> Messages = default, string? Diagnostic = null)
 {
+    /// <summary>Gets the computed outlet and named values for a compute reply.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BodyComputeReply? Compute { get; init; }
+
     /// <summary>Gets a serializable, initialized collection even for non-validation outcomes or a <see langword="with"/> that clears it.</summary>
     public ImmutableArray<string> Messages { get; init => field = value.IsDefault ? [] : value; } = Messages.IsDefault ? [] : Messages;
 }

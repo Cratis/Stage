@@ -38,4 +38,13 @@ public interface IBodyWorkerClient
     /// <returns>The produced event payloads in produces order, or an explicit refusal or fault.</returns>
     Task<BodyEvaluation> HandleAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(new BodyEvaluation("refused", Diagnostic: BodyDiagnostics.NotExecuted(Cratis.Screenplay.Semantics.SemanticImplementationRole.CommandHandler)));
+
+    /// <summary>Executes an admitted workflow compute body.</summary>
+    /// <param name="request">The requirement and tagged context members.</param>
+    /// <param name="cancellationToken">The caller's cancellation.</param>
+    /// <returns>The chosen outlet and returned values, or an explicit refusal or fault.</returns>
+    Task<BodyEvaluation> ComputeAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new BodyEvaluation(
+            "refused",
+            Diagnostic: BodyDiagnostics.NotExecuted(Cratis.Screenplay.Semantics.SemanticImplementationRole.WorkflowCompute)));
 }

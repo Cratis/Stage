@@ -41,7 +41,7 @@ internal static class SemanticBodyWorkerHosting
 
     internal static async Task<SemanticBodyExecution?> Start(LoadedSemanticModel loaded, string modelPath, SemanticBodyWorkerOptions settings, List<SemanticModelLoadDiagnostic> notes)
     {
-        if (!settings.Enabled || !loaded.ImplementationRequirements.Any(requirement => requirement.Role is SemanticImplementationRole.RulePredicate or SemanticImplementationRole.CommandValidation or SemanticImplementationRole.ConceptValidation or SemanticImplementationRole.ReducerTransition or SemanticImplementationRole.CommandHandler)) return null;
+        if (!settings.Enabled || !loaded.ImplementationRequirements.Any(requirement => requirement.Role is SemanticImplementationRole.RulePredicate or SemanticImplementationRole.CommandValidation or SemanticImplementationRole.ConceptValidation or SemanticImplementationRole.ReducerTransition or SemanticImplementationRole.CommandHandler or SemanticImplementationRole.WorkflowCompute)) return null;
         var options = settings.Worker() with { AllowRefusedSpecifications = true };
         if (!File.Exists(options.WorkerPath))
         {

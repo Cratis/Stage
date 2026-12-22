@@ -444,6 +444,8 @@ internal static partial class PureTransitionAdmission
                 return rejection;
             }
 
+            if (IsComputeOutlet(operation)) return null;
+
             if (HandlerMemberEntry(operation, symbol) is { } handlerEntry)
             {
                 _used.Add(handlerEntry);

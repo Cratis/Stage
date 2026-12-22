@@ -109,7 +109,7 @@ internal sealed class SemanticRuntimeAdmission
                 : new(specification.Id.ToString(), "specification", refusal is null ? "supported" : "unsupported", refusal?.Capability.ToString(), refusal?.Details));
         }
 
-        AddLifecycleEntries(plan, entries, blocking);
+        AddLifecycleEntries(plan, bodies, entries, blocking);
         Entries = entries;
         Blocking = [.. entries.Where(entry => entry.Kind == "event" && entry.Status == "unsupported"), .. blocking];
     }
@@ -118,10 +118,10 @@ internal sealed class SemanticRuntimeAdmission
 
     internal IReadOnlyList<SemanticAdmissionEntry> Blocking { get; }
 
-    static void AddLifecycleEntries(SemanticExecutionPlan plan, List<SemanticAdmissionEntry> entries, List<SemanticAdmissionEntry> blocking)
+    static void AddLifecycleEntries(SemanticExecutionPlan plan, SemanticBodyExecution? bodies, List<SemanticAdmissionEntry> entries, List<SemanticAdmissionEntry> blocking)
     {
         // Preserve the fail-closed admission for state entry effects; other lifecycle refusals remain local to their owner.
-        var lifecycleRefusals = LifecycleAdmission.ForRuntime(plan);
+        var lifecycleRefusals = LifecycleAdmission.ForRuntime(plan, bodies);
         foreach (var machine in plan.Model.Application.StateMachines)
         {
             var entry = LifecycleEntry(machine.Name, "stateMachine", lifecycleRefusals);

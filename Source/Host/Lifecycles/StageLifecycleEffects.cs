@@ -66,26 +66,42 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
     public Task Invoke(StateEntryInvocation invocation, ImmutableArray<SemanticPropertyValue> subject) => abilities.Invoke(invocation, subject);
 
     /// <inheritdoc/>
-    public async Task Start(SemanticWorkflow workflow, SemanticValue key, string deduplication, ImmutableArray<SemanticPropertyValue> subject)
+    public Task Start(SemanticWorkflow workflow, SemanticValue key, string deduplication, ImmutableArray<SemanticPropertyValue> subject) =>
+        Start(workflow, key, deduplication, subject, null);
+
+    /// <inheritdoc/>
+    public async Task Start(SemanticWorkflow workflow, SemanticValue key, string deduplication, ImmutableArray<SemanticPropertyValue> subject, SemanticFact? fact)
     {
+        var compute = workflow.Nodes.Any(node => node.Kind == SemanticWorkflowNodeKind.Compute);
+        var snapshot = compute ? WorkflowComputeSnapshot.Record(plan, workflow, key, subject, fact) : null;
         var text = LifecycleSubjects.KeyText(key);
-        var payload = LifecycleSubjects.SubjectJson(plan, workflow.Subject, key, subject);
+        var payload = LifecycleSubjects.SubjectJson(plan, workflow.Subject, key, subject.IsDefault ? [] : subject);
+        if (snapshot is not null) payload[WorkflowComputeSnapshot.Member] = JsonSerializer.SerializeToNode(snapshot);
+
+        var data = new WorkflowData(payload.ToJsonString());
+        if (compute && data.ExceedsLimit) throw new InvalidOperationException(WorkflowComputeSnapshot.SizeRefusal);
+
+        var eventContract = snapshot is { EventContract: { } id, EventRevision: { } revision }
+            ? new WorkflowContractReference(id, revision)
+            : WorkflowContractReference.Any;
         var trigger = new WorkflowTrigger(
-            WorkflowTriggerKind.StageHook,
+            snapshot?.EventContract is null ? WorkflowTriggerKind.StageHook : WorkflowTriggerKind.Signal,
             new TriggerSourceKey("stage"),
             new WorkflowDeduplicationKey($"{text}:{deduplication}"),
             new WorkflowSubjectReference(new WorkflowSubjectKind(plan.ReadModels[workflow.Subject].Name), new WorkflowSubjectId(text)),
-            WorkflowContractReference.Any,
-            new WorkflowData(payload.ToJsonString()),
+            eventContract,
+            data,
             [],
             new WorkflowCorrelationKey(text),
             WorkflowCausationKey.None,
             WorkflowActor.System,
-            DateTimeOffset.UtcNow);
+            snapshot?.Occurred ?? DateTimeOffset.UtcNow);
         var admission = await workflows.Start(Scope, new WorkflowId(workflow.Name), trigger);
         if (!admission.Admitted)
         {
-            throw new InvalidOperationException($"Workflow {workflow.Name} was not admitted for {text}: {string.Join("; ", admission.Rejections.Select(rejection => rejection.Value))}");
+            throw new InvalidOperationException(compute
+                ? WorkflowComputeSnapshot.StartRefusal
+                : $"Workflow {workflow.Name} was not admitted for {text}: {string.Join("; ", admission.Rejections.Select(rejection => rejection.Value))}");
         }
 
         _runs.GetOrAdd((workflow.Name, text), _ => []).Add(admission.Run);

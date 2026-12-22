@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Text.Json.Serialization;
 
 namespace Cratis.Stage.Contracts.Execution;
 
@@ -45,6 +46,10 @@ public sealed record BodyUnitEntry(
 
     /// <summary>Gets the expected payloads in production order, empty for units without handler reply metadata.</summary>
     public ImmutableArray<BodyProducedEvent> ProducedEvents { get; init; } = [];
+
+    /// <summary>Gets the input and result bindings for a compute unit.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public BodyComputeShape? Compute { get; init; }
 
     /// <summary>Gets the mapping from a rendered enum's full name and member to its authored value.</summary>
     public ImmutableDictionary<string, string> EnumValues { get; init; } = [];

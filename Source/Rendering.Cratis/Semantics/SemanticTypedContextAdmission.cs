@@ -30,8 +30,8 @@ internal static class SemanticTypedContextAdmission
     // PolicyPredicate retains the per-use-site descriptor check below.
     // AbilityEffect (ESM v50) bodies run in the host, not in generated code, and carry no typed context; a model that declares one is
     // refused by the capability admission (STAGE-ESM-016) until the host runs it.
-    // WorkflowCompute (ESM v51) and StateEntryBody (ESM v52) are the same: a body the host would run, refused by the ledger entries for the
-    // workflow node and the state entry that carry it (STAGE-LIFECYCLE-010 and STAGE-ESM-016).
+    // WorkflowCompute stays exempt for application rendering; the isolated compiler verifies its descriptor separately.
+    // StateEntryBody (ESM v52) is refused by the ledger entry for the state entry that carries it (STAGE-ESM-016).
     static readonly ImmutableHashSet<SemanticImplementationRole> _descriptorExemptRoles =
     [
         SemanticImplementationRole.QueryPerformer,
@@ -50,6 +50,10 @@ internal static class SemanticTypedContextAdmission
     ];
 
     internal static bool RequiresDescriptor(SemanticImplementationRole role) => _descriptorBackedRoles.Contains(role);
+
+    internal static bool HasComputeDescriptor(SemanticTypedContextDescriptor[] descriptors, SemanticImplementationRequirement requirement) =>
+        descriptors is [{ IsWrapperReady: true, Result: null, Compute.ResultVersion: 1 } descriptor] &&
+        descriptor.Role == SemanticImplementationRole.WorkflowCompute && descriptor.RequirementId == requirement.RequirementId;
 
     internal static bool IsDescriptorExempt(SemanticImplementationRole role) => _descriptorExemptRoles.Contains(role);
 

@@ -18,19 +18,10 @@ internal sealed class SemanticFactReader(IChronicleClient client, StageEventStor
 {
     public async Task<SemanticLogSuffix> Read(ulong from, ulong through)
     {
-        var store = await client.GetEventStore(eventStore.Value);
-        await store.Connection.Connect();
-        var accessor = (IChronicleServicesAccessor)store.Connection;
-        var response = await accessor.Services.Sequences.FromSequenceNumber(new FromSequenceNumberRequest
-        {
-            EventStore = store.Name,
-            Namespace = EventStoreNamespaceName.Default,
-            EventSequenceId = EventSequenceId.Log,
-            FromEventSequenceNumber = from
-        });
+        var (accessor, stored) = await Fetch(from);
 
         // A concurrent append beyond the captured tail belongs to the next guarded attempt, not this world.
-        var events = response.EnsureSuccess().Where(@event => @event.Context.SequenceNumber <= through).ToArray();
+        var events = stored.Where(@event => @event.Context.SequenceNumber <= through).ToArray();
         EnsureComplete(events, from, through);
 
         // A suffix read lacks the full history needed to match outside seed events to model seeds by ordinal.
@@ -62,6 +53,29 @@ internal sealed class SemanticFactReader(IChronicleClient client, StageEventStor
             events.Where((@event, index) => @event.Context.SequenceNumber != from + (ulong)index).Any())
         {
             throw new SemanticWorldRebuildRefused($"The event log cannot be read completely from {from} through {through}.");
+        }
+    }
+
+    async Task<(IChronicleServicesAccessor Accessor, IEnumerable<AppendedEventResponse> Events)> Fetch(ulong from)
+    {
+        try
+        {
+            var store = await client.GetEventStore(eventStore.Value);
+            await store.Connection.Connect();
+            var accessor = (IChronicleServicesAccessor)store.Connection;
+            var response = await accessor.Services.Sequences.FromSequenceNumber(new FromSequenceNumberRequest
+            {
+                EventStore = store.Name,
+                Namespace = EventStoreNamespaceName.Default,
+                EventSequenceId = EventSequenceId.Log,
+                FromEventSequenceNumber = from
+            });
+
+            return (accessor, response.EnsureSuccess());
+        }
+        catch (Exception exception)
+        {
+            throw new SemanticFactReadFailed(exception);
         }
     }
 }

@@ -49,7 +49,7 @@ public sealed class LifecycleDriver(SemanticExecutionPlan plan, ISemanticRuntime
         _processed = (await facts.Facts()).Length;
         if (runtime is ISemanticWorldChanges changes)
         {
-            _subscription = changes.Subscribe(() => _ = Task.Run(Pump));
+            _subscription = changes.Subscribe(() => DetachedWork.Run(Pump));
         }
     }
 

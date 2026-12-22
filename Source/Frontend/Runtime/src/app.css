@@ -18,6 +18,31 @@ button { font: inherit; }
     --layout-sidebar-hover: color-mix(in srgb, var(--layout-text) 10%, transparent);
 }
 
+/* The blueprint's shells define the --layout-* palette. An application that draws its own root template has no such shell, and a dialog or
+ * a table drawn beside one is outside it, so there the same palette is taken from the active design here. The values after each comma are
+ * what a design that leaves the part out is painted with, per colour scheme, so dark text never meets a dark surface or the reverse. */
+.scene-root-canvas,
+:is(.stage-dialog, .stage-table):not(.layout-wrapper *, .layout-full-page *, .scene-root-canvas *) {
+    --layout-background: var(--ds-shell-default-background, #f4f5f7);
+    --layout-card: var(--ds-card-default-background, #ffffff);
+    --layout-border: var(--ds-card-default-border, #e2e5e9);
+    --layout-text: var(--ds-text-default-text, #1f2430);
+    --layout-text-muted: var(--ds-text-muted-text, #5b6472);
+    --layout-highlight: var(--ds-menu-default-background-selected, #eef2ff);
+    --layout-highlight-text: var(--ds-menu-default-text-selected, #3730a3);
+}
+
+:root[data-scene-color-scheme='dark'] .scene-root-canvas,
+:root[data-scene-color-scheme='dark'] :is(.stage-dialog, .stage-table):not(.layout-wrapper *, .layout-full-page *, .scene-root-canvas *) {
+    --layout-background: var(--ds-shell-default-background, #0f1115);
+    --layout-card: var(--ds-card-default-background, #1f2937);
+    --layout-border: var(--ds-card-default-border, #374151);
+    --layout-text: var(--ds-text-default-text, #e5e7eb);
+    --layout-text-muted: var(--ds-text-muted-text, #9ca3af);
+    --layout-highlight: var(--ds-menu-default-background-selected, #312e81);
+    --layout-highlight-text: var(--ds-menu-default-text-selected, #c7d2fe);
+}
+
 .stage-message { display: grid; min-height: 100vh; padding: 2rem; place-content: center; text-align: center; }
 
 
@@ -36,7 +61,7 @@ button { font: inherit; }
     padding: 0.35rem 0.5rem;
 }
 
-.stage-table { background: var(--layout-card, #fff); border: 1px solid var(--layout-border, #e2e5e9); border-radius: var(--layout-radius, 0.5rem); min-width: 0; overflow-x: auto; padding: 0.5rem; }
+.stage-table { background: var(--layout-card, #fff); border: 1px solid var(--layout-border, #e2e5e9); border-radius: var(--layout-radius, 0.5rem); color: var(--layout-text, inherit); min-width: 0; overflow-x: auto; padding: 0.5rem; }
 .stage-table table { border-collapse: collapse; width: 100%; }
 .stage-table th,
 .stage-table td { border-bottom: 1px solid var(--layout-border, #e2e5e9); padding: 0.5rem 0.75rem; text-align: left; }
@@ -50,8 +75,11 @@ button { font: inherit; }
 .stage-table tbody tr[data-tone='danger'] td:first-child { box-shadow: inset 3px 0 0 var(--critical, #dc2626); }
 .stage-status { align-items: center; display: inline-flex; gap: 0.4rem; }
 .stage-status[data-tone='success'] { color: var(--positive, #15803d); }
-.stage-status[data-tone='warning'] { color: var(--caution, #b45309); }
+.stage-status[data-tone='warning'] { color: var(--caution, #92400e); }
 .stage-status[data-tone='danger'] { color: var(--critical, #b91c1c); }
+:root[data-scene-color-scheme='dark'] .stage-status[data-tone='success'] { color: var(--positive, #86efac); }
+:root[data-scene-color-scheme='dark'] .stage-status[data-tone='warning'] { color: var(--caution, #fcd34d); }
+:root[data-scene-color-scheme='dark'] .stage-status[data-tone='danger'] { color: var(--critical, #fca5a5); }
 .stage-table tbody tr[aria-selected='true'] td:first-child { box-shadow: inset 3px 0 0 var(--layout-highlight-text, #3730a3); }
 .stage-empty { color: var(--layout-text-muted, #6b7280); font-style: italic; }
 .stage-note { color: var(--layout-text-muted, #6b7280); margin: 0 0 0.5rem; }

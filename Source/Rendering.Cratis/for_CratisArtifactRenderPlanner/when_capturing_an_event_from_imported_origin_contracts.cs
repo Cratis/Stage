@@ -48,6 +48,9 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
         Assert.True(execution.Success, string.Join(Environment.NewLine, execution.Issues.Select(issue => issue.Details)));
         _importing = new CratisArtifactRenderPlanner().Plan(new ArtifactRenderRequest(_model, execution.Plan, withOrigin, new(ArtifactRenderScopeKind.Application, _model.Application.Id)));
         Assert.True(_importing.Success, string.Join(Environment.NewLine, _importing.Diagnostics));
+        Assert.True(
+            _importing.Artifacts.Any(artifact => Path.GetFileName(artifact.RelativePath) == "ShipmentTracking.cs"),
+            string.Join(Environment.NewLine, _importing.Diagnostics.Select(diagnostic => $"{diagnostic}").Concat(_importing.Degradations.Select(degradation => $"{degradation}")).Concat(_importing.Artifacts.Select(artifact => artifact.RelativePath))));
         _assembly = RenderedOutput.Load(RenderedOutput.CreateCompilation(Backend(_importing)).AddReferences(reference), clientOnly: true, requireNoWarnings: true);
         _reactor = Generated("TrackShipments", "ShipmentTracking");
         _imported = _reactor.GetMethod("OnShipmentDispatched")!.GetParameters()[0].ParameterType;

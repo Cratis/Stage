@@ -553,23 +553,25 @@ weight 3, the same as the other non-operation kinds.
 
 ### A newer ESM inside the declared range
 
-The Cratis renderer declares a compatibility range and audits exact language/semantic pairs; both are listed in [ESM versions and features](esm-feature-matrix.md#audited-esm-pairs). A pair that is neither audited nor inside the range is not admitted. ESM v34 `then invokes` specification expectations outside the admitted single-hop recording subset remain refused per construct with `STAGE-ESM-016`. A
-language/semantic pair that is not audited, matches in major and minor, and lies inside that range
-(for example 32.1) renders as **Degraded** with plan-level `STAGE-DEGRADE-004` evidence in
-`ArtifactRenderPlan.PlanEvidence`, in the default and the strict mode alike (strict promotes the
-warning to an error, as for any degradation, but the plan still publishes). Members that this
-Stage version has not audited on selected owners add `STAGE-DEGRADE-001` evidence. A member that
-carries security meaning (policies, authorization, claims and similar masks) is never rendered
-around: the render is refused with `STAGE-ESM-016` naming the member. A future major (33.1 or any later
-version, except the audited exact v34.0, v36.0 and v38.0 pairs),
-an out-of-range pair, a malformed pair and an unknown enumeration value are refused with
-`STAGE-ESM-016`; the runtime and specification executor still support only the exact audited pairs.
+Stage refuses a new ESM version until it audits that version, even if the version only adds features.
+Stage cannot detect when an existing member changes meaning. Upgrade Stage to use the new version.
+See [ESM versions and features](esm-feature-matrix.md#audited-esm-pairs) for the audited pairs.
+
+The historical compatibility range covers only 32.x. Screenplay does not allocate new 32.x minors.
+An unaudited pair inside the range with matching language and semantic versions (for example 32.1)
+renders as **Degraded** with plan-level `STAGE-DEGRADE-004` evidence in `ArtifactRenderPlan.PlanEvidence`.
+Strict mode promotes the warning to an error, but the plan still publishes. The sandbox and specification
+executor also admit clean 32.x pairs. Stage refuses unaudited pairs outside the range, malformed pairs
+and unknown enumeration values with `STAGE-ESM-016`.
+
+In compiled models, Stage refuses every unaudited member it finds with `STAGE-ESM-016`.
+ESM v34 `then invokes` specification expectations outside the admitted single-hop recording subset remain refused per construct with `STAGE-ESM-016`.
 
 When [planning from received ESM bytes](plan-from-sources.md#plan-from-received-esm-bytes),
 Stage applies the range to the received version pair and records the received revision, even
 though it renders the known projection. Unknown members at security-relevant positions block
-rendering even when their owners are outside the selection. Other unknown members degrade the
-plan only when their owners are selected.
+rendering even when their owners are outside the selection. Other unknown members add
+`STAGE-DEGRADE-001` evidence only when their owners are selected.
 
 Plan-level evidence names no selected construct, so it is excluded from the inventory, the
 completeness score and the construct gaps. It does change the plan digest and the outcome.

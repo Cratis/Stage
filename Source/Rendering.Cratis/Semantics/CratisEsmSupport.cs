@@ -10,8 +10,12 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 internal static class CratisEsmSupport
 {
+    static readonly Lazy<string> _auditedVersions = new(DescribeAuditedVersions);
+
     internal static EsmSupport Descriptor { get; } = new(
         [.. EsmSchemaV30Support.LanguageVersions.Zip(EsmSchemaV30Support.SemanticVersions), (LanguageVersion.V31, SemanticVersion.V31), (LanguageVersion.V32, SemanticVersion.V32), (LanguageVersion.V33, SemanticVersion.V33), (LanguageVersion.V34, SemanticVersion.V34), (LanguageVersion.V35, SemanticVersion.V35), (LanguageVersion.V36, SemanticVersion.V36), (LanguageVersion.V37, SemanticVersion.V37), (LanguageVersion.V38, SemanticVersion.V38), (LanguageVersion.V40, SemanticVersion.V40), (LanguageVersion.V41, SemanticVersion.V41), (LanguageVersion.V43, SemanticVersion.V43), (LanguageVersion.V44, SemanticVersion.V44), (LanguageVersion.V45, SemanticVersion.V45), (LanguageVersion.V46, SemanticVersion.V46), (LanguageVersion.V47, SemanticVersion.V47), (LanguageVersion.V48, SemanticVersion.V48), (LanguageVersion.V49, SemanticVersion.V49), (LanguageVersion.V53, SemanticVersion.V53), (LanguageVersion.V54, SemanticVersion.V54), (LanguageVersion.V55, SemanticVersion.V55), (LanguageVersion.V56, SemanticVersion.V56), (LanguageVersion.V57, SemanticVersion.V57), (LanguageVersion.V58, SemanticVersion.V58), (LanguageVersion.V59, SemanticVersion.V59), (LanguageVersion.V60, SemanticVersion.V60), (LanguageVersion.V61, SemanticVersion.V61), (LanguageVersion.V62, SemanticVersion.V62), (LanguageVersion.V63, SemanticVersion.V63), (LanguageVersion.V64, SemanticVersion.V64), (LanguageVersion.V65, SemanticVersion.V65), (LanguageVersion.V66, SemanticVersion.V66), (LanguageVersion.V67, SemanticVersion.V67), (LanguageVersion.V68, SemanticVersion.V68), (LanguageVersion.V69, SemanticVersion.V69), (LanguageVersion.V70, SemanticVersion.V70), (LanguageVersion.V71, SemanticVersion.V71), (LanguageVersion.V72, SemanticVersion.V72), (LanguageVersion.V73, SemanticVersion.V73), (LanguageVersion.V74, SemanticVersion.V74), (LanguageVersion.V75, SemanticVersion.V75), (LanguageVersion.V76, SemanticVersion.V76), (LanguageVersion.V77, SemanticVersion.V77), (LanguageVersion.V78, SemanticVersion.V78), (LanguageVersion.V79, SemanticVersion.V79), (LanguageVersion.V80, SemanticVersion.V80), (LanguageVersion.V81, SemanticVersion.V81), (LanguageVersion.V82, SemanticVersion.V82), (LanguageVersion.V83, SemanticVersion.V83), (LanguageVersion.V84, SemanticVersion.V84), (LanguageVersion.V85, SemanticVersion.V85)],
+
+        // Refuse new majors until audited. Keep this range to historical 32.x minors: the scan cannot detect changes in meaning.
         new(SemanticVersion.V32, 33))
     {
         // ESM v85 carries explicit audit identities for specification actions (Screenplay decision 0125).
@@ -38,4 +42,24 @@ internal static class CratisEsmSupport
         // ESM v35 carries handler result contract v2 (Cratis/Stage#1438); the ledger scans its result and destination members.
         MemberScanned = [(LanguageVersion.V35, SemanticVersion.V35), (LanguageVersion.V37, SemanticVersion.V37), (LanguageVersion.V38, SemanticVersion.V38), (LanguageVersion.V40, SemanticVersion.V40), (LanguageVersion.V41, SemanticVersion.V41), (LanguageVersion.V43, SemanticVersion.V43), (LanguageVersion.V44, SemanticVersion.V44), (LanguageVersion.V45, SemanticVersion.V45), (LanguageVersion.V46, SemanticVersion.V46), (LanguageVersion.V47, SemanticVersion.V47), (LanguageVersion.V48, SemanticVersion.V48), (LanguageVersion.V49, SemanticVersion.V49), (LanguageVersion.V53, SemanticVersion.V53), (LanguageVersion.V54, SemanticVersion.V54), (LanguageVersion.V55, SemanticVersion.V55), (LanguageVersion.V56, SemanticVersion.V56), (LanguageVersion.V57, SemanticVersion.V57), (LanguageVersion.V58, SemanticVersion.V58), (LanguageVersion.V59, SemanticVersion.V59), (LanguageVersion.V60, SemanticVersion.V60), (LanguageVersion.V61, SemanticVersion.V61), (LanguageVersion.V62, SemanticVersion.V62), (LanguageVersion.V63, SemanticVersion.V63), (LanguageVersion.V64, SemanticVersion.V64), (LanguageVersion.V65, SemanticVersion.V65), (LanguageVersion.V66, SemanticVersion.V66), (LanguageVersion.V67, SemanticVersion.V67), (LanguageVersion.V68, SemanticVersion.V68), (LanguageVersion.V69, SemanticVersion.V69), (LanguageVersion.V70, SemanticVersion.V70), (LanguageVersion.V71, SemanticVersion.V71), (LanguageVersion.V72, SemanticVersion.V72), (LanguageVersion.V73, SemanticVersion.V73), (LanguageVersion.V74, SemanticVersion.V74), (LanguageVersion.V75, SemanticVersion.V75), (LanguageVersion.V76, SemanticVersion.V76), (LanguageVersion.V77, SemanticVersion.V77), (LanguageVersion.V78, SemanticVersion.V78), (LanguageVersion.V79, SemanticVersion.V79), (LanguageVersion.V80, SemanticVersion.V80), (LanguageVersion.V81, SemanticVersion.V81), (LanguageVersion.V82, SemanticVersion.V82), (LanguageVersion.V83, SemanticVersion.V83), (LanguageVersion.V84, SemanticVersion.V84), (LanguageVersion.V85, SemanticVersion.V85)]
     };
+
+    internal static string UnauditedPair(LanguageVersion language, SemanticVersion semantics) =>
+        $"ESM pair {language}/{semantics} is not an audited pair. Stage supports these audited ESM versions: {_auditedVersions.Value}. Upgrade Stage to a version that has audited it.";
+
+    static string DescribeAuditedVersions()
+    {
+        var pairs = Descriptor.Audited.ToLookup(pair => pair.Language == new LanguageVersion(pair.Semantics.Major, pair.Semantics.Minor));
+        var matching = pairs[true].Select(pair => pair.Semantics).Distinct().ToArray();
+        var majors = matching.Where(version => version.Minor == 0).OrderBy(version => version.Major);
+
+        // Consecutive majors have the same difference between their major number and their index.
+        var ranges = majors
+            .Select((version, index) => (Version: version, Range: version.Major - index))
+            .GroupBy(entry => entry.Range, entry => entry.Version)
+            .Select(range => range.ToArray())
+            .Select(range => range.Length == 1 ? range[0].ToString() : $"{range[0]}-{range[^1]}");
+        var minors = matching.Where(version => version.Minor != 0).Select(version => version.ToString());
+        var mixed = pairs[false].Select(pair => $"{pair.Language}/{pair.Semantics}");
+        return string.Join(", ", ranges.Concat(minors).Concat(mixed));
+    }
 }

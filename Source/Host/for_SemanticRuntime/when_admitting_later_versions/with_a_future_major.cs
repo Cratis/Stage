@@ -16,5 +16,5 @@ public class with_a_future_major : Specification
 
     [Fact] void should_refuse_the_whole_model() => _admission.Blocking.Single().Kind.ShouldEqual("application");
     [Fact] void should_report_the_stage_version_gate() => _admission.Blocking.Single().Details.StartsWith("STAGE-ESM-016:", StringComparison.Ordinal).ShouldBeTrue();
-    [Fact] void should_name_the_range() => _admission.Blocking.Single().Details.Contains(">=32.0 <33", StringComparison.Ordinal).ShouldBeTrue();
+    [Fact] void should_name_the_pair() => _admission.Blocking.Single().Details.ShouldContain("33.1/33.1");
 }

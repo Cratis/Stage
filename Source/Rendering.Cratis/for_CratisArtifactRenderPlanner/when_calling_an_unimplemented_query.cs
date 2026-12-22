@@ -34,7 +34,7 @@ public class when_calling_an_unimplemented_query
         var source = a_protected_collection_model.Source
             .Replace("query AllInvoices => observable InvoiceSummary[]\n", "query AllInvoices => InvoiceSummary[]\n        authorize Clerks\n", StringComparison.Ordinal)
             .Replace("query FilteredById => observable InvoiceSummary[]\n", "query FilteredById => InvoiceSummary[]\n        authorize Clerks\n", StringComparison.Ordinal)
-            .Replace("filter status String", "filter status DateTime", StringComparison.Ordinal);
+            .Replace("status String", "status DateTime", StringComparison.Ordinal);
         var model = invoice_model.Compile(source);
         var plan = invoice_model.Plan(model);
         Assert.True(plan.Success, string.Join("; ", plan.Diagnostics));
@@ -49,7 +49,11 @@ public class when_calling_an_unimplemented_query
         Assert.NotNull(endpoints);
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.AddCratisArc(options => options.GeneratedApis = endpoints.GeneratedApis, arc => arc.WithoutControllers());
+        builder.AddCratisArc(options =>
+        {
+            options.GeneratedApis = endpoints.GeneratedApis;
+            options.ExposeExceptionDetails = true;
+        }, arc => arc.WithoutControllers());
         builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, Credentials>("Test", _ => { });
         builder.Services.AddAuthorization();
         var registration = assembly.GetTypes().Single(type => type.FullName?.EndsWith(".GeneratedPolicies.Registration", StringComparison.Ordinal) == true);

@@ -68,10 +68,11 @@ internal static class SemanticQueryContextRuntime
     /// <summary>Retains the public query signature without reading rows or taking a store dependency.</summary>
     internal static void RenderPlaceholder(CSharpCodeBuilder builder, SemanticKeyedQuery query, string model, string method, SemanticTypeSystem types)
     {
-        var arguments = Arguments(query).Where(argument => argument.Source is null).ToArray();
-        var lastRequired = Array.FindLastIndex(arguments, argument => !argument.Type.IsOptional);
-        var parameters = arguments.Select((argument, index) => Parameter(argument, types, optionalDefault: index > lastRequired));
-        builder.OpenBlock($"public static {ReturnType(query, model)} {method}({string.Join(", ", parameters)})")
+        var parameters = Arguments(query).Where(argument => argument.Source is null).Select(argument => Parameter(argument, types));
+        var returnType = query is { Delivery: SemanticQueryDelivery.Live, Cardinality: not SemanticQueryCardinality.Many }
+            ? $"global::System.Reactive.Subjects.ISubject<{model}?>"
+            : ReturnType(query, model);
+        builder.OpenBlock($"public static {returnType} {method}({string.Join(", ", parameters)})")
             .Line(CSharpInlineLanguagePack.MissingHandlerBodyPlaceholder)
             .EndBlock();
     }
@@ -111,7 +112,6 @@ internal static class SemanticQueryContextRuntime
     {
         { Cardinality: SemanticQueryCardinality.Many, Delivery: SemanticQueryDelivery.Live } => $"global::System.Reactive.Subjects.ISubject<global::System.Collections.Generic.IEnumerable<{model}>>",
         { Cardinality: SemanticQueryCardinality.Many } => $"global::System.Threading.Tasks.Task<global::System.Collections.Generic.IEnumerable<{model}>>",
-        { Delivery: SemanticQueryDelivery.Live } => $"global::System.Reactive.Subjects.ISubject<{model}?>",
         _ => $"global::System.Threading.Tasks.Task<{model}?>"
     };
 

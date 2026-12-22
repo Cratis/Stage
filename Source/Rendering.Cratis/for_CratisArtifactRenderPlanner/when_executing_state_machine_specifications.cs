@@ -68,6 +68,12 @@ public class when_executing_state_machine_specifications(when_executing_state_ma
                     produces EnrollmentAccepted
                       for enrollmentId
                   event EnrollmentAccepted
+                slice StateChange Import
+                  command ImportEnrollment
+                    enrollmentId Uuid identifier
+                    produces EnrollmentImported
+                      for enrollmentId
+                  event EnrollmentImported
                 slice StateView Overview
                   readmodel EnrollmentStatus
                     enrollmentId Uuid key
@@ -80,11 +86,15 @@ public class when_executing_state_machine_specifications(when_executing_state_ma
                       eligible = eligible
                     from EnrollmentAccepted
                       status = "accepted"
+                    from EnrollmentImported
+                      status = "accepted"
+                      eligible = false
 
             statemachine EnrollmentLifecycle
               follows EnrollmentStatus
               state Pending initial
                 on EnrollmentAccepted when eligible == true -> Accepted
+                on EnrollmentImported when eligible == true -> Accepted
               state Accepted final
 
               specification Allowed
@@ -104,7 +114,7 @@ public class when_executing_state_machine_specifications(when_executing_state_ma
                 then is Pending
 
               specification ActivatesInTheProjectedState
-                when append EnrollmentAccepted
+                when append EnrollmentImported
                   for "9c858901-8a57-4791-81fe-4c455b099bc9"
                 then is Accepted
 

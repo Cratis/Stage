@@ -74,4 +74,9 @@ public sealed class SemanticBodyExecution : ISemanticBodyExecutionProviderFactor
             return new(new ScreenplayBodyExecutionProvider(Manifest, new BodyWorkerLease(_worker.Value)));
         }
     }
+
+    // Result v1 runs only for unconditional productions; Screenplay supplies their destinations.
+    internal bool Runs(SemanticCommand command) =>
+        command.Handler is { ResultVersion: 1 } handler && IsAdmitted(handler.RequirementId) &&
+        !command.Produces.IsDefaultOrEmpty && command.Produces.All(produced => produced.When is null && produced.Condition is null);
 }

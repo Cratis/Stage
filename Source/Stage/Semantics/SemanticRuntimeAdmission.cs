@@ -168,14 +168,15 @@ internal sealed class SemanticRuntimeAdmission
             // An implementation body refuses only this command, not the live model.
             return (Refused(feature), !SemanticImplementationReach.IsBodyRefusal(feature.Details, bodies));
         }
-        if (command.Handler is { } handler)
+        if (command.Handler is { } handler && bodies?.Runs(command) != true)
         {
+            var refusal = bodies?.Refusal(handler.RequirementId) is { } reason ? $" {reason}" : string.Empty;
             return (new(
                 command.Id.ToString(),
                 "command",
                 "unsupported",
                 nameof(SemanticExecutionCapability.ImplementationBody),
-                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}{resultContract}".ReplaceLineEndings(" ")), false);
+                $"STAGE-IMPL-002: Command '{command.Name}' (requirement {handler.RequirementId}). {BodyDiagnostics.NotExecuted(SemanticImplementationRole.CommandHandler)}{resultContract}{refusal}".ReplaceLineEndings(" ")), false);
         }
 
         return (CommandDestinationEntry(command), false);

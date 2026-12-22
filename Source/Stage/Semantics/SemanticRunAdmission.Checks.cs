@@ -120,7 +120,7 @@ public static partial class SemanticRunAdmission
 
         return CommandPlanRefusal(check.Plan, command) ??
             CommandContractRefusal(check, command) ??
-            (command.Handler is not null ? HandlerRefusal(check, command) : ProductionRefusal(check, command));
+            (command.Handler is null ? ProductionRefusal(check, command) : HandlerRefusal(check, command));
     }
 
     static SemanticUnsupportedCapability? CommandContractRefusal(RunCheck check, SemanticCommand command)
@@ -132,9 +132,15 @@ public static partial class SemanticRunAdmission
         return valueRefusal is null ? null : Block(StageExecutionCapability.Command, command.Id, valueRefusal);
     }
 
-    // A described handler determines its own productions. Only history can be projected before its body is reached.
+    // A handler that does not run determines its own productions, so only history can be projected before it is reached.
+    // One that runs owns its payloads, so the mapping checks do not apply to it.
     static SemanticUnsupportedCapability? HandlerRefusal(RunCheck check, SemanticCommand command) =>
-        ValidationRuleRefusal(check, command) ?? SemanticRunReactionAdmission.CheckProjections(check.Plan, check.Specification, check.GivenContracts);
+        check.Bodies?.Runs(command) == true
+            ? ReachableProjectionRefusal(check, command) ??
+                ProducedEventRefusal(check, command) ??
+                ValidationRuleRefusal(check, command) ??
+                DestinationShapeRefusal(command)
+            : ValidationRuleRefusal(check, command) ?? SemanticRunReactionAdmission.CheckProjections(check.Plan, check.Specification, check.GivenContracts);
 
     static SemanticUnsupportedCapability? ValidationRuleRefusal(RunCheck check, SemanticCommand command) =>
         command.Validations.Any(rule => !SupportedRule(rule, check.Bodies))

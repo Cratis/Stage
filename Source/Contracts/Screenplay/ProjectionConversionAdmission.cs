@@ -47,7 +47,14 @@ internal sealed class ProjectionConversionAdmission(ConversionDiagnostics diagno
         switch (block)
         {
             case EverySyntax every: AutoMap(every.AutoMap, every); break;
-            case AllSyntax all: AutoMap(all.AutoMap, all); break;
+            case AllSyntax all:
+                AutoMap(all.AutoMap, all);
+                if (all.IncludeUnmatchedJoins)
+                {
+                    Report(ProjectionConverter.BlockDiagnosticCode, "projection block 'all' with 'include unmatched joins'", all);
+                }
+
+                break;
             case ChildrenSyntax children: AutoMap(children.AutoMap, children); break;
             case NestedSyntax nested: AutoMap(nested.AutoMap, nested); break;
             case FromSyntax or JoinSyntax or RemoveWithSyntax or RemoveViaJoinSyntax or ClearWithSyntax: break;

@@ -210,7 +210,10 @@ appended, and `/stage/status` reports it as a `STAGE-SEED-nnn` note instead of r
 The default semantic engine evaluates modeled validation, requirements and authorization before accepting an
 admitted command, evaluates modeled authorization for admitted queries, and refuses unsupported constructs. See
 [semantic execution](Documentation/docker/index.md#opt-in-to-semantic-execution) for admission, command execution,
-and in-process read models. The projection registration and unenforced authorization described in the next three
+and in-process read models. The semantic engine runs C# command handler bodies, inline or from a file, that return
+the events of their unconditional `produces` lines. Described handlers, non-C# handlers, `may produce` and
+conditional productions beside a handler are still refused. A body can run more than once per request, so it must
+be pure. The projection registration and unenforced authorization described in the next three
 paragraphs belong only to the deprecated `eventmodel` engine (`Stage__Runtime__Engine=eventmodel`).
 
 Legacy runtime projection definitions follow Chronicle's `ProjectionDefinitionSyntaxVisitor`. `nested` becomes a scalar

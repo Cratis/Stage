@@ -29,6 +29,8 @@ Stage admits a model whose language and semantic versions are the same audited p
 
 The Cratis renderer supports ESM v35 C# handlers with result contract v2 (`may produce`). The semantic runtime still refuses them per command with `STAGE-IMPL-002`.
 
+The semantic runtime and specification executor run C# handler bodies with result contract v1, inline or from a file, when every `produces` is unconditional. They refuse described handlers, non-C# handlers, `may produce` and conditional productions. A body can run more than once per request, so it must be pure.
+
 ESM 37 is the command clock, 38 adds graphs, 40 adds graph queries, 43 adds set-once projection mappings and ordered children, 44 to 47 add policies that decide from recorded state and row narrowing, 48 and 49 add agents and the caller's identifier, 53 adds provided values, audiences and availability gates, and 54 adds graph queries that collect nested rows. Stage checks each populated member of 37, 38, 40, 41, 43 to 49 and 53 to 67 against its audit ledger. Matching query filters (ESM 61) remain gated with `STAGE-ESM-016` even though their version pair is audited. Query tones (ESM 63) render in the generated backend: a snapshot or live collection query returns each row with `{Field}` (the words) and `{Field}Tone` (success, warning or danger), both null when no case matches, from the first matching case. A fixed `time zone` becomes Arc's operation zone for the clock cases and overrides a tenant's calendar; without one Arc's application zone applies. Stage refuses (`STAGE-ESM-016`) a tone it cannot render: a configurable zone, a Date compared with anything but `today`, or member names that collide with the read model. The Stage table binds the tone: a table over such a query shows the words with a status icon and tints the row from the tone field. Generated live query tone specifications with a literal calendar can pin the clock; a scenario time zone does not override the literal calendar.
 
 With ESM v72, a query can declare `calendar "Europe/Oslo"` or
@@ -68,7 +70,7 @@ With [ESM v82](schemas/esm-v82.schema.json), a root projection `from` handler ca
 changes an existing matching row and never creates one or backfills later. Stage renders it as Chronicle's `UpdateOnly()`
 or `updateOnly: true` on a model-bound `FromEvent` attribute. Stage still refuses update-only child or nested handlers,
 handlers with a parent key, and events shared with a join or join removal (`STAGE-ESM-093`). Chronicle also disallows
-update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.42.1 cannot express those shapes.
+update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.44.0 cannot express those shapes.
 
 Stage's executor honors update-only handlers. Stage refuses to generate a read-model or query specification if its
 events reach an update-only handler of the projection under test (`STAGE-ESM-011`), because Chronicle's `ReadModelScenario`

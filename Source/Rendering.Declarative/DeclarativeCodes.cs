@@ -77,4 +77,9 @@ public static class DeclarativeCodes
     /// A received ESM document carries members the declarative planner does not understand, so artifacts would silently drop their semantics.
     /// </summary>
     public const string UnknownSemantics = "STAGE-DECL-014";
+
+    /// <summary>
+    /// The request lacks the received ESM document or the originating source compilation for its model.
+    /// </summary>
+    public const string ProvenanceRequired = "STAGE-DECL-015";
 }

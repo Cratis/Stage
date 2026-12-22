@@ -24,6 +24,7 @@ import { StageValueField } from './StageValueFields';
 import { useScreenRows } from './stageScreenTables';
 import { withReferenceField } from './StageReferenceField';
 import { useInteractionScope } from '@cratis/scene.react';
+import { StageFieldFrame } from './StageFieldFrame';
 import { formContinuation } from './stageFormContinuation';
 import { useStageScreens } from './stageStructure';
 
@@ -72,7 +73,14 @@ function useCommandSchema(element: ExternalComponent, routes: StageDataState['ro
 }
 
 /** Renders an authored screen form through Cratis Arc's native CommandForm boundary. */
-export function StageCommandForm({ element, cancellable }: StageCommandFormProps) {
+export function StageCommandForm(props: StageCommandFormProps) {
+    if (props.element.properties.metadataStatus === 'ambiguous') {
+        return <p className='stage-note'>{text(props.element, 'metadataError')}</p>;
+    }
+    return <CommandForm {...props} />;
+}
+
+function CommandForm({ element, cancellable }: StageCommandFormProps) {
     const data = useStageData();
     const arc = useContext(ArcContext);
     const closeDialog = useContext(StageDialogContext);
@@ -237,7 +245,7 @@ function fieldsFor(form: NativeFormProperties, schema: SchemaProperty[]): FormFi
 function renderFields(form: NativeFormProperties, fields: FormField[], schema: SchemaProperty[]): ReactNode {
     const layout = form.layout;
     const placements = layout ? placementsFor(layout, fields) : [];
-    if (!layout || (layout.columns.length === 0 && placements.length === 0)) return fields.map(field => renderField(field, schema));
+    if (!layout || (layout.columns.length === 0 && placements.length === 0)) return fields.map(field => renderField(form.command, field, schema));
 
     const byName = new Map(fields.map(field => [field.name, field]));
     const columnCount = gridColumnCount(layout, placements);
@@ -254,14 +262,14 @@ function renderFields(form: NativeFormProperties, fields: FormField[], schema: S
                 const field = byName.get(placement.field);
                 if (!field) return null;
                 placedFields.add(field.name);
-                return renderField(field, schema, placement);
+                return renderField(form.command, field, schema, placement);
             })}
-            {fields.filter(field => !placedFields.has(field.name)).map(field => renderField(field, schema))}
+            {fields.filter(field => !placedFields.has(field.name)).map(field => renderField(form.command, field, schema))}
         </div>
     );
 }
 
-function renderField(field: FormField, schema: SchemaProperty[], placement?: FormFieldPlacement) {
+function renderField(command: string, field: FormField, schema: SchemaProperty[], placement?: FormFieldPlacement) {
     const property = field.sourceProperty ?? field.name;
     const descriptor = schema.find(_ => _.name === property);
     const title = field.label ?? field.name;
@@ -293,7 +301,7 @@ function renderField(field: FormField, schema: SchemaProperty[], placement?: For
             data-column={placement?.column}
             data-width-unit={placement?.width?.unit}
             style={style}>
-            {fieldElement}
+            <StageFieldFrame command={command} field={property}>{fieldElement}</StageFieldFrame>
         </span>
     );
 }

@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { SlotRole, type SceneElement } from '@cratis/scene.model';
 import {
     SceneElementView,
@@ -31,7 +31,7 @@ function text(value: unknown): string | undefined {
  *   selection it shows, changes the address, and the address brings it back on a reload or a shared link. The screen it shows reads the
  *   route values it was opened with - its own scope's parameters win over the page's - so `ProductDetails by sku` reads the row's sku.
  * - A slot a `show <Screen> by <param> from <element>.selection` line stands in opens that screen, keyed by the selected row, whenever the
- *   element's selection changes.
+ *   element's selection changes, and closes it when the selection is cleared.
  * - Otherwise it shows the screen the Scene navigation host placed in it (`navigate to … in slot side`).
  *
  * A panel is drawn as a landmark (`aside`), an optional slot is hidden until something fills it, and an optional pane or panel - like a
@@ -51,13 +51,23 @@ export function StageSlot({ element }: RegisteredComponentProps) {
     const key = selected && showsBy ? selected[showsBy] : undefined;
     const selection = key === undefined || key === null || key === '' ? undefined : String(key);
 
-    // Only a change of the selection opens the screen: going back to an earlier address keeps what that address shows.
+    // Only a change of the selection opens or closes the screen: going back to an earlier address keeps what that address shows, and an
+    // address that names a record shows it before any row is selected.
+    const followed = useRef<{ element: string; selection: string | undefined }>(undefined);
     useEffect(() => {
-        if (!router || !shows || !showsBy || selection === undefined) return;
+        const previous = followed.current?.element === element.id ? followed.current.selection : undefined;
+        followed.current = { element: element.id, selection };
+        if (!router || !shows || !showsBy) return;
         const current = router.state.slots[shape.name];
+        if (selection === undefined) {
+            // A screen something else opened in the slot is not the selection's to close, and neither is a record the address went back to.
+            if (previous !== undefined && current && (current.screen ?? shows) === shows && current.parameters[showsBy] === previous) router.closeSlot(shape.name);
+            return;
+        }
+
         if (current?.screen === shows && current.parameters[showsBy] === selection) return;
         router.openInSlot(shape.name, { screen: shows, parameters: { [showsBy]: selection } });
-    }, [selection, shows, showsBy, shape.name]);
+    }, [selection, shows, showsBy, shape.name, element.id]);
 
     const placed = route ? route.screen ?? shows : navigation?.slots[shape.name];
     const screen = placed && slots ? slots.screens[placed] : undefined;

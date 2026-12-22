@@ -1,9 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Net;
-using System.Net.Sockets;
 using Cratis.Choreography.Chronicle.StateMachines;
+using Cratis.Stage.Host.for_StageOrleansConfiguration.given;
 using Microsoft.Extensions.Options;
 using Orleans.Configuration;
 using Xunit;
@@ -58,25 +57,18 @@ public class when_configuring_the_stage_silo
     [Fact]
     public async Task should_start_without_a_database()
     {
-        var builder = WebApplication.CreateBuilder();
-        builder.Configuration["Stage:Orleans:SiloPort"] = FreePort().ToString();
-        builder.Configuration["Stage:Orleans:GatewayPort"] = FreePort().ToString();
-        builder.Logging.ClearProviders();
-        builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.AddStageOrleans();
-        await using var app = builder.Build();
+        await using var app = await a_local_silo.Start((siloPort, gatewayPort) =>
+        {
+            var builder = WebApplication.CreateBuilder();
+            builder.Configuration["Stage:Orleans:SiloPort"] = siloPort.ToString();
+            builder.Configuration["Stage:Orleans:GatewayPort"] = gatewayPort.ToString();
+            builder.Logging.ClearProviders();
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
+            builder.AddStageOrleans();
+            return builder.Build();
+        });
 
-        await app.StartAsync();
         Assert.NotNull(app.Services.GetService<IGrainFactory>());
         await app.StopAsync();
-    }
-
-    static int FreePort()
-    {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 }

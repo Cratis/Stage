@@ -8,6 +8,7 @@ export { listsPrimeReact, registerStageLibrary } from './blueprint';
 export type { StageLibrary } from './blueprint';
 export { loadStageCustomizations } from './stageCustomizations';
 export type { StageCustomizationRegistrar, StageCustomize, StageCustomizations } from './stageCustomizations';
+export type { StageFieldWrapperProps, StageRowClass, StageTableRow } from './stagePresentation';
 export { StageSourceProvider, staticStageSource, useStageSource, stageEndpoints } from './stageSource';
 export type { StageSource, StageStaticContent } from './stageSource';
 export { createStageDictionaryLocale, createStageLocale, stageMessageId, useStageStrings } from './stageLocale';

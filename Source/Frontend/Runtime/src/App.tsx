@@ -71,7 +71,7 @@ import { registeredCommand, useStageCommandExecutor } from './commandExecutor';
 import { createStageSliceInvoker, sliceFieldsFrom } from './stageSlices';
 import { useStageSource } from './stageSource';
 import { knownSlicesOf, screenContribution, useStageNotes, type StageNotesState } from './stageNotes';
-import { ScreenSlice, StageStructureProvider } from './stageStructure';
+import { ScreenPlacement, ScreenSlice, StageStructureProvider } from './stageStructure';
 import { withoutSeededSlots } from './withoutSeededSlots';
 import { asDialogScreens } from './stageDialogScreens';
 import { StageRouteShapeContext, createStageSceneRouting, stageRouteShapeOf, useStageSceneRouter } from './stageSceneRouting';
@@ -643,9 +643,11 @@ function StageDialog({ template, content, registry, strings, close }: StageDialo
             <section role='dialog' aria-modal='true' aria-label={template.displayName ?? template.name} className='stage-dialog'>
                 <button type='button' onClick={close}>Close</button>
                 {/* Template dialogs own their table scope; only ConfirmDialog decisions preserve the originating list selection. */}
-                <StageScreenTables element={resolved}>
-                    <SceneElementView element={resolved} registry={registry} resolveBinding={data.resolveBinding} queryResults={data.queryResults} onComponentOutputsChanged={publishOutputs} />
-                </StageScreenTables>
+                <ScreenPlacement name={template.name}>
+                    <StageScreenTables element={resolved}>
+                        <SceneElementView element={resolved} registry={registry} resolveBinding={data.resolveBinding} queryResults={data.queryResults} onComponentOutputsChanged={publishOutputs} />
+                    </StageScreenTables>
+                </ScreenPlacement>
             </section>
         </div>
     );

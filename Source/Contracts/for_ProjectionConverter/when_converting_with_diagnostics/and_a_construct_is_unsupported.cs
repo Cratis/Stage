@@ -18,6 +18,7 @@ public class and_a_construct_is_unsupported : Specification
     [InlineData("sequence", "STAGE-PROJECTION-001", "projection sequence 'audit'")]
     [InlineData("variant", "STAGE-PROJECTION-002", "projection variant")]
     [InlineData("block", "STAGE-PROJECTION-003", "projection block UnknownBlock")]
+    [InlineData("unmatched joins", "STAGE-PROJECTION-003", "projection block 'all' with 'include unmatched joins'")]
     [InlineData("mapping", "STAGE-PROJECTION-004", "projection mapping UnknownMapping on 'name'")]
     [InlineData("key", "STAGE-PROJECTION-006", "projection key UnknownKey")]
     [InlineData("automap", "STAGE-PROJECTION-007", "projection automap mode 99")]
@@ -51,6 +52,7 @@ public class and_a_construct_is_unsupported : Specification
         {
             "variant" => [new ProjectionVariantSyntax("Active", [], [], Location)],
             "block" => [new UnknownBlock(Location)],
+            "unmatched joins" => [new AllSyntax([], AutoMapMode.Inherit, Location) { IncludeUnmatchedJoins = true }],
             "mapping" => [new EverySyntax([new UnknownMapping("name", Location)], false, AutoMapMode.Inherit, Location)],
             _ => []
         },

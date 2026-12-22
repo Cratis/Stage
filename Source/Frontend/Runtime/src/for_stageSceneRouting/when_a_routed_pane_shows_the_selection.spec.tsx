@@ -23,6 +23,7 @@ function Products() {
         <>
             <button type='button' onClick={() => data.selectRow('products', { sku: 'NK-101', name: 'Nordic Kettle' })}>Nordic Kettle</button>
             <button type='button' onClick={() => data.selectRow('products', { sku: 'FM-220', name: 'Fjord Mug' })}>Fjord Mug</button>
+            <button type='button' onClick={() => data.clearSelection('products')}>Clear selection</button>
         </>
     );
 }
@@ -53,6 +54,14 @@ function load() {
 
 function pane() {
     return document.querySelector('[data-scene-slot="detail"]');
+}
+
+async function travel(delta: number) {
+    await act(async () => {
+        const popped = new Promise(resolve => window.addEventListener('popstate', () => setTimeout(resolve, 0), { once: true }));
+        window.history.go(delta);
+        await popped;
+    });
 }
 
 beforeEach(() => window.history.replaceState(null, '', '/ProductCatalog'));
@@ -97,13 +106,42 @@ describe('when a row is selected for a routed pane that shows the selection', ()
         fireEvent.click(screen.getByRole('button', { name: 'Fjord Mug' }));
         expect(pane()?.getAttribute('data-scene-slot-route')).toBe('FM-220');
 
-        await act(async () => {
-            const popped = new Promise(resolve => window.addEventListener('popstate', () => setTimeout(resolve, 0), { once: true }));
-            window.history.back();
-            await popped;
-        });
+        await travel(-1);
         expect(pane()?.getAttribute('data-scene-slot-route')).toBe('NK-101');
         expect(window.location.pathname).toBe('/ProductCatalog/@detail/NK-101');
+    });
+
+    it('should empty the pane and the address when the selection is cleared', async () => {
+        load();
+        fireEvent.click(screen.getByRole('button', { name: 'Nordic Kettle' }));
+        await screen.findByText('Product details');
+        fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+        expect(pane()).toBeNull();
+        expect(window.location.pathname).toBe('/ProductCatalog');
+    });
+
+    it('should keep the product gone back to when the later selection is cleared', async () => {
+        load();
+        fireEvent.click(screen.getByRole('button', { name: 'Nordic Kettle' }));
+        await screen.findByText('Product details');
+        fireEvent.click(screen.getByRole('button', { name: 'Fjord Mug' }));
+        await travel(-1);
+        fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+        expect(pane()?.getAttribute('data-scene-slot-route')).toBe('NK-101');
+        expect(window.location.pathname).toBe('/ProductCatalog/@detail/NK-101');
+    });
+
+    it('should empty the pane when the selection is cleared after going back and forward to it', async () => {
+        load();
+        fireEvent.click(screen.getByRole('button', { name: 'Nordic Kettle' }));
+        await screen.findByText('Product details');
+        fireEvent.click(screen.getByRole('button', { name: 'Fjord Mug' }));
+        await travel(-1);
+        await travel(1);
+        expect(pane()?.getAttribute('data-scene-slot-route')).toBe('FM-220');
+        fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+        expect(pane()).toBeNull();
+        expect(window.location.pathname).toBe('/ProductCatalog');
     });
 
     it('should empty the pane and the address when it is closed', async () => {

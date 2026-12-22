@@ -296,7 +296,20 @@ jobs:
         with:
           persist-credentials: false
 
+      # A stalled download is cut off and tried once more; a second failure fails the job.
       - name: Download build output
+        id: download
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          digest-mismatch: warn
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact-path }}
+
+      - name: Download build output again
+        if: steps.download.outcome == 'failure'
+        timeout-minutes: 4
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           digest-mismatch: warn

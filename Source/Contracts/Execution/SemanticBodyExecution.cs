@@ -57,6 +57,11 @@ public sealed class SemanticBodyExecution : ISemanticBodyExecutionProviderFactor
         Manifest.Entries.Count(entry => entry.RequirementId == requirementId) == 1 &&
         Manifest.Entries.Any(entry => entry.RequirementId == requirementId && entry.Admitted && (entry.Role == nameof(SemanticImplementationRole.RulePredicate) || entry.Role == nameof(SemanticImplementationRole.CommandValidation) || entry.Role == nameof(SemanticImplementationRole.ConceptValidation) || entry.Role == nameof(SemanticImplementationRole.ReducerTransition) || entry.Role == nameof(SemanticImplementationRole.CommandHandler)));
 
+    // Result v1 runs only for unconditional productions; Screenplay supplies their destinations.
+    internal bool Runs(SemanticCommand command) =>
+        command.Handler is { ResultVersion: 1 } handler && IsAdmitted(handler.RequirementId) &&
+        !command.Produces.IsDefaultOrEmpty && command.Produces.All(produced => produced.When is null && produced.Condition is null);
+
     /// <summary>Returns the renderer's refusal without making a worker call.</summary>
     /// <param name="requirementId">The rule requirement.</param>
     /// <returns>The diagnostic, or null if none is recorded.</returns>

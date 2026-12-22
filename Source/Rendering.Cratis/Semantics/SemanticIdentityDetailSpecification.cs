@@ -51,6 +51,12 @@ internal static class SemanticIdentityDetailSpecification
         var taken = SemanticProductionSelection.Taken(context.Application, command, specification);
         if (!specification.ThenErrors.IsEmpty || specification.ThenDenied)
         {
+            // The generated handler evaluates every condition before it reads a claim, the reference one production at a time.
+            if (taken.IsEmpty && command.Produces.Any(produced => SemanticConditionArithmetic.Uses(produced.When)))
+            {
+                return "the generated application and the reference evaluator could report condition arithmetic and an identity detail in a different order.";
+            }
+
             return taken.Select(produced => ReferenceFailure(context, specification, produced)).FirstOrDefault(failure => failure is not null) ==
                 taken.Select(produced => GeneratedFailure(context, specification, produced)).FirstOrDefault(failure => failure is not null)
                 ? null

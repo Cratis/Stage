@@ -65,6 +65,15 @@ internal static class SemanticQueryContextRuntime
         RenderContextDeclarations(builder, query, method, types);
     }
 
+    /// <summary>Retains the public query signature without reading rows or taking a store dependency.</summary>
+    internal static void RenderPlaceholder(CSharpCodeBuilder builder, SemanticKeyedQuery query, string model, string method, SemanticTypeSystem types)
+    {
+        var arguments = Arguments(query).Where(argument => argument.Source is null).Select(argument => Parameter(argument, types));
+        builder.OpenBlock($"public static {ReturnType(query, model)} {method}({string.Join(", ", arguments)})")
+            .Line(CSharpInlineLanguagePack.MissingHandlerBodyPlaceholder)
+            .EndBlock();
+    }
+
     internal static ArtifactImplementationGap? Gap(SemanticApplicationContext context, SemanticKeyedQuery query, PlannedArtifact artifact, string reason)
     {
         var text = System.Text.Encoding.UTF8.GetString(artifact.Bytes.AsSpan());
@@ -100,6 +109,7 @@ internal static class SemanticQueryContextRuntime
     {
         { Cardinality: SemanticQueryCardinality.Many, Delivery: SemanticQueryDelivery.Live } => $"global::System.Reactive.Subjects.ISubject<global::System.Collections.Generic.IEnumerable<{model}>>",
         { Cardinality: SemanticQueryCardinality.Many } => $"global::System.Threading.Tasks.Task<global::System.Collections.Generic.IEnumerable<{model}>>",
+        { Delivery: SemanticQueryDelivery.Live } => $"global::System.Reactive.Subjects.ISubject<{model}?>",
         _ => $"global::System.Threading.Tasks.Task<{model}?>"
     };
 

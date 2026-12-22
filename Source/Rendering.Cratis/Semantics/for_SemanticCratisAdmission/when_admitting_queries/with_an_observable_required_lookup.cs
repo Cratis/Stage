@@ -12,5 +12,6 @@ public class with_an_observable_required_lookup : given.a_query_shape
     void Establish() => Configure(SemanticQueryCardinality.One, SemanticQueryDelivery.Live, true);
     void Because() => Evaluate();
 
-    [Fact] void should_refuse_the_query_shape() => _diagnostics.Select(diagnostic => diagnostic.Code).ShouldContain("STAGE-ESM-010");
+    [Fact] void should_record_a_placeholder_for_the_query() =>
+        Assert.Contains(_diagnostics, diagnostic => diagnostic.Code == "STAGE-DEGRADE-002" && diagnostic.Artifact == _query.Id);
 }

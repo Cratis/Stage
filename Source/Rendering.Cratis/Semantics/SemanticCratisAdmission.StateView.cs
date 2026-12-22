@@ -140,37 +140,95 @@ internal static partial class SemanticCratisAdmission
         foreach (var query in slice.Queries.Where(query => ValidateQueryAuthorization(context, query, diagnostics) && Policies.SemanticQueryNarrowingRendering.Admits(context, query, diagnostics)))
         {
             var readModel = slice.ReadModels.SingleOrDefault(_ => _.Id == query.ReadModel);
-            if (SemanticQueryWhereRendering.Rejection(context, query, readModel) is { } whereRejection)
-            {
-                diagnostics.Add(Error("STAGE-ESM-016", SemanticQueryCalendarRendering.Describe(query, whereRejection), query.Id));
-                continue;
-            }
-
-            if (SemanticQueryToneRendering.Rejection(context, query, readModel) is { } toneRejection)
-            {
-                diagnostics.Add(Error("STAGE-ESM-016", SemanticQueryCalendarRendering.Describe(query, toneRejection), query.Id));
-                continue;
-            }
-
-            if (context.PerformedQueries.Contains(query.Id))
+            var (rejection, hasSignature) = QueryShapeRejection(context, query, readModel);
+            if (rejection is null)
             {
                 continue;
             }
 
-            ValidateGeneratedQuery(context, query, readModel, diagnostics);
+            if (!hasSignature)
+            {
+                diagnostics.Add(rejection);
+                continue;
+            }
+
+            context.UnimplementedQueries.Add(query.Id, rejection);
+            var warning = new ArtifactRenderDiagnostic(
+                ArtifactRenderDegradationCodes.UnsupportedConstruct,
+                ArtifactRenderDiagnosticSeverity.Warning,
+                $"Query '{query.Name}' is not implemented (501) ({rejection.Code}): {rejection.Message}",
+                query.Id);
+            diagnostics.Add(warning);
+            context.Degradations.Add(new(warning, $"Use a query shape the Cratis target can render for '{query.Name}'."));
         }
     }
 
-    static void ValidateGeneratedQuery(SemanticApplicationContext context, SemanticKeyedQuery query, SemanticReadModel? readModel, List<ArtifactRenderDiagnostic> diagnostics)
+    static (ArtifactRenderDiagnostic? Rejection, bool HasSignature) QueryShapeRejection(
+        SemanticApplicationContext context,
+        SemanticKeyedQuery query,
+        SemanticReadModel? readModel)
+    {
+        if (readModel is null || (query.Argument is { } argument && !TypeExists(context, argument.Type)) ||
+            query.Filters.Any(filter => !TypeExists(context, filter.Type)))
+        {
+            return (Error("STAGE-ESM-010", $"Query '{query.Name}' needs a read model and resolvable parameter types.", query.Id), false);
+        }
+
+        if (SemanticQueryWhereRendering.Rejection(context, query, readModel) is { } whereRejection)
+        {
+            return (Error("STAGE-ESM-016", SemanticQueryCalendarRendering.Describe(query, whereRejection), query.Id), true);
+        }
+
+        if (SemanticQueryToneRendering.Rejection(context, query, readModel) is { } toneRejection)
+        {
+            return (Error("STAGE-ESM-016", SemanticQueryCalendarRendering.Describe(query, toneRejection), query.Id), true);
+        }
+
+        if (context.PerformedQueries.Contains(query.Id))
+        {
+            return (null, true);
+        }
+
+        return (GeneratedQueryRejection(context, query, readModel), true);
+    }
+
+    static ArtifactRenderDiagnostic? GeneratedQueryRejection(SemanticApplicationContext context, SemanticKeyedQuery query, SemanticReadModel readModel)
     {
         if (query.Filters.FirstOrDefault(filter => EsmRangeSurface.UsesMembership(filter.Match, readModel)) is { } membership)
         {
-            diagnostics.Add(Error("STAGE-ESM-016", $"Query '{query.Name}' filter '{membership.Name}' uses collection membership. Chronicle exposes no server-side predicate for collection membership; filtering after GetInstances would fetch all rows.", query.Id));
+            return Error("STAGE-ESM-016", $"Query '{query.Name}' filter '{membership.Name}' uses collection membership. Chronicle exposes no server-side predicate for collection membership; filtering after GetInstances would fetch all rows.", query.Id);
         }
-        else if (!QueryFiltersAreRenderable(context, query, readModel, diagnostics))
+
+        if ((query.Argument is { } argument && IsOptionalNotEmptyConcept(context, argument.Type)) || query.Filters.Any(filter => IsOptionalNotEmptyConcept(context, filter.Type)))
         {
-            diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' is neither an optional snapshot or live lookup by identifier nor a collection query the renderer can preserve.", query.Id));
+            return Error("STAGE-ESM-010", $"Query '{query.Name}' cannot preserve nullable keys or optional concept filters with not-empty rules: Arc skips validation for null arguments while the reference validates supplied null concepts.", query.Id);
         }
+
+        if (IsOptionalLookup(context, query, readModel) && query.Filters.IsDefaultOrEmpty)
+        {
+            return null;
+        }
+
+        if (!IsCollection(context, query, readModel))
+        {
+            return Error("STAGE-ESM-010", $"Query '{query.Name}' is neither an optional snapshot or live lookup by identifier nor a collection query the renderer can preserve.", query.Id);
+        }
+
+        var optionalSeen = false;
+        foreach (var filter in query.Filters)
+        {
+            var preserved = filter.Match is { } match
+                ? FilterMatchIsRenderable(context, filter, match, readModel)
+                : FilterHasMatchingScalarProperty(context, filter, readModel);
+            if (!preserved || !FilterPreservesParameterOrder(filter, optionalSeen))
+            {
+                return Error("STAGE-ESM-010", $"Query '{query.Name}' cannot preserve {(filter.Match is null ? "equality" : "search")} filter '{filter.Name}' as a scalar parameter in declaration order.", query.Id);
+            }
+
+            optionalSeen |= filter.Type.IsOptional;
+        }
+
+        return null;
     }
 
     static int BuilderCount(SemanticSlice slice, SemanticReadModel model) =>
@@ -233,35 +291,6 @@ internal static partial class SemanticCratisAdmission
     static string QueryParameterTypes(SemanticKeyedQuery query, SemanticTypeSystem types) =>
         string.Join(',', (query.Argument is null ? Enumerable.Empty<string>() : [types.Type(query.Argument.Type)])
             .Concat(query.Filters.Select(filter => types.Type(filter.Type))));
-
-    static bool QueryFiltersAreRenderable(SemanticApplicationContext context, SemanticKeyedQuery query, SemanticReadModel? readModel, List<ArtifactRenderDiagnostic> diagnostics)
-    {
-        if ((query.Argument is not null && IsOptionalNotEmptyConcept(context, query.Argument.Type)) || query.Filters.Any(filter => IsOptionalNotEmptyConcept(context, filter.Type)))
-        {
-            diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' cannot preserve nullable keys or optional concept filters with not-empty rules: Arc skips validation for null arguments while the reference validates supplied null concepts.", query.Id));
-            return false;
-        }
-
-        if (IsOptionalLookup(context, query, readModel)) return query.Filters.IsDefaultOrEmpty;
-        if (!IsCollection(context, query, readModel)) return false;
-
-        var optionalSeen = false;
-        foreach (var filter in query.Filters)
-        {
-            var preserved = filter.Match is { } match
-                ? FilterMatchIsRenderable(context, filter, match, readModel!)
-                : FilterHasMatchingScalarProperty(context, filter, readModel!);
-            if (!preserved || !FilterPreservesParameterOrder(filter, optionalSeen))
-            {
-                diagnostics.Add(Error("STAGE-ESM-010", $"Query '{query.Name}' cannot preserve {(filter.Match is null ? "equality" : "search")} filter '{filter.Name}' as a scalar parameter in declaration order.", query.Id));
-                return false;
-            }
-
-            optionalSeen |= filter.Type.IsOptional;
-        }
-
-        return true;
-    }
 
     static bool IsOptionalNotEmptyConcept(SemanticApplicationContext context, SemanticTypeReference type) =>
         type is { IsOptional: true, Kind: SemanticTypeReferenceKind.Concept } &&

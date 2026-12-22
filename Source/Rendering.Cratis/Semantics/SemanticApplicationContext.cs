@@ -240,6 +240,9 @@ internal sealed partial class SemanticApplicationContext
     /// </summary>
     internal List<ArtifactRenderDegradation> Degradations { get; } = [];
 
+    /// <summary>Gets the queries whose endpoints are retained but cannot execute.</summary>
+    internal Dictionary<SemanticId, ArtifactRenderDiagnostic> UnimplementedQueries { get; } = [];
+
     internal Dictionary<SemanticId, string> DeniedOperations { get; } = [];
 
     internal List<SemanticVersionFeature> DeniedValidationFeatures { get; } = [];

@@ -206,6 +206,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             artifacts.Add(Artifact(CommandReceiptTimeRendering.Render(context.RootNamespace, context.GeneratedTypes)));
         }
         var queryCalendar = slices.SelectMany(located => located.Slice.Queries)
+            .Where(query => !context.UnimplementedQueries.ContainsKey(query.Id))
             .Any(SemanticQueryCalendarSupport.UsesContextClock);
         if (queryCalendar || slices.Any(slice => slice.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
         {
@@ -657,7 +658,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
     static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) FailedPass(ArtifactRenderRequest request, CratisRenderingOptions options, OwnerOmissionFailure failure, CratisEsmRangeVerdict range, OwnerOmissionAttempt? attempt)
     {
-        var refused = CreatePlan(request, [], failure.Diagnostics);
+        // No endpoints from this pass will ship. Preserve the original refusals alongside the blockers.
+        var refused = CreatePlan(request, [], [.. failure.Diagnostics, .. failure.Context.UnimplementedQueries.Values]);
 
         // Only an audited ESM pair may render around a failure; a newer in-range pair keeps the whole-plan refusal.
         if (attempt is not null || options.Strict || range.Standing.Version != EsmVersionStanding.Audited) return (refused, null);
@@ -680,7 +682,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (!HasCompleteCauses(omission)) return (refused, null);
         var attempt = new OwnerOmissionAttempt(omission, failure.Context, refused);
         var result = PlanAdmitted(request, options, [], attempt);
-        var retryErrors = result.Plan.Diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !failure.Diagnostics.Contains(diagnostic)).ToArray();
+        var retryErrors = result.Plan.Diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !refused.Diagnostics.Contains(diagnostic)).ToArray();
         if (retryErrors.Length > 0) return (CreatePlan(request, [], [.. failure.Diagnostics, .. retryErrors]), null);
         return result.Plan.Diagnostics.Any(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error) ? (refused, null) : result;
     }

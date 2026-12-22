@@ -21,6 +21,14 @@ public class when_classifying_update_only_projection_handlers
               event ProjectCreated
                 projectId String
                 label String
+            slice StateChange RenameProject
+              command RenameProject
+                projectId String identifier
+                label String
+                produces ProjectRenamed
+                  for projectId
+                  projectId = projectId
+                  label = label
               event ProjectRenamed
                 projectId String
                 label String

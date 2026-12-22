@@ -22,6 +22,14 @@ public class when_running_update_only_projections
               event InvoiceIssued
                 invoiceId String
                 label String
+            slice StateChange RenameInvoice
+              command RenameInvoice
+                invoiceId String identifier
+                label String
+                produces InvoiceRenamed
+                  for invoiceId
+                  invoiceId = invoiceId
+                  label = label
               event InvoiceRenamed
                 invoiceId String
                 label String

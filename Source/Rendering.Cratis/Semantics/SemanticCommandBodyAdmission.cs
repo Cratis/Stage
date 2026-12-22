@@ -53,7 +53,7 @@ internal static class SemanticCommandBodyAdmission
             diagnostics.Add(CompositeSnapshot(command, context));
             return;
         }
-        Analyze(command, context, diagnostics);
+        if (IsCSharp(command, context)) Analyze(command, context, diagnostics);
     }
 
     internal static RenderedFile RenderDescriptor(SemanticTypedContextDescriptor descriptor, SemanticApplicationContext context)
@@ -132,14 +132,24 @@ internal static class SemanticCommandBodyAdmission
     {
         if (command.Handler is null) return false;
         var classification = SemanticCommandHandlerAdmission.Classify(command, context.Request);
-        if (classification.Kind is SemanticCommandHandlerAdmission.HandlerKind.Pending or SemanticCommandHandlerAdmission.HandlerKind.Foreign) return false;
-        if (classification.Kind != SemanticCommandHandlerAdmission.HandlerKind.CSharp)
+        var degrades = SemanticCommandHandlerAdmission.CanDegrade(command, context, classification);
+        if (classification.Kind == SemanticCommandHandlerAdmission.HandlerKind.Pending ||
+            (classification.Kind == SemanticCommandHandlerAdmission.HandlerKind.Foreign && !degrades))
+        {
+            return false;
+        }
+        if (classification.Kind != SemanticCommandHandlerAdmission.HandlerKind.CSharp && !degrades)
         {
             diagnostics.Add(Error("STAGE-ESM-019", classification.Reason ?? "Invalid command handler attachment.", command, context));
             return false;
         }
         var inline = SemanticInlineCodeRendering.CommandBody(command, context);
         diagnostics.AddRange(inline.Diagnostics);
+        if (inline.Degraded)
+        {
+            var warning = inline.Diagnostics.Single(diagnostic => diagnostic.Code == ArtifactRenderDegradationCodes.InlineMismatch);
+            context.Degradations.Add(new(warning, "Add a csharp body to render it with the Cratis target."));
+        }
         return !inline.Refused;
     }
 

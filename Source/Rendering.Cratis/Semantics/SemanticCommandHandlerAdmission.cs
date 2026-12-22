@@ -28,6 +28,13 @@ internal static class SemanticCommandHandlerAdmission
         return ClassifyRequirement(command, requirements[0]);
     }
 
+    internal static bool CanDegrade(SemanticCommand command, SemanticApplicationContext context, Classification classification) =>
+        classification is { Kind: HandlerKind.Foreign, Requirement: { } requirement } &&
+        SemanticImplementationBodySelector.EffectiveLanguage(requirement) != SemanticImplementationBodySelector.TargetLanguage &&
+        !context.SelectedSlices().SelectMany(located => located.Slice.Reactions.IsDefault ? [] : located.Slice.Reactions)
+            .SelectMany(reaction => reaction.Triggers).SelectMany(trigger => trigger.Invokes)
+            .Any(invocation => invocation.Ability is null && invocation.Command == command.Id);
+
     static Classification ClassifyRequirement(SemanticCommand command, SemanticImplementationRequirement requirement)
     {
         if (requirement.Role != SemanticImplementationRole.CommandHandler) return new(HandlerKind.Invalid, requirement, "The requirement role is not CommandHandler.");

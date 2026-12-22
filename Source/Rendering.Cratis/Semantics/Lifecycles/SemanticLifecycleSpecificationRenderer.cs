@@ -161,6 +161,7 @@ internal static class SemanticLifecycleSpecificationRenderer
         foreach (var fact in specification.Given.Add(specification.WhenAppended!))
         {
             var contract = context.Events[fact.EventContract];
+            var eventType = types.EventType(contract);
             var source = string.Create(CultureInfo.InvariantCulture, $"source{sequence}");
             builder.Line($"global::Cratis.Chronicle.Events.EventSourceId {source} = {Source(types, fact)};")
                 .Line($"await projection.Given.ForEventSourceId({source}).Events({types.EventFact(contract, fact.Values)});");

@@ -206,8 +206,6 @@ internal sealed partial class SemanticApplicationContext
 
     internal IReadOnlyDictionary<SemanticId, OriginContractEvent> ImportedEvents { get; set; } = ImmutableDictionary<SemanticId, OriginContractEvent>.Empty;
 
-    internal bool RendersEventLocally(SemanticEventContract @event) => !ImportedEvents.ContainsKey(@event.Id) && !EventContracts.ContainsEvent(@event.Id);
-
     /// <summary>
     /// Gets why a performed query cannot render, by the identity of the read model it returns.
     /// </summary>
@@ -360,6 +358,8 @@ internal sealed partial class SemanticApplicationContext
     /// <param name="command">The command returning a named response.</param>
     /// <returns>The unqualified C# type name.</returns>
     internal string ResponseType(SemanticCommand command) => _responseTypes.Value[command.Id];
+
+    internal bool RendersEventLocally(SemanticEventContract @event) => !ImportedEvents.ContainsKey(@event.Id) && !EventContracts.ContainsEvent(@event.Id);
 
     internal bool SelfReduces(SemanticId readModel) => ReducerConvention.SelfReduces(readModel);
 

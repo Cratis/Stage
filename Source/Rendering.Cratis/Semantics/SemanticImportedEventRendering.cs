@@ -62,6 +62,7 @@ internal static class SemanticImportedEventRendering
         }
 
         var primitive = Enum.Parse<SemanticPrimitiveType>(property.Primitive!);
+
         // Unsuffixed integer constants bind to the origin's constructor, whether its ESM renders Int32 or Int64.
         var argument = primitive == SemanticPrimitiveType.WholeNumber && value is SemanticNumberValue whole
             ? decimal.ToInt64(whole.Value).ToString(CultureInfo.InvariantCulture)

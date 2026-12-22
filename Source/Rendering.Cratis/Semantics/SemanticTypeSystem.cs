@@ -218,19 +218,6 @@ internal sealed class SemanticTypeSystem(SemanticApplicationContext context, CSh
         ? $"global::{imported.Type}"
         : SliceType(@event.Id, @event.Name);
 
-    internal string ReadEventProperty(SemanticEventContract @event, SemanticProperty property, string receiver, string? localName = null)
-    {
-        var name = Identifiers.ToPascalCase(property.Name);
-        return context.ImportedEvents.TryGetValue(@event.Id, out var imported)
-            ? SemanticImportedEventRendering.Read(imported, property, this, $"{receiver}.{name}")
-            : $"{receiver}.{localName ?? name}";
-    }
-
-    internal string EventFact(SemanticEventContract @event, ImmutableArray<SemanticPropertyValue> values) =>
-        context.ImportedEvents.TryGetValue(@event.Id, out var imported)
-            ? SemanticImportedEventRendering.Fact(imported, @event, values, this)
-            : $"new {EventType(@event)}({string.Join(", ", @event.Properties.Select(property => Value(values.Single(value => value.TargetProperty == property.Id).Value, property.Type)))})";
-
     /// <summary>
     /// Gets a fully qualified generated slice declaration name.
     /// </summary>
@@ -248,6 +235,19 @@ internal sealed class SemanticTypeSystem(SemanticApplicationContext context, CSh
     /// <returns>The C# type name.</returns>
     public string SliceDeclaration(SemanticId id, string name) =>
         Named(SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(id).Path), name);
+
+    internal string ReadEventProperty(SemanticEventContract @event, SemanticProperty property, string receiver, string? localName = null)
+    {
+        var name = Identifiers.ToPascalCase(property.Name);
+        return context.ImportedEvents.TryGetValue(@event.Id, out var imported)
+            ? SemanticImportedEventRendering.Read(imported, property, this, $"{receiver}.{name}")
+            : $"{receiver}.{localName ?? name}";
+    }
+
+    internal string EventFact(SemanticEventContract @event, ImmutableArray<SemanticPropertyValue> values) =>
+        context.ImportedEvents.TryGetValue(@event.Id, out var imported)
+            ? SemanticImportedEventRendering.Fact(imported, @event, values, this)
+            : $"new {EventType(@event)}({string.Join(", ", @event.Properties.Select(property => Value(values.Single(value => value.TargetProperty == property.Id).Value, property.Type)))})";
 
     internal SemanticPrimitiveType ConceptPrimitive(SemanticTypeReference concept) => context.Concepts[concept.Target].Primitive;
 

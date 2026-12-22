@@ -65,10 +65,13 @@ internal static class SemanticOriginContracts
     internal static ArtifactRenderDiagnostic Error(SemanticId owner, string message) =>
         new("STAGE-IMPORT-001", ArtifactRenderDiagnosticSeverity.Error, message, owner);
 
+    static bool IsSupported(string kind) =>
+        string.Equals(kind, "primitive", StringComparison.Ordinal) || string.Equals(kind, "concept", StringComparison.Ordinal);
+
     static void ValidateProperties(SemanticApplicationContext context, SemanticEventContract consumer, OriginContractEvent contract, List<ArtifactRenderDiagnostic> diagnostics)
     {
         var properties = contract.Properties.ToDictionary(property => property.Name, StringComparer.Ordinal);
-        foreach (var unsupported in contract.Properties.Where(property => property.Kind is not ("primitive" or "concept")))
+        foreach (var unsupported in contract.Properties.Where(property => !IsSupported(property.Kind)))
         {
             diagnostics.Add(Mismatch(consumer, $"property '{unsupported.Name}' is a {unsupported.Kind} at the origin, which is not supported for imported events"));
         }
@@ -76,7 +79,7 @@ internal static class SemanticOriginContracts
         foreach (var property in consumer.Properties)
         {
             var local = SemanticOriginContractsExport.Property(property, context);
-            if (local.Kind is not ("primitive" or "concept"))
+            if (!IsSupported(local.Kind))
             {
                 diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is a {local.Kind}, which is not supported for imported events"));
             }
@@ -84,11 +87,11 @@ internal static class SemanticOriginContracts
             {
                 diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is missing at the origin"));
             }
-            else if (origin.Kind is ("primitive" or "concept") && local.Primitive != origin.Primitive)
+            else if (IsSupported(origin.Kind) && local.Primitive != origin.Primitive)
             {
                 diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is {local.Primitive} here and {origin.Primitive} at the origin"));
             }
-            else if (origin.Kind is ("primitive" or "concept") && !local.Optional && origin.Optional)
+            else if (IsSupported(origin.Kind) && !local.Optional && origin.Optional)
             {
                 diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is required here but optional at the origin"));
             }

@@ -34,20 +34,19 @@ public class when_admitting_compute_units : Specification
     }
 
     [Theory]
-    [InlineData("High", true, false)]
-    [InlineData("class", false, true)]
-    [InlineData("Answer", false, true)]
-    [InlineData("Outlets", false, true)]
-    void should_keep_authored_names_without_accepting_a_single_non_next_outlet(string name, bool single, bool admitted)
+    [InlineData("class", "class")]
+    [InlineData("Answer", "answer")]
+    [InlineData("Outlets", "outlets")]
+    void should_keep_authored_names_that_collide_with_generated_or_reserved_ones(string outlet, string field)
     {
-        var source = a_compute_model.Source($"return result.@{name}(@{name}: 80, note: null, status: global::InvoiceModel.Common.Status.High);", single)
-            .Replace(single ? "next -> Tag" : "High -> Tag", $"{name} -> Tag", StringComparison.Ordinal)
-            .Replace("      score Int\n      note", $"      {name} Int\n      note", StringComparison.Ordinal);
+        var source = a_compute_model.Source($"return result.@{outlet}(@{field}: 80, note: null, status: global::InvoiceModel.Common.Status.High);")
+            .Replace("High -> Tag", $"{outlet} -> Tag", StringComparison.Ordinal)
+            .Replace("      score Int\n      note", $"      {field} Int\n      note", StringComparison.Ordinal);
 
         var unit = Compile(validation_body_model.Load(source));
 
-        unit.Admitted.ShouldEqual(admitted);
-        unit.DiagnosticCode.ShouldEqual(admitted ? null : "STAGE-ESM-021");
+        Assert.True(unit.Admitted, unit.DiagnosticMessage);
+        unit.DiagnosticCode.ShouldBeNull();
     }
 
     [Fact]

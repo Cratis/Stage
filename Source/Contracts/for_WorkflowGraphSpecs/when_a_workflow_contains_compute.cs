@@ -32,6 +32,8 @@ public class when_a_workflow_contains_compute : Specification
     }
 
     [Fact] void should_not_be_executable() => _graph.IsExecutable.ShouldBeFalse();
-    [Fact] void should_report_compute_as_unsupported() =>
+
+    [Fact]
+    void should_report_compute_as_unsupported() =>
         Assert.Contains(_graph.Refusals, refusal => refusal.Code == "STAGE-LIFECYCLE-013" && refusal.Artifact == _graph.Workflow.Nodes.Single(node => node.Name == "Score").Id);
 }

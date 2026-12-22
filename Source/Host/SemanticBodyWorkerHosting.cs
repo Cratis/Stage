@@ -45,7 +45,7 @@ internal static class SemanticBodyWorkerHosting
         var options = settings.Worker() with { AllowRefusedSpecifications = true };
         if (!File.Exists(options.WorkerPath))
         {
-            notes.Add(new(BodyDiagnostics.WorkerFailed, $"Body worker is unavailable at '{settings.WorkerPath}'. Implementation bodies remain opaque."));
+            notes.Add(new(BodyDiagnostics.WorkerFailed, "Body worker is unavailable at the configured path. Implementation bodies remain opaque."));
             return null;
         }
         await using var compiler = new BodyWorkerSupervisor(options);

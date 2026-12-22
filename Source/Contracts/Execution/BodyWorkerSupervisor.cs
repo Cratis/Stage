@@ -184,12 +184,13 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
         _ => response.Evaluation is { } evaluation && ValidEvaluation(request, evaluation)
     };
 
+    // A handle reply is checked against the unit dispatched with the request, not a manifest a later compilation may have replaced.
     bool ValidEvaluation(BodyWorkerRequest request, BodyEvaluation evaluation) => request.Kind switch
     {
         "evaluate" => new[] { "satisfied", "unsatisfied", "refused", "faulted", "exceeded-time", "exceeded-memory" }.Contains(evaluation.Outcome, StringComparer.Ordinal),
         "validate" => ValidationOutcome(evaluation),
         "reduce" => ReductionOutcome(evaluation),
-        "handle" => HandlerOutcome(evaluation, CompiledUnit(request.Evaluation?.RequirementId ?? request.Unit?.RequirementId)?.ProducedEvents ?? []),
+        "handle" => HandlerOutcome(evaluation, (request.Unit ?? CompiledUnit(request.Evaluation?.RequirementId))?.ProducedEvents ?? []),
         _ => false
     };
 

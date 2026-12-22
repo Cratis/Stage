@@ -17,7 +17,9 @@ internal static class SemanticDependencyVariants
         "SemanticProjectionEventProperty", "SemanticProjectionEventSourceIdentity", "SemanticProjectionEventContextValue",
         "SemanticQueryProvideSource", "SemanticHostProvideSource", "SemanticValueProvideSource",
         "SemanticClaimIdentitySource", "SemanticQueryIdentitySource", "SemanticCodeIdentitySource", "SemanticIdentityDetailExpression",
-        "SemanticScalarCommandResponse", "SemanticRecordCommandResponse", "SemanticScalarSpecificationResponse", "SemanticRecordSpecificationResponse"
+        "SemanticScalarCommandResponse", "SemanticRecordCommandResponse", "SemanticScalarSpecificationResponse", "SemanticRecordSpecificationResponse",
+        "SemanticAudienceRequirement", "SemanticAvailabilityReference", "SemanticConditionRequirement", "SemanticLogicalAvailability",
+        "SemanticAvailabilityComparison", "SemanticLogicalAvailabilityCondition"
     ];
 
     static readonly HashSet<string> _contextTypes = new(["runtime", "shape", "model"], StringComparer.Ordinal);

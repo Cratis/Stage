@@ -706,7 +706,7 @@ internal static class SemanticVersionFeatures
     {
         foreach (var trigger in reaction.Triggers.Where(trigger => !trigger.Produces.IsDefaultOrEmpty && trigger.Invokes.Any(invocation => invocation.OnRefused.Any(branch => !branch.Produces.IsDefaultOrEmpty))))
         {
-            yield return new(MixedReactionEffects, StageExecutionCapability.Reaction, reaction.Id, "reaction", $"Reaction '{reaction.Name}' combines direct productions with refusal-branch productions in one '{trigger.Kind}' trigger; refusal-branch events can reuse direct-event idempotency keys (Cratis/Arc#3561) (Cratis/Stage#342).");
+            yield return new(MixedReactionEffects, StageExecutionCapability.Reaction, reaction.Id, "reaction", $"Reaction '{reaction.Name}' combines direct productions with refusal-branch productions in one '{trigger.Kind}' trigger; commands that already succeeded run again on redelivery and can append their events twice (Cratis/Arc#4338) (Cratis/Stage#342).");
         }
         foreach (var group in reaction.Triggers.Where(trigger => trigger.Kind == SemanticReactionTriggerKind.Event).GroupBy(trigger => trigger.Source).Where(HasMixedTriggerGroup))
         {

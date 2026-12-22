@@ -604,8 +604,9 @@ Stage selects the default persona once at startup:
 
 The same model selects the same persona and claims across fresh or warm sessions. The persona receives
 roles and literal claims synthesized from its declared policies, not every role in the model. Stage skips
-policies it cannot synthesize from roles and claims, including anonymous requirements or conflicts with
-previously accepted policies, and logs a warning. The audit subject is `persona:<name>`; the display name
+policies it cannot synthesize from roles and claims, including anonymous requirements, `not` over anything
+other than roles, and conflicts with previously accepted policies, and logs a warning. A policy such as
+`role "Clerk" and not role "Guest"` gives the persona `Clerk`. The audit subject is `persona:<name>`; the display name
 comes from the user menu's literal `name` property, or the persona name. Startup logs identify the persona
 and its roles. A persona lacking a required role still receives `403` for that operation.
 

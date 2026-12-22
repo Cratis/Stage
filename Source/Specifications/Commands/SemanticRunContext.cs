@@ -80,7 +80,8 @@ internal sealed class SemanticRunContext(Type commandType, SemanticCommand comma
 
     // An absent authored fixture must stay absent in semantic reactions, regardless of the injectable storage clock.
     internal static DateTimeOffset? OccurrenceOf(SemanticSpecification fixture) =>
-        SemanticSpecificationClock.TryGetOccurrence(fixture, out var instant) ? instant : null;
+        SemanticSpecificationClock.TryGetOccurrence(fixture, out var instant) ||
+        SemanticSpecificationClock.TryGetViewOccurrence(fixture, out instant) ? instant : null;
 
     internal static string Canonical(SemanticValue value) => value switch
     {

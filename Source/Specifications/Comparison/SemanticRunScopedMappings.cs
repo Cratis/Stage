@@ -83,6 +83,13 @@ internal static class SemanticRunScopedMappings
                 return;
             }
 
+            if (mapping.Source is SemanticProjectionEventContextValue { Path: "occurred" })
+            {
+                var setter = mapping.Operation == SemanticProjectionOperation.SetOnce ? from.SetOnce(property) : from.Set(property);
+                setter.ToEventContextProperty(context => context.Occurred);
+                return;
+            }
+
             switch (mapping.Operation)
             {
                 case SemanticProjectionOperation.Set:

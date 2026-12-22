@@ -76,7 +76,7 @@ public class with_an_attachment_boundary
     }
 
     [Fact]
-    public void should_keep_pending_handlers_refused()
+    public void should_degrade_a_clean_pending_handler()
     {
         var request = handler_model.Request();
         request = request with
@@ -84,7 +84,9 @@ public class with_an_attachment_boundary
             ImplementationContents = [],
             ImplementationRequirements = [request.ImplementationRequirements.Single() with { AttachmentResolution = SemanticAttachmentResolution.Pending, ContentHash = string.Empty, Language = null }]
         };
-        AssertBlocked(request, "STAGE-IMPL-002");
+        var plan = handler_model.Plan(request);
+        Assert.Equal(ArtifactRenderOutcome.Degraded, plan.Outcome);
+        Assert.Equal(ArtifactRenderDegradationCodes.UnsupportedConstruct, Assert.Single(plan.Degradations).Diagnostic.Code);
     }
 
     [Fact]

@@ -17,7 +17,9 @@ internal static class SemanticImplementationAdmission
     internal const string PerformerGapCode = "STAGE-IMPL-006";
     internal const string BodyIntegrityCode = "STAGE-ESM-056";
 
-    internal static ImmutableArray<ArtifactRenderDiagnostic> Verify(ArtifactRenderRequest request)
+    internal static ImmutableArray<ArtifactRenderDiagnostic> Verify(ArtifactRenderRequest request) => Verify(request, ImmutableHashSet<string>.Empty);
+
+    internal static ImmutableArray<ArtifactRenderDiagnostic> Verify(ArtifactRenderRequest request, IReadOnlySet<string> degradablePendingHandlers)
     {
         var diagnostics = ImmutableArray.CreateBuilder<ArtifactRenderDiagnostic>();
         var requirements = request.ImplementationRequirements;
@@ -31,7 +33,7 @@ internal static class SemanticImplementationAdmission
         var byId = IndexRequirements(request, diagnostics);
 
         // Check the whole supplied envelope, even for a narrow render scope or an unused role.
-        foreach (var (id, requirement) in byId.Where(pair => pair.Value.Role != SemanticImplementationRole.QueryPerformer))
+        foreach (var (id, requirement) in byId.Where(pair => pair.Value.Role != SemanticImplementationRole.QueryPerformer && !degradablePendingHandlers.Contains(pair.Key)))
         {
             TryGetVerifiedBody(request, byId, id, requirement.Source?.SemanticId ?? request.Model.Application.Id, diagnostics, out _);
         }

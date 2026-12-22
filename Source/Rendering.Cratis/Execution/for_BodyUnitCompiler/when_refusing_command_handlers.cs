@@ -30,6 +30,15 @@ public class when_refusing_command_handlers : Specification
     /// <summary>Rendering degrades a handler in another language to a throwing body, but the worker never runs one.</summary>
     [Fact] void should_refuse_a_foreign_body_that_rendering_degrades() => ShouldRefuseWithoutEmitting(Request("return [42]", "python", false), "STAGE-IMPL-LANGUAGE");
 
+    [Fact]
+    void should_refuse_a_clean_pending_handler_that_rendering_degrades()
+    {
+        var request = with_a_described_handler.Request();
+        handler_model.Plan(request).Outcome.ShouldEqual(ArtifactRenderOutcome.Degraded);
+
+        ShouldRefuseWithoutEmitting(request, "STAGE-IMPL-002");
+    }
+
     static ArtifactRenderRequest Request(string body, string language, bool pending)
     {
         var request = handler_model.Request(body);

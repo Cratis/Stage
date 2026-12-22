@@ -22,18 +22,30 @@ internal static class SemanticCommandHandlerAdmission
         if (command.Handler is not { } handler) return new(HandlerKind.None);
         if (request.ImplementationRequirements.IsDefault) return new(HandlerKind.Invalid, Reason: "The implementation requirement envelope is missing.");
 
-        var requirements = request.ImplementationRequirements.Where(requirement => requirement.RequirementId == handler.RequirementId).ToArray();
+        var requirements = request.ImplementationRequirements.Where(requirement => requirement is not null && requirement.RequirementId == handler.RequirementId).ToArray();
         if (requirements.Length != 1) return new(HandlerKind.Invalid, Reason: "The handler must reference a unique implementation requirement.");
 
         return ClassifyRequirement(command, requirements[0]);
     }
 
     internal static bool CanDegrade(SemanticCommand command, SemanticApplicationContext context, Classification classification) =>
-        classification is { Kind: HandlerKind.Foreign, Requirement: { } requirement } &&
-        SemanticImplementationBodySelector.EffectiveLanguage(requirement) != SemanticImplementationBodySelector.TargetLanguage &&
+        (IsCleanPending(classification, context.Request) ||
+            (classification is { Kind: HandlerKind.Foreign, Requirement: { } requirement } &&
+                SemanticImplementationBodySelector.EffectiveLanguage(requirement) != SemanticImplementationBodySelector.TargetLanguage)) &&
         !context.SelectedSlices().SelectMany(located => located.Slice.Reactions.IsDefault ? [] : located.Slice.Reactions)
             .SelectMany(reaction => reaction.Triggers).SelectMany(trigger => trigger.Invokes)
             .Any(invocation => invocation.Ability is null && invocation.Command == command.Id);
+
+    internal static SemanticImplementationRequirement? DegradablePendingRequirement(SemanticCommand command, SemanticApplicationContext context) =>
+        DegradablePendingRequirement(command, context, Classify(command, context.Request));
+
+    internal static SemanticImplementationRequirement? DegradablePendingRequirement(SemanticCommand command, SemanticApplicationContext context, Classification classification) =>
+        classification.Kind == HandlerKind.Pending && CanDegrade(command, context, classification) ? classification.Requirement : null;
+
+    static bool IsCleanPending(Classification classification, ArtifactRenderRequest request) =>
+        classification is { Kind: HandlerKind.Pending, Requirement: { File: null, Language: null, BodySpan: null, IsAmbiguous: false } requirement } &&
+        string.IsNullOrEmpty(requirement.ContentHash) && !requirement.BodyLines.IsDefault && requirement.BodyLines.IsEmpty && !requirement.Hints.IsDefault &&
+        request.ImplementationContents is { } contents && !contents.ContainsKey(requirement.RequirementId);
 
     static Classification ClassifyRequirement(SemanticCommand command, SemanticImplementationRequirement requirement)
     {

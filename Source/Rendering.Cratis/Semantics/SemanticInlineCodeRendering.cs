@@ -93,7 +93,7 @@ internal static class SemanticInlineCodeRendering
         return new(presentation.Text is null ? null : code, placement, diagnostics.ToImmutable());
     }
 
-    static bool CommandEnvelope(SemanticImplementationRequirement requirement, SemanticCommand command) =>
+    internal static bool CommandEnvelope(SemanticImplementationRequirement requirement, SemanticCommand command) =>
         requirement.Role == SemanticImplementationRole.CommandHandler && requirement.ContextVersion == 1 &&
         requirement.ResultVersion == command.Handler!.ResultVersion &&
         (requirement.ResultVersion == 1 || SemanticCommandEventEntries.IsResultV2(command)) &&

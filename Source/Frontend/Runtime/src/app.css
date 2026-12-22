@@ -74,7 +74,7 @@ button { font: inherit; }
 .stage-table tbody tr[data-tone='warning'] td:first-child { box-shadow: inset 3px 0 0 var(--caution, #d97706); }
 .stage-table tbody tr[data-tone='danger'] td:first-child { box-shadow: inset 3px 0 0 var(--critical, #dc2626); }
 .stage-status { align-items: center; display: inline-flex; gap: 0.4rem; }
-.stage-status[data-tone='success'] { color: var(--positive, #15803d); }
+.stage-status[data-tone='success'] { color: var(--positive, #166534); }
 .stage-status[data-tone='warning'] { color: var(--caution, #92400e); }
 .stage-status[data-tone='danger'] { color: var(--critical, #b91c1c); }
 :root[data-scene-color-scheme='dark'] .stage-status[data-tone='success'] { color: var(--positive, #86efac); }

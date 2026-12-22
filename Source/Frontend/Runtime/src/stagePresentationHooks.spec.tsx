@@ -8,14 +8,14 @@ import { FormGenerationMode } from '@cratis/scene.model';
 import { StageDataProvider } from './stageData';
 import { loadStageCustomizations, type StageCustomize } from './stageCustomizations';
 import type { StageFieldWrapperProps } from './stagePresentation';
-import { ScreenSlice } from './stageStructure';
+import { ScreenPlacement, ScreenSlice } from './stageStructure';
 import { element } from './testElements';
 import { RegisteredForm, commandResult } from './testing/commands';
 import { RegisteredTable, registerTestQueries, queryResult } from './testing/queries';
 
 const customizeWith = (customize: StageCustomize) => loadStageCustomizations({ '../Customizations/index.tsx': async () => ({ customize }) });
 
-const renderTable = (typeName: string | undefined = 'InvoiceSummary', slotScreen?: string) => {
+const renderTable = (typeName: string | undefined = 'InvoiceSummary', slotScreen?: string, dialog?: string) => {
     const routes = { commands: {}, queries: { ListInvoices: '/api/invoices' } };
     registerTestQueries(routes.queries);
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, json: async () => queryResult({ data: [{ number: 'A-1', overdue: true }, { number: 'A-2', overdue: false }] }) })));
@@ -26,7 +26,7 @@ const renderTable = (typeName: string | undefined = 'InvoiceSummary', slotScreen
     render(
         <PrimeReactProvider>
             <StageDataProvider routes={routes} locale='en' locales={['en']} screen='Invoices'>
-                {slotScreen ? <ScreenSlice screen={slotScreen}><RegisteredTable element={table} slots={{}} /></ScreenSlice> : <RegisteredTable element={table} slots={{}} />}
+                {slotScreen ? <ScreenSlice screen={slotScreen}><ScreenPlacement name={dialog ?? slotScreen}><RegisteredTable element={table} slots={{}} /></ScreenPlacement></ScreenSlice> : <RegisteredTable element={table} slots={{}} />}
             </StageDataProvider>
         </PrimeReactProvider>,
     );
@@ -60,6 +60,13 @@ describe('the presentation hooks of the customizations', () => {
     it('names the screen of the slot a table is placed in', async () => {
         await customizeWith(stage => stage.rowClass(({ screen: name }) => name));
         renderTable('InvoiceSummary', 'OverdueInvoices');
+
+        expect((await rowOf('A-1')).className).toBe('OverdueInvoices');
+    });
+
+    it('names the dialog a table is placed in', async () => {
+        await customizeWith(stage => stage.rowClass(({ screen: name }) => name));
+        renderTable('InvoiceSummary', 'Invoices', 'OverdueInvoices');
 
         expect((await rowOf('A-1')).className).toBe('OverdueInvoices');
     });

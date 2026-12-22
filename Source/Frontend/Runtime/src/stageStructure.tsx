@@ -25,7 +25,12 @@ export function useStageScreens(): Screen[] {
     return useContext(StageStructureContext).screens;
 }
 
-/** The name of the screen this is placed on, which in a slot is the screen of the slot. */
+/** Names the screen or dialog its children are placed on. */
+export function ScreenPlacement({ name, children }: { name: string | undefined; children: ReactNode }) {
+    return <ScreenNameContext.Provider value={name}>{children}</ScreenNameContext.Provider>;
+}
+
+/** The name of the screen or dialog this is placed on, which in a slot is the screen of the slot. */
 export function useScreenName(): string | undefined {
     return useContext(ScreenNameContext);
 }
@@ -34,7 +39,7 @@ export function useScreenName(): string | undefined {
 export function ScreenSlice({ screen, children }: { screen: string | undefined; children: ReactNode }) {
     const { structure, screens } = useContext(StageStructureContext);
     const location = locateScreen(structure, screens.find(candidate => candidate.name === screen));
-    const content = <ScreenNameContext.Provider value={screen}>{children}</ScreenNameContext.Provider>;
+    const content = <ScreenPlacement name={screen}>{children}</ScreenPlacement>;
     return location ? <Slice module={location.module} feature={location.feature} slice={location.slice}>{content}</Slice> : content;
 }
 

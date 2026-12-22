@@ -5,7 +5,7 @@ import type { ComponentType, ReactNode } from 'react';
 
 /** A row a Stage table is about to show, and where it is shown. */
 export interface StageTableRow {
-    /** The screen the table is on. */
+    /** The screen the table is placed on, or the dialog when it is shown in one. */
     screen: string;
 
     /** The name of the read model the table lists, when the table declares one. */

@@ -1,11 +1,10 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Net;
-using System.Net.Sockets;
 using Cratis.Choreography;
 using Cratis.Specifications;
 using Cratis.Stage.Host.Extensions.Inbound;
+using Cratis.Stage.Host.for_StageOrleansConfiguration.given;
 using Microsoft.Extensions.Options;
 using Orleans.Hosting;
 using Orleans.Runtime;
@@ -32,7 +31,7 @@ public class when_admission_is_interrupted : Specification
     async Task Establish()
     {
         var options = new ExtensionOptions();
-        _host = Microsoft.Extensions.Hosting.Host.CreateDefaultBuilder()
+        _host = await a_local_silo.Start((siloPort, gatewayPort) => Microsoft.Extensions.Hosting.Host.CreateDefaultBuilder()
             .ConfigureLogging(logging => logging.ClearProviders())
             .ConfigureServices(services =>
             {
@@ -42,13 +41,12 @@ public class when_admission_is_interrupted : Specification
             })
             .UseOrleans(silo =>
             {
-                silo.UseLocalhostClustering(FreePort(), FreePort(), serviceId: SpecStorage, clusterId: SpecStorage);
+                silo.UseLocalhostClustering(siloPort, gatewayPort, serviceId: SpecStorage, clusterId: SpecStorage);
                 silo.AddMemoryGrainStorage(SpecStorage);
                 silo.Services.AddGrainStorage(WellKnownGrainStorageProviders.Workflows, (services, _) =>
                     new interruptible_storage(services.GetRequiredKeyedService<IGrainStorage>(SpecStorage)));
             })
-            .Build();
-        await _host.StartAsync();
+            .Build());
 
         _deliveries = _host.Services.GetRequiredService<IInboundDeliveries>();
         _request = new InboundDelivery("Payments/webhook", "Payments", "POST", "/webhook", string.Empty, [], [1, 2, 3], DateTimeOffset.UtcNow);
@@ -78,13 +76,6 @@ public class when_admission_is_interrupted : Specification
     {
         await _host.StopAsync();
         _host.Dispose();
-    }
-
-    static int FreePort()
-    {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
     [Fact] void should_have_persisted_the_current_delivery_without_admitting_it() => (_saved?.Received == _request.Received && _dueBeforeRedelivery.Count == 0).ShouldBeTrue();

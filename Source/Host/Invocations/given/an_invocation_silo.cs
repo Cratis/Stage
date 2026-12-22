@@ -1,12 +1,10 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Net;
-using System.Net.Sockets;
 using Cratis.Choreography.Hosting;
 using Cratis.Choreography.Workflows.Adapters;
 using Cratis.Specifications;
-using Orleans.Configuration;
+using Cratis.Stage.Host.for_StageOrleansConfiguration.given;
 using Orleans.Hosting;
 using Xunit;
 
@@ -59,21 +57,17 @@ public abstract class an_invocation_silo : Specification
     {
     }
 
-    static int FreePort()
-    {
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
-    }
-
     void Establish()
     {
         _backend = new();
         _reactions = new(InvocationOriginKind.ReactionBranch);
         _stateMachines = new(InvocationOriginKind.StateMachineEntry);
         _workflows = new(InvocationOriginKind.WorkflowAction);
+        _app = a_local_silo.Start(Build).GetAwaiter().GetResult();
+    }
+
+    WebApplication Build(int siloPort, int gatewayPort)
+    {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -87,7 +81,6 @@ public abstract class an_invocation_silo : Specification
         Configure(builder);
         builder.Services.AddStageInvocations(builder.Configuration);
         builder.Services.AddSingleton<IWorkflowNodePerformers>(provider => provider.GetRequiredService<AbilityWorkflowPerformers>());
-        var siloPort = FreePort();
         builder.AddCratisChoreography(new CratisChoreographyOptions
         {
             Clustering = ClusteringMode.Localhost,
@@ -96,14 +89,9 @@ public abstract class an_invocation_silo : Specification
             ServiceId = "invocation-spec",
             Workflows = true
         });
-        builder.Services.Configure<EndpointOptions>(options =>
-        {
-            options.SiloPort = siloPort;
-            options.GatewayPort = FreePort();
-        });
-        builder.Services.Configure<DevelopmentClusterMembershipOptions>(options => options.PrimarySiloEndpoint = new IPEndPoint(IPAddress.Loopback, siloPort));
-        _app = builder.Build();
-        if (MapEndpoints) InvocationEndpoints.Map(_app);
-        _app.StartAsync().GetAwaiter().GetResult();
+        a_local_silo.ListenOn(builder.Services, siloPort, gatewayPort);
+        var app = builder.Build();
+        if (MapEndpoints) InvocationEndpoints.Map(app);
+        return app;
     }
 }

@@ -138,6 +138,8 @@ The container then starts no kernel and does not wait for port 35000. The entryp
 
 Pass `--warm` or set `STAGE_WARM=true` to start without model files. `POST /stage/load` can reset Chronicle's entire kernel, not just the session's event store. Handoff therefore requires the dedicated in-memory Chronicle kernel started by this container's launcher, with the Stage client using only `localhost:35000`. On success, the launcher restarts only Stage against `/eventmodel`.
 
+The handoff replaces everything in `/eventmodel` with the files you send. This also works when the container runs as a non-root user. If you mount a directory at `/eventmodel` for a warm container, make it writable for that user; its existing contents are deleted.
+
 An external or unidentified kernel gives `409 Conflict` without writing model files, resetting Chronicle, or restarting Stage. Use a normal model-at-startup launch for an external kernel, or use the default bundled kernel for warm handoff.
 
 ### Use the application

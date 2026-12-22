@@ -83,9 +83,9 @@ internal static partial class SemanticAvailabilityRendering
 
     static IEnumerable<(string Target, SemanticAvailabilityGate Gate)> GateTargets(SemanticApplicationContext context)
     {
-        var sliceNamespaces = context.AllSlices.Select(located => SliceNaming.Namespace(context.RootNamespace, located.Path)).Distinct(StringComparer.Ordinal).ToArray();
+        var sliceNamespaces = RenderedSlices(context).Select(located => SliceNaming.Namespace(context.RootNamespace, located.Path)).Distinct(StringComparer.Ordinal).ToArray();
         var paths = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var located in context.AllSlices)
+        foreach (var located in RenderedSlices(context))
         {
             var modulePrefix = located.Path.Count - located.FeaturePath.Count - 1;
             paths[SliceNaming.Namespace(context.RootNamespace, located.Path.Take(modulePrefix))] = $"module:{located.Module.Name}";

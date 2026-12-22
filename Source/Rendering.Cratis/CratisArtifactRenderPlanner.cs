@@ -672,6 +672,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (!HasCompleteCauses(omission)) return (refused, null);
         var attempt = new OwnerOmissionAttempt(omission, failure.Context, refused);
         var result = PlanAdmitted(request, options, [], attempt);
+        var retryErrors = result.Plan.Diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !failure.Diagnostics.Contains(diagnostic)).ToArray();
+        if (retryErrors.Length > 0) return (CreatePlan(request, [], [.. failure.Diagnostics, .. retryErrors]), null);
         return result.Plan.Diagnostics.Any(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error) ? (refused, null) : result;
     }
 

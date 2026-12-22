@@ -640,6 +640,33 @@ the action, the input, its binding and its source location.
 Stage carries the subject as the Stage-local scene properties `actionSubject` and `subjectInputs`
 until Scene ships a typed `ActionSubject`.
 
+## Claim-sourced event properties
+
+A declarative `produces` mapping may read `$identity.<detail>` from a claim on the current authenticated caller,
+not from command input or `/.cratis/me`. Claim types match without regard to case. Duplicate copies of the same
+value count as one; distinct values make the request malformed. No claim, or a claim on an unauthenticated
+principal, counts as absent. Stage omits an absent optional property and refuses an absent required property.
+An incompatible claim value refuses the command even for an optional property. Claims are checked only for
+productions that fire. A refused command appends nothing and the refusal does not include the claim value.
+
+Rendered whole numbers must fit in a signed 64-bit integer; an out-of-range claim is refused as incompatible.
+Rendered date-time claims must include an offset or `Z`; Stage does not infer a time zone. Enum concept mappings
+remain refused in the renderer (`STAGE-ESM-016`).
+
+Both targets refuse reads of details from `ClaimTypes.Role` (including case variants), query, code or file sources
+with `STAGE-ESM-016`, naming the detail. Rendered reaction invocations that reach claim-reading commands also
+remain refused with `STAGE-ESM-016`: a reaction has no caller.
+The renderer also refuses a state machine entry or workflow action that sends such a command, with
+`STAGE-LIFECYCLE-010`. The sandbox runs commands sent by reactions, state machines and workflows as an
+unauthenticated caller, so every detail is absent: a required property refuses the command and an optional one is omitted.
+
+A generated specification that runs a claim-reading command directly uses the claims of its `given caller`.
+Without one it runs as an unauthenticated caller, so every detail is absent. Such a specification can expect
+events, an error or a denial. Stage refuses it with `STAGE-ESM-016` when the command's events trigger a reaction,
+when it expects a response, read model or query, or when the generated application could not be shown to agree
+with Screenplay's reference evaluator on a claim value, or on which of several failing details is reported first.
+It also refuses one whose production condition reads a generated value that the specification does not pin.
+
 ## Generated C# whole numbers
 
 The semantic Cratis renderer maps whole-number primitives and concepts to `long` for ESM v8 and later,

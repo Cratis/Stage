@@ -18,7 +18,7 @@ internal static class CratisEsmSupport
         // ESM v84 carries screen-dialog navigation (Cratis/Stage#1406); the renderer refuses it (STAGE-ESM-094) rather than lose the open-time bindings or dialog stack.
         // ESM v83 carries caller-sourced query arguments and key parts (Cratis/Stage#1404); the renderer supports arguments and refuses composite key parts (STAGE-ESM-047).
         // ESM v82 carries update-only projection handlers (Cratis/Stage#1403); Chronicle has no no-backfill path yet, so the flag is refused (STAGE-ESM-093), never dropped or lowered to an upsert.
-        // ESM v81 carries caller identity details (Cratis/Stage#1401); Stage resolves none, so a command that reads one is refused (STAGE-ESM-016) and the declaration alone is ignored.
+        // ESM v81 carries caller identity details (Cratis/Stage#1401); commands read non-role claims (Cratis/Stage#1423), other sources are refused (STAGE-ESM-016) and the declaration alone is ignored.
         // ESM v80 carries group declarations and group policy conditions, which render as matches of the caller's groups claim (Cratis/Stage#1400).
         // ESM v79 carries performed and graph query identities for agent exposure; it does not add graph query rendering.
         // ESM v78 carries the roles an application declares (Screenplay decision 0199), which render as Arc role declarations; the ledger gates their members separately from pair admission.

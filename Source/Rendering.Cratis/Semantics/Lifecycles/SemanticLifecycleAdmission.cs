@@ -46,6 +46,11 @@ internal static class SemanticLifecycleAdmission
 
         foreach (var entry in machine.States.SelectMany(state => state.Entering).Where(entry => entry.Kind == SemanticStateEntryKind.SendCommand))
         {
+            if (SemanticIdentityDetailSupport.Uses(context.Commands[entry.Command]))
+            {
+                refusals.Add(new(NotRendered, machine.Name, $"Command '{context.Commands[entry.Command].Name}' sent when '{machine.Name}' enters a state reads caller identity details; a state machine has no caller."));
+            }
+
             if (SemanticLifecycleExpressions.UnmappedProperty(context, context.Commands[entry.Command], model) is { } property)
             {
                 refusals.Add(new(NotRendered, machine.Name, $"Command '{context.Commands[entry.Command].Name}' sent when '{machine.Name}' enters a state has the property '{property}', which '{model.Name}' does not carry with the same name and type."));
@@ -72,6 +77,8 @@ internal static class SemanticLifecycleAdmission
             new(LifecycleCodes.ScheduledTrigger, workflow.Name, $"Trigger '{node.Name}' of workflow '{workflow.Name}' is a schedule; the renderer emits event, state and manual triggers."),
         SemanticWorkflowNodeKind.Action when !string.IsNullOrEmpty(node.Ability) =>
             new(NotRendered, workflow.Name, $"Action '{node.Name}' of workflow '{workflow.Name}' invokes the ability '{node.Ability}'; the Stage runtime invokes it, a rendered application does not yet."),
+        SemanticWorkflowNodeKind.Action when SemanticIdentityDetailSupport.Uses(context.Commands[node.Command]) =>
+            new(NotRendered, workflow.Name, $"Command '{context.Commands[node.Command].Name}' sent by '{node.Name}' of workflow '{workflow.Name}' reads caller identity details; a workflow has no caller."),
         SemanticWorkflowNodeKind.Action when context.Commands[node.Command].Properties.Any(property => !property.IsGenerated && !property.IsIdentifier) =>
             new(NotRendered, workflow.Name, $"Command '{context.Commands[node.Command].Name}' sent by '{node.Name}' has more than its identifier; a rendered action passes only the subject key."),
         _ => null

@@ -234,6 +234,13 @@ internal static class GeneratedTypeNames
             foreach (var name in Names("GeneratedCommands", "CommandReceiptTime", application.Id, "Generated")) yield return name;
             foreach (var name in Names("GeneratedCommands", "CommandReceiptTimeUnavailable", application.Id, "Generated")) yield return name;
         }
+        if (selectedSlices.SelectMany(located => located.Slice.Commands).Any(SemanticIdentityDetailSupport.Uses))
+        {
+            foreach (var type in new[] { "CommandIdentityDetails", "IdentityDetailValue", SemanticIdentityDetailSupport.ErrorType })
+            {
+                foreach (var name in Names("GeneratedCommands", type, application.Id, "Generated", generated: true)) yield return name;
+            }
+        }
         var contextQueryCalendar = selectedSlices.SelectMany(located => located.Slice.Queries).Any(SemanticQueryCalendarSupport.UsesContextClock);
         if (contextQueryCalendar || selectedSlices.Any(located => located.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
         {

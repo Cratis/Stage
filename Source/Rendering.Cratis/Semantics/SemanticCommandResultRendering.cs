@@ -26,6 +26,8 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
     /// </summary>
     internal SemanticDecisionReadRendering Reads { get; } = new(command, context, locals);
 
+    internal SemanticIdentityDetailRendering IdentityDetails { get; } = new(context, locals);
+
     IEnumerable<SemanticProperty> Inputs => command.Properties.Where(property => !property.IsGenerated);
 
     // A command that only decides still names the stream it decides for, so Arc's analyzers see a keyed command.
@@ -47,7 +49,9 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
 
     bool HasContextCalendar => SemanticCommandClockSupport.ContextMember(command) is not null;
 
-    bool HasHandlerChecks => Reads.HasReads || HasContextCalendar;
+    bool HasIdentityDetails => SemanticIdentityDetailSupport.Uses(command);
+
+    bool HasHandlerChecks => Reads.HasReads || HasContextCalendar || HasIdentityDetails;
 
     bool ReturnsOnlyEvents => !HasHandlerChecks && command.Response is null && command.Properties.All(property => !property.IsGenerated);
 
@@ -94,6 +98,10 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         if (HasContextCalendar)
         {
             builder.Parameter(locals.Name("stageCalendarZones"), "The trusted command calendar provider.");
+        }
+        if (HasIdentityDetails)
+        {
+            builder.Parameter(locals.Name("currentPrincipal"), "The current authorized Arc caller.");
         }
         builder.Returns("The modeled command outcome.");
         if (command.Produces.Any(produced => produced.When is not null))
@@ -156,7 +164,8 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         if (Reads.HasReads) Reads.RenderAbsenceGuards(builder, routeResult);
         if (HasContextCalendar) RenderContextCalendar(builder, routeResult);
         if (Clock() is { } clock) builder.Line($"var {clock} = {SemanticCommandClockRendering.Instant(context, locals.Name("operation"))};");
-        if (valueOffset || arithmetic) builder.OpenBlock("try");
+        var catchesContract = valueOffset || arithmetic || HasIdentityDetails;
+        if (catchesContract) builder.OpenBlock("try");
         if (Reads.HasReads)
         {
             foreach (var requirement in command.Requirements)
@@ -170,11 +179,13 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
             builder.Line($"var {locals.Name("occurred")} = {Occurrence()};");
         }
         if (!SemanticCommandEventEntries.IsResultV2(command)) SemanticCommandHandlerRendering.Prepare(builder, command, context, locals);
+        if (HasIdentityDetails) IdentityDetails.Prepare(builder);
         renderEvents?.Invoke();
         builder.Line($"return {(checkedResult ? $"{routeResult}.FromT0({result.Value})" : result.Value)};");
-        if (valueOffset || arithmetic) builder.EndBlock();
+        if (catchesContract) builder.EndBlock();
         if (valueOffset) RenderContractCatch(builder, routeResult, "InvalidClockAmount", locals.Name("stageClockAmountError"));
         if (arithmetic) RenderContractCatch(builder, routeResult, SemanticConditionArithmetic.ErrorType, locals.Name("stageConditionArithmeticError"));
+        if (HasIdentityDetails) RenderContractCatch(builder, routeResult, SemanticIdentityDetailSupport.ErrorType, locals.Name("stageIdentityDetailError"));
         builder.EndBlock();
     }
 
@@ -193,7 +204,8 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
 
         return string.Join(", ", Reads.Parameters().Concat(generated)
             .Concat(HasOccurrence ? [$"global::Cratis.Arc.IOperationContextAccessor {locals.Name("operation")}"] : [])
-            .Concat(HasContextCalendar ? [$"{SemanticCommandClockRendering.CalendarType(context)} {locals.Name("stageCalendarZones")}"] : []));
+            .Concat(HasContextCalendar ? [$"{SemanticCommandClockRendering.CalendarType(context)} {locals.Name("stageCalendarZones")}"] : [])
+            .Concat(HasIdentityDetails ? [IdentityDetails.Parameter] : []));
     }
 
     void RenderContextCalendar(CSharpCodeBuilder builder, string result) =>

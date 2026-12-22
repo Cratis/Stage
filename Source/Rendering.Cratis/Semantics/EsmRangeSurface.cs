@@ -16,7 +16,7 @@ internal static class EsmRangeSurface
         .Where(entry => !Gated.Contains(entry.Key)).ToImmutableDictionary(StringComparer.Ordinal);
 
     internal static string RefusalReason(SemanticUnknownMember member) =>
-        $"Unaudited ESM member {member.Member} at {member.Path}.";
+        member.Reason ?? $"Unaudited ESM member {member.Member} at {member.Path}.";
 
     internal static bool UsesMembership(SemanticCondition? condition, SemanticReadModel? readModel) => condition switch
     {

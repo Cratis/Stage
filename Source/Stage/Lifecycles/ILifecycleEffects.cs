@@ -49,7 +49,6 @@ public interface ILifecycleEffects
     Task Start(SemanticWorkflow workflow, SemanticValue key, string deduplication, ImmutableArray<SemanticPropertyValue> subject, SemanticFact? fact) =>
         Start(workflow, key, deduplication, subject.IsDefault ? [] : subject);
 
-
     /// <summary>
     /// Resolves the waits for an event that open runs of a workflow hold for one subject.
     /// </summary>

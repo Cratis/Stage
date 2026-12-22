@@ -29,7 +29,8 @@ public class when_only_a_suffix_sharing_command_route_is_registered : Specificat
         var screen = new Screen("Invoices", "AppShell", new Dictionary<string, IReadOnlyList<SceneElement>> { ["content"] = [action] }, [], [], null);
         await using var app = WebApplication.CreateBuilder().Build();
         app.MapPost("/api/other-billing-issue", () => Results.Ok()).WithName("ExecuteOther.Billing.Invoices.Issue");
-        var endpoints = new CompositeEndpointDataSource(((IEndpointRouteBuilder)app).DataSources);
+        IEndpointRouteBuilder routes = app;
+        var endpoints = new CompositeEndpointDataSource(routes.DataSources);
 
         var routed = StageSceneRoutes.WithRoutes(new SceneApplication([], [], [], [], [], [screen]), endpoints, NullLogger.Instance);
         _properties = ((ExternalComponent)routed.Screens.Single().SlotContent["content"].Single()).Properties;

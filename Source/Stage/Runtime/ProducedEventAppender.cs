@@ -27,7 +27,11 @@ public sealed class ProducedEventAppender(IChronicleClient client, StageEventSto
     const uint FirstGeneration = 1;
 
     /// <inheritdoc/>
-    public async Task Append(string eventSourceId, IReadOnlyList<ProducedEventPayload> events, IReadOnlyDictionary<string, string> identity, CancellationToken cancellationToken = default)
+    public Task Append(string eventSourceId, IReadOnlyList<ProducedEventPayload> events, IReadOnlyDictionary<string, string> identity) =>
+        Append(eventSourceId, events, identity, CancellationToken.None);
+
+    /// <inheritdoc/>
+    public async Task Append(string eventSourceId, IReadOnlyList<ProducedEventPayload> events, IReadOnlyDictionary<string, string> identity, CancellationToken cancellationToken)
     {
         if (events.Count == 0)
         {

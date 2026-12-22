@@ -20,7 +20,7 @@ it does not prevent a publisher from replacing or deleting them independently.
 | `Customizations/*.cs`               | Your adapters and other types                                     | The C# project compiles            |
 | `Customizations/Dependencies.props` | Project references, package references, and MSBuild properties    | MSBuild evaluates the project      |
 | `Customizations/styles.css`         | Font and `--cratis-*` token overrides for the frontend            | Vite builds or serves the frontend |
-| `Customizations/index.ts(x)`         | Frontend behavior: register components and a navigation filter   | Vite builds or serves the frontend |
+| `Customizations/index.ts(x)`         | Frontend behavior: components, navigation filter, rows and fields | Vite builds or serves the frontend |
 | `appsettings.Development.json`       | Local backend settings, such as a different Chronicle event store | The backend runs in `Development` |
 
 You only need the files for the changes you make. The top-level `Customizations/` directory is reserved:
@@ -375,8 +375,31 @@ access to the underlying operations.
 
 Use either `index.ts` or `index.tsx`, not both. Stage waits for `customize` to finish before rendering; if the
 module fails to load or the function throws, the application does not render. Your registrations can override
-other host components, but cannot replace Stage's own table, form or chrome components. The hook does not yet
-support row classes or field wrappers.
+other host components, but cannot replace Stage's own table, form or chrome components.
+
+To change how Stage's own tables and forms look, register a row class provider and a field wrapper. This needs
+JSX, so name the file `index.tsx`:
+
+```tsx title="Customizations/index.tsx"
+import type { StageCustomize, StageFieldWrapperProps } from '@cratis/stage.runtime';
+
+const FieldFrame = ({ command, field, children }: StageFieldWrapperProps) =>
+    <div className={`field-${command}-${field}`}>{children}</div>;
+
+export const customize: StageCustomize = stage => {
+    stage.rowClass(({ readModel, row }) => readModel === 'InvoiceSummary' && row.overdue ? 'overdue' : undefined);
+    stage.fieldWrapper(FieldFrame);
+};
+```
+
+| Hook | Receives | Applies to |
+| --- | --- | --- |
+| `stage.rowClass(provider)` | The screen, the read model name and the values of the row | Every row of Stage's tables. Return CSS class names, or `undefined` for none. Boards are not affected. |
+| `stage.fieldWrapper(component)` | The command name, the property name and the field as `children` | Every field of Stage's command forms. The component must render `children`; otherwise the field is missing from the form. |
+
+Each hook holds one registration, and the last one wins. Put the CSS for your classes in `Customizations/styles.css`.
+Both hooks work without changes to `.frontend/main.tsx`, so an application whose scaffold you edited gets them when
+it uses a version of `@cratis/stage.runtime` that has them.
 
 ## Restyle the frontend
 

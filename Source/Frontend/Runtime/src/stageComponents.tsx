@@ -32,6 +32,7 @@ import { BoundToolbarCommand, itemToolbarAction, toolbarChoiceSchema } from './s
 import { useStageFilterArguments } from './stageSceneRouting';
 import { useTableSearch } from './stageTableSearch';
 import { fixedDataFilters } from './stageDataSources';
+import { stagePresentation } from './stagePresentation';
 import { StageConfirmDialog } from './StageConfirmDialog';
 import { stageConfirmDialogComponent } from './stageDialogScreens';
 import { StageKanbanBoard, kanbanBoardKey } from './stageItemChange';
@@ -249,6 +250,7 @@ export function StageTable({ element, slots }: RegisteredProps) {
                         const rowTone = toneField ? row[toneField] : undefined;
                         return (
                             <tr
+                                className={stagePresentation().rowClass?.({ screen: data.screen, readModel: text(element, 'typeName'), row })}
                                 data-tone={typeof rowTone === 'string' ? rowTone : undefined}
                                 key={String(rowIdentity(row, dataKey) ?? index)}
                                 aria-selected={isSelected}

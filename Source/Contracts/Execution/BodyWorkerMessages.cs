@@ -2,6 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
+using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Rendering.Model;
 
 namespace Cratis.Stage.Contracts.Execution;
 
@@ -15,7 +17,14 @@ public static class BodyWorkerMessages
     public const string OutOfMemoryMarker = "STAGE-BODY-WORKER-OOM";
 
     /// <summary>Gets the canonical wire serializer settings.</summary>
-    public static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web);
+    public static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new RenderIdentityJsonConverter<SemanticId>(ReadTypeTarget, value => value.ToString()) }
+    };
+
+    static SemanticId ReadTypeTarget(string value) => value == string.Empty
+        ? default // Primitive type references have no semantic target.
+        : SemanticId.TryParse(value, out var id) ? id : throw new JsonException("Invalid compute type target.");
 }
 
 /// <summary>The worker's startup handshake.</summary>

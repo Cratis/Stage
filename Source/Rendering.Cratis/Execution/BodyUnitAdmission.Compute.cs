@@ -57,6 +57,22 @@ internal static partial class BodyUnitAdmission
                 $"Workflow '{workflow.Name}' node '{node.Name}' declares only outlet '{only}'; a single outlet must be 'next'."));
         }
 
+        if (node.Returns.Length != result.Returns.Length || !node.Returns.Zip(result.Returns).All(pair =>
+                pair.First.Name == pair.Second.Name && pair.First.Type == pair.Second.Type.ModelType))
+        {
+            return (null, null, null, Refuse(
+                requirement,
+                "STAGE-ESM-021",
+                $"Workflow '{workflow.Name}' node '{node.Name}' has no wrapper-ready compute descriptor."));
+        }
+        if (node.Returns.FirstOrDefault(field => field.Type.IsCollection) is { } collection)
+        {
+            return (null, null, null, Refuse(
+                requirement,
+                "STAGE-ESM-021",
+                $"Workflow '{workflow.Name}' node '{node.Name}' returns collection field '{collection.Name}'; compute collection returns are not supported."));
+        }
+
         var diagnostics = ImmutableArray.CreateBuilder<ArtifactRenderDiagnostic>();
         if (!SemanticImplementationAdmission.TryGetVerifiedBody(
                 context.Request,
@@ -84,12 +100,41 @@ internal static partial class BodyUnitAdmission
             descriptor.Members.Any(member => member.Source.Kind == SemanticContextSourceKinds.TriggerFact),
             [.. earlier.Select(member => new BodyComputeInput(member.Name, member.Path[0], member.Path[1]))],
             result.Outlets,
-            [.. result.Returns.Select(field => field.Name)]);
-        return (descriptor, shape, body, null);
+            [.. node.Returns.Select(field => new BodyComputeReturn(field.Name, field.Type))]);
+        return (descriptor, BindReturnTypes(context, shape), body, null);
     }
 
     internal static string ComputeIdentifier(string name) =>
         string.Concat(name.EnumerateRunes().Where(rune => Rune.GetUnicodeCategory(rune) != UnicodeCategory.Format));
+
+    static BodyComputeShape BindReturnTypes(SemanticApplicationContext context, BodyComputeShape shape)
+    {
+        var concepts = ImmutableDictionary.CreateBuilder<string, BodyComputeConcept>(StringComparer.Ordinal);
+        var composites = ImmutableDictionary.CreateBuilder<string, ImmutableDictionary<string, SemanticTypeReference>>(StringComparer.Ordinal);
+        var pending = new Stack<SemanticTypeReference>(shape.Returns.Select(field => field.Type));
+        while (pending.TryPop(out var type))
+        {
+            var id = type.Target.ToString();
+            if (type.Kind == SemanticTypeReferenceKind.Concept && !concepts.ContainsKey(id))
+            {
+                var concept = context.Concepts[type.Target];
+                concepts.Add(id, new(concept.Primitive, concept.Values));
+            }
+            if (type.Kind == SemanticTypeReferenceKind.CompositeType && !composites.ContainsKey(id))
+            {
+                // Keep references by identity and register each definition before visiting its members.
+                var properties = context.Types[type.Target].Properties;
+                composites.Add(id, properties.ToImmutableDictionary(property => property.Id.ToString(), property => property.Type, StringComparer.Ordinal));
+                foreach (var property in properties) pending.Push(property.Type);
+            }
+        }
+        return shape with
+        {
+            UsesLongWholeNumbers = context.Request.Model.SemanticVersion.IsAtLeast(SemanticVersion.V8),
+            Concepts = concepts.ToImmutable(),
+            Composites = composites.ToImmutable()
+        };
+    }
 
     static string? ComputeNameRefusal(SemanticComputeResultDescriptor result) => result.Outlets.IsDefaultOrEmpty || result.Returns.IsDefault
         ? "the descriptor is missing its outlet or returns declaration"

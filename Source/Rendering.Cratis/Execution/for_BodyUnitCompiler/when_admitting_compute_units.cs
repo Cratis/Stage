@@ -31,6 +31,34 @@ public class when_admitting_compute_units : Specification
     }
 
     [Theory]
+    [InlineData("High", true, false)]
+    [InlineData("class", false, true)]
+    [InlineData("Answer", false, true)]
+    [InlineData("Outlets", false, true)]
+    void should_keep_authored_names_without_accepting_a_single_non_next_outlet(string name, bool single, bool admitted)
+    {
+        var source = a_compute_model.Source($"return result.@{name}(@{name}: 80, note: null, status: global::InvoiceModel.Common.Status.High);", single)
+            .Replace(single ? "next -> Tag" : "High -> Tag", $"{name} -> Tag", StringComparison.Ordinal)
+            .Replace("      score Int\n      note", $"      {name} Int\n      note", StringComparison.Ordinal);
+
+        var unit = Compile(validation_body_model.Load(source));
+
+        unit.Admitted.ShouldEqual(admitted);
+        unit.DiagnosticCode.ShouldEqual(admitted ? null : "STAGE-ESM-021");
+    }
+
+    [Fact]
+    void should_refuse_a_collection_return_during_admission()
+    {
+        var source = a_compute_model.Source("return result.High(new[] { 80L }, null, global::InvoiceModel.Common.Status.High);")
+            .Replace("      score Int\n      note", "      score Int[]\n      note", StringComparison.Ordinal);
+
+        var unit = Compile(validation_body_model.Load(source));
+
+        unit.DiagnosticCode.ShouldEqual("STAGE-ESM-021");
+    }
+
+    [Theory]
     [InlineData("not-an-identifier", false)]
     [InlineData("e\u0301", false)]
     [InlineData("sco\u200Dre", true)]

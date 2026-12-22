@@ -18,7 +18,11 @@ public class when_computing_through_a_provider : given.a_model_root
     async Task should_run_only_the_verified_body(bool changed)
     {
         var body = Body with { Requirement = Body.Requirement with { Role = SemanticImplementationRole.WorkflowCompute } };
-        var unit = Manifest.Entries[0] with { Role = "WorkflowCompute", Compute = new("Review", "Score", false, [], ["High"], ["score"]) };
+        var unit = Manifest.Entries[0] with
+        {
+            Role = "WorkflowCompute",
+            Compute = new("Review", "Score", false, [], ["High"], [new("score", SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.WholeNumber))])
+        };
         compiler.CompileAsync(root, Arg.Any<CancellationToken>()).Returns(Manifest with { Entries = [unit] });
         worker.ComputeAsync(Arg.Any<BodyEvaluationRequest>(), Arg.Any<CancellationToken>()).Returns(new BodyEvaluation("computed")
         {

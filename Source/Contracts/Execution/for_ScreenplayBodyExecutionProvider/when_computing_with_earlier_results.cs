@@ -27,7 +27,13 @@ public class when_computing_with_earlier_results : Specification
         };
         var body = new SemanticImplementationBody(requirement, source);
         var worker = Substitute.For<IBodyWorkerClient>();
-        var shape = new BodyComputeShape("Review", "Risk", false, [new("AssessScore", "Assess", "score")], ["next"], ["score"]);
+        var shape = new BodyComputeShape(
+            "Review",
+            "Risk",
+            false,
+            [new("AssessScore", "Assess", "score")],
+            ["next"],
+            [new("score", SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.WholeNumber))]);
         var entry = new BodyUnitEntry("risk", "WorkflowCompute", true) { BodySha256 = hash, Compute = shape };
         await using var provider = new ScreenplayBodyExecutionProvider(new("revision", [entry]), worker);
         BodyEvaluationRequest? sent = null;

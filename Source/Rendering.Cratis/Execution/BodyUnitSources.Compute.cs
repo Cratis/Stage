@@ -31,7 +31,8 @@ internal static partial class BodyUnitSources
         var result = implicitNext
             ? Unique("__next", body.DescendantTokens().Select(token => BodyUnitAdmission.ComputeIdentifier(token.ValueText)))
             : "result";
-        if (implicitNext) body = (BlockSyntax)new NextReturn(shape.Returns, result).Visit(body)!;
+        var fieldNames = shape.Returns.Select(field => field.Name).ToArray();
+        if (implicitNext) body = (BlockSyntax)new NextReturn(fieldNames, result).Visit(body)!;
         var statements = string.Concat(body.Statements.Select(statement => statement.ToFullString()));
         var types = new SemanticTypeSystem(context);
         var returns = descriptor.Compute!.Returns;
@@ -41,7 +42,7 @@ internal static partial class BodyUnitSources
         var rejectNull = nulls.Length == 0
             ? string.Empty
             : $"{nulls} ? throw new global::System.ArgumentException(\"A required compute field is null.\") : ";
-        var values = string.Join(", ", shape.Returns.Select(Escape));
+        var values = string.Join(", ", fieldNames.Select(Escape));
         var arguments = values.Length == 0 ? string.Empty : ", " + values;
         var methods = string.Join("\n", shape.Outlets.Select(outlet =>
             $"public {answer} {Escape(outlet)}({parameters}) => " +

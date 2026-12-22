@@ -93,6 +93,7 @@ that evaluation does not make the refused construct executable.
 | `STAGE-LIFECYCLE-005` | A join does not gather the branches of a foreach. |
 | `STAGE-LIFECYCLE-006` | An edge leaves by an outlet the engine node does not have. |
 | `STAGE-LIFECYCLE-007` | A trigger is a schedule. |
+| `STAGE-LIFECYCLE-013` | A workflow has a compute node. Its body is not executed. |
 
 ## Specifications
 

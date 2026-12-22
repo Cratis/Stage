@@ -25,7 +25,7 @@ internal static class SemanticDependencyDiscriminators
         SemanticDecisionReadPresence:Required
         SemanticDecisionReadRefusal:Reducer Join Children OpenSubscription PayloadKey ByParts NoRemoval EmptyHandledSet NamedSourceOrStream Singleton KeyType GeneratedKey OptionalKey CollectionKey
         SemanticIdentityOrigin:Persisted LegacyBootstrap
-        SemanticImplementationRole:CommandHandler CommandValidation ConceptValidation RulePredicate PolicyPredicate ReducerTransition QueryPerformer ConstraintPredicate ReactionEffect ValueGeneration
+        SemanticImplementationRole:CommandHandler CommandValidation ConceptValidation RulePredicate PolicyPredicate ReducerTransition QueryPerformer ConstraintPredicate ReactionEffect ValueGeneration WorkflowCompute
         SemanticAttachmentResolution:Resolved UnresolvedFile Pending
         SemanticSliceKind:StateChange StateView Automation Translate
         SemanticPerformedQueryArgumentKind:Key Filter

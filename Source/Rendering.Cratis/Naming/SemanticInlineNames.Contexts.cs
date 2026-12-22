@@ -86,6 +86,8 @@ internal sealed partial class SemanticInlineNames
     /// <returns>The file name.</returns>
     internal string ContextPolicyFile(SemanticTypedContextDescriptor descriptor) => $"PolicyBodies.{ContextBase(descriptor)}.cs";
 
+    internal string ComputeEntry(SemanticTypedContextDescriptor descriptor) => $"{ContextBase(descriptor)}WorkerEntry";
+
     static SemanticInlineNameSite ContextSite(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor)
     {
         var (stem, qualified) = ContextStems(context, descriptor);

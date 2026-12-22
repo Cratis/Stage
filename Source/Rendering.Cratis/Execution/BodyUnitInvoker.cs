@@ -65,7 +65,9 @@ public static class BodyUnitInvoker
         var context = BodyValueMaterializer.Wrapper(wrapper, request, unit);
         var method = assembly.GetType(unit.EntryType!, throwOnError: true)!.GetMethod(unit.EntryMethod!, EntryBinding(unit), [wrapper]);
         if (method is null) return Fault("faulted", "Body entry point is unavailable.");
-        return Result(unit, method.Invoke(null, [context]));
+        return unit.Role == nameof(SemanticImplementationRole.WorkflowCompute)
+            ? BodyComputeInvocation.Read(method.Invoke(null, [context]), unit)
+            : Result(unit, method.Invoke(null, [context]));
     }
 
     static BodyEvaluation Result(BodyUnitEntry unit, object? result) => unit.Role switch
@@ -82,7 +84,7 @@ public static class BodyUnitInvoker
         MapEquals(canonical.PropertyPaths, unit.PropertyPaths) && MapEquals(canonical.PropertyNames, unit.PropertyNames) &&
         MapEquals(canonical.StateMembers, unit.StateMembers) && MapEquals(canonical.EnumValues, unit.EnumValues) &&
         canonical.EventTypes.AsEnumerable().SequenceEqual(unit.EventTypes.AsEnumerable(), StringComparer.Ordinal) &&
-        ProducedEventsMatch(canonical, unit);
+        ProducedEventsMatch(canonical, unit) && BodyComputeInvocation.ShapeMatches(canonical.Compute, unit.Compute);
 
     static bool ProducedEventsMatch(BodyUnitEntry canonical, BodyUnitEntry unit) =>
         canonical.ProducedEvents.Length == unit.ProducedEvents.Length && canonical.ProducedEvents.Zip(unit.ProducedEvents).All(pair =>

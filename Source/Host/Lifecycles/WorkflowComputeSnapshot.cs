@@ -27,6 +27,7 @@ internal sealed record WorkflowComputeSnapshot(
     // Not a Screenplay property name, so no modeled ForEach items selector can address it.
     internal const string Member = "$stageCompute";
     internal const string StartRefusal = "The workflow compute start does not have the required recorded trigger context.";
+    internal const string SizeRefusal = "The subject and event values of the workflow compute start exceed the size a run can record.";
 
     internal static WorkflowComputeSnapshot Record(
         SemanticExecutionPlan plan,

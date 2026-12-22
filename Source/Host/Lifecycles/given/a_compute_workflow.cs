@@ -40,13 +40,17 @@ static class a_compute_workflow
 
         """;
 
-    internal static async Task<LoadedSemanticModel> Load(bool fromEntry = false)
+    internal static async Task<LoadedSemanticModel> Load(bool fromEntry = false, Func<string, string>? change = null)
     {
         using var directory = new TemporarySource();
         var lifecycle = fromEntry ? a_lifecycle_source.Source.Replace("entering start Collect", "entering start Collect\n    entering start Assess", StringComparison.Ordinal) : a_lifecycle_source.Source;
-        await File.WriteAllTextAsync(directory.Source, $"{_system}\n{lifecycle}\n{_workflow}");
+        await File.WriteAllTextAsync(directory.Source, change is null ? $"{_system}\n{lifecycle}\n{_workflow}" : change($"{_system}\n{lifecycle}\n{_workflow}"));
         return await SemanticModelLoader.LoadFromPathAsync(directory.Source);
     }
+
+    /// <summary>Lets the triggering event carry a note.</summary>
+    internal static string WithEventNote(string source, string type) => source
+        .Replace("        produces InvoiceSent\n          for invoiceId\n      event InvoiceSent\n", $"        note {type}\n        produces InvoiceSent\n          for invoiceId\n          note = note\n      event InvoiceSent\n        note {type}\n", StringComparison.Ordinal);
 
     internal static SemanticBodyExecution Bodies(LoadedSemanticModel loaded, Func<BodyEvaluationRequest, BodyEvaluation> answer)
     {

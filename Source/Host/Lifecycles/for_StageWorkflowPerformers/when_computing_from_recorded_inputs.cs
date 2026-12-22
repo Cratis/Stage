@@ -61,16 +61,16 @@ public class when_computing_from_recorded_inputs
     [Fact]
     public async Task should_reuse_the_recorded_subject_trigger_and_occurrence_for_a_retry()
     {
-        var loaded = await a_compute_workflow.Load();
+        var loaded = await a_compute_workflow.Load(change: source => a_compute_workflow.WithEventNote(source, "String optional"));
         var observed = new List<BodyEvaluationRequest>();
         await using var bodies = a_compute_workflow.Bodies(loaded, input =>
         {
             observed.Add(input);
             return a_compute_workflow.Reply("review", a_compute_workflow.Field("score", SemanticValue.Number(7)), a_compute_workflow.Field("reason", SemanticValue.Text("late")));
         });
-        var (first, invocation) = SetUp(loaded.Plan, bodies);
+        var (first, invocation) = SetUp(loaded.Plan, bodies, "recorded");
         var before = await first.Perform(invocation, CancellationToken.None);
-        var (retry, _) = SetUp(loaded.Plan, bodies, subjectStatus: "paid");
+        var (retry, _) = SetUp(loaded.Plan, bodies);
         var after = await retry.Perform(invocation with { Attempt = new(2) }, CancellationToken.None);
 
         Assert.Equal(WorkflowNodeOutcomeStatus.Succeeded, after.Status);
@@ -78,7 +78,7 @@ public class when_computing_from_recorded_inputs
         Assert.All(observed, input =>
         {
             Assert.Equal(SemanticValue.Text("sent"), Assert.Single(Assert.IsType<SemanticCompositeValue>(SemanticValueWire.Read(input.Members["Subject"])).Properties).Value);
-            Assert.Empty(Assert.IsType<SemanticCompositeValue>(SemanticValueWire.Read(input.Members["Trigger"])).Properties);
+            Assert.Equal(SemanticValue.Text("recorded"), Assert.Single(Assert.IsType<SemanticCompositeValue>(SemanticValueWire.Read(input.Members["Trigger"])).Properties).Value);
             Assert.Equal(SemanticValue.Text("1970-01-01T00:00:00.0000000+00:00"), SemanticValueWire.Read(input.Members["Occurred"]));
             Assert.IsType<SemanticNullValue>(SemanticValueWire.Read(input.Members["Tenant"]));
         });
@@ -122,15 +122,70 @@ public class when_computing_from_recorded_inputs
         Assert.DoesNotContain("private identifier", refusal.Value, StringComparison.Ordinal);
     }
 
-    static (IWorkflowNodePerformer Performer, WorkflowNodeInvocation Invocation) SetUp(SemanticExecutionPlan plan, SemanticBodyExecution bodies, string subjectStatus = "sent")
+    [Theory]
+    [InlineData("subject")]
+    [InlineData("event")]
+    [InlineData("result")]
+    public async Task should_refuse_compute_that_would_record_protected_values(string position)
+    {
+        var loaded = await a_compute_workflow.Load(change: source =>
+        {
+            var declared = source.Replace("concept InvoiceId : Uuid\n", "concept InvoiceId : Uuid\nconcept Note : String pii\n", StringComparison.Ordinal);
+            return position switch
+            {
+                "subject" => declared.Replace("  sku String\n", "  sku Note\n", StringComparison.Ordinal),
+                "event" => a_compute_workflow.WithEventNote(declared, "Note optional"),
+                _ => declared.Replace("reason String\n", "reason Note\n", StringComparison.Ordinal)
+            };
+        });
+        await using var bodies = a_compute_workflow.Bodies(loaded, _ => throw new InvalidOperationException("A refused workflow cannot call its worker."));
+        var refusal = Assert.Single(LifecycleAdmission.ForRuntime(loaded.Plan, bodies), refusal => refusal.Owner == a_compute_workflow.Workflow && refusal.Code == LifecycleCodes.ComputeNode);
+        Assert.Contains("personal data or secrets", refusal.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("invoice", true)]
+    [InlineData("another invoice", false)]
+    public async Task should_admit_a_recorded_start_only_for_its_own_subject(string subject, bool admitted)
+    {
+        var loaded = await a_compute_workflow.Load();
+        await using var bodies = a_compute_workflow.Bodies(loaded, _ => throw new InvalidOperationException("Admission cannot call the worker."));
+        var key = new WorkflowKey(StageLifecycleEffects.Scope, new(a_compute_workflow.Workflow));
+        var definition = Assert.IsType<WorkflowDefinitionSnapshot>(await StageWorkflowDefinitions.For(loaded.Plan, bodies: bodies).GetActive(key));
+        var recorded = Record(loaded.Plan);
+        var trigger = new WorkflowTrigger(
+            WorkflowTriggerKind.Signal,
+            new("stage"),
+            new("request"),
+            new(new("Invoice"), new(subject)),
+            new WorkflowContractReference(recorded.EventContract!, recorded.EventRevision!.Value),
+            new(JsonSerializer.Serialize(new Dictionary<string, WorkflowComputeSnapshot> { [WorkflowComputeSnapshot.Member] = recorded })),
+            [],
+            new("invoice"),
+            new("request"),
+            new("actor"),
+            DateTimeOffset.UnixEpoch);
+        var rejections = await new StageComputeStartAdmission(loaded.Plan).Check(key, definition, trigger);
+        Assert.Equal(admitted, !rejections.Any());
+    }
+
+    static WorkflowComputeSnapshot Record(SemanticExecutionPlan plan, string? note = null)
+    {
+        var workflow = plan.Model.Application.Workflows.Single(candidate => candidate.Name == a_compute_workflow.Workflow);
+        var key = SemanticValue.Text("invoice");
+        var status = plan.ReadModels[workflow.Subject].Properties.Single(property => property.Name == "status");
+        var sent = plan.Events.Values.Single(contract => contract.Name == "InvoiceSent");
+        SemanticPropertyValue[] values = note is null ? [] : [new(sent.Properties.Single(property => property.Name == "note").Id, SemanticValue.Text(note))];
+        var fact = new SemanticFact(sent.Id, key, [.. values]) { Occurred = DateTimeOffset.UnixEpoch };
+        return WorkflowComputeSnapshot.Record(plan, workflow, key, [new(status.Id, SemanticValue.Text("sent"))], fact);
+    }
+
+    static (IWorkflowNodePerformer Performer, WorkflowNodeInvocation Invocation) SetUp(SemanticExecutionPlan plan, SemanticBodyExecution bodies, string? note = null)
     {
         var workflow = plan.Model.Application.Workflows.Single(candidate => candidate.Name == a_compute_workflow.Workflow);
         var capability = WorkflowGraphSpecs.ComputeCapability(workflow.Name, a_compute_workflow.Node);
         var performer = new StageWorkflowPerformers(plan, () => throw new InvalidOperationException("No live subject is available to compute."), bodies).For(new(capability, 1))!;
-        var key = SemanticValue.Text("invoice");
-        var status = plan.ReadModels[workflow.Subject].Properties.Single(property => property.Name == "status");
-        var fact = new SemanticFact(plan.Events.Values.Single(contract => contract.Name == "InvoiceSent").Id, key, []) { Occurred = DateTimeOffset.UnixEpoch };
-        var recorded = WorkflowComputeSnapshot.Record(plan, workflow, key, [new(status.Id, SemanticValue.Text(subjectStatus))], fact);
+        var recorded = Record(plan, note);
         var payload = JsonSerializer.Serialize(new { trigger = new { payload = new Dictionary<string, WorkflowComputeSnapshot> { [WorkflowComputeSnapshot.Member] = recorded } }, nodes = new { } });
         return (performer, new(new(new("Default"), new("run")), new(new(a_compute_workflow.Node), new("root"), 1), new(1), new("key"), new("{}"), new(payload), []));
     }

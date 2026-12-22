@@ -79,10 +79,10 @@ public static class LifecycleAdmission
             .Where(entry => entry.Kind == SemanticStateEntryKind.StartWorkflow && entry.Workflow is not null)
             .Select(entry => (entry.Workflow, Machine: machine.Name)))
             .ToLookup(entry => entry.Workflow, entry => entry.Machine, StringComparer.Ordinal);
-        return WorkflowGraphSpecs.ForRuntime(plan, (workflow, node) => ComputeRefusal(workflow, node, starters[workflow.Name], bodies));
+        return WorkflowGraphSpecs.ForRuntime(plan, (workflow, node) => ComputeRefusal(plan, workflow, node, starters[workflow.Name], bodies));
     }
 
-    static string? ComputeRefusal(SemanticWorkflow workflow, SemanticWorkflowNode node, IEnumerable<string> starters, SemanticBodyExecution? bodies)
+    static string? ComputeRefusal(SemanticExecutionPlan plan, SemanticWorkflow workflow, SemanticWorkflowNode node, IEnumerable<string> starters, SemanticBodyExecution? bodies)
     {
         var unit = bodies?.Manifest.Entries.FirstOrDefault(entry => entry.RequirementId == node.RequirementId);
         var unavailable = bodies?.IsAdmitted(node.RequirementId) != true || unit is not { Role: nameof(SemanticImplementationRole.WorkflowCompute), Compute: not null } ||
@@ -97,6 +97,21 @@ public static class LifecycleAdmission
             return refusal is null ? mismatch : $"{mismatch} {refusal}";
         }
 
+        if (refusal is null && RecordsProtectedValues(plan, workflow, node))
+        {
+            return $"Workflow '{workflow.Name}' computes '{node.Name}' from or into personal data or secrets, which the run journal would record without protection.";
+        }
+
         return refusal;
     }
+
+    // The run journal keeps the subject, the triggering event and the computed values as plain JSON, outside the event store's protection.
+    static bool RecordsProtectedValues(SemanticExecutionPlan plan, SemanticWorkflow workflow, SemanticWorkflowNode node) => ProtectedTypes.Any(
+        plan.Model.Application,
+        [
+            .. plan.ReadModels[workflow.Subject].Properties.Select(property => property.Type),
+            .. workflow.Nodes.Where(candidate => candidate.Kind == SemanticWorkflowNodeKind.Trigger && candidate.TriggerKind == SemanticWorkflowTriggerKind.Event)
+                .SelectMany(trigger => plan.Events[trigger.Event].Properties).Select(property => property.Type),
+            .. node.Returns.Select(field => field.Type)
+        ]);
 }

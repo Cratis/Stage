@@ -78,6 +78,9 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
         var payload = LifecycleSubjects.SubjectJson(plan, workflow.Subject, key, subject.IsDefault ? [] : subject);
         if (snapshot is not null) payload[WorkflowComputeSnapshot.Member] = JsonSerializer.SerializeToNode(snapshot);
 
+        var data = new WorkflowData(payload.ToJsonString());
+        if (compute && data.ExceedsLimit) throw new InvalidOperationException(WorkflowComputeSnapshot.SizeRefusal);
+
         var eventContract = snapshot is { EventContract: { } id, EventRevision: { } revision }
             ? new WorkflowContractReference(id, revision)
             : WorkflowContractReference.Any;
@@ -87,7 +90,7 @@ internal sealed class StageLifecycleEffects(SemanticExecutionPlan plan, ISemanti
             new WorkflowDeduplicationKey($"{text}:{deduplication}"),
             new WorkflowSubjectReference(new WorkflowSubjectKind(plan.ReadModels[workflow.Subject].Name), new WorkflowSubjectId(text)),
             eventContract,
-            new WorkflowData(payload.ToJsonString()),
+            data,
             [],
             new WorkflowCorrelationKey(text),
             WorkflowCausationKey.None,

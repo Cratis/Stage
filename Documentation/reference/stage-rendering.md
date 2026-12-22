@@ -119,7 +119,7 @@ conversion diagnostics before creating a profile; warnings alone do not refuse i
 | --- | --- | --- |
 | `STAGE-PROJECTION-001` | Error | Projection sequence |
 | `STAGE-PROJECTION-002` | Error | Projection variant |
-| `STAGE-PROJECTION-003` | Error | Unsupported projection block |
+| `STAGE-PROJECTION-003` | Error | Unsupported projection block, including an `all` block with `include unmatched joins` |
 | `STAGE-PROJECTION-004` | Error | Unsupported projection mapping, including its property |
 | `STAGE-PROJECTION-005` | Error | Unsupported projection expression |
 | `STAGE-PROJECTION-006` | Error | Unsupported projection key |

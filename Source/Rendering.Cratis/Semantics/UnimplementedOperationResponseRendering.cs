@@ -16,7 +16,8 @@ internal static class UnimplementedOperationResponseRendering
     /// <returns>The generated mapper source.</returns>
     internal static RenderedFile Render(SemanticApplicationContext context) => new(
         $"GeneratedPolicies/{TypeName}.cs",
-        context.CodeBuilder().Namespace(context.PoliciesNamespace)
+        // This fixed source has no modeled references or imports to resolve.
+        new CSharpCodeBuilder().Namespace(context.PoliciesNamespace)
             .Summary("Maps Stage's unimplemented operation placeholders to a safe public response.")
             .OpenBlock($"public sealed class {TypeName} : global::Cratis.Arc.Exceptions.IExceptionResponseMapper")
             .Line("/// <inheritdoc/>")

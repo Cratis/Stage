@@ -195,6 +195,7 @@ internal static partial class SemanticCommandSpecificationRenderer
             return;
         }
         var execute = $"_result = await _scenario.Execute(new {commandName}({string.Join(", ", scope.Arguments)}));";
+
         // A command reading identity details runs as an explicit anonymous caller, never as an ambient principal.
         var anonymous = scope.Specification.GivenCaller is null && SemanticIdentityDetailSupport.Uses(scope.Command);
         if (!anonymous && scope.Specification is { GivenCaller: null, GivenIdentity: null })

@@ -119,21 +119,25 @@ public sealed class LifecycleDriver(SemanticExecutionPlan plan, ISemanticRuntime
         .. machine.Transitions.Select(transition => (SemanticId?)transition.Event)
     ];
 
-    async Task Enter(StateEntryInvocation entry, Func<SemanticId, Task<ImmutableArray<SemanticPropertyValue>>> subject)
+    static ImmutableArray<SemanticPropertyValue> Present(ImmutableArray<SemanticPropertyValue> subject) => subject.IsDefault ? [] : subject;
+
+    async Task Enter(StateEntryInvocation entry, SemanticFact fact, Func<SemanticId, Task<ImmutableArray<SemanticPropertyValue>>> subject)
     {
         var effect = entry.Effect;
         switch (effect.Kind)
         {
             case SemanticStateEntryKind.SendCommand:
-                await effects.Send(plan.Commands[effect.Command], entry.Key, await subject(entry.Machine.ReadModel));
+                await effects.Send(plan.Commands[effect.Command], entry.Key, Present(await subject(entry.Machine.ReadModel)));
                 break;
             case SemanticStateEntryKind.InvokeAbility:
-                await effects.Invoke(entry, await subject(entry.Machine.ReadModel));
+                await effects.Invoke(entry, Present(await subject(entry.Machine.ReadModel)));
                 break;
             default:
                 if (plan.Model.Application.Workflows.FirstOrDefault(workflow => workflow.Name == effect.Workflow) is { } started && executableWorkflows.Contains(started.Name))
                 {
-                    await effects.Start(started, entry.Key, entry.Causation, await subject(started.Subject));
+                    // A state entry never supplies a declared event trigger, even if that event caused the transition.
+                    var cause = started.Nodes.Any(node => node.Kind == SemanticWorkflowNodeKind.Trigger && node.TriggerKind == SemanticWorkflowTriggerKind.Event) ? null : fact;
+                    await Start(started, entry.Key, entry.Causation, await subject(started.Subject), cause);
                 }
 
                 break;
@@ -150,14 +154,14 @@ public sealed class LifecycleDriver(SemanticExecutionPlan plan, ISemanticRuntime
             if (subjects.TryGetValue(readModel, out var known)) return known;
             var instances = await runtime.ReadModels(readModel);
             var instance = instances.FirstOrDefault(candidate => Equals(candidate.Key, fact.Destination));
-            return subjects[readModel] = instance?.Values ?? [];
+            return subjects[readModel] = instance?.Values ?? default;
         }
 
         foreach (var (machine, state, entering) in entered)
         {
             for (var position = 0; position < entering.Length; position++)
             {
-                await Enter(new(machine, state, position + 1, entering[position], fact.Destination, $"entered:{machine.Name}:{state}:{index}"), Subject);
+                await Enter(new(machine, state, position + 1, entering[position], fact.Destination, $"entered:{machine.Name}:{state}:{index}"), fact, Subject);
             }
         }
 
@@ -212,13 +216,18 @@ public sealed class LifecycleDriver(SemanticExecutionPlan plan, ISemanticRuntime
         {
             // A state entered by a machine that also starts this workflow shares the dedup key, so the run starts once.
             var enteredBy = node.TriggerKind == SemanticWorkflowTriggerKind.StateEntered ? $"entered:{node.StateMachine}:{node.State}:{index}" : $"event:{index}";
-            await effects.Start(workflow, fact.Destination, enteredBy, await subject(workflow.Subject));
+            await Start(workflow, fact.Destination, enteredBy, await subject(workflow.Subject), fact);
         }
         else if (node.Kind == SemanticWorkflowNodeKind.Wait && node.Event == fact.EventContract)
         {
             await effects.Resume(workflow, node.Name, fact.Destination);
         }
     }
+
+    Task Start(SemanticWorkflow workflow, SemanticValue key, string deduplication, ImmutableArray<SemanticPropertyValue> subject, SemanticFact? fact) =>
+        workflow.Nodes.Any(node => node.Kind == SemanticWorkflowNodeKind.Compute)
+            ? effects.Start(workflow, key, deduplication, subject, fact)
+            : effects.Start(workflow, key, deduplication, Present(subject));
 
     sealed record ObservingMachine(SemanticStateMachine Machine, HashSet<SemanticId?> Events)
     {

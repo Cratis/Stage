@@ -93,7 +93,22 @@ that evaluation does not make the refused construct executable.
 | `STAGE-LIFECYCLE-005` | A join does not gather the branches of a foreach. |
 | `STAGE-LIFECYCLE-006` | An edge leaves by an outlet the engine node does not have. |
 | `STAGE-LIFECYCLE-007` | A trigger is a schedule. |
-| `STAGE-LIFECYCLE-013` | A workflow has a compute node. Its body is not executed. |
+| `STAGE-LIFECYCLE-013` | A compute node has no admitted body or the host cannot supply its declared trigger context. |
+
+### Compute nodes in the live host
+
+The live host runs admitted `compute` bodies in the isolated body worker. When it starts a run, it records the subject row, key,
+event values (for an event trigger), and the occurrence time when the committed fact carries one. A compute attempt reads that
+snapshot and the recorded outputs of earlier nodes, not the current read model. When the engine resumes a run, it reuses a
+completed node's recorded outlet and outputs. An unrecorded attempt can run again, so compute bodies must be pure. Tenant is
+passed as `null`: this host does not record a tenant in the compute context.
+
+An event-triggered workflow with a compute node cannot also be started by a state entry. The entry supplies no triggering event
+of the declared type, so admission refuses the workflow with `STAGE-LIFECYCLE-013`. Compute runs must start through Stage to
+record the subject and key. A manual start cannot supply the event required by an event trigger. State triggers have no event
+payload. Workflows that mix trigger kinds or declare more than one triggering event remain refused until the typed context can
+distinguish them. Scheduled workflows remain unsupported. Workflows without a compute node are unaffected. Rendering still
+refuses compute nodes.
 
 ## Specifications
 

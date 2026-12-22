@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
+using Cratis.Screenplay.Semantics.Execution;
 
 namespace Cratis.Stage.Lifecycles;
 
@@ -37,6 +38,17 @@ public interface ILifecycleEffects
     /// <param name="subject">The current values of the subject read model instance; empty when there is none.</param>
     /// <returns>A task that completes when the run was admitted.</returns>
     Task Start(SemanticWorkflow workflow, SemanticValue key, string deduplication, ImmutableArray<SemanticPropertyValue> subject);
+
+    /// <summary>Starts a run with the committed fact that caused the start, if there was one.</summary>
+    /// <param name="workflow">The workflow.</param>
+    /// <param name="key">The key of the subject read model instance.</param>
+    /// <param name="deduplication">Identifies what started the run, so a repeated start finds the run it started.</param>
+    /// <param name="subject">The current values of the subject read model instance; default when there is no row.</param>
+    /// <param name="fact">The committed fact that caused the start, if available.</param>
+    /// <returns>A task that completes when the run was admitted.</returns>
+    Task Start(SemanticWorkflow workflow, SemanticValue key, string deduplication, ImmutableArray<SemanticPropertyValue> subject, SemanticFact? fact) =>
+        Start(workflow, key, deduplication, subject.IsDefault ? [] : subject);
+
 
     /// <summary>
     /// Resolves the waits for an event that open runs of a workflow hold for one subject.

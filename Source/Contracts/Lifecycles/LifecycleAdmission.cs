@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Execution;
 
 namespace Cratis.Stage.Contracts.Lifecycles;
 
@@ -21,12 +22,18 @@ public static class LifecycleAdmission
     /// </summary>
     /// <param name="plan">The execution plan.</param>
     /// <returns>The refusals, in model order.</returns>
-    public static ImmutableArray<LifecycleRefusal> ForRuntime(SemanticExecutionPlan plan)
+    public static ImmutableArray<LifecycleRefusal> ForRuntime(SemanticExecutionPlan plan) => ForRuntime(plan, null);
+
+    /// <summary>Finds what the runtime cannot drive with the given compiled bodies.</summary>
+    /// <param name="plan">The execution plan.</param>
+    /// <param name="bodies">The isolated body execution configuration, if available.</param>
+    /// <returns>The refusals, in model order.</returns>
+    public static ImmutableArray<LifecycleRefusal> ForRuntime(SemanticExecutionPlan plan, SemanticBodyExecution? bodies)
     {
         var refusals = ImmutableArray.CreateBuilder<LifecycleRefusal>();
         refusals.AddRange(StateEntryBodyAdmission.Refusals(plan.Model.Application));
         var refusedWorkflows = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var graph in WorkflowGraphSpecs.For(plan))
+        foreach (var graph in RuntimeGraphs(plan, bodies))
         {
             var found = graph.Refusals.ToList();
             foreach (var trigger in graph.Workflow.Nodes.Where(node => node.Kind == SemanticWorkflowNodeKind.Trigger && node.TriggerKind == SemanticWorkflowTriggerKind.Schedule))
@@ -54,9 +61,42 @@ public static class LifecycleAdmission
     /// </summary>
     /// <param name="plan">The execution plan.</param>
     /// <returns>The executable workflow names.</returns>
-    public static IReadOnlySet<string> ExecutableWorkflows(SemanticExecutionPlan plan)
+    public static IReadOnlySet<string> ExecutableWorkflows(SemanticExecutionPlan plan) => ExecutableWorkflows(plan, null);
+
+    /// <summary>Gets the names of the workflows the runtime drives with the given compiled bodies.</summary>
+    /// <param name="plan">The execution plan.</param>
+    /// <param name="bodies">The isolated body execution configuration, if available.</param>
+    /// <returns>The executable workflow names.</returns>
+    public static IReadOnlySet<string> ExecutableWorkflows(SemanticExecutionPlan plan, SemanticBodyExecution? bodies)
     {
-        var refused = ForRuntime(plan).Select(refusal => refusal.Owner).ToHashSet(StringComparer.Ordinal);
+        var refused = ForRuntime(plan, bodies).Select(refusal => refusal.Owner).ToHashSet(StringComparer.Ordinal);
         return plan.Model.Application.Workflows.Select(workflow => workflow.Name).Where(name => !refused.Contains(name)).ToHashSet(StringComparer.Ordinal);
+    }
+
+    internal static ImmutableArray<WorkflowGraphSpec> RuntimeGraphs(SemanticExecutionPlan plan, SemanticBodyExecution? bodies)
+    {
+        var starters = plan.Model.Application.StateMachines.SelectMany(machine => machine.States.SelectMany(state => state.Entering)
+            .Where(entry => entry.Kind == SemanticStateEntryKind.StartWorkflow && entry.Workflow is not null)
+            .Select(entry => (Workflow: entry.Workflow!, Machine: machine.Name)))
+            .ToLookup(entry => entry.Workflow, entry => entry.Machine, StringComparer.Ordinal);
+        return WorkflowGraphSpecs.ForRuntime(plan, (workflow, node) => ComputeRefusal(workflow, node, starters[workflow.Name], bodies));
+    }
+
+    static string? ComputeRefusal(SemanticWorkflow workflow, SemanticWorkflowNode node, IEnumerable<string> starters, SemanticBodyExecution? bodies)
+    {
+        var unit = bodies?.Manifest.Entries.FirstOrDefault(entry => entry.RequirementId == node.RequirementId);
+        var unavailable = bodies is null || !bodies.IsAdmitted(node.RequirementId) || unit is not { Role: nameof(SemanticImplementationRole.WorkflowCompute), Compute: not null } ||
+            !bodies.Bodies.Any(body => body.Requirement.RequirementId == node.RequirementId);
+        var refusal = unavailable
+            ? $"{WorkflowGraphSpecs.OpaqueCompute(node)} {unit?.DiagnosticMessage ?? BodyDiagnostics.Format(unit?.DiagnosticCode ?? BodyDiagnostics.WorkerFailed, "No admitted workflow compute unit is available.")}"
+            : null;
+        if (workflow.Nodes.Any(candidate => candidate.Kind == SemanticWorkflowNodeKind.Trigger && candidate.TriggerKind == SemanticWorkflowTriggerKind.Event) &&
+            starters.FirstOrDefault() is { } machine)
+        {
+            var mismatch = $"Workflow '{workflow.Name}' is started by state machine '{machine}', whose state entry supplies no triggering event of the declared type.";
+            return refusal is null ? mismatch : $"{mismatch} {refusal}";
+        }
+
+        return refusal;
     }
 }

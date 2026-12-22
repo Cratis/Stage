@@ -4,6 +4,7 @@
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Lifecycles;
 
@@ -17,7 +18,7 @@ internal static class StageLifecycleEndpoints
     /// <summary>The route that reports state machines and workflow runs.</summary>
     internal const string Route = "/stage/lifecycles";
 
-    internal static void Map(WebApplication app, SemanticExecutionPlan plan, Func<LifecycleDriver?> driver)
+    internal static void Map(WebApplication app, SemanticExecutionPlan plan, Func<LifecycleDriver?> driver, SemanticBodyExecution? bodies = null)
     {
         var application = plan.Model.Application;
         app.MapGet(Route, async () =>
@@ -31,14 +32,14 @@ internal static class StageLifecycleEndpoints
                 machines.Add(new { machine.Name, States = states.Select(item => new { Key = LifecycleSubjects.KeyText(item.Key), item.State }) });
             }
 
-            var executable = LifecycleAdmission.ExecutableWorkflows(plan);
+            var executable = LifecycleAdmission.ExecutableWorkflows(plan, bodies);
             var workflows = new List<object>();
             foreach (var workflow in application.Workflows)
             {
                 workflows.Add(new { workflow.Name, Runs = executable.Contains(workflow.Name) ? await effects.Runs(workflow.Name) : [] });
             }
 
-            return Results.Json(new { StateMachines = machines, Workflows = workflows, Refused = LifecycleAdmission.ForRuntime(plan) }, StageJson.Options);
+            return Results.Json(new { StateMachines = machines, Workflows = workflows, Refused = LifecycleAdmission.ForRuntime(plan, bodies) }, StageJson.Options);
         });
         app.MapPost($"{Route}/workflows/{{workflow}}/subjects/{{subject}}/approvals/{{node}}", async (string workflow, string subject, string node, ApprovalDecision decision) =>
         {

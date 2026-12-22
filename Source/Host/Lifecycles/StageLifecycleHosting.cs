@@ -6,6 +6,7 @@ using Cratis.Choreography.Workflows.Adapters;
 using Cratis.Choreography.Workflows.Definitions;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Host.Invocations;
 using Cratis.Stage.Lifecycles;
@@ -26,10 +27,12 @@ internal static class StageLifecycleHosting
     /// </summary>
     /// <param name="services">The service collection.</param>
     /// <param name="plan">The execution plan of the loaded model.</param>
-    internal static void Add(IServiceCollection services, SemanticExecutionPlan plan)
+    /// <param name="bodies">The compiled bodies available to the live host.</param>
+    internal static void Add(IServiceCollection services, SemanticExecutionPlan plan, SemanticBodyExecution? bodies = null)
     {
-        services.AddSingleton<IWorkflowDefinitions>(provider => StageWorkflowDefinitions.For(plan, provider.GetService<IAbilityCatalog>()));
-        services.AddSingleton<IWorkflowNodePerformers>(provider => new StageWorkflowPerformers(plan, () => provider.GetRequiredService<ISemanticRuntime>()));
+        services.AddSingleton<IWorkflowDefinitions>(provider => StageWorkflowDefinitions.For(plan, provider.GetService<IAbilityCatalog>(), bodies));
+        services.AddSingleton<IWorkflowNodePerformers>(provider => new StageWorkflowPerformers(plan, () => provider.GetRequiredService<ISemanticRuntime>(), bodies));
+        services.AddSingleton<IWorkflowAdmissionPolicy>(new StageComputeStartAdmission(plan));
         services.AddSingleton(provider => new StateEntryAbilities(plan, provider.GetService<IAbilityInvocations>));
         services.AddSingleton(provider => new StageLifecycleEffects(plan, provider.GetRequiredService<ISemanticRuntime>(), provider.GetRequiredService<IWorkflows>(), provider.GetRequiredService<StateEntryAbilities>(), provider.GetRequiredService<IGrainFactory>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IInvocationOriginHandler, StateMachineEntryOriginHandler>());
@@ -40,19 +43,20 @@ internal static class StageLifecycleHosting
     /// </summary>
     /// <param name="services">The application services.</param>
     /// <param name="plan">The execution plan.</param>
+    /// <param name="bodies">The compiled bodies available to the live host.</param>
     /// <returns>The driver, to be disposed with the application; null when the model declares no state machine or workflow.</returns>
-    internal static async Task<LifecycleDriver?> Start(IServiceProvider services, SemanticExecutionPlan plan)
+    internal static async Task<LifecycleDriver?> Start(IServiceProvider services, SemanticExecutionPlan plan, SemanticBodyExecution? bodies = null)
     {
         var application = plan.Model.Application;
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Cratis.Stage.Lifecycles");
-        foreach (var refusal in LifecycleAdmission.ForRuntime(plan))
+        foreach (var refusal in LifecycleAdmission.ForRuntime(plan, bodies))
         {
             LifecycleLog.WorkflowRefused(logger, refusal.Owner, refusal.Code, refusal.Message);
         }
 
         if (application.StateMachines.IsDefaultOrEmpty && application.Workflows.IsDefaultOrEmpty) return null;
         var runtime = services.GetRequiredService<ISemanticRuntime>();
-        var driver = new LifecycleDriver(plan, runtime, (ISemanticWorldFacts)runtime, services.GetRequiredService<StageLifecycleEffects>(), LifecycleAdmission.ExecutableWorkflows(plan), logger);
+        var driver = new LifecycleDriver(plan, runtime, (ISemanticWorldFacts)runtime, services.GetRequiredService<StageLifecycleEffects>(), LifecycleAdmission.ExecutableWorkflows(plan, bodies), logger);
         await driver.Start();
         return driver;
     }

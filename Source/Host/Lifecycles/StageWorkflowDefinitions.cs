@@ -7,6 +7,7 @@ using Cratis.Choreography.Workflows.Graphs;
 using Cratis.DependencyInjection;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Host.Invocations;
 
@@ -46,11 +47,12 @@ internal sealed class StageWorkflowDefinitions : IWorkflowDefinitions
     /// </summary>
     /// <param name="plan">The execution plan.</param>
     /// <param name="abilities">The ability catalog, which versions ability nodes; null when the host runs no abilities.</param>
+    /// <param name="bodies">The compiled bodies available to the live host.</param>
     /// <returns>The definitions.</returns>
-    internal static StageWorkflowDefinitions For(SemanticExecutionPlan plan, IAbilityCatalog? abilities = null)
+    internal static StageWorkflowDefinitions For(SemanticExecutionPlan plan, IAbilityCatalog? abilities = null, SemanticBodyExecution? bodies = null)
     {
-        var executable = LifecycleAdmission.ExecutableWorkflows(plan);
-        var snapshots = WorkflowGraphSpecs.For(plan)
+        var executable = LifecycleAdmission.ExecutableWorkflows(plan, bodies);
+        var snapshots = LifecycleAdmission.RuntimeGraphs(plan, bodies)
             .Where(graph => executable.Contains(graph.Workflow.Name))
             .ToDictionary(graph => graph.Workflow.Name, graph => Snapshot(plan, graph, abilities), StringComparer.Ordinal);
         return new(snapshots);
@@ -92,7 +94,7 @@ internal sealed class StageWorkflowDefinitions : IWorkflowDefinitions
     static WorkflowNodeKind Kind(SemanticWorkflowNodeKind kind) => kind switch
     {
         SemanticWorkflowNodeKind.Trigger => WorkflowNodeKind.Trigger,
-        SemanticWorkflowNodeKind.Action => WorkflowNodeKind.Action,
+        SemanticWorkflowNodeKind.Action or SemanticWorkflowNodeKind.Compute => WorkflowNodeKind.Action,
         SemanticWorkflowNodeKind.Decision => WorkflowNodeKind.Decision,
         SemanticWorkflowNodeKind.Wait => WorkflowNodeKind.Wait,
         SemanticWorkflowNodeKind.Approval => WorkflowNodeKind.Approval,

@@ -61,7 +61,22 @@ public static class WorkflowGraphSpecs
     /// <param name="plan">The execution plan.</param>
     /// <param name="workflow">The workflow.</param>
     /// <returns>The translation, with its refusals.</returns>
-    public static WorkflowGraphSpec For(SemanticExecutionPlan plan, SemanticWorkflow workflow)
+    public static WorkflowGraphSpec For(SemanticExecutionPlan plan, SemanticWorkflow workflow) => For(plan, workflow, (_, node) => OpaqueCompute(node));
+
+    /// <summary>
+    /// Gets the capability id of the performer that executes a compute node.
+    /// </summary>
+    /// <param name="workflow">The workflow name.</param>
+    /// <param name="node">The node name.</param>
+    /// <returns>The capability id.</returns>
+    internal static string ComputeCapability(string workflow, string node) => $"stage.compute.{workflow}.{node}";
+
+    internal static ImmutableArray<WorkflowGraphSpec> ForRuntime(SemanticExecutionPlan plan, Func<SemanticWorkflow, SemanticWorkflowNode, string?> computeRefusal) =>
+        [.. plan.Model.Application.Workflows.Select(workflow => For(plan, workflow, computeRefusal))];
+
+    internal static string OpaqueCompute(SemanticWorkflowNode node) => $"Compute '{node.Name}' runs a body, which the runtime does not execute.";
+
+    static WorkflowGraphSpec For(SemanticExecutionPlan plan, SemanticWorkflow workflow, Func<SemanticWorkflow, SemanticWorkflowNode, string?> computeRefusal)
     {
         var refusals = new List<LifecycleRefusal>();
         var triggers = workflow.Nodes.Where(node => node.Kind == SemanticWorkflowNodeKind.Trigger).ToArray();
@@ -71,12 +86,12 @@ public static class WorkflowGraphSpecs
         }
 
         var (joins, forEachOf) = Pair(workflow, refusals);
-        var nodes = workflow.Nodes.Select(node => Node(plan, workflow, node, triggers.FirstOrDefault()?.Name ?? string.Empty, joins, refusals)).ToImmutableArray();
+        var nodes = workflow.Nodes.Select(node => Node(plan, workflow, node, triggers.FirstOrDefault()?.Name ?? string.Empty, joins, refusals, computeRefusal)).ToImmutableArray();
         var edges = Edges(workflow, nodes, forEachOf, joins, refusals);
         return new(workflow, nodes, edges, [.. refusals]);
     }
 
-    static WorkflowGraphNodeSpec Node(SemanticExecutionPlan plan, SemanticWorkflow workflow, SemanticWorkflowNode node, string trigger, Dictionary<string, string> joins, List<LifecycleRefusal> refusals)
+    static WorkflowGraphNodeSpec Node(SemanticExecutionPlan plan, SemanticWorkflow workflow, SemanticWorkflowNode node, string trigger, Dictionary<string, string> joins, List<LifecycleRefusal> refusals, Func<SemanticWorkflow, SemanticWorkflowNode, string?> computeRefusal)
     {
         var name = node.Name;
         WorkflowGraphNodeSpec Make(string capability, string configuration, params string[] outlets) => new(
@@ -124,8 +139,13 @@ public static class WorkflowGraphSpecs
                 };
                 return Make("workflows.join", $$"""{"forEach":"{{forEach}}","mode":"{{mode}}","threshold":{{threshold}}}""", "completed", "partial");
             case SemanticWorkflowNodeKind.Compute:
-                refusals.Add(new(LifecycleCodes.ComputeNode, workflow.Name, $"Compute '{name}' runs a body, which the runtime does not execute.") { Artifact = node.Id });
-                return Make("workflows.unknown", "{}");
+                if (computeRefusal(workflow, node) is { } refusal)
+                {
+                    refusals.Add(new(LifecycleCodes.ComputeNode, workflow.Name, refusal) { Artifact = node.Id });
+                    return Make("workflows.unknown", "{}");
+                }
+
+                return Make(ComputeCapability(workflow.Name, name), "{}", [.. workflow.Edges.Where(edge => edge.From == name).Select(edge => edge.Outlet).Distinct(StringComparer.Ordinal)]);
             default:
                 refusals.Add(new(LifecycleCodes.UnknownNode, workflow.Name, $"Node '{name}' has the unknown kind {node.Kind}.") { Artifact = node.Id });
                 return Make("workflows.unknown", "{}");

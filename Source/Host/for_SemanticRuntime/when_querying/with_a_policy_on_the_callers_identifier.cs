@@ -25,6 +25,8 @@ public class with_a_policy_on_the_callers_identifier : Specification
         ["other"] = Authenticated(new Claim(ClaimTypes.NameIdentifier, "bob"), new Claim("sub", "bob")),
         ["ambiguous"] = Authenticated(new Claim(ClaimTypes.NameIdentifier, "alice"), new Claim(ClaimTypes.NameIdentifier, "bob"), new Claim("sub", "alice")),
         ["another deciding claim"] = Authenticated(new Claim(Subject, "bob"), new Claim("sub", "alice")),
+        ["borrowing"] = new([new ClaimsIdentity([new Claim("name", "carol")], "fixture"), new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "alice")])]),
+        ["blank"] = Authenticated(new Claim(Subject, " "), new Claim("sub", "alice")),
         ["unidentified"] = Authenticated(new Claim("name", "alice")),
         ["unauthenticated"] = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "alice")]))
     };
@@ -96,6 +98,8 @@ public class with_a_policy_on_the_callers_identifier : Specification
     [Fact] void should_return_only_their_own_records_to_another_caller() => _rows["other"].ShouldContainOnly("second");
     [Fact] void should_let_the_strongest_identifier_claim_decide() => _rows["another deciding claim"].ShouldContainOnly("second");
     [Fact] void should_return_nothing_for_an_ambiguous_identifier() => _rows["ambiguous"].ShouldBeEmpty();
+    [Fact] void should_return_nothing_for_an_identifier_only_an_unauthenticated_identity_carries() => _rows["borrowing"].ShouldBeEmpty();
+    [Fact] void should_return_nothing_for_a_blank_identifier() => _rows["blank"].ShouldBeEmpty();
     [Fact] void should_return_nothing_without_an_identifier() => _rows["unidentified"].ShouldBeEmpty();
     [Fact] void should_return_nothing_to_an_unauthenticated_caller() => _rows["unauthenticated"].ShouldBeEmpty();
     [Fact] void should_let_the_owner_run_the_command() => (_withdrawals["owner"] is SemanticAccepted).ShouldBeTrue();
@@ -103,7 +107,7 @@ public class with_a_policy_on_the_callers_identifier : Specification
     [Fact]
     void should_refuse_the_command_to_everyone_else() =>
         _withdrawals.Where(withdrawal => withdrawal.Value is SemanticRejected { Category: SemanticRejectionCategory.Unauthorized })
-            .Select(withdrawal => withdrawal.Key).ShouldContainOnly("other", "ambiguous", "another deciding claim", "unidentified", "unauthenticated");
+            .Select(withdrawal => withdrawal.Key).ShouldContainOnly("other", "ambiguous", "another deciding claim", "borrowing", "blank", "unidentified", "unauthenticated");
 
     static ClaimsPrincipal Authenticated(params Claim[] claims) => new(new ClaimsIdentity(claims, "fixture"));
 

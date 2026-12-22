@@ -30,17 +30,22 @@ internal static class SemanticCallers
 
     static string? UserName(ClaimsPrincipal principal)
     {
-        if (principal.Identity?.Name is { Length: > 0 } name) return name;
-        return Values(principal, "preferred_username") is [var value] ? value : null;
+        string[] names = [.. AuthenticatedIdentities(principal).SelectMany(identity => Values(identity, identity.NameClaimType)).Distinct(StringComparer.Ordinal)];
+        return Single(names.Length != 0 ? names : Values(principal, "preferred_username"));
     }
 
-    static string? CallerId(ClaimsPrincipal principal)
-    {
-        // The first claim type present decides, as in a rendered application; a disagreement never falls through to the next one.
-        var values = _identifierClaims.Select(type => Values(principal, type)).FirstOrDefault(candidates => candidates.Length != 0);
-        return values is [var value] ? value : null;
-    }
+    // The first claim type present decides, as in a rendered application; a disagreement never falls through to the next one.
+    static string? CallerId(ClaimsPrincipal principal) =>
+        Single(_identifierClaims.Select(type => Values(principal, type)).FirstOrDefault(candidates => candidates.Length != 0) ?? []);
+
+    static string? Single(string[] values) => values is [var value] && !string.IsNullOrWhiteSpace(value) ? value : null;
+
+    // Nothing has vouched for the claims of an identity that is not authenticated, even next to one that is.
+    static IEnumerable<ClaimsIdentity> AuthenticatedIdentities(ClaimsPrincipal principal) => principal.Identities.Where(identity => identity.IsAuthenticated);
 
     static string[] Values(ClaimsPrincipal principal, string type) =>
-        [.. principal.FindAll(type).Where(claim => claim.Type == type && claim.Value.Length > 0).Select(claim => claim.Value).Distinct(StringComparer.Ordinal).Take(2)];
+        [.. AuthenticatedIdentities(principal).SelectMany(identity => Values(identity, type)).Distinct(StringComparer.Ordinal)];
+
+    static IEnumerable<string> Values(ClaimsIdentity identity, string type) =>
+        identity.FindAll(type).Where(claim => claim.Type == type && claim.Value.Length > 0).Select(claim => claim.Value);
 }

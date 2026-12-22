@@ -82,6 +82,11 @@ public sealed record ArtifactRenderRequest(
     public UnknownPreservingSemanticDocument? ReceivedDocument { get; init; }
 
     /// <summary>
+    /// Gets the originating source compilation as provenance for a model produced in process rather than received as ESM.
+    /// </summary>
+    public SemanticCompilation? SourceCompilation { get; init; }
+
+    /// <summary>
     /// Gets additional scopes whose slices are unioned with <see cref="Scope"/>. Application scope cannot be combined with others.
     /// </summary>
     public ImmutableArray<ArtifactRenderScope> AdditionalScopes { get; init; } = [];

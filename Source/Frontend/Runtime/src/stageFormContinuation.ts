@@ -14,7 +14,8 @@ export function formContinuation(element: ExternalComponent, form: { command: st
     const actions = element.properties.onSubmit as InteractionAction[] | undefined;
     if (!actions?.length) return noContinuation;
     if (!scope) return { ...noContinuation, messages: ['The form submit continuation requires an interaction scope.'] };
-    const command = form?.command ?? '';
+    const key = element.properties.commandKey;
+    const command = typeof key === 'string' ? key : form?.command ?? '';
     const contracts = scope.context.responseContracts ?? { commandResponse: () => ({ kind: 'void' as const }), targetType: () => undefined };
     const diagnostics = validateResponseBindings({ kind: 'form', command, onSubmit: actions }, contracts);
     const messages = diagnostics.map(diagnostic => diagnostic.message);

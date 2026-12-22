@@ -393,6 +393,36 @@ describe('a native command form', () => {
         expect(screen.getByRole('button', { name: 'Close' }).getAttribute('title')).toBe('This command is not exposed as an API yet');
     });
 
+    it('does not use a registered proxy for an ambiguous command form or action', () => {
+        const fetched = vi.fn();
+        vi.stubGlobal('fetch', fetched);
+        const command = 'IssueInvoice.Issue';
+        const route = '/api/billing/issue-invoice';
+        const properties = {
+            command,
+            metadataStatus: 'ambiguous',
+            metadataError: 'STAGE-SCREEN-008: Ambiguous command reference',
+            fields: [{ name: 'invoiceId', label: 'Invoice ID' }],
+        };
+
+        renderWithoutProvider(
+            <PrimeReactProvider>
+                <StageDataProvider routes={{ commands: { [command]: route }, queries: {} }} locale='en' locales={['en']} screen='Desk'>
+                    <StageCommandForm element={element('invoice-form', 'Stage:commandForm', { ...properties, submitLabel: 'Submit invoice' })} />
+                    <StageAction element={element('invoice-action', 'core:action', { ...properties, label: 'Issue invoice' })} slots={{}} />
+                </StageDataProvider>
+            </PrimeReactProvider>,
+        );
+
+        expect(screen.getByText(/STAGE-SCREEN-008/)).toBeDefined();
+        expect(screen.queryByRole('button', { name: 'Submit invoice' })).toBeNull();
+        const action = screen.getByRole('button', { name: 'Issue invoice' });
+        expect(action.hasAttribute('disabled')).toBe(true);
+        fireEvent.click(action);
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(fetched).not.toHaveBeenCalled();
+    });
+
     it('fails closed when command field and schema metadata are missing', () => {
         const fetched = vi.fn();
         vi.stubGlobal('fetch', fetched);

@@ -34,6 +34,15 @@ public sealed class DeclarativeArtifactRenderPlanner(IEnumerable<IDeclarativeLan
     /// <inheritdoc/>
     public ArtifactRenderPlan Plan(ArtifactRenderRequest request)
     {
+        if (request.ReceivedDocument is null && !ReferenceEquals(request.SourceCompilation?.Model, request.Model))
+        {
+            return Refuse(request, [new(
+                DeclarativeCodes.ProvenanceRequired,
+                ArtifactRenderDiagnosticSeverity.Error,
+                "Declarative rendering requires the received ESM document or the originating source compilation.",
+                request.Model.Application.Id)]);
+        }
+
         // A received document must identify the model it renders before any registered language or kit is consulted.
         if (request.ReceivedDocument is { } received && received.Model.Revision != request.Model.Revision)
         {

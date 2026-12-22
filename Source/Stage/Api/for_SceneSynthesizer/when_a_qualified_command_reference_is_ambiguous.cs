@@ -29,13 +29,16 @@ public class when_a_qualified_command_reference_is_ambiguous : given.two_slices_
 
     void Because() => _commands = [.. SceneSynthesizer.Synthesize(_scene, _model).Screens.Single().SlotContent["content"].OfType<ExternalComponent>()];
 
-    [Fact] void should_clear_the_form_and_actions_authored_bindings() =>
+    [Fact]
+    void should_clear_the_form_and_actions_authored_bindings() =>
         _commands.All(command => !command.Properties.ContainsKey("typeName") && !command.Properties.ContainsKey("route")).ShouldBeTrue();
 
-    [Fact] void should_mark_both_elements_as_ambiguous() =>
+    [Fact]
+    void should_mark_both_elements_as_ambiguous() =>
         _commands.Select(command => command.Properties["metadataStatus"] as string).ShouldEqual(["ambiguous", "ambiguous"]);
 
-    [Fact] void should_identify_both_command_keys_in_the_refusal() =>
+    [Fact]
+    void should_identify_both_command_keys_in_the_refusal() =>
         _commands.Select(command => (string)command.Properties["metadataError"]!).All(error =>
             error.Contains("STAGE-SCREEN-008", StringComparison.Ordinal) &&
             error.Contains("Billing.Sales.IssueInvoice.Issue", StringComparison.Ordinal) &&

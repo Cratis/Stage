@@ -123,6 +123,9 @@ public static class WorkflowGraphSpecs
                     _ => ("all", 0)
                 };
                 return Make("workflows.join", $$"""{"forEach":"{{forEach}}","mode":"{{mode}}","threshold":{{threshold}}}""", "completed", "partial");
+            case SemanticWorkflowNodeKind.Compute:
+                refusals.Add(new(LifecycleCodes.ComputeNode, workflow.Name, $"Compute '{name}' runs a body, which the runtime does not execute.") { Artifact = node.Id });
+                return Make("workflows.unknown", "{}");
             default:
                 refusals.Add(new(LifecycleCodes.UnknownNode, workflow.Name, $"Node '{name}' has the unknown kind {node.Kind}.") { Artifact = node.Id });
                 return Make("workflows.unknown", "{}");

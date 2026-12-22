@@ -67,7 +67,7 @@ public static class WorkflowGraphSpecs
         var triggers = workflow.Nodes.Where(node => node.Kind == SemanticWorkflowNodeKind.Trigger).ToArray();
         if (triggers.Length != 1)
         {
-            refusals.Add(new(LifecycleCodes.SingleTrigger, workflow.Name, $"Workflow '{workflow.Name}' declares {triggers.Length} triggers; the engine runs a graph with exactly one trigger node. Split it into one workflow per trigger."));
+            refusals.Add(new(LifecycleCodes.SingleTrigger, workflow.Name, $"Workflow '{workflow.Name}' declares {triggers.Length} triggers; the engine runs a graph with exactly one trigger node. Split it into one workflow per trigger.") { Artifact = workflow.Id });
         }
 
         var (joins, forEachOf) = Pair(workflow, refusals);
@@ -123,8 +123,11 @@ public static class WorkflowGraphSpecs
                     _ => ("all", 0)
                 };
                 return Make("workflows.join", $$"""{"forEach":"{{forEach}}","mode":"{{mode}}","threshold":{{threshold}}}""", "completed", "partial");
+            case SemanticWorkflowNodeKind.Compute:
+                refusals.Add(new(LifecycleCodes.ComputeNode, workflow.Name, $"Compute '{name}' runs a body, which the runtime does not execute.") { Artifact = node.Id });
+                return Make("workflows.unknown", "{}");
             default:
-                refusals.Add(new(LifecycleCodes.UnknownNode, workflow.Name, $"Node '{name}' has the unknown kind {node.Kind}."));
+                refusals.Add(new(LifecycleCodes.UnknownNode, workflow.Name, $"Node '{name}' has the unknown kind {node.Kind}.") { Artifact = node.Id });
                 return Make("workflows.unknown", "{}");
         }
     }
@@ -134,13 +137,13 @@ public static class WorkflowGraphSpecs
     {
         if (AbilityInputs.Find(plan.Model.Application, node.System, node.Ability) is not ({ } system, { } ability))
         {
-            refusals.Add(new(LifecycleCodes.UnknownNode, workflow.Name, $"Action '{node.Name}' invokes the ability '{node.Ability}', which no system of the model declares."));
+            refusals.Add(new(LifecycleCodes.UnknownNode, workflow.Name, $"Action '{node.Name}' invokes the ability '{node.Ability}', which no system of the model declares.") { Artifact = node.Id });
             return make("workflows.unknown", "{}", []);
         }
 
         if (AbilityInputs.Describe(node.Inputs) is not { } inputs)
         {
-            refusals.Add(new(LifecycleCodes.AbilityNode, workflow.Name, $"Action '{node.Name}' maps an input of the ability '{ability.Name}' from something other than a literal, the subject or an earlier node's field; the engine cannot compose it."));
+            refusals.Add(new(LifecycleCodes.AbilityNode, workflow.Name, $"Action '{node.Name}' maps an input of the ability '{ability.Name}' from something other than a literal, the subject or an earlier node's field; the engine cannot compose it.") { Artifact = node.Id });
             return make("workflows.unknown", "{}", []);
         }
 
@@ -171,7 +174,7 @@ public static class WorkflowGraphSpecs
 
                 if (node.Kind == SemanticWorkflowNodeKind.ForEach)
                 {
-                    refusals.Add(new(LifecycleCodes.NestedForEach, workflow.Name, $"Foreach '{node.Name}' is inside the branches of '{forEach.Name}'; the engine does not run nested fan-outs."));
+                    refusals.Add(new(LifecycleCodes.NestedForEach, workflow.Name, $"Foreach '{node.Name}' is inside the branches of '{forEach.Name}'; the engine does not run nested fan-outs.") { Artifact = node.Id });
                     continue;
                 }
 
@@ -180,7 +183,7 @@ public static class WorkflowGraphSpecs
 
             if (found.Count != 1)
             {
-                refusals.Add(new(LifecycleCodes.ForEachJoin, workflow.Name, $"Foreach '{forEach.Name}' needs exactly one join after its branches; it reaches {found.Count}."));
+                refusals.Add(new(LifecycleCodes.ForEachJoin, workflow.Name, $"Foreach '{forEach.Name}' needs exactly one join after its branches; it reaches {found.Count}.") { Artifact = forEach.Id });
                 continue;
             }
 
@@ -190,7 +193,7 @@ public static class WorkflowGraphSpecs
 
         foreach (var join in workflow.Nodes.Where(node => node.Kind == SemanticWorkflowNodeKind.Join && !joinToForEach.ContainsKey(node.Name)))
         {
-            refusals.Add(new(LifecycleCodes.UnpairedJoin, workflow.Name, $"Join '{join.Name}' does not gather the branches of a foreach; the engine only joins the branches of a fan-out."));
+            refusals.Add(new(LifecycleCodes.UnpairedJoin, workflow.Name, $"Join '{join.Name}' does not gather the branches of a foreach; the engine only joins the branches of a fan-out.") { Artifact = join.Id });
         }
 
         return (joinToForEach, forEachToJoin);
@@ -208,7 +211,7 @@ public static class WorkflowGraphSpecs
 
             if (!byName[origin].Outlets.Contains(outlet))
             {
-                refusals.Add(new(LifecycleCodes.UnknownOutlet, workflow.Name, $"Node '{origin}' has no outlet '{outlet}' in the engine."));
+                refusals.Add(new(LifecycleCodes.UnknownOutlet, workflow.Name, $"Node '{origin}' has no outlet '{outlet}' in the engine.") { Artifact = byName[origin].Source.Id });
                 continue;
             }
 

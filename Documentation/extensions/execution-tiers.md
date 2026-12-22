@@ -52,6 +52,9 @@ A pattern is an exact value or a prefix that ends in `*`, the same rule the [tru
 Stage unpacks the backend from bytes it verifies against the locked digest again, on every start, and removes the folder when the backend stops. It then tells the
 backend where to listen with environment variables and waits until the address accepts connections, so the call that triggered the start does not race it.
 
+Stage picks a free port for a native or shared-host backend. If another process takes that port and the start fails, Stage tries again on another port, up to three
+times in total. A start that fails for any other reason is not repeated.
+
 | Variable | Meaning |
 | --- | --- |
 | `STAGE_EXTENSION_LISTEN` | The address to listen on, as `host:port`. A container is told `0.0.0.0:8080`. |

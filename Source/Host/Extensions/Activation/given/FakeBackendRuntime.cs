@@ -29,6 +29,11 @@ public sealed class FakeBackendRuntime(ExecutionTier tier) : IBackendRuntime
     /// </summary>
     public TaskCompletionSource? Hold { get; set; }
 
+    /// <summary>
+    /// Gets or sets what happens as a backend starts, before the start succeeds or fails.
+    /// </summary>
+    public Action<BackendLaunch>? Starting { get; set; }
+
     /// <inheritdoc/>
     public ExecutionTier Tier => tier;
 
@@ -36,6 +41,7 @@ public sealed class FakeBackendRuntime(ExecutionTier tier) : IBackendRuntime
     public async Task<StartedBackend> Start(BackendLaunch launch, CancellationToken cancellationToken)
     {
         Starts.Add(launch);
+        Starting?.Invoke(launch);
         if (Hold is not null) await Hold.Task;
         if (Failure is not null) throw new BackendStartException(Failure);
 

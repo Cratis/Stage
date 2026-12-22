@@ -151,7 +151,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (diagnostics.Exists(LocalizationCatalogs.BlocksRender)) return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
 
         var lifecycleRefusals = SemanticLifecycleAdmission.Check(context);
-        diagnostics.AddRange(lifecycleRefusals.Select(refusal => Error(refusal.Code, refusal.Message, context.Application.Id)));
+        diagnostics.AddRange(lifecycleRefusals.Select(refusal => Error(refusal.Code, refusal.Message, refusal.Artifact.IsSet ? refusal.Artifact : context.Application.Id)));
         var lifecycleSpecifications = SemanticLifecycleSpecificationAdmission.Classify(context, lifecycleRefusals.IsEmpty);
         diagnostics.AddRange(lifecycleSpecifications.Where(example => example.Exclusion is not null)
             .SelectMany(example => SemanticLifecycleSpecificationAdmission.Warnings(context, example)));

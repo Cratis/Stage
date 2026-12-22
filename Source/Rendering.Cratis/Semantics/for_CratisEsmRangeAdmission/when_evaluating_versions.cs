@@ -46,14 +46,24 @@ public class when_evaluating_versions : given.a_range_model
     [InlineData(39, 0, 39, 0)]
     [InlineData(31, 1, 31, 1)]
     [InlineData(32, 0, 32, 1)]
+    [InlineData(86, 0, 86, 0)]
+    [InlineData(42, 0, 42, 0)]
     public void should_refuse_non_admitted_pairs(uint languageMajor, uint languageMinor, uint semanticMajor, uint semanticMinor)
     {
         Versions(languageMajor, languageMinor, semanticMajor, semanticMinor);
         var verdict = CratisEsmRangeAdmission.Evaluate(_request, _context);
         verdict.IsAdmitted.ShouldBeFalse();
-        verdict.Diagnostics.Single().Code.ShouldEqual("STAGE-ESM-016");
-        verdict.Diagnostics.Single().Severity.ShouldEqual(ArtifactRenderDiagnosticSeverity.Error);
-        verdict.Diagnostics.Single().Message.ShouldContain(">=32.0 <33");
+        verdict.Diagnostics.Length.ShouldEqual(1);
+        var diagnostic = verdict.Diagnostics[0];
+        diagnostic.Code.ShouldEqual("STAGE-ESM-016");
+        diagnostic.Severity.ShouldEqual(ArtifactRenderDiagnosticSeverity.Error);
+        var found = $"{languageMajor}.{languageMinor}/{semanticMajor}.{semanticMinor}";
+        diagnostic.Message.ShouldContain(found);
+        diagnostic.Message.ShouldContain("is not an audited pair");
+        var supported = diagnostic.Message.Replace(found, string.Empty, StringComparison.Ordinal);
+        supported.ShouldContain("85.0");
+        supported.ShouldContain("40.0-41.0, 43.0-49.0");
+        supported.ShouldNotContain("42.0");
         verdict.Evidence.ShouldBeEmpty();
     }
 

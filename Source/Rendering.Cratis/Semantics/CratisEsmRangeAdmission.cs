@@ -27,7 +27,7 @@ internal static class CratisEsmRangeAdmission
             var refused = new ArtifactRenderDiagnostic(
                 TrustRefusalCode,
                 ArtifactRenderDiagnosticSeverity.Error,
-                $"ESM pair {pair} is not admitted by the Cratis range >=32.0 <33.",
+                CratisEsmSupport.UnauditedPair(language, semantics),
                 request.Model.Application.Id);
             return new(standing, [refused], []);
         }
@@ -75,7 +75,7 @@ internal static class CratisEsmRangeAdmission
         var newer = new ArtifactRenderDiagnostic(
             ArtifactRenderDegradationCodes.NewerEsmWithinDeclaredRange,
             ArtifactRenderDiagnosticSeverity.Warning,
-            $"ESM pair {pair} is within >=32.0 <33 but has not been audited by this Stage version.",
+            $"ESM pair {pair} is within {CratisEsmSupport.Descriptor.Accepts} but has not been audited by this Stage version.",
             request.Model.Application.Id);
         diagnostics.Add(newer);
         evidence.Add(new(newer, "Upgrade Stage to audit this pair, or use an audited ESM pair."));

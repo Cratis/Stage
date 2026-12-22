@@ -386,7 +386,7 @@ public static partial class SemanticRunAdmission
         IsReactionAbilityPair(model) && SemanticVersionFeatures.Slices(model.Application).Any(slice => slice.Reactions.Any(reaction =>
             reaction.Triggers.Any(trigger => trigger.Invokes.Any(invocation => invocation.Ability is not null))))
             ? ReactionAbilityRuntimeRefusal
-            : $"STAGE-ESM-016: ESM pair {model.LanguageVersion}/{model.SemanticVersion} is not an audited pair; Stage audits ESM pairs individually (prospective range {CratisEsmSupport.Descriptor.Accepts}; see the ESM feature matrix).";
+            : $"STAGE-ESM-016: {CratisEsmSupport.UnauditedPair(model.LanguageVersion, model.SemanticVersion)}";
 
     static bool IsReactionAbilityPair(ExecutableSemanticModel model) => model.LanguageVersion == LanguageVersion.V51 && model.SemanticVersion == SemanticVersion.V51;
 

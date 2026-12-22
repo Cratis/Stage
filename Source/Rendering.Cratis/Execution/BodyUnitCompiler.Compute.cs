@@ -24,6 +24,7 @@ public static partial class BodyUnitCompiler
         {
             var (descriptor, shape, body, refusal) = BodyUnitAdmission.AdmitCompute(context, requirement);
             if (refusal is not null) return refusal;
+
             // Lower only the single-next return envelope before checking its expressions against the ordinary pure subset.
             var singleNext = shape!.Outlets is [var outlet] && outlet == "next";
             var (block, rejection) = PureTransitionAdmission.ParseBody(

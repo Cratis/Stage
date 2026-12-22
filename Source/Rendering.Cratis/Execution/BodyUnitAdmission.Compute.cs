@@ -146,7 +146,7 @@ internal static partial class BodyUnitAdmission
         foreach (var name in names)
         {
             if (string.IsNullOrEmpty(name) || name[0] == '@' || name.Contains('\\') || !name.IsNormalized(NormalizationForm.FormC) ||
-                !SyntaxFacts.IsValidIdentifier(name) && SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None)
+                (!SyntaxFacts.IsValidIdentifier(name) && SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None))
             {
                 return $"'{name}' is not an NFC C# identifier";
             }

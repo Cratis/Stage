@@ -39,7 +39,7 @@ internal static class SemanticTypedContextRenderer
         var localShapes = new Dictionary<SemanticId, (string Name, SemanticContextProperty[] Properties)>();
         foreach (var member in descriptor.Members)
         {
-            if (member.Source is null || !KnownSource(member.Source.Kind) && !IsComputeSource(member.Source.Kind, descriptor.Role))
+            if (member.Source is null || (!KnownSource(member.Source.Kind) && !IsComputeSource(member.Source.Kind, descriptor.Role)))
                 throw Rejected($"Member '{member.Name}' has an unknown source kind.");
             var type = Resolve(member.Type, member.Name);
             var optionalComputeRuntime = descriptor.Role == SemanticImplementationRole.WorkflowCompute &&

@@ -44,7 +44,7 @@ internal static partial class BodyUnitSources
             : $"{nulls} ? throw new global::System.ArgumentException(\"A required compute field is null.\") : ";
         var values = string.Join(", ", fieldNames.Select(Escape));
         var arguments = values.Length == 0 ? string.Empty : ", " + values;
-        var methods = string.Join("\n", shape.Outlets.Select(outlet =>
+        var methods = string.Join('\n', shape.Outlets.Select(outlet =>
             $"public {answer} {Escape(outlet)}({parameters}) => " +
             $"{rejectNull}new {answer}([{SymbolDisplay.FormatLiteral(outlet, true)}{arguments}]);"));
         var authored = $$"""
@@ -73,19 +73,23 @@ internal static partial class BodyUnitSources
         var subjectSource = $"namespace {subjectNamespace} {{ public record {subjectType}({subjectProperties}); }}";
         var events = descriptor.Members.Where(member => member.Source.Kind == SemanticContextSourceKinds.TriggerFact)
             .Select(member => context.Events[member.Type.Shape!.Value]);
-        return new([
-            authored, SemanticBodyCompilation.ImplicitUsings, SemanticTypedContextRenderer.Render(descriptor, context).Content, subjectSource,
-            .. SemanticBodyDeclarations.Events(context, events), .. SemanticBodyDeclarations.RealConcepts(context),
-            .. context.Application.Types.Select(type => SemanticCommonArtifactRenderer.Render(type, context, qualified: true).Content)
-        ], $"{context.TypedContextsNamespace}.{entry}", $"{context.TypedContextsNamespace}.{wrapper}", statements);
+        return new(
+            [
+                authored, SemanticBodyCompilation.ImplicitUsings, SemanticTypedContextRenderer.Render(descriptor, context).Content, subjectSource,
+                .. SemanticBodyDeclarations.Events(context, events), .. SemanticBodyDeclarations.RealConcepts(context),
+                .. context.Application.Types.Select(type => SemanticCommonArtifactRenderer.Render(type, context, qualified: true).Content)
+            ],
+            $"{context.TypedContextsNamespace}.{entry}",
+            $"{context.TypedContextsNamespace}.{wrapper}",
+            statements);
     }
 
-    static bool IsReference(SemanticTypeReference type, SemanticApplicationContext context) => type.IsCollection || (type.Kind switch
+    static bool IsReference(SemanticTypeReference type, SemanticApplicationContext context) => type.IsCollection || type.Kind switch
     {
         SemanticTypeReferenceKind.CompositeType => true,
         SemanticTypeReferenceKind.Concept => context.Concepts[type.Target].Values.IsEmpty,
         _ => type.Primitive == SemanticPrimitiveType.Text
-    });
+    };
 
     static string Escape(string name)
     {
@@ -123,7 +127,8 @@ internal static partial class BodyUnitSources
             }
             var arguments = answer.Initializers.Select((initializer, index) => SyntaxFactory.Argument(initializer.Expression)
                 .WithNameColon(SyntaxFactory.NameColon(SyntaxFactory.IdentifierName(Escape(declared[names[index]])))));
-            return node.WithExpression(SyntaxFactory.InvocationExpression(SyntaxFactory.ParseExpression($"{factory}.next"),
+            return node.WithExpression(SyntaxFactory.InvocationExpression(
+                SyntaxFactory.ParseExpression($"{factory}.next"),
                 SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(arguments))).WithTriviaFrom(node.Expression!));
         }
 

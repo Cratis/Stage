@@ -16,8 +16,11 @@ public class when_admitting_compute_units : Specification
     [Theory]
     [InlineData("return result.High(80, null, global::InvoiceModel.Common.Status.High);", false, true, null)]
     [InlineData("return new { score = 80, note = null, status = global::InvoiceModel.Common.Status.High };", true, true, null)]
-    [InlineData("return result.High(System.IO.File.Exists(\"local\") ? 80 : 0, null, global::InvoiceModel.Common.Status.High);",
-        false, false, "STAGE-ESM-022")]
+    [InlineData(
+        "return result.High(System.IO.File.Exists(\"local\") ? 80 : 0, null, global::InvoiceModel.Common.Status.High);",
+        false,
+        false,
+        "STAGE-ESM-022")]
     [InlineData("return result.High(80, status: global::InvoiceModel.Common.Status.High);", false, false, "STAGE-ESM-019")]
     [InlineData("return result.low(10, null, global::InvoiceModel.Common.Status.Low);", false, true, null)]
     [InlineData("return new Answer(null);", false, false, "STAGE-ESM-019")]

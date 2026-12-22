@@ -60,7 +60,11 @@ internal static class SemanticScopedProjectionSupport
         scope.From.Any(from => from.Mappings.Any(IsOccurrence)) || scope.Joins.Any(join => join.Mappings.Any(IsOccurrence)) ||
         (scope.Every?.Mappings.Any(IsOccurrence) ?? false) || scope.Children.Any(child => ReadsOccurrence(child.Scope));
 
-    static bool IsOccurrence(SemanticProjectionMapping mapping) => mapping.Source is SemanticProjectionEventContextValue { Path: "occurred" };
+    /// <summary>Checks whether a mapping reads an event's occurrence time.</summary>
+    /// <param name="mapping">The projection mapping.</param>
+    /// <returns>Whether the mapping reads the occurrence time.</returns>
+    internal static bool IsOccurrence(SemanticProjectionMapping mapping) =>
+        mapping.Source is SemanticProjectionEventContextValue value && string.Equals(value.Path, "occurred", StringComparison.Ordinal);
 
     static string? RootRoleConflict(SemanticProjectionScope scope, SemanticApplicationContext context)
     {

@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 
-public class when_executing_view_specification_clocks(context fixture) : IClassFixture<context>
+public class when_executing_view_specification_clocks(when_executing_view_specification_clocks.context fixture) : IClassFixture<when_executing_view_specification_clocks.context>
 {
     [Theory]
     [InlineData("when_shows_is_projected_into_item_1")]

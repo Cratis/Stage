@@ -351,7 +351,7 @@ internal static partial class SemanticRunProjections
             case SemanticProjectionLiteral literal:
                 SetLiteral(set, target, literal.Value);
                 break;
-            case SemanticProjectionEventContextValue { Path: "occurred" }:
+            case SemanticProjectionEventContextValue value when string.Equals(value.Path, "occurred", StringComparison.Ordinal):
                 set.ToEventContextProperty(context => context.Occurred);
                 break;
             default:

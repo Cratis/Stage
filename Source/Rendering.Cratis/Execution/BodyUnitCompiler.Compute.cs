@@ -100,6 +100,10 @@ public static partial class BodyUnitCompiler
             method.Parent is ClassDeclarationSyntax { Parent: FileScopedNamespaceDeclarationSyntax });
         var verdict = PureTransitionAdmission.WalkRendered(compilation.GetSemanticModel(trees[0]), method.Body!, scope.Descriptor, scope.Context);
         if (!verdict.Accepted) return BodyUnitAdmission.Refuse(scope.Requirement, verdict.Code!, verdict.Reason!, verdict.WorkerDiagnostic);
-        return BodyUnitCache.Read(scope.CacheDirectory, hash) ?? EmitUnit(scope, build, hash, compilation);
+
+        // The cached manifest only locates the assembly; the shape replies are checked against always comes from this compilation.
+        return BodyUnitCache.Read(scope.CacheDirectory, hash) is { PeSha256: { } peSha }
+            ? build.Entry(hash, peSha)
+            : EmitUnit(scope, build, hash, compilation);
     }
 }

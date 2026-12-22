@@ -122,8 +122,11 @@ public class with_a_foreign_handler_body
         var otherOnly = handler_model.Request(otherBody, "module Orders\n  feature Ordering\n" + OtherSlice);
         var both = handler_model.Request(source: handler_model.Source + "\n" + OtherSlice,
             bodies: new Dictionary<string, string> { ["PlaceOrder"] = Body, ["CancelOrder"] = otherBody });
-        both = both with { ImplementationRequirements = [.. both.ImplementationRequirements.Select(requirement =>
-            requirement.RequirementId == Handler(both, "PlaceOrder").Handler!.RequirementId ? requirement with { Language = "python" } : requirement)] };
+        both = both with
+        {
+            ImplementationRequirements = [.. both.ImplementationRequirements.Select(requirement =>
+            requirement.RequirementId == Handler(both, "PlaceOrder").Handler!.RequirementId ? requirement with { Language = "python" } : requirement)]
+        };
 
         var control = handler_model.Plan(otherOnly);
         var degraded = handler_model.Plan(both);

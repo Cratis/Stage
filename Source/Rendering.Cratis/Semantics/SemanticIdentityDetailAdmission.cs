@@ -41,7 +41,7 @@ internal static class SemanticIdentityDetailAdmission
     internal static SemanticClaimIdentitySource? ClaimSource(SemanticApplication application, SemanticIdentityDetailExpression detail) =>
         application.Identity?.Details.FirstOrDefault(declared => string.Equals(declared.Name, detail.Detail, StringComparison.Ordinal)) is
             { Source: SemanticClaimIdentitySource source } declared && declared.Type == detail.Type &&
-            !string.Equals(source.Claim, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase) ? source : null;
+        !string.Equals(source.Claim, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase) ? source : null;
 
     internal static string UnsupportedSource(SemanticCommand command, SemanticIdentityDetailExpression detail) =>
         $"Command '{command.Name}' cannot read identity detail '{detail.Detail}': only non-role claim sources are supported.";

@@ -52,7 +52,7 @@ public class when_executing_identity_detail_mappings
     static readonly Lazy<Assembly> _application = new(() =>
     {
         var plan = invoice_model.Plan(invoice_model.Compile(Source));
-        Assert.True(plan.Success, string.Join(Environment.NewLine, plan.Diagnostics));
+        Assert.True(plan.Success && plan.Degradations.IsEmpty, string.Join(Environment.NewLine, plan.Diagnostics));
         return RenderedOutput.Load(plan.Artifacts.Where(artifact => artifact.RelativePath.EndsWith(".cs", StringComparison.Ordinal) &&
                 !artifact.RelativePath.EndsWith("Program.cs", StringComparison.Ordinal))
             .Select(artifact => new RenderedFile(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))));

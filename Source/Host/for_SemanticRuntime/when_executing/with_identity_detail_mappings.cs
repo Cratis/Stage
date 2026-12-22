@@ -5,8 +5,8 @@ using System.Security.Claims;
 using System.Text.Json;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Host.for_SemanticRuntime.given;
 using Cratis.Stage.Semantics;
-using NSubstitute;
 using Xunit;
 
 namespace Cratis.Stage.Host.for_SemanticRuntime.when_executing;
@@ -17,14 +17,10 @@ public class with_identity_detail_mappings
     public async Task should_append_each_callers_claim()
     {
         var (runtime, command, appender) = Create("from claim \"department\"");
-        var appended = new List<SemanticValue>();
-        appender.Append(Arg.Do<IReadOnlyList<SemanticFact>>(facts => appended.Add(Assert.Single(Assert.Single(facts).Values).Value)), Arg.Any<SemanticCommandOccurrence>())
-            .Returns(Task.CompletedTask);
+        AssertAccepted(await Execute(runtime, command, new ClaimsIdentity([new("Department", "North")], "spec")));
+        AssertAccepted(await Execute(runtime, command, new ClaimsIdentity([new("department", "South")], "spec")));
 
-        Assert.IsType<SemanticAccepted>(await Execute(runtime, command, new ClaimsIdentity([new("Department", "North")], "spec")));
-        Assert.IsType<SemanticAccepted>(await Execute(runtime, command, new ClaimsIdentity([new("department", "South")], "spec")));
-
-        Assert.Equal<SemanticValue>([SemanticValue.Text("North"), SemanticValue.Text("South")], appended);
+        Assert.Equal<SemanticValue>([SemanticValue.Text("North"), SemanticValue.Text("South")], appender.Facts.Select(fact => Assert.Single(fact.Values).Value));
     }
 
     [Fact]
@@ -35,7 +31,7 @@ public class with_identity_detail_mappings
         var result = Assert.IsType<SemanticRejected>(await Execute(runtime, command, new ClaimsIdentity([], "spec")));
 
         Assert.Equal(SemanticRejectionCategory.Validation, result.Category);
-        await NoAppend(appender);
+        Assert.Empty(appender.Facts);
     }
 
     [Fact]
@@ -46,10 +42,11 @@ public class with_identity_detail_mappings
         var result = Assert.IsType<SemanticUnsupported>(await Execute(runtime, command, new ClaimsIdentity([], "spec")));
 
         Assert.StartsWith("STAGE-ESM-016:", result.Details);
-        await NoAppend(appender);
+        Assert.Empty(appender.Facts);
     }
 
-    static Task NoAppend(IAppendSemanticFacts appender) => appender.DidNotReceive().Append(Arg.Any<IReadOnlyList<SemanticFact>>(), Arg.Any<SemanticCommandOccurrence>());
+    static void AssertAccepted(SemanticExecutionResult result) =>
+        Assert.True(result is SemanticAccepted, result is SemanticUnsupported unsupported ? unsupported.Details : $"Expected acceptance, got {result.GetType().Name}.");
 
     static Task<SemanticExecutionResult> Execute(ISemanticRuntime runtime, SemanticCommand command, ClaimsIdentity identity) => runtime.Execute(
         command,
@@ -58,7 +55,7 @@ public class with_identity_detail_mappings
         new(new DateTimeOffset(2026, 9, 24, 12, 30, 0, TimeSpan.Zero), "caller", "Caller", "caller-name"),
         false);
 
-    static (ISemanticRuntime Runtime, SemanticCommand Command, IAppendSemanticFacts Appender) Create(string source)
+    static (ISemanticRuntime Runtime, SemanticCommand Command, a_semantic_fact_log Appender) Create(string source)
     {
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("Projects"));
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("projects"), "projects", "Projects.play", $$"""
@@ -79,8 +76,7 @@ public class with_identity_detail_mappings
         var compilation = new SemanticModelCompiler().Compile("Projects", SemanticDocumentSet.Create([document], catalog));
         Assert.True(compilation.Success, string.Join(Environment.NewLine, compilation.Diagnostics));
         var plan = SemanticExecutionPlan.Compile(compilation.Value.Model).Plan;
-        var appender = Substitute.For<IAppendSemanticFacts, ISemanticFactTail>();
-        ((ISemanticFactTail)appender).Tail().Returns(ulong.MaxValue);
-        return (SemanticRuntimeHosting.Create(plan, appender), plan.Commands.Values.Single(), appender);
+        var appender = new a_semantic_fact_log();
+        return (appender.Runtime(plan, SemanticWorld.Empty), plan.Commands.Values.Single(), appender);
     }
 }

@@ -112,6 +112,8 @@ public static class LifecycleAdmission
             .. plan.ReadModels[workflow.Subject].Properties.Select(property => property.Type),
             .. workflow.Nodes.Where(candidate => candidate.Kind == SemanticWorkflowNodeKind.Trigger && candidate.TriggerKind == SemanticWorkflowTriggerKind.Event)
                 .SelectMany(trigger => plan.Events[trigger.Event].Properties).Select(property => property.Type),
+            .. workflow.Nodes.Where(candidate => !string.IsNullOrEmpty(candidate.Ability))
+                .SelectMany(action => AbilityInputs.Find(plan.Model.Application, action.System, action.Ability)?.Ability.Returns ?? []).Select(field => field.Type),
             .. node.Returns.Select(field => field.Type)
         ]);
 }

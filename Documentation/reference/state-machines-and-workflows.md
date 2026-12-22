@@ -104,8 +104,8 @@ completed node's recorded outlet and outputs. An unrecorded attempt can run agai
 passed as `null`: this host does not record a tenant in the compute context.
 
 Compute nodes do not support personal data or secrets. Admission refuses one with `STAGE-LIFECYCLE-013` when the subject read
-model, the triggering event or the returned fields contain a protected concept, also inside a composite type. A start whose
-snapshot exceeds the engine's 32 KiB limit for recorded data is refused.
+model, the triggering event, the returned fields or the returns of an ability the workflow invokes contain a protected concept,
+also inside a composite type. A start whose complete trigger data exceeds the engine's 32 KiB limit for recorded data is refused.
 
 An event-triggered workflow with a compute node cannot also be started by a state entry. The entry supplies no triggering event
 of the declared type, so admission refuses the workflow with `STAGE-LIFECYCLE-013`. Compute runs must start through Stage to

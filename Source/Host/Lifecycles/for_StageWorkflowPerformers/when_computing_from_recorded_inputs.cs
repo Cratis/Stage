@@ -9,6 +9,7 @@ using Cratis.Choreography.Workflows.Definitions;
 using Cratis.Choreography.Workflows.Triggers;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Specifications;
 using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Host.Lifecycles.given;
@@ -125,6 +126,7 @@ public class when_computing_from_recorded_inputs
     [Theory]
     [InlineData("subject")]
     [InlineData("event")]
+    [InlineData("ability")]
     [InlineData("result")]
     public async Task should_refuse_compute_over_protected_values(string position)
     {
@@ -135,12 +137,15 @@ public class when_computing_from_recorded_inputs
             {
                 "subject" => declared.Replace("  sku String\n", "  sku Note\n", StringComparison.Ordinal),
                 "event" => a_compute_workflow.WithEventNote(declared, "Note optional"),
+                "ability" => declared.Replace("    score Int\n\n", "    score Int\n    returns\n      ticket Note\n\n", StringComparison.Ordinal),
                 _ => declared.Replace("reason String\n", "reason Note\n", StringComparison.Ordinal)
             };
         });
         await using var bodies = a_compute_workflow.Bodies(loaded, _ => throw new InvalidOperationException("A refused workflow cannot call its worker."));
         var refusal = Assert.Single(LifecycleAdmission.ForRuntime(loaded.Plan, bodies), refusal => refusal.Owner == a_compute_workflow.Workflow && refusal.Code == LifecycleCodes.ComputeNode);
-        Assert.Contains("personal data or secrets", refusal.Message, StringComparison.Ordinal);
+        refusal.Message.Contains("personal data or secrets", StringComparison.Ordinal).ShouldBeTrue();
+        var key = new WorkflowKey(StageLifecycleEffects.Scope, new(a_compute_workflow.Workflow));
+        (await StageWorkflowDefinitions.For(loaded.Plan, bodies: bodies).GetActive(key)).ShouldBeNull();
     }
 
     [Theory]
@@ -166,7 +171,7 @@ public class when_computing_from_recorded_inputs
             new("actor"),
             DateTimeOffset.UnixEpoch);
         var rejections = await new StageComputeStartAdmission(loaded.Plan).Check(key, definition, trigger);
-        Assert.Equal(admitted, !rejections.Any());
+        rejections.Any().ShouldEqual(!admitted);
     }
 
     static WorkflowComputeSnapshot Record(SemanticExecutionPlan plan, string? note = null)

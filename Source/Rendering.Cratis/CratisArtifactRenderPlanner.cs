@@ -207,7 +207,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             artifacts.Add(Artifact(CommandReceiptTimeRendering.Render(context.RootNamespace, context.GeneratedTypes)));
         }
 
-        if (context.UnimplementedQueries.Count > 0)
+        if (UnimplementedOperationResponseRendering.IsRequired(context))
         {
             artifacts.Add(Artifact(UnimplementedOperationResponseRendering.Render(context)));
         }

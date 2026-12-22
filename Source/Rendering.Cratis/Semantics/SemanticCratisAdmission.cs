@@ -257,7 +257,7 @@ internal static partial class SemanticCratisAdmission
     static void ValidateGeneratedTypeNames(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices, List<ArtifactRenderDiagnostic> diagnostics)
     {
         var declarations = GeneratedDeclarations(context, slices).ToList();
-        if (context.UnimplementedQueries.Count > 0)
+        if (UnimplementedOperationResponseRendering.IsRequired(context))
         {
             declarations.Add(new(context.Application.Id, "Exception mapper", "GeneratedPolicies", UnimplementedOperationResponseRendering.TypeName));
         }

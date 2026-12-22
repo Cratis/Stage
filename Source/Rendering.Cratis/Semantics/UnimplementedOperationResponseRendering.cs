@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
@@ -10,6 +11,12 @@ internal static class UnimplementedOperationResponseRendering
 {
     /// <summary>The reserved name of the generated mapper.</summary>
     internal const string TypeName = "StageUnimplementedOperationResponseMapper";
+
+    internal static bool IsRequired(SemanticApplicationContext context) =>
+        context.UnimplementedQueries.Count > 0 || context.Degradations.Exists(degradation =>
+            context.Commands.ContainsKey(degradation.Diagnostic.Artifact) &&
+            (string.Equals(degradation.Diagnostic.Code, ArtifactRenderDegradationCodes.UnsupportedConstruct, StringComparison.Ordinal) ||
+                string.Equals(degradation.Diagnostic.Code, ArtifactRenderDegradationCodes.InlineMismatch, StringComparison.Ordinal)));
 
     /// <summary>Renders the mapper next to the generated policy types.</summary>
     /// <param name="context">The generated application context.</param>

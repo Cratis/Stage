@@ -10,8 +10,6 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <summary>Audits only the identity detail reads in declarative command event mappings.</summary>
 internal static class SemanticIdentityDetailAdmission
 {
-    internal const string ErrorType = "IdentityDetailUnavailable";
-
     internal static EsmSupportStanding Known(EsmSupportStanding standing, ExecutableSemanticModel model)
     {
         if (!standing.UnknownMembers.Any(IsIdentityFinding)) return standing;
@@ -49,11 +47,6 @@ internal static class SemanticIdentityDetailAdmission
 
     internal static string UnsupportedSource(SemanticCommand command, SemanticIdentityDetailExpression detail) =>
         $"Command '{command.Name}' cannot read identity detail '{detail.Detail}': only non-role claim sources are supported.";
-
-    internal static bool Uses(SemanticCommand command) => command.Produces.Any(produced => Mappings(produced).Any());
-
-    internal static IEnumerable<SemanticIdentityDetailExpression> Mappings(SemanticProducedEvent produced) =>
-        produced.Mappings.Select(mapping => mapping.Source).OfType<SemanticIdentityDetailExpression>();
 
     internal static bool IsCommandRefusal(SemanticUnknownMember member) => member.Reason is not null && IsIdentityFinding(member);
 

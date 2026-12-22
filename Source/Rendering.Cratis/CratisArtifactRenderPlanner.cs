@@ -218,7 +218,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             artifacts.Add(Artifact(SemanticClockValueOffsetRendering.Render(context)));
         }
 
-        if (slices.SelectMany(located => located.Slice.Commands).Any(SemanticIdentityDetailAdmission.Uses))
+        if (slices.SelectMany(located => located.Slice.Commands).Any(SemanticIdentityDetailSupport.Uses))
         {
             artifacts.Add(Artifact(SemanticIdentityDetailRendering.Render(context.RootNamespace)));
         }

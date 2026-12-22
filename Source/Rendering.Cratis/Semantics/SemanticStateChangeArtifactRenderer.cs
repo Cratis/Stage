@@ -135,7 +135,7 @@ internal static class SemanticStateChangeArtifactRenderer
             .Concat(context.DeniedOperations.ContainsKey(command.Id) ? [SemanticValidationSeverity.Error] : [])
             .Concat(command.CodeValidations.Select(_ => SemanticValidationSeverity.Error))
             .Concat(SemanticCommandClockSupport.ContextMember(command) is not null ? [SemanticValidationSeverity.Error] : [])
-            .Concat(SemanticIdentityDetailAdmission.Uses(command) ? [SemanticValidationSeverity.Error] : [])
+            .Concat(SemanticIdentityDetailSupport.Uses(command) ? [SemanticValidationSeverity.Error] : [])
             .Concat(command.Requirements.Select(requirement => requirement.Severity))
             .Concat(command.Properties.SelectMany(property => ReferencedValidations(property.Type, context, []).Select(rule => rule.Severity)))
             .ToArray();

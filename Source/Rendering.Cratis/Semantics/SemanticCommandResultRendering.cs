@@ -49,7 +49,7 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
 
     bool HasContextCalendar => SemanticCommandClockSupport.ContextMember(command) is not null;
 
-    bool HasIdentityDetails => SemanticIdentityDetailAdmission.Uses(command);
+    bool HasIdentityDetails => SemanticIdentityDetailSupport.Uses(command);
 
     bool HasHandlerChecks => Reads.HasReads || HasContextCalendar || HasIdentityDetails;
 
@@ -185,7 +185,7 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         if (catchesContract) builder.EndBlock();
         if (valueOffset) RenderContractCatch(builder, routeResult, "InvalidClockAmount", locals.Name("stageClockAmountError"));
         if (arithmetic) RenderContractCatch(builder, routeResult, SemanticConditionArithmetic.ErrorType, locals.Name("stageConditionArithmeticError"));
-        if (HasIdentityDetails) RenderContractCatch(builder, routeResult, SemanticIdentityDetailAdmission.ErrorType, locals.Name("stageIdentityDetailError"));
+        if (HasIdentityDetails) RenderContractCatch(builder, routeResult, SemanticIdentityDetailSupport.ErrorType, locals.Name("stageIdentityDetailError"));
         builder.EndBlock();
     }
 

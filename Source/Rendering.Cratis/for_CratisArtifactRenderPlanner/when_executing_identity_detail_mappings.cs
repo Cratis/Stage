@@ -76,14 +76,8 @@ public class when_executing_identity_detail_mappings
                             department = department
                             floor = 1
                 """,
-            "omitted" or "input" => Source.Replace("      event RequiredRecorded", """
-                      command RecordOther
-                        id String identifier
-                        otherDepartment String
-                        produces OptionalRecorded
-                          for id
-                          floor = $identity.floor
-                """ + (otherProducer == "input" ? "\n          department = otherDepartment" : string.Empty) + "\n      event RequiredRecorded", StringComparison.Ordinal),
+            "omitted" => WithOtherCommand(string.Empty),
+            "input" => WithOtherCommand("\n          department = otherDepartment"),
             _ => Source
         };
         var plan = invoice_model.Plan(invoice_model.Compile(source));
@@ -125,7 +119,10 @@ public class when_executing_identity_detail_mappings
             Assert.False(payload.TryGetProperty("department", out _));
             Assert.False(payload.TryGetProperty("floor", out _));
         }
-        else Assert.NotEmpty(result.Messages);
+        else
+        {
+            Assert.NotEmpty(result.Messages);
+        }
     }
 
     [Theory]
@@ -162,6 +159,20 @@ public class when_executing_identity_detail_mappings
 
         Assert.True(plan.Success, string.Join(Environment.NewLine, plan.Diagnostics));
         Assert.DoesNotContain(plan.Artifacts, artifact => artifact.RelativePath.EndsWith("CommandIdentityDetails.cs", StringComparison.Ordinal));
+    }
+
+    static string WithOtherCommand(string mapping)
+    {
+        const string anchor = "      event RequiredRecorded";
+        const string command = """
+                  command RecordOther
+                    id String identifier
+                    otherDepartment String
+                    produces OptionalRecorded
+                      for id
+                      floor = $identity.floor
+            """;
+        return Source.Replace(anchor, $"{command}{mapping}\n{anchor}", StringComparison.Ordinal);
     }
 
     static Task<Outcome> Run(string command, bool authenticated, Claim[] claims, CurrentPrincipalAccessor? accessor = null, Barrier? ready = null)

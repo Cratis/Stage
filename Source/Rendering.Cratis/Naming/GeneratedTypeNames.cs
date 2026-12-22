@@ -234,9 +234,9 @@ internal static class GeneratedTypeNames
             foreach (var name in Names("GeneratedCommands", "CommandReceiptTime", application.Id, "Generated")) yield return name;
             foreach (var name in Names("GeneratedCommands", "CommandReceiptTimeUnavailable", application.Id, "Generated")) yield return name;
         }
-        if (selectedSlices.SelectMany(located => located.Slice.Commands).Any(SemanticIdentityDetailAdmission.Uses))
+        if (selectedSlices.SelectMany(located => located.Slice.Commands).Any(SemanticIdentityDetailSupport.Uses))
         {
-            foreach (var type in new[] { "CommandIdentityDetails", "IdentityDetailValue", SemanticIdentityDetailAdmission.ErrorType })
+            foreach (var type in new[] { "CommandIdentityDetails", "IdentityDetailValue", SemanticIdentityDetailSupport.ErrorType })
             {
                 foreach (var name in Names("GeneratedCommands", type, application.Id, "Generated", generated: true)) yield return name;
             }

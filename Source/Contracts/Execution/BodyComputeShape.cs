@@ -25,10 +25,10 @@ public sealed record BodyComputeShape(
     public bool UsesLongWholeNumbers { get; init; }
 
     /// <summary>Gets the concepts reachable from the return fields, keyed by semantic id.</summary>
-    public ImmutableDictionary<string, BodyComputeConcept> Concepts { get; init; } = [];
+    public ImmutableDictionary<string, BodyComputeConcept> Concepts { get; init; } = ImmutableDictionary.Create<string, BodyComputeConcept>();
 
     /// <summary>Gets reachable composite types keyed by semantic id, each with its member types keyed by property id.</summary>
-    public ImmutableDictionary<string, ImmutableDictionary<string, SemanticTypeReference>> Composites { get; init; } = [];
+    public ImmutableDictionary<string, ImmutableDictionary<string, SemanticTypeReference>> Composites { get; init; } = ImmutableDictionary.Create<string, ImmutableDictionary<string, SemanticTypeReference>>();
 }
 
 /// <summary>A workflow compute return field and its declared model type.</summary>

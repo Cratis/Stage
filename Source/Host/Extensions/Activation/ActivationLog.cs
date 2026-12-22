@@ -17,6 +17,9 @@ public static partial class ActivationLog
     [LoggerMessage(LogLevel.Warning, "The backend of {System} could not be started: {Reason}")]
     internal static partial void StartFailed(ILogger logger, string system, string reason);
 
+    [LoggerMessage(LogLevel.Warning, "Port {Port} was taken before the backend of {System} could listen on it, starting it on another port: {Reason}")]
+    internal static partial void PortTaken(ILogger logger, string system, int port, string reason);
+
     [LoggerMessage(LogLevel.Information, "Stopping the backend of {System} ({Reason})")]
     internal static partial void Stopping(ILogger logger, string system, string reason);
 

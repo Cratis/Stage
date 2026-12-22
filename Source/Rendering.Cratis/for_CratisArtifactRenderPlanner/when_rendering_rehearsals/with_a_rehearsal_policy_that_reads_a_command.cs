@@ -16,7 +16,7 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_ren
 public class with_a_rehearsal_policy_that_reads_a_command : Specification
 {
     ExecutableSemanticModel _model = null!;
-    Exception _error = null!;
+    Exception? _error;
 
     void Establish() => _model = a_model_with_rehearsals.Compile().Model;
 

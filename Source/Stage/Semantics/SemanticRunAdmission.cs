@@ -195,11 +195,11 @@ public static partial class SemanticRunAdmission
         SemanticImplementationReach.ForWorld(plan, readModels, bodies);
 
     internal static IEnumerable<SemanticAdmissionFeature> RuntimeModelFeatures(ExecutableSemanticModel model) =>
-        ModelFeatures(model, member => ScopedClockMember(model, member) is null);
+        ModelFeatures(model, member => ScopedClockMember(model, member) is null && !SemanticIdentityDetailAdmission.IsCommandRefusal(member));
 
     /// <summary>
     /// Finds the clock members (ESM v37) that the live runtime refuses per owning command or notes, instead of refusing the whole model.
-    /// Every other unaudited member, including anything security relevant, is never scoped and keeps blocking.
+    /// Other unaudited members are not scoped as clock members.
     /// </summary>
     /// <param name="model">The executable model.</param>
     /// <returns>The scoped clock members.</returns>
@@ -211,15 +211,22 @@ public static partial class SemanticRunAdmission
     }
 
     /// <summary>
-    /// Refuses a command that uses a command clock construct the live runtime cannot run; other commands run.
+    /// Refuses an unsupported command clock construct or identity detail read; other commands run.
     /// </summary>
     /// <param name="plan">The executable plan.</param>
     /// <param name="command">The command.</param>
-    /// <returns>The refusal, or null when the command does not use the clock.</returns>
+    /// <returns>The refusal, or null when neither construct is refused.</returns>
     internal static SemanticUnsupportedCapability? CommandRangeRefusal(SemanticExecutionPlan plan, SemanticCommand command) =>
         ScopedClockMembers(plan.Model).FirstOrDefault(scoped => scoped.Command?.Id == command.Id) is { } clock
             ? new(StageExecutionCapability.Command, command.Id.ToString(), $"STAGE-ESM-016: Command '{command.Name}' uses a command clock construct Stage does not run (ESM member {clock.Member.Member}). Stage runs 'now', 'today' and 'date of' in command rules with UTC, a fixed or configurable application time zone (its declared default) or a literal command calendar; context calendars are refused (Cratis/Stage#1043). Other commands run.")
-            : null;
+            : IdentityDetailRangeRefusal(plan, command);
+
+    internal static SemanticUnsupportedCapability? IdentityDetailRangeRefusal(SemanticExecutionPlan plan, SemanticCommand command)
+    {
+        var standing = RunStanding(plan.Model, new HashSet<SemanticId>());
+        var unknown = standing.UnknownMembers.FirstOrDefault(member => member.Owner == command.Id && SemanticIdentityDetailAdmission.IsCommandRefusal(member));
+        return unknown is null ? null : new(StageExecutionCapability.Command, command.Id.ToString(), UnauditedMember(unknown));
+    }
 
     internal static bool HasReadModelProvider(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticId readModel) =>
         plan.Projections.Values.Any(projection => projection.ReadModel == readModel) ||
@@ -293,6 +300,7 @@ public static partial class SemanticRunAdmission
                 var standing = state.SpecificationPair
                     ? new EsmSupportStanding(EsmVersionStanding.Audited, SemanticUnknownMembers.Find(state.Model, EsmRangeSurface.Known, scope))
                     : EsmSupportStanding.Evaluate(CratisEsmSupport.Descriptor, state.Model, EsmRangeSurface.Known, scope);
+                standing = SemanticIdentityDetailAdmission.Known(standing, state.Model);
                 return SemanticQueryToneAdmission.Known(SemanticCommandClockAdmission.KnownAtRuntime(standing, state.Model), state.Model);
             },
             (Model: model, Excluded: excluded, SpecificationPair: specificationPair));
@@ -368,6 +376,7 @@ public static partial class SemanticRunAdmission
         var excluded = SemanticVersionFeatures.Slices(plan.Model.Application).Where(slice => plan.IsolatedSlice is not null && slice.Id != plan.IsolatedSlice).Select(slice => slice.Id).ToHashSet();
         return RunStanding(plan.Model, excluded, true).UnknownMembers.FirstOrDefault(member =>
             !_specificationAbilityMembers.Contains(member.Member) &&
+            (!SemanticIdentityDetailAdmission.IsCommandRefusal(member) || member.Owner == specification.When?.Command) &&
             (ScopedClockMember(plan.Model, member)?.Command is not { } command || command.Id == specification.When?.Command)) is { } unknown
             ? new(StageExecutionCapability.PlanIssue, unknown.Owner.ToString(), UnauditedMember(unknown))
             : null;

@@ -18,5 +18,6 @@ internal static partial class SemanticCratisAdmission
         IsProperty(source, SemanticExpressionRootKind.Command, command.Properties.Select(property => property.Id)) ||
         (source is SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred } occurrence && occurrence.Type == type) ||
         (source is SemanticClockExpression clock && SemanticCommandClockSupport.Mapping(clock, type, application) && SemanticCommandClockSupport.Supports(application, command)) ||
+        (source is SemanticIdentityDetailExpression detail && !type.IsCollection && SemanticIdentityDetailAdmission.ClaimSource(application, detail) is not null) ||
         source is SemanticValueExpression || source is SemanticReadPathExpression;
 }

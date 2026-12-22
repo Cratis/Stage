@@ -39,6 +39,14 @@ internal static partial class SemanticCratisAdmission
             diagnostics.Add(Error("STAGE-ESM-039", $"Reaction '{reaction.Name}' has no event subscription for a Chronicle reactor.", reaction.Id));
             return;
         }
+        foreach (var invocation in reaction.Triggers.SelectMany(trigger => trigger.Invokes))
+        {
+            if (context.Commands.TryGetValue(invocation.Command, out var command) && SemanticIdentityDetailSupport.Uses(command))
+            {
+                diagnostics.Add(Error("STAGE-ESM-016", $"Reaction '{reaction.Name}' cannot invoke command '{command.Name}' because it reads caller identity details.", reaction.Id));
+                return;
+            }
+        }
         ValidateReactionIdentity(context, reaction, diagnostics);
         ValidateRefusalValues(context, reaction, diagnostics);
         if (reaction.Triggers.GroupBy(trigger => trigger.Source).Any(group => group.Count() > 1 &&

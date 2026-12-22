@@ -14,6 +14,9 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </summary>
 internal static class SemanticStateChangeArtifactRenderer
 {
+    // The source model owns this event schema and explicitly permits this field to be absent.
+    const string OmitAbsentIdentityDetail = "[property: global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull), global::System.Diagnostics.CodeAnalysis.SuppressMessage(\"Usage\", \"CHR0012\", Justification = \"The modeled identity detail can be absent for this caller.\")] ";
+
     /// <summary>
     /// Renders one state-change slice.
     /// </summary>
@@ -62,8 +65,14 @@ internal static class SemanticStateChangeArtifactRenderer
     internal static void RenderEvent(CSharpCodeBuilder builder, SemanticEventContract @event, SemanticTypeSystem types, SemanticApplicationContext context)
     {
         var name = Identifiers.ToPascalCase(@event.Name);
+        var optionalDetails = SemanticIdentityDetailRendering.OptionalTargets(context, @event.Id);
         var parameters = string.Join(", ", @event.Properties.Select(property =>
-            $"{types.Type(property.Type, ReducerCollection(@event, property, context))} {Identifiers.ToPascalCase(property.Name)}"));
+            $"{(optionalDetails.Contains(property.Id) ? OmitAbsentIdentityDetail : string.Empty)}{types.Type(property.Type, ReducerCollection(@event, property, context))} {Identifiers.ToPascalCase(property.Name)}"));
+        if (optionalDetails.Count > 0)
+        {
+            builder.Line("#pragma warning disable CHR0012 // The model declares an identity detail the caller may not have.");
+        }
+
         context.Docs(@event.Id).Render(builder, $"Records that {Identifiers.ToWords(@event.Name)}.")
              .Parameters(@event.Properties)
             .Attribute(@event.StoredName is { } stored
@@ -91,6 +100,11 @@ internal static class SemanticStateChangeArtifactRenderer
             }
 
             builder.EndBlock();
+        }
+
+        if (optionalDetails.Count > 0)
+        {
+            builder.Line("#pragma warning restore CHR0012");
         }
 
         builder.BlankLine();
@@ -131,6 +145,7 @@ internal static class SemanticStateChangeArtifactRenderer
             .Concat(context.DeniedOperations.ContainsKey(command.Id) ? [SemanticValidationSeverity.Error] : [])
             .Concat(command.CodeValidations.Select(_ => SemanticValidationSeverity.Error))
             .Concat(SemanticCommandClockSupport.ContextMember(command) is not null ? [SemanticValidationSeverity.Error] : [])
+            .Concat(SemanticIdentityDetailSupport.Uses(command) ? [SemanticValidationSeverity.Error] : [])
             .Concat(command.Requirements.Select(requirement => requirement.Severity))
             .Concat(command.Properties.SelectMany(property => ReferencedValidations(property.Type, context, []).Select(rule => rule.Severity)))
             .ToArray();
@@ -172,6 +187,7 @@ internal static class SemanticStateChangeArtifactRenderer
                     var clockValue = SemanticCommandClockRendering.Operand(clock.Operand, locals.Name("occurred"), SemanticCommandClockRendering.Zone(context, command, locals.Name("stageCalendar")));
                     return property.Type.Kind == SemanticTypeReferenceKind.Concept ? $"new {types.Type(property.Type with { IsOptional = false })}({clockValue})" : clockValue;
                 }
+                if (mapping.Source is SemanticIdentityDetailExpression detail) return results.IdentityDetails.Map(detail, property.Type, types);
                 if (mapping.Source is SemanticValueExpression value) return types.Value(value.Value, property.Type);
                 if (mapping.Source is SemanticReadPathExpression readPath) return results.Reads.ReadPath(readPath);
                 var commandProperty = command.Properties.Single(_ => _.Id == ((SemanticResolvedExpression)mapping.Source).Target);

@@ -27,7 +27,7 @@ public class when_placing_a_form_that_populates_via_a_query : Specification
             Slots = new Dictionary<string, IReadOnlyList<SceneElements.SceneElement>>()
         };
         var form = new Form("CheckOutForm", "CheckOut", _source, [], FormGenerationMode.Auto);
-        _result = CommandFormRuntimeMetadata.PlacedFormElement(placed, form, CommandFormRuntimeMetadata.FromSchema("CheckOut", """{"type":"object","properties":{"basketId":{"type":"string"}}}"""));
+        _result = CommandFormRuntimeMetadata.PlacedFormElement(placed, form, CommandFormRuntimeMetadata.FromSchema("CheckOut", """{"type":"object","properties":{"basketId":{"type":"string"}}}"""), null);
     }
 
     [Fact] void should_carry_the_population_source_to_the_form_the_frontend_renders() => _result.Properties["populateSource"].ShouldEqual(_source);

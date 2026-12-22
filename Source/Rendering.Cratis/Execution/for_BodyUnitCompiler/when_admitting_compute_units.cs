@@ -58,6 +58,7 @@ public class when_admitting_compute_units : Specification
         var unit = Compile(validation_body_model.Load(source));
 
         unit.DiagnosticCode.ShouldEqual("STAGE-ESM-021");
+        Assert.Contains("collection field 'score'", unit.DiagnosticMessage, StringComparison.Ordinal);
     }
 
     [Theory]

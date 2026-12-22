@@ -22,11 +22,11 @@ public static class BodyWorkerMessages
         Converters = { new RenderIdentityJsonConverter<SemanticId>(ReadTypeTarget, value => value.ToString()) }
     };
 
-    static SemanticId ReadTypeTarget(string value)
+    static SemanticId ReadTypeTarget(string? value)
     {
         // Primitive type references have no semantic target.
-        if (value.Length == 0) return default;
-        return SemanticId.TryParse(value, out var id) ? id : throw new JsonException("Invalid compute type target.");
+        if (value is { Length: 0 }) return default;
+        return value is not null && SemanticId.TryParse(value, out var id) ? id : throw new JsonException("Invalid compute type target.");
     }
 }
 

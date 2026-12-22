@@ -12,6 +12,7 @@ namespace Cratis.Stage.Contracts.Execution.for_BodyWorkerSupervisor;
 public class when_a_worker_breaks_the_pipe_contract : Specification
 {
     const string Hello = /*lang=json*/ "{\"kind\":\"hello\",\"protocolVersion\":4,\"workerVersion\":\"fixture\"}";
+    const string NullTypeTarget = /*lang=json*/ "{\"id\":\"probe\",\"manifest\":{\"revision\":\"fixture\",\"entries\":[{\"requirementId\":\"compute\",\"role\":\"WorkflowCompute\",\"admitted\":true,\"compute\":{\"returns\":[{\"name\":\"score\",\"type\":{\"target\":null}}]}}]}}";
     const string Response = /*lang=json*/ "{\"id\":\"probe\",\"evaluation\":{\"outcome\":\"satisfied\",\"messages\":[]}}";
 
     [Theory]
@@ -53,6 +54,7 @@ public class when_a_worker_breaks_the_pipe_contract : Specification
     [InlineData("{")]
     [InlineData(/*lang=json*/ "{\"id\":\"wrong\",\"evaluation\":{\"outcome\":\"satisfied\",\"messages\":[]}}")]
     [InlineData(/*lang=json*/ "{\"id\":\"probe\",\"evaluation\":{\"outcome\":\"unknown\",\"messages\":[]}}")]
+    [InlineData(NullTypeTarget)]
     async Task should_kill_a_bad_response_without_retrying_the_same_call(string response)
     {
         var cache = Cache();
@@ -70,7 +72,7 @@ public class when_a_worker_breaks_the_pipe_contract : Specification
         await using var supervisor = Supervisor(cache, script, timeout: 30000);
         var result = await supervisor.SendAsync(new("probe", "evaluate"));
         Assert.StartsWith(BodyDiagnostics.WorkerFailed, result.Evaluation.Diagnostic, StringComparison.Ordinal);
-        Assert.Contains(response == "{" ? "Exception: JsonException; phase: exchange." : "Exception: IOException; phase: response validation.", result.Evaluation.Diagnostic, StringComparison.Ordinal);
+        Assert.Contains(response is "{" or NullTypeTarget ? "Exception: JsonException; phase: exchange." : "Exception: IOException; phase: response validation.", result.Evaluation.Diagnostic, StringComparison.Ordinal);
         supervisor.ProcessId.ShouldBeNull();
         (await supervisor.SendAsync(new("probe", "evaluate"))).Evaluation.Outcome.ShouldEqual("satisfied");
     }

@@ -55,6 +55,9 @@ internal static class BodyComputeWire
     {
         if (type is null) return false;
         if (value is SemanticNullValue) return type.IsOptional;
+
+        // Screenplay refuses text that is not normalized; ill-formed text throws and is refused by the caller.
+        if (value is SemanticTextValue authored && !authored.Value.IsNormalized()) return false;
         if (type.IsCollection)
         {
             var element = type with { IsCollection = false, IsOptional = false };

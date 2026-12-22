@@ -57,7 +57,8 @@ internal static partial class SemanticSpecificationAdmission
         var withoutCascades = WithoutReactionCascades(context, withoutV2, diagnostics);
         var withoutBodies = SemanticCommandBodyAdmission.WithoutBodySpecifications(withoutCascades, context, diagnostics);
         var withoutUncontrolledContext = SemanticOpaqueBodyDependencies.WithoutUncontrolledContextSpecifications(withoutBodies, context, diagnostics);
-        return WithoutDivergentRootJoins(withoutUncontrolledContext, context, diagnostics);
+        var withoutDivergentRootJoins = WithoutDivergentRootJoins(withoutUncontrolledContext, context, diagnostics);
+        return WithoutUpdateOnlyHistory(withoutDivergentRootJoins, context, diagnostics);
     }
 
     static void ValidateSpecification(SemanticApplicationContext context, SemanticSpecification specification, ICollection<ArtifactRenderDiagnostic> diagnostics)

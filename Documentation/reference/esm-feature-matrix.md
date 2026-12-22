@@ -64,9 +64,15 @@ data is no substitute, so Stage refuses a command that reads a detail (`STAGE-ES
 A model that only declares the block is admitted; the block is carried but not rendered. Models below v81 need no migration.
 
 With [ESM v82](schemas/esm-v82.schema.json), a root projection `from` handler can be update-only (`updateOnly: true`): it
-changes an existing matching row and never creates one or backfills later. Chronicle has no no-backfill path yet (a join can
-backfill historical events by event source id), so Stage refuses an update-only handler (`STAGE-ESM-093`) rather than drop
-the flag or render an ordinary upsert. Models below v82 need no migration.
+changes an existing matching row and never creates one or backfills later. Stage renders it as Chronicle's `UpdateOnly()`
+or `updateOnly: true` on a model-bound `FromEvent` attribute. Stage still refuses update-only child or nested handlers,
+handlers with a parent key, and events shared with a join or join removal (`STAGE-ESM-093`). Chronicle also disallows
+update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.39.0 cannot express those shapes.
+
+Stage's executor honors update-only handlers. Stage refuses to generate a read-model or query specification if its
+events reach an update-only handler of the projection under test (`STAGE-ESM-011`), because Chronicle's `ReadModelScenario`
+[does not honor update-only handlers](https://github.com/Cratis/Chronicle/issues/7004). Render Around mode still generates
+the application and the other supported specifications. Models below v82 need no migration.
 
 With [ESM v83](schemas/esm-v83.schema.json), a read-model query can take its argument or a composite key part from
 `$identity.id` or `$identity.userName` rather than from request input. Stage renders a caller-sourced argument without

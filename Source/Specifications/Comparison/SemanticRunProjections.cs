@@ -172,15 +172,21 @@ internal static partial class SemanticRunProjections
 
             // A fixture replaces that key's history, including property-keyed removals.
             // Only action and reaction facts may subsequently change it.
-            var projectedKey = projection.Scope?.From.SingleOrDefault(from => from.EventContract == fact.EventContract)?.Key ??
-                projection.Scope?.Removals.SingleOrDefault(removal => removal.EventContract == fact.EventContract)?.Key;
+            var handler = projection.Scope?.From.SingleOrDefault(from => from.EventContract == fact.EventContract);
+            var projectedKey = handler?.Key ?? projection.Scope?.Removals.SingleOrDefault(removal => removal.EventContract == fact.EventContract)?.Key;
             var transitionKey = projection.Transitions.SingleOrDefault(transition => transition.EventContract == fact.EventContract)?.AffectedInstance.Key;
-            var fixtureKey = FixtureKey(projectedKey, transitionKey, fact, destination);
+            var fixtureKey = handler is { UpdateOnly: true }
+                ? UpdateOnlyKey(handler.Key, fact)
+                : FixtureKey(projectedKey, transitionKey, fact, destination);
             if (index < context.WorldFixture.GivenEvents.Length && Seeds(context, projection.ReadModel)
                 .Any(seed => SemanticExpectationComparer.AreEqual(seed.Key, fixtureKey)))
             {
                 continue;
             }
+
+            // Chronicle.Testing ignores UpdateOnly (Cratis/Chronicle#7004). Check the current
+            // prefix before collecting this event, so a miss is neither applied nor replayed later.
+            if (handler is { UpdateOnly: true } && (fixtureKey is not SemanticTextValue key || !scenario.Instances.ContainsKey(new(key.Value)))) continue;
 
             var source = context.StorageSources[index];
             if (projection.Scope is { } scope && !scope.From.Any(from => from.EventContract == fact.EventContract))

@@ -26,6 +26,10 @@ internal static class SemanticFlatModelBoundProjectionValues
     {
         var arguments = KeyPath(from.Key, @event, context);
         arguments = AppendParent(arguments, from.ParentKey, @event, context);
+        if (from.UpdateOnly)
+        {
+            arguments = Append(arguments, "updateOnly: true");
+        }
         return from.Key is SemanticProjectionValueKey { Value: SemanticProjectionLiteral { Value: SemanticTextValue text } }
             ? Append(arguments, $"ConstantKey = {CSharpCodeBuilder.StringLiteral(text.Value)}")
             : arguments;

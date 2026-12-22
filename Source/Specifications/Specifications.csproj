@@ -35,6 +35,7 @@
         <Compile Include="../Rendering.Cratis/Semantics/SemanticReactionProductions.cs" Link="Admission/SemanticReactionProductions.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticTranslationSupport.cs" Link="Admission/SemanticTranslationSupport.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticVersionFeatures.cs" Link="Admission/SemanticVersionFeatures.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticUpdateOnlyHandlers.cs" Link="Admission/SemanticUpdateOnlyHandlers.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Policies/SemanticAnonymousAccess.cs" Link="Admission/SemanticAnonymousAccess.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/EsmVersionRange.cs" Link="Admission/EsmVersionRange.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/EsmVersionStanding.cs" Link="Admission/EsmVersionStanding.cs" />

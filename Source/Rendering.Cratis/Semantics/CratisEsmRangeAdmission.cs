@@ -52,6 +52,7 @@ internal static class CratisEsmRangeAdmission
         var scope = EsmRangeSurface.Scope(owners, excluded);
         var findings = scansMembers ? SemanticUnknownMembers.Find(request.Model, EsmRangeSurface.Known, scope) : [];
         var standing = new EsmSupportStanding(version, findings.AddRange(ReceivedFindings(request, owners)));
+        standing = SemanticIdentityDetailAdmission.Known(standing, request.Model);
         var verdict = FromFindings(request, SemanticIntervalUnitAdmission.Known(SemanticQueryToneAdmission.Known(SemanticCommandClockAdmission.Known(standing, request.Model), request.Model)));
         return verdict with { Diagnostics = verdict.Diagnostics.AddRange(RefuseExactEventTags(slices)) };
     }

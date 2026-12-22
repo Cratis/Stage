@@ -47,6 +47,7 @@
         <Compile Include="../Rendering.Cratis/Semantics/SemanticCommandClockSupport.cs" Link="Semantics/Admission/SemanticCommandClockSupport.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticQueryCalendarSupport.cs" Link="Semantics/Admission/SemanticQueryCalendarSupport.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticCommandClockAdmission.cs" Link="Semantics/Admission/SemanticCommandClockAdmission.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticIdentityDetailAdmission.cs" Link="Semantics/Admission/SemanticIdentityDetailAdmission.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticQueryToneAdmission.cs" Link="Semantics/Admission/SemanticQueryToneAdmission.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticScopedProjectionSupport.cs" Link="Semantics/Admission/SemanticScopedProjectionSupport.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticProjectionTemplates.cs" Link="Semantics/Admission/SemanticProjectionTemplates.cs" />

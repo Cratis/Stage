@@ -640,6 +640,23 @@ the action, the input, its binding and its source location.
 Stage carries the subject as the Stage-local scene properties `actionSubject` and `subjectInputs`
 until Scene ships a typed `ActionSubject`.
 
+## Claim-sourced event properties
+
+A declarative `produces` mapping may read `$identity.<detail>` from a claim on the current authenticated caller,
+not from command input or `/.cratis/me`. Claim types match without regard to case. Duplicate copies of the same
+value count as one; distinct values make the request malformed. No claim, or a claim on an unauthenticated
+principal, counts as absent. Stage omits an absent optional property and refuses an absent required property.
+An incompatible claim value refuses the command even for an optional property. Claims are checked only for
+productions that fire. A refused command appends nothing and the refusal does not include the claim value.
+
+Rendered whole numbers must fit in a signed 64-bit integer; an out-of-range claim is refused as incompatible.
+Rendered date-time claims must include an offset or `Z`; Stage does not infer a time zone. Enum concept mappings
+remain refused in the renderer (`STAGE-ESM-016`).
+
+Both targets refuse reads of details from `ClaimTypes.Role` (including case variants), query, code or file sources
+with `STAGE-ESM-016`, naming the detail. Generated specifications and rendered reaction invocations that reach
+claim-reading commands also remain refused with `STAGE-ESM-016`.
+
 ## Generated C# whole numbers
 
 The semantic Cratis renderer maps whole-number primitives and concepts to `long` for ESM v8 and later,

@@ -59,8 +59,9 @@ owned by another system is never reported. Models below v80 need no migration.
 
 With [ESM v81](schemas/esm-v81.schema.json), an application can declare an `identity` block of caller details, each
 with one source: a token claim, a keyed read-model query, or code. A command can read a detail in a produced-event
-mapping (`$identity.<detail>`). Stage does not resolve identity details per request, and `/.cratis/me` presentation
-data is no substitute, so Stage refuses a command that reads a detail (`STAGE-ESM-016`) in the sandbox and the renderer.
+mapping (`$identity.<detail>`). The sandbox and renderer resolve non-role claim sources from the current caller.
+Generated specifications and rendered reaction invocations that reach these commands remain refused (`STAGE-ESM-016`).
+See [Claim-sourced event properties](stage-rendering.md#claim-sourced-event-properties) for claim handling.
 A model that only declares the block is admitted; the block is carried but not rendered. Models below v81 need no migration.
 
 With [ESM v82](schemas/esm-v82.schema.json), a root projection `from` handler can be update-only (`updateOnly: true`): it
@@ -148,7 +149,7 @@ A declared read model property order refuses the specifications in that read mod
 
 ### Unaudited members
 
-Only the clock members above are refused per command or specification scope. A member Stage has not audited anywhere
+Unsupported command clock members and unsupported identity sources in command event mappings are refused on their owner. A member Stage has not audited anywhere
 else, and any member of an unaudited or unknown version, still refuses the whole model with `STAGE-ESM-016`.
 This includes members that affect security, such as authorization. Stage fails closed rather than run a model
 whose meaning it cannot check.

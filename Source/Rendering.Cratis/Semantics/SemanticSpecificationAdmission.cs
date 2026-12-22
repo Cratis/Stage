@@ -53,12 +53,29 @@ internal static partial class SemanticSpecificationAdmission
 
     static IEnumerable<SemanticSpecification> AdmissibleSpecifications(SemanticApplicationContext context, SemanticSlice slice, ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
-        var withoutV2 = SemanticCommandBodyAdmission.WithoutResultV2Specifications(slice.Specifications, context, diagnostics);
+        var withoutIdentity = WithoutIdentityDetailSpecifications(slice.Specifications, context, diagnostics);
+        var withoutV2 = SemanticCommandBodyAdmission.WithoutResultV2Specifications(withoutIdentity, context, diagnostics);
         var withoutCascades = WithoutReactionCascades(context, withoutV2, diagnostics);
         var withoutBodies = SemanticCommandBodyAdmission.WithoutBodySpecifications(withoutCascades, context, diagnostics);
         var withoutUncontrolledContext = SemanticOpaqueBodyDependencies.WithoutUncontrolledContextSpecifications(withoutBodies, context, diagnostics);
         var withoutDivergentRootJoins = WithoutDivergentRootJoins(withoutUncontrolledContext, context, diagnostics);
         return WithoutUpdateOnlyHistory(withoutDivergentRootJoins, context, diagnostics);
+    }
+
+    static IEnumerable<SemanticSpecification> WithoutIdentityDetailSpecifications(
+        IEnumerable<SemanticSpecification> specifications,
+        SemanticApplicationContext context,
+        ICollection<ArtifactRenderDiagnostic> diagnostics)
+    {
+        foreach (var specification in specifications)
+        {
+            if (specification.When is { } action && context.Commands.TryGetValue(action.Command, out var command) && SemanticIdentityDetailAdmission.Uses(command))
+            {
+                diagnostics.Add(new("STAGE-ESM-016", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' calls a command that reads identity details; generated specifications do not supply claim details.", specification.Id));
+                continue;
+            }
+            yield return specification;
+        }
     }
 
     static void ValidateSpecification(SemanticApplicationContext context, SemanticSpecification specification, ICollection<ArtifactRenderDiagnostic> diagnostics)

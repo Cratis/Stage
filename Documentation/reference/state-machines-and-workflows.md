@@ -93,7 +93,7 @@ that evaluation does not make the refused construct executable.
 | `STAGE-LIFECYCLE-005` | A join does not gather the branches of a foreach. |
 | `STAGE-LIFECYCLE-006` | An edge leaves by an outlet the engine node does not have. |
 | `STAGE-LIFECYCLE-007` | A trigger is a schedule. |
-| `STAGE-LIFECYCLE-013` | A compute node has no admitted body, the host cannot supply its declared trigger context, or a run would record personal data or secrets. |
+| `STAGE-LIFECYCLE-013` | A compute node has no admitted body, the host cannot supply its declared trigger context, or the node would use personal data or secrets. |
 
 ### Compute nodes in the live host
 
@@ -103,10 +103,9 @@ snapshot and the recorded outputs of earlier nodes, not the current read model. 
 completed node's recorded outlet and outputs. An unrecorded attempt can run again, so compute bodies must be pure. Tenant is
 passed as `null`: this host does not record a tenant in the compute context.
 
-The run journal stores that snapshot and the computed values as plain JSON, outside the protection the event store gives personal
-data and secrets. Admission therefore refuses a compute node with `STAGE-LIFECYCLE-013` when the subject read model, the
-triggering event or the returned fields contain a protected concept, also inside a composite type. A start whose snapshot
-exceeds the engine's 32 KiB limit for recorded data is refused.
+Compute nodes do not support personal data or secrets. Admission refuses one with `STAGE-LIFECYCLE-013` when the subject read
+model, the triggering event or the returned fields contain a protected concept, also inside a composite type. A start whose
+snapshot exceeds the engine's 32 KiB limit for recorded data is refused.
 
 An event-triggered workflow with a compute node cannot also be started by a state entry. The entry supplies no triggering event
 of the declared type, so admission refuses the workflow with `STAGE-LIFECYCLE-013`. Compute runs must start through Stage to

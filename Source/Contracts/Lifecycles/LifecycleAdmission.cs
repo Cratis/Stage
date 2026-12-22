@@ -97,16 +97,16 @@ public static class LifecycleAdmission
             return refusal is null ? mismatch : $"{mismatch} {refusal}";
         }
 
-        if (refusal is null && RecordsProtectedValues(plan, workflow, node))
+        if (refusal is null && UsesProtectedValues(plan, workflow, node))
         {
-            return $"Workflow '{workflow.Name}' computes '{node.Name}' from or into personal data or secrets, which the run journal would record without protection.";
+            return $"Workflow '{workflow.Name}' computes '{node.Name}' from or into personal data or secrets, which compute nodes do not support.";
         }
 
         return refusal;
     }
 
-    // The run journal keeps the subject, the triggering event and the computed values as plain JSON, outside the event store's protection.
-    static bool RecordsProtectedValues(SemanticExecutionPlan plan, SemanticWorkflow workflow, SemanticWorkflowNode node) => ProtectedTypes.Any(
+    // Compute nodes support neither inputs nor results that carry personal data or secrets.
+    static bool UsesProtectedValues(SemanticExecutionPlan plan, SemanticWorkflow workflow, SemanticWorkflowNode node) => ProtectedTypes.Any(
         plan.Model.Application,
         [
             .. plan.ReadModels[workflow.Subject].Properties.Select(property => property.Type),

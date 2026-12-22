@@ -126,7 +126,7 @@ public class when_computing_from_recorded_inputs
     [InlineData("subject")]
     [InlineData("event")]
     [InlineData("result")]
-    public async Task should_refuse_compute_that_would_record_protected_values(string position)
+    public async Task should_refuse_compute_over_protected_values(string position)
     {
         var loaded = await a_compute_workflow.Load(change: source =>
         {

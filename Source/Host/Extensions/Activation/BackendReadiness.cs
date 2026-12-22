@@ -24,6 +24,26 @@ public static class BackendReadiness
     }
 
     /// <summary>
+    /// Gets whether a port on an address is free.
+    /// </summary>
+    /// <param name="address">The address the port is on.</param>
+    /// <param name="port">The port.</param>
+    /// <returns>False when something else has taken the port.</returns>
+    public static bool IsFree(IPAddress address, int port)
+    {
+        using var listener = new TcpListener(address, port);
+        try
+        {
+            listener.Start();
+            return true;
+        }
+        catch (SocketException exception) when (exception.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Waits until something accepts connections on an address, the backend is gone or the time is up.
     /// </summary>
     /// <param name="address">The address the backend listens on.</param>

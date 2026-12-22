@@ -611,6 +611,12 @@ other than roles, and conflicts with previously accepted policies, and logs a wa
 comes from the user menu's literal `name` property, or the persona name. Startup logs identify the persona
 and its roles. A persona lacking a required role still receives `403` for that operation.
 
+`$identity.id` in a policy or a query argument is the identifier of the caller: the `urn:cratis:identity:subject`
+claim, otherwise the name identifier claim, otherwise `sub`. For a persona that is `persona:<name>`, so a query with
+a `narrow` policy such as `request.requestedBy == $identity.id` returns the records the persona recorded itself. A
+caller that is not authenticated, has none of these claims, or has two different values of the deciding claim has no
+identifier, and a policy that compares with it denies.
+
 Arc's forwarded-header trust remains off. In sandbox mode, Stage removes every incoming header whose name
 starts with `x-ms-client-principal` (any letter case) from every request, before authentication, static files
 and routing run. It also replaces any

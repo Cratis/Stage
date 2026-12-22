@@ -6,29 +6,38 @@ using Cratis.Screenplay.Semantics;
 
 namespace Cratis.Stage.Semantics;
 
+/// <summary>
+/// Describes the principal of a request to the semantic evaluator.
+/// </summary>
 internal static class SemanticCallers
 {
-    internal static SemanticCaller From(ClaimsPrincipal principal, bool resolveQueryIdentity = false) => new(
+    static readonly string[] _identifierClaims = ["urn:cratis:identity:subject", ClaimTypes.NameIdentifier, "sub"];
+
+    /// <summary>
+    /// Creates the caller policies and caller-sourced query keys are evaluated for. Only an authenticated principal has an identifier or a
+    /// user name, and one that disagrees with itself has none, so whatever compares with it denies.
+    /// </summary>
+    /// <param name="principal">The principal of the request.</param>
+    /// <returns>The caller.</returns>
+    internal static SemanticCaller From(ClaimsPrincipal principal) => new(
         principal.Identity?.IsAuthenticated == true,
         [.. principal.FindAll(ClaimTypes.Role).Select(claim => claim.Value)],
         [.. principal.Claims.Where(claim => claim.Type != ClaimTypes.Role).Select(claim => new SemanticCallerClaim(claim.Type, claim.Value))])
     {
-        Id = resolveQueryIdentity ? CallerId(principal) : null,
-        UserName = resolveQueryIdentity ? UserName(principal) : null
+        Id = principal.Identity?.IsAuthenticated == true ? CallerId(principal) : null,
+        UserName = principal.Identity?.IsAuthenticated == true ? UserName(principal) : null
     };
 
     static string? UserName(ClaimsPrincipal principal) =>
-        principal.Identity?.Name is { Length: > 0 } name ? name : principal.FindFirst("preferred_username")?.Value;
+        principal.Identity?.Name is { Length: > 0 } name ? name : Values(principal, "preferred_username") is [var value] ? value : null;
 
     static string? CallerId(ClaimsPrincipal principal)
     {
-        foreach (var type in new[] { "urn:cratis:identity:subject", ClaimTypes.NameIdentifier, "sub" })
-        {
-            var values = principal.FindAll(type).Where(claim => claim.Type == type && claim.Value.Length > 0)
-                .Select(claim => claim.Value).Distinct(StringComparer.Ordinal).Take(2).ToArray();
-            if (values.Length != 0) return values.Length == 1 ? values[0] : null;
-        }
-
-        return null;
+        // The first claim type present decides, as in a rendered application; a disagreement never falls through to the next one.
+        var values = _identifierClaims.Select(type => Values(principal, type)).FirstOrDefault(candidates => candidates.Length != 0);
+        return values is [var value] ? value : null;
     }
+
+    static string[] Values(ClaimsPrincipal principal, string type) =>
+        [.. principal.FindAll(type).Where(claim => claim.Type == type && claim.Value.Length > 0).Select(claim => claim.Value).Distinct(StringComparer.Ordinal).Take(2)];
 }

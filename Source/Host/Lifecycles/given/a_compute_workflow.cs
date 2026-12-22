@@ -48,7 +48,6 @@ static class a_compute_workflow
         return await SemanticModelLoader.LoadFromPathAsync(directory.Source);
     }
 
-    /// <summary>Lets the triggering event carry a note.</summary>
     internal static string WithEventNote(string source, string type) => source
         .Replace("        produces InvoiceSent\n          for invoiceId\n      event InvoiceSent\n", $"        note {type}\n        produces InvoiceSent\n          for invoiceId\n          note = note\n      event InvoiceSent\n        note {type}\n", StringComparison.Ordinal);
 

@@ -10,12 +10,20 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <summary>Decides which direct command specifications run identity detail reads as the reference evaluator does.</summary>
 internal static class SemanticIdentityDetailSpecification
 {
+    const string AmbiguousClaim = "ambiguous claim";
+
     internal static string? Rejection(SemanticApplicationContext context, SemanticSpecification specification, SemanticCommand command)
     {
         var reads = Reads(command).Select(detail => (Detail: detail, Source: SemanticIdentityDetailAdmission.ClaimSource(context.Application, detail))).ToArray();
         if (reads.Any(read => read.Source is null))
         {
             return "only non-role claim sources are supported.";
+        }
+
+        // Selecting the productions that fire evaluates their conditions, so every value they read must be known first.
+        if (ReadsUnknownValue(specification, command))
+        {
+            return "a condition reads a command value the specification does not supply.";
         }
 
         if (SemanticSpecificationAdmission.CommandTriggersReaction(context, specification))
@@ -40,12 +48,15 @@ internal static class SemanticIdentityDetailSpecification
             return "the generated application and the reference evaluator would read a caller claim value differently.";
         }
 
+        var taken = SemanticProductionSelection.Taken(context.Application, command, specification);
         if (!specification.ThenErrors.IsEmpty || specification.ThenDenied)
         {
-            return null;
+            return taken.Select(produced => ReferenceFailure(context, specification, produced)).FirstOrDefault(failure => failure is not null) ==
+                taken.Select(produced => GeneratedFailure(context, specification, produced)).FirstOrDefault(failure => failure is not null)
+                ? null
+                : "the generated application and the reference evaluator would report a different identity detail first.";
         }
 
-        var taken = SemanticProductionSelection.Taken(context.Application, command, specification);
         foreach (var expected in specification.ThenEvents)
         {
             var absent = taken.Where(produced => produced.EventContract == expected.EventContract)
@@ -92,6 +103,52 @@ internal static class SemanticIdentityDetailSpecification
             ]
         };
     }
+
+    static bool ReadsUnknownValue(SemanticSpecification specification, SemanticCommand command)
+    {
+        var action = specification.When!;
+        var supplied = action.Values.Concat(action.GeneratedValues.IsDefault ? [] : action.GeneratedValues).Select(value => value.TargetProperty).ToHashSet();
+        return command.Produces.Select(produced => produced.When).OfType<SemanticCondition>()
+            .Any(condition => !SemanticProductionSelection.ReadsView(condition) && SemanticProductionSelection.Properties(condition).Any(property => !supplied.Contains(property)));
+    }
+
+    // The reference resolves every claim of an event before it validates any of them, in mapping order.
+    static string? ReferenceFailure(SemanticApplicationContext context, SemanticSpecification specification, SemanticProducedEvent produced)
+    {
+        var failures = produced.Mappings.Select(mapping => Failure(context, specification, produced, mapping)).OfType<string>().ToArray();
+        return failures.Contains(AmbiguousClaim) ? AmbiguousClaim : failures.FirstOrDefault();
+    }
+
+    // The generated handler resolves and validates each constructor argument in turn, in event property order.
+    static string? GeneratedFailure(SemanticApplicationContext context, SemanticSpecification specification, SemanticProducedEvent produced) =>
+        context.Events[produced.EventContract].Properties
+            .SelectMany(property => produced.Mappings.Where(mapping => mapping.TargetProperty == property.Id))
+            .Select(mapping => Failure(context, specification, produced, mapping))
+            .FirstOrDefault(failure => failure is not null);
+
+    static string? Failure(SemanticApplicationContext context, SemanticSpecification specification, SemanticProducedEvent produced, SemanticPropertyMapping mapping)
+    {
+        if (mapping.Source is not SemanticIdentityDetailExpression detail) return null;
+        var values = Values(specification, SemanticIdentityDetailAdmission.ClaimSource(context.Application, detail)!.Claim);
+        if (values.Length > 1) return AmbiguousClaim;
+        if (values is [var text]) return IsCompatible(Primitive(context, detail), text) ? null : $"incompatible {detail.Detail}";
+
+        return context.Events[produced.EventContract].Properties.Single(property => property.Id == mapping.TargetProperty).Type.IsOptional ? null : $"absent {detail.Detail}";
+    }
+
+    static bool IsCompatible(SemanticPrimitiveType primitive, string text) => primitive switch
+    {
+        SemanticPrimitiveType.Boolean => bool.TryParse(text, out _),
+        SemanticPrimitiveType.WholeNumber => TryNumber(text, out var number) && decimal.Truncate(number) == number,
+        SemanticPrimitiveType.DecimalNumber => TryNumber(text, out _),
+        SemanticPrimitiveType.Uuid => Guid.TryParseExact(text, "D", out var id) && id.ToString("D", CultureInfo.InvariantCulture) == text,
+        SemanticPrimitiveType.Date => DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+        SemanticPrimitiveType.DateTime => DateTimeOffset.TryParseExact(text, "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _),
+        _ => true
+    };
+
+    static bool TryNumber(string text, out decimal number) =>
+        decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out number);
 
     static IEnumerable<SemanticIdentityDetailExpression> Reads(SemanticCommand command) =>
         command.Produces.SelectMany(SemanticIdentityDetailSupport.Mappings);

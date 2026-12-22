@@ -664,7 +664,8 @@ A generated specification that runs a claim-reading command directly uses the cl
 Without one it runs as an unauthenticated caller, so every detail is absent. Such a specification can expect
 events, an error or a denial. Stage refuses it with `STAGE-ESM-016` when the command's events trigger a reaction,
 when it expects a response, read model or query, or when the generated application could not be shown to agree
-with Screenplay's reference evaluator on a claim value.
+with Screenplay's reference evaluator on a claim value, or on which of several failing details is reported first.
+It also refuses one whose production condition reads a generated value that the specification does not pin.
 
 ## Generated C# whole numbers
 

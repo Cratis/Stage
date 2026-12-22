@@ -67,7 +67,7 @@ internal static partial class SemanticSpecificationAdmission
         SemanticApplicationContext context,
         ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
-        foreach (var specification in specifications)
+        foreach (var specification in specifications.Select(specification => specification.WithPinnedActionValues()))
         {
             if (specification.When is { } action && context.Commands.TryGetValue(action.Command, out var command) && SemanticIdentityDetailSupport.Uses(command) &&
                 SemanticIdentityDetailSpecification.Rejection(context, specification, command) is { } reason)

@@ -46,7 +46,7 @@ public class when_an_instance_activates
     [Fact]
     async Task should_start_a_workflow_without_compute_from_a_state_entry_even_if_it_declares_an_event_trigger()
     {
-        var plan = a_lifecycle_source.Plan(a_lifecycle_source.Source.Replace("entering start Collect", "entering start Collect\n    entering start Nudge", StringComparison.Ordinal));
+        var plan = a_lifecycle_source.Plan(a_lifecycle_source.RenderableSource.Replace("entering start Collect", "entering start Collect\n    entering start Nudge", StringComparison.Ordinal));
         var runtime = new a_semantic_fact_log().Runtime(plan, SemanticWorld.Empty);
         var effects = new RecordedEffects();
         using var driver = new LifecycleDriver(plan, runtime, runtime, effects, ImmutableHashSet.Create("Nudge"), NullLogger.Instance);

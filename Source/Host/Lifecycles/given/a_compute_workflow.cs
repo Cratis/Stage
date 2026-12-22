@@ -5,7 +5,6 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Lifecycles.for_LifecycleAdmission.given;
 using Cratis.Stage.Contracts.Semantics;
-using NSubstitute;
 using Xunit;
 
 namespace Cratis.Stage.Host.Lifecycles.given;
@@ -51,8 +50,6 @@ static class a_compute_workflow
 
     internal static SemanticBodyExecution Bodies(LoadedSemanticModel loaded, Func<BodyEvaluationRequest, BodyEvaluation> answer)
     {
-        var worker = Substitute.For<IBodyWorkerClient>();
-        worker.ComputeAsync(Arg.Any<BodyEvaluationRequest>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult(answer(call.Arg<BodyEvaluationRequest>())));
         var requirement = Assert.Single(loaded.ImplementationRequirements, candidate => candidate.Role == SemanticImplementationRole.WorkflowCompute);
         var node = loaded.Model.Application.Workflows.Single(workflow => workflow.Name == Workflow).Nodes.Single(candidate => candidate.Name == Node);
         var entry = new BodyUnitEntry(requirement.RequirementId, requirement.Role.ToString(), true)
@@ -60,13 +57,22 @@ static class a_compute_workflow
             BodySha256 = requirement.ContentHash,
             Compute = new(Workflow, Node, true, [], ["review", "skip"], [.. node.Returns.Select(field => new BodyComputeReturn(field.Name, field.Type))])
         };
-        return SemanticBodyExecution.From(loaded, new(loaded.Plan.Revision.ToString(), [entry]), () => worker);
+        return SemanticBodyExecution.From(loaded, new(loaded.Plan.Revision.ToString(), [entry]), () => new ComputeWorker(answer));
     }
 
     internal static BodyEvaluation Reply(string outlet, params BodyComputeValue[] values) =>
         new("computed", Messages: []) { Compute = new(outlet, [.. values]) };
 
     internal static BodyComputeValue Field(string name, SemanticValue value) => new(name, SemanticValueWire.Write(value));
+
+    sealed class ComputeWorker(Func<BodyEvaluationRequest, BodyEvaluation> answer) : IBodyWorkerClient
+    {
+        public Task<BodyUnitManifest> CompileAsync(string modelPath, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<BodyEvaluation> EvaluateAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<BodyEvaluation> ComputeAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => Task.FromResult(answer(request));
+    }
 
     sealed class TemporarySource : IDisposable
     {

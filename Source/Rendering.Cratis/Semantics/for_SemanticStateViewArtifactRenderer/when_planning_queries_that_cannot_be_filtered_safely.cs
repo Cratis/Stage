@@ -60,7 +60,21 @@ public class when_planning_queries_that_cannot_be_filtered_safely : Specificatio
     }
 
     [Fact]
-    void should_not_publish_the_membership_endpoint_in_strict_mode() => Assert.False(Plan(_membership, strict: true).CanPublishArtifacts);
+    void should_fail_strict_planning() => Assert.False(Plan(_membership, strict: true).Success);
+
+    [Fact]
+    void should_skip_specs_that_require_results_from_the_membership_endpoint()
+    {
+        var specifications = _membership.Application.Modules.Single().Features.Single().Slices.Single().Specifications;
+        Assert.NotEmpty(specifications);
+        Assert.Equal(specifications.Select(specification => specification.Id.ToString()).Order(StringComparer.Ordinal),
+            _membershipPlan.Refusals.Where(refusal => refusal.Codes.Contains("STAGE-ESM-011"))
+                .Select(refusal => refusal.Artifact.ToString()).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    void should_not_add_an_exception_mapper_for_working_queries() =>
+        Assert.DoesNotContain(_fixedFilterPlan.Artifacts, artifact => artifact.RelativePath.EndsWith("StageUnimplementedOperationResponseMapper.cs", StringComparison.Ordinal));
 
     static ArtifactRenderPlan Plan(ExecutableSemanticModel model, bool strict = false)
     {

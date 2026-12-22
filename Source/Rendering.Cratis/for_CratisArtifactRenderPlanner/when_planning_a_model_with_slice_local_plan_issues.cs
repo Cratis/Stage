@@ -30,6 +30,7 @@ public class when_planning_a_model_with_slice_local_plan_issues : Specification
     void should_keep_the_required_lookup_as_an_unimplemented_endpoint()
     {
         Assert.Equal(ArtifactRenderOutcome.Degraded, _lookup.Outcome);
-        Assert.Contains(_lookup.Degradations, item => item.Diagnostic.Code == "STAGE-DEGRADE-002" && item.Diagnostic.Artifact == _loaded.Plan.Queries.Keys.Single());
+        var query = _loaded.Plan.Queries.Keys.Single();
+        Assert.Contains(_lookup.Degradations, item => item.Diagnostic.Code == "STAGE-DEGRADE-002" && item.Diagnostic.Artifact == query);
     }
 }

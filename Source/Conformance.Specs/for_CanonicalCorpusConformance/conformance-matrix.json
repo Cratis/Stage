@@ -2849,8 +2849,8 @@
       "loader": { "outcome": "supported" },
       "executor": { "outcome": "n/a:no-specifications" },
       "host": { "outcome": "supported" },
-      "renderer": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-ESM-016", "artifact": "sem1:be1786e688658622f503be989b8d4104849b47294cc20d173e39c1d65bc221ca", "issue": 1295 } ] }
+      "renderer": { "outcome": "degraded", "refusals": [
+        { "code": "STAGE-DEGRADE-002", "kind": "STAGE-ESM-016", "artifact": "sem1:be1786e688658622f503be989b8d4104849b47294cc20d173e39c1d65bc221ca", "issue": 1295 } ] }
     },
     "EsmGoldenVectors.V68": {
       "loader": { "outcome": "supported" },
@@ -2947,15 +2947,15 @@
       "loader": { "outcome": "supported" },
       "executor": { "outcome": "n/a:no-specifications" },
       "host": { "outcome": "supported" },
-      "renderer": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-ESM-016", "artifact": "sem1:6700ddb4186c9974930356bee6f298da47fc921e2f598af6a0581ffb0970108b", "issue": 1361 } ] }
+      "renderer": { "outcome": "degraded", "refusals": [
+        { "code": "STAGE-DEGRADE-002", "kind": "STAGE-ESM-016", "artifact": "sem1:6700ddb4186c9974930356bee6f298da47fc921e2f598af6a0581ffb0970108b", "issue": 1361 } ] }
     },
     "EsmGoldenVectors.V72": {
       "loader": { "outcome": "supported" },
       "executor": { "outcome": "n/a:no-specifications" },
       "host": { "outcome": "supported" },
-      "renderer": { "outcome": "refused", "refusals": [
-        { "code": "STAGE-ESM-016", "artifact": "sem1:6700ddb4186c9974930356bee6f298da47fc921e2f598af6a0581ffb0970108b", "issue": 1362 } ] }
+      "renderer": { "outcome": "degraded", "refusals": [
+        { "code": "STAGE-DEGRADE-002", "kind": "STAGE-ESM-016", "artifact": "sem1:6700ddb4186c9974930356bee6f298da47fc921e2f598af6a0581ffb0970108b", "issue": 1362 } ] }
     },
     "EsmGoldenVectors.V73": {
       "loader": { "outcome": "supported" },
@@ -3501,13 +3501,13 @@
       "loader": { "outcome": "supported" },
       "executor": { "outcome": "supported" },
       "host": { "outcome": "supported" },
-      "renderer": { "outcome": "refused", "refusals": [
+      "renderer": { "outcome": "degraded", "refusals": [
         { "code": "STAGE-ESM-011", "artifact": "sem1:3e4a1a5bfe9e792254caaa3e6cf34f0825905216249f31cdbb719c7876bf05ff", "issue": 58 },
         { "code": "STAGE-ESM-011", "artifact": "sem1:6f0a79c3647e4612429af1fea6fc4fa2678f58334bf7a01b78830ca02015688d", "issue": 58 },
         { "code": "STAGE-ESM-011", "artifact": "sem1:836a565a192065ba06f03dd49f428ce9cfe425cd6a6ae87e24b4794faa7ed484", "issue": 58 },
         { "code": "STAGE-ESM-011", "artifact": "sem1:9303bd94e41096cb40ea5d834b3c8e3abc5468c8e273f9c9f63e9366a76974f4", "issue": 58 },
         { "code": "STAGE-ESM-011", "artifact": "sem1:fcc73540015f3ede4f870f5a7ed3f255dfa12e63286ecb25a49e8ed302d15131", "issue": 58 },
-        { "code": "STAGE-ESM-016", "artifact": "sem1:3e6bbd91c9a198f3aa93e01ac866d6606451649b1022860dfa2ef423400f7a4f", "issue": 1295 } ] }
+        { "code": "STAGE-DEGRADE-002", "kind": "STAGE-ESM-016", "artifact": "sem1:3e6bbd91c9a198f3aa93e01ac866d6606451649b1022860dfa2ef423400f7a4f", "issue": 1295 } ] }
     },
     "QueryRowFiltersCorpus.V71": {
       "loader": { "outcome": "supported" },

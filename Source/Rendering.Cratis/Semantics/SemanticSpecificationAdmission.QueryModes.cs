@@ -32,6 +32,10 @@ internal static partial class SemanticSpecificationAdmission
             HasLiveQueryExpectation(context, specification, expected);
     }
 
+    static SemanticKeyedQuery? UnimplementedQuery(SemanticApplicationContext context, SemanticSpecification specification) =>
+        specification.ThenQueries.Select(expected => expected.Query).Where(context.UnimplementedQueries.ContainsKey)
+            .Select(id => context.Queries[id]).FirstOrDefault();
+
     static bool HasRenderableQueryExpectations(SemanticApplicationContext context, SemanticSpecification specification) =>
         QueryCalendarRejection(context, specification) is null && AuthorizationRejectionReason(context, specification) is null &&
         QueryArgumentsHaveCompleteValues(context, specification);

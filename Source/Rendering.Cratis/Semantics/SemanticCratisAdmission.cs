@@ -59,7 +59,6 @@ internal static partial class SemanticCratisAdmission
         Collect(() => ValidateTypes(context, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => ValidateCompliance(context, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => ValidateConstraints(context, slices, diagnostics), context.Application.Id, diagnostics, context);
-        Collect(() => ValidateGeneratedTypeNames(context, slices, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => ValidateEventTypeIdentities(context, slices, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => SemanticProvidedValueRendering.Admit(context, slices, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => SemanticAvailabilityRendering.Admit(context, diagnostics), context.Application.Id, diagnostics, context);
@@ -70,6 +69,13 @@ internal static partial class SemanticCratisAdmission
         {
             Collect(() => analysedBodies += ValidateSlice(context, located, diagnostics), located.Slice.Id, diagnostics, context);
         }
+
+        foreach (var located in slices.Where(located => located.Slice.Kind != SemanticSliceKind.Translate))
+        {
+            Collect(() => SemanticSpecificationAdmission.Validate(context, located.Slice, diagnostics), located.Slice.Id, diagnostics, context);
+        }
+
+        Collect(() => ValidateGeneratedTypeNames(context, slices, diagnostics), context.Application.Id, diagnostics, context);
 
         if (slices.Any(_ => !_.Slice.Reducers.IsEmpty))
         {
@@ -241,7 +247,12 @@ internal static partial class SemanticCratisAdmission
 
     static void ValidateGeneratedTypeNames(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices, List<ArtifactRenderDiagnostic> diagnostics)
     {
-        var declarations = GeneratedDeclarations(context, slices).ToArray();
+        var declarations = GeneratedDeclarations(context, slices).ToList();
+        if (context.UnimplementedQueries.Count > 0)
+        {
+            declarations.Add(new(context.Application.Id, "Exception mapper", "GeneratedPolicies", UnimplementedOperationResponseRendering.TypeName));
+        }
+
         var collisions = GeneratedTypeNames.Collisions(slices.Select(located => (IEnumerable<string>)located.Path), declarations)
             .Concat(SemanticCaptureDeclarationCollisions.Find(slices, declarations)).Distinct();
         foreach (var (artifact, kind, name) in collisions)
@@ -266,11 +277,6 @@ internal static partial class SemanticCratisAdmission
         Collect(() => ValidateSliceKind(context, located.Slice, diagnostics), located.Slice.Id, diagnostics, context);
         Collect(() => ValidateCallerFixtures(located.Slice, diagnostics), located.Slice.Id, diagnostics, context);
         Collect(() => SemanticSpecificationAdmission.ValidateInvocations(context, located.Slice, diagnostics), located.Slice.Id, diagnostics, context);
-        if (located.Slice.Kind != SemanticSliceKind.Translate)
-        {
-            Collect(() => SemanticSpecificationAdmission.Validate(context, located.Slice, diagnostics), located.Slice.Id, diagnostics, context);
-        }
-
         return analysedBodies;
     }
 

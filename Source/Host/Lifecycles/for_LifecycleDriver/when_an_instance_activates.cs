@@ -19,7 +19,7 @@ public class when_an_instance_activates
     [Fact]
     async Task should_run_the_entry_effects_of_the_starting_state_once()
     {
-        var sent = await Perform(source => source.Replace("state Draft initial", "state Draft initial\n        entering invokes TagInvoice", StringComparison.Ordinal), "RegisterInvoice", "MarkInvoiceOverdue");
+        var sent = await Perform(source => source.Replace("state Draft initial", "state Draft initial\n    entering invokes TagInvoice", StringComparison.Ordinal), "RegisterInvoice", "MarkInvoiceOverdue");
         Assert.Equal(["TagInvoice"], sent);
     }
 
@@ -36,8 +36,8 @@ public class when_an_instance_activates
         // The first event projects the draft status, so the instance starts in Draft and then takes the transition on the same event.
         var sent = await Perform(
             source => source
-                .Replace("state Draft initial", "state Draft initial\n        entering invokes TagInvoice", StringComparison.Ordinal)
-                .Replace("on InvoiceSent -> Sent", "on InvoiceRegistered -> Sent\n        on InvoiceSent -> Sent", StringComparison.Ordinal),
+                .Replace("state Draft initial", "state Draft initial\n    entering invokes TagInvoice", StringComparison.Ordinal)
+                .Replace("on InvoiceSent -> Sent", "on InvoiceRegistered -> Sent\n    on InvoiceSent -> Sent", StringComparison.Ordinal),
             "RegisterInvoice");
         Assert.Equal(["TagInvoice", "ChargeFee"], sent);
     }

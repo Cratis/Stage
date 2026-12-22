@@ -735,6 +735,11 @@ Successful loads also retain notes on
 without including them in the exception's blocking diagnostics or message. Each note
 carries `Code`, `Message`, `Source` (root-relative path, line and column) and `Severity`.
 
+An implementation file that cannot be read, such as a handler's `file`, is a warning in
+`LoadedSemanticModel.AttachmentDiagnostics` when the model still compiles. When compilation
+fails, the same `PLAY043x` diagnostic is in `Errors`, and a throwing load includes its reason
+in the message: outside the root (`PLAY0430`), a link (`PLAY0431`) or missing (`PLAY0432`).
+
 | Code | Outcome |
 | --- | --- |
 | `STAGE-PLAN-001` | Source missing, not a `.play` file, invalid path, outside root, or containing a link or reparse point below root. |

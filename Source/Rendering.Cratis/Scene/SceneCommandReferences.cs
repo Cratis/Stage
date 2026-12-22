@@ -23,7 +23,7 @@ internal static class SceneCommandReferences
     /// <summary>
     /// The code of the refusal of an authored command reference that does not identify exactly one of the commands sharing a name.
     /// </summary>
-    public const string AmbiguousReferenceCode = "STAGE-SCREEN-008";
+    public const string AmbiguousReferenceCode = CommandSceneResolution.AmbiguousReferenceCode;
 
     /// <summary>
     /// The code of the refusal of commands that would share one Scene command key.
@@ -220,11 +220,10 @@ internal static class SceneCommandReferences
             var resolution = keys.Resolve(reference, scope);
             if (resolution.IsAmbiguous)
             {
-                var place = scope.Length == 0 ? "the application" : $"'{string.Join('.', scope)}'";
                 diagnostics.Add(new(
                     AmbiguousReferenceCode,
                     ArtifactRenderDiagnosticSeverity.Error,
-                    $"The authored Scene reference to command '{reference}' in {place} does not identify exactly one of the commands sharing that name ({string.Join(", ", resolution.Candidates.Select(candidate => $"'{candidate}'"))}); reference it from a screen of the slice that declares it, or qualify it with that slice's path.",
+                    resolution.DescribeAmbiguity(reference, scope),
                     context.Application.Id));
                 return null;
             }

@@ -23,6 +23,7 @@ function Products() {
         <>
             <button type='button' onClick={() => data.selectRow('products', { sku: 'NK-101', name: 'Nordic Kettle' })}>Nordic Kettle</button>
             <button type='button' onClick={() => data.selectRow('products', { sku: 'FM-220', name: 'Fjord Mug' })}>Fjord Mug</button>
+            <button type='button' onClick={() => data.clearSelection('products')}>Clear selection</button>
         </>
     );
 }
@@ -104,6 +105,15 @@ describe('when a row is selected for a routed pane that shows the selection', ()
         });
         expect(pane()?.getAttribute('data-scene-slot-route')).toBe('NK-101');
         expect(window.location.pathname).toBe('/ProductCatalog/@detail/NK-101');
+    });
+
+    it('should empty the pane and the address when the selection is cleared', async () => {
+        load();
+        fireEvent.click(screen.getByRole('button', { name: 'Nordic Kettle' }));
+        await screen.findByText('Product details');
+        fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+        expect(pane()).toBeNull();
+        expect(window.location.pathname).toBe('/ProductCatalog');
     });
 
     it('should empty the pane and the address when it is closed', async () => {

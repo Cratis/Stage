@@ -73,7 +73,14 @@ function useCommandSchema(element: ExternalComponent, routes: StageDataState['ro
 }
 
 /** Renders an authored screen form through Cratis Arc's native CommandForm boundary. */
-export function StageCommandForm({ element, cancellable }: StageCommandFormProps) {
+export function StageCommandForm(props: StageCommandFormProps) {
+    if (props.element.properties.metadataStatus === 'ambiguous') {
+        return <p className='stage-note'>{text(props.element, 'metadataError')}</p>;
+    }
+    return <CommandForm {...props} />;
+}
+
+function CommandForm({ element, cancellable }: StageCommandFormProps) {
     const data = useStageData();
     const arc = useContext(ArcContext);
     const closeDialog = useContext(StageDialogContext);

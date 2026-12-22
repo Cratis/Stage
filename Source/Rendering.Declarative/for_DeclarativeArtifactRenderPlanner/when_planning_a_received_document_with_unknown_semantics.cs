@@ -45,6 +45,17 @@ public class when_planning_a_received_document_with_unknown_semantics : given.a_
         };
     }
 
+    [Fact]
+    void should_refuse_without_the_received_document()
+    {
+        var request = new ArtifactRenderRequest(_request.Model, _request.ExecutionPlan, _request.Profile, _request.Scope);
+
+        var plan = Planner().Plan(request);
+
+        plan.Artifacts.ShouldBeEmpty();
+        plan.Diagnostics.Select(_ => _.Code).ShouldEqual([DeclarativeCodes.ProvenanceRequired]);
+    }
+
     void Because() => _plan = Planner(new given.a_test_language(packRead: () => _packReads++)).Plan(_request);
 
     [Fact] void should_have_no_artifacts() => _plan.Artifacts.ShouldBeEmpty();

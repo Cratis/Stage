@@ -17,20 +17,22 @@ namespace Cratis.Stage.Api;
 static class CommandFormRuntimeMetadata
 {
     internal const string ComponentName = CommandFormComponents.Stage;
+    internal const string AmbiguousStatus = "ambiguous";
+    internal const string MetadataStatusProperty = "metadataStatus";
     const string FormsSlot = "forms";
-    const string MetadataStatusProperty = "metadataStatus";
     const string MetadataErrorProperty = "metadataError";
+    const string CommandKeyProperty = "commandKey";
 
     // What the runtime derives from the command and the form for it, which an authored element does not overrule.
-    static readonly HashSet<string> _runtimeProperties = new(["command", "fields", "layout", "generationMode", "populateSource", "schema", "parameterless", MetadataStatusProperty, MetadataErrorProperty], StringComparer.Ordinal);
+    static readonly HashSet<string> _runtimeProperties = new(["command", CommandKeyProperty, "fields", "layout", "generationMode", "populateSource", "schema", "parameterless", MetadataStatusProperty, MetadataErrorProperty], StringComparer.Ordinal);
 
     internal static SceneApplication Apply(SceneApplication scene, IReadOnlyDictionary<string, CommandFormRuntimeCommand> commands, CommandSceneKeys? keys = null) => scene with
     {
-        Screens = [.. scene.Screens.Select(screen => Apply(screen, keys is { HasSharedNames: true } ? WithinScreen(commands, keys, screen) : commands))],
+        Screens = [.. scene.Screens.Select(screen => Apply(screen, keys is { HasSharedNames: true } ? WithinScreen(commands, keys, screen) : new ScreenCommands(commands, null)))],
         CommandSchemas = !scene.ReferencesSlices ? null : commands.OrderBy(command => command.Key, StringComparer.Ordinal).ToDictionary(command => command.Key, command => command.Value.Schema, StringComparer.Ordinal)
     };
 
-    internal static SceneElements.ExternalComponent PlacedFormElement(SceneElements.ExternalComponent placed, Form form, CommandFormRuntimeCommand? command)
+    internal static SceneElements.ExternalComponent PlacedFormElement(SceneElements.ExternalComponent placed, Form form, CommandFormRuntimeCommand? command, string? ambiguity)
     {
         var element = FormElement(placed.Id, placed.Name, form, command);
         var properties = new Dictionary<string, object?>(element.Properties, StringComparer.Ordinal);
@@ -42,10 +44,11 @@ static class CommandFormRuntimeMetadata
             }
         }
 
+        RejectAmbiguity(properties, ambiguity);
         return element with { Properties = properties, Behaviors = placed.Behaviors };
     }
 
-    internal static CommandFormRuntimeCommand FromSchema(string command, string schema, string? typeName = null) => new(command, schema, FieldsFrom(schema), typeName);
+    internal static CommandFormRuntimeCommand FromSchema(string key, string schema, string? typeName = null) => new(key, schema, FieldsFrom(schema), typeName);
 
     internal static IReadOnlyList<FormField> FieldsFrom(string schema) => CommandFormSchemas.Fields(schema);
 
@@ -53,16 +56,22 @@ static class CommandFormRuntimeMetadata
     // the name means the command it resolves to from the screen's scope, as the generated application resolves it. A name that
     // does not single out one command gets no command's metadata. A name qualified by a trailing slice path resolves the same way,
     // as toolbar actions resolve it.
-    static Dictionary<string, CommandFormRuntimeCommand> WithinScreen(IReadOnlyDictionary<string, CommandFormRuntimeCommand> commands, CommandSceneKeys keys, SceneScreens.Screen screen)
+    static ScreenCommands WithinScreen(IReadOnlyDictionary<string, CommandFormRuntimeCommand> commands, CommandSceneKeys keys, SceneScreens.Screen screen)
     {
         var scope = keys.ScopeOf(screen.Name, screen.Path, screen.Owner);
         var within = commands.ToDictionary(StringComparer.Ordinal);
+        var ambiguities = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var reference in keys.SharedNames.Concat(References(screen)).Distinct(StringComparer.Ordinal))
         {
-            if (keys.Resolve(reference, scope).Key is { } key && commands.TryGetValue(key, out var command)) within[reference] = command;
+            var resolution = keys.Resolve(reference, scope);
+            if (resolution.Key is { } key && commands.TryGetValue(key, out var command)) within[reference] = command;
+            if (resolution.IsAmbiguous && !keys.SharedNames.Contains(reference))
+            {
+                ambiguities[reference] = $"{CommandSceneResolution.AmbiguousReferenceCode}: {resolution.DescribeAmbiguity(reference, scope)}";
+            }
         }
 
-        return within;
+        return new(within, ambiguities);
     }
 
     static IEnumerable<string> References(SceneScreens.Screen screen) => screen.Forms.Select(form => form.ForCommand)
@@ -77,7 +86,7 @@ static class CommandFormRuntimeMetadata
         return own.Concat(component.Slots.Values.SelectMany(children => children.SelectMany(References)));
     }
 
-    static SceneScreens.Screen Apply(SceneScreens.Screen screen, IReadOnlyDictionary<string, CommandFormRuntimeCommand> commands)
+    static SceneScreens.Screen Apply(SceneScreens.Screen screen, ScreenCommands commands)
     {
         var forms = screen.Forms.Select(form => Enrich(form, commands)).ToArray();
         var formsByCommand = forms
@@ -96,7 +105,7 @@ static class CommandFormRuntimeMetadata
         var unplaced = forms.Where(form => !placed.Commands.Contains(form.ForCommand) && !placed.UsedByActions.Contains(form.ForCommand)).ToArray();
         if (unplaced.Length > 0)
         {
-            slotContent[FormsSlot] = [.. slotContent.GetValueOrDefault(FormsSlot) ?? [], .. unplaced.Select(form => FormElement(screen.Name, form, commands.GetValueOrDefault(form.ForCommand)))];
+            slotContent[FormsSlot] = [.. slotContent.GetValueOrDefault(FormsSlot) ?? [], .. unplaced.Select(form => ScreenFormElement(screen.Name, form, commands))];
         }
 
         return screen with
@@ -107,9 +116,9 @@ static class CommandFormRuntimeMetadata
         };
     }
 
-    static Form Enrich(Form form, IReadOnlyDictionary<string, CommandFormRuntimeCommand> commands)
+    static Form Enrich(Form form, ScreenCommands commands)
     {
-        if (form.Fields.Count > 0 || !commands.TryGetValue(form.ForCommand, out var command))
+        if (form.Fields.Count > 0 || commands.Get(form.ForCommand) is not { } command)
         {
             return form;
         }
@@ -119,7 +128,7 @@ static class CommandFormRuntimeMetadata
 
     static SceneContribution Enrich(
         SceneContribution contribution,
-        IReadOnlyDictionary<string, CommandFormRuntimeCommand> commands,
+        ScreenCommands commands,
         IReadOnlyDictionary<string, Form> formsByCommand,
         PlacedForms placed) => contribution with
         {
@@ -128,7 +137,7 @@ static class CommandFormRuntimeMetadata
 
     static SceneElements.SceneElement Enrich(
         SceneElements.SceneElement element,
-        IReadOnlyDictionary<string, CommandFormRuntimeCommand> commands,
+        ScreenCommands commands,
         IReadOnlyDictionary<string, Form> formsByCommand,
         PlacedForms placed)
     {
@@ -139,7 +148,7 @@ static class CommandFormRuntimeMetadata
 
         if (IsPlacedCommandForm(component, out var placedCommand))
         {
-            return placed.Show(component, placedCommand, commands.GetValueOrDefault(placedCommand));
+            return placed.Show(component, placedCommand, commands.Get(placedCommand), commands.AmbiguityOf(placedCommand));
         }
 
         var slots = component.Slots.ToDictionary(
@@ -154,14 +163,17 @@ static class CommandFormRuntimeMetadata
 
         // A synthesized slice action already carries its own command's metadata. Enriching the synthesized scene again, where
         // a name several modules share cannot be traced back to its slice, keeps that metadata rather than dropping it.
-        if (!commands.ContainsKey(commandName) && string.Equals(component.Properties.GetValueOrDefault(MetadataStatusProperty) as string, "available", StringComparison.Ordinal))
+        var command = commands.Get(commandName);
+        var ambiguity = commands.AmbiguityOf(commandName);
+        if ((command, ambiguity) is (null, null) && string.Equals(component.Properties.GetValueOrDefault(MetadataStatusProperty) as string, "available", StringComparison.Ordinal))
         {
             return component with { Slots = slots };
         }
 
         var properties = new Dictionary<string, object?>(component.Properties, StringComparer.Ordinal);
         var form = formsByCommand.GetValueOrDefault(commandName);
-        ApplyCommandMetadata(properties, commandName, commands.GetValueOrDefault(commandName), form?.Fields ?? []);
+        ApplyCommandMetadata(properties, commandName, command, form?.Fields ?? []);
+        RejectAmbiguity(properties, ambiguity);
 
         if (form is not null)
         {
@@ -179,8 +191,15 @@ static class CommandFormRuntimeMetadata
         return component with { Properties = properties, Slots = slots };
     }
 
-    static SceneElements.ExternalComponent FormElement(string screen, Form form, CommandFormRuntimeCommand? command) =>
-        FormElement($"form-{screen}-{form.Name}", form.Name, form, command);
+    static SceneElements.ExternalComponent ScreenFormElement(string screen, Form form, ScreenCommands commands)
+    {
+        var element = FormElement($"form-{screen}-{form.Name}", form.Name, form, commands.Get(form.ForCommand));
+        if (commands.AmbiguityOf(form.ForCommand) is not { } ambiguity) return element;
+
+        var properties = new Dictionary<string, object?>(element.Properties, StringComparer.Ordinal);
+        RejectAmbiguity(properties, ambiguity);
+        return element with { Properties = properties };
+    }
 
     static SceneElements.ExternalComponent FormElement(string id, string name, Form form, CommandFormRuntimeCommand? command)
     {
@@ -236,11 +255,31 @@ static class CommandFormRuntimeMetadata
             properties[SceneSynthesizer.TypeNameProperty] = typeName;
         }
 
+        if (command.Key == commandName)
+        {
+            properties.Remove(CommandKeyProperty);
+        }
+        else
+        {
+            properties[CommandKeyProperty] = command.Key;
+        }
+
         properties[SceneSynthesizer.SchemaProperty] = command.Schema;
         properties["fields"] = fields.Count > 0 ? fields : command.Fields;
         properties["parameterless"] = command.Fields.Count == 0;
         properties[MetadataStatusProperty] = "available";
         properties.Remove(MetadataErrorProperty);
+    }
+
+    static void RejectAmbiguity(Dictionary<string, object?> properties, string? ambiguity)
+    {
+        if (ambiguity is null) return;
+
+        properties.Remove(SceneSynthesizer.TypeNameProperty);
+        properties.Remove(SceneSynthesizer.RouteProperty);
+        properties.Remove(CommandKeyProperty);
+        properties[MetadataStatusProperty] = AmbiguousStatus;
+        properties[MetadataErrorProperty] = ambiguity;
     }
 
     // The names a command form placed on a screen goes by: the Cratis components package's, as Studio stores it and as a Screenplay
@@ -274,9 +313,16 @@ static class CommandFormRuntimeMetadata
 
         return true;
     }
+
+    sealed record ScreenCommands(IReadOnlyDictionary<string, CommandFormRuntimeCommand> Commands, IReadOnlyDictionary<string, string>? Ambiguities)
+    {
+        public CommandFormRuntimeCommand? Get(string reference) => Commands.GetValueOrDefault(reference);
+
+        public string? AmbiguityOf(string reference) => Ambiguities?.GetValueOrDefault(reference);
+    }
 }
 
-sealed record CommandFormRuntimeCommand(string Command, string Schema, IReadOnlyList<FormField> Fields, string? TypeName);
+sealed record CommandFormRuntimeCommand(string Key, string Schema, IReadOnlyList<FormField> Fields, string? TypeName);
 
 /// <summary>
 /// The command forms the elements placed on a screen present. A placed command form takes the form its screen has for its
@@ -311,11 +357,12 @@ sealed class PlacedForms(IReadOnlyDictionary<string, Form> formsByCommand)
     /// <param name="component">The placed element.</param>
     /// <param name="commandName">The command it presents.</param>
     /// <param name="command">What the model knows of the command, when it knows it.</param>
+    /// <param name="ambiguity">The diagnostic when the reference does not identify a single command.</param>
     /// <returns>The runtime command form, where the element was placed.</returns>
-    internal SceneElements.ExternalComponent Show(SceneElements.ExternalComponent component, string commandName, CommandFormRuntimeCommand? command)
+    internal SceneElements.ExternalComponent Show(SceneElements.ExternalComponent component, string commandName, CommandFormRuntimeCommand? command, string? ambiguity)
     {
         _commands.Add(commandName);
         var form = formsByCommand.GetValueOrDefault(commandName) ?? new Form(commandName, commandName, null, [], FormGenerationMode.Auto);
-        return CommandFormRuntimeMetadata.PlacedFormElement(component, form, command);
+        return CommandFormRuntimeMetadata.PlacedFormElement(component, form, command, ambiguity);
     }
 }

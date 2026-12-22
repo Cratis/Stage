@@ -33,12 +33,12 @@ public class when_an_instance_activates
     [Fact]
     async Task should_run_the_entry_effects_of_the_starting_state_before_those_of_a_transition()
     {
-        // The first event names no state in the read model, so the instance starts in Draft and then takes the transition.
+        // The first event projects the draft status, so the instance starts in Draft and then takes the transition on the same event.
         var sent = await Perform(
             source => source
                 .Replace("state Draft initial", "state Draft initial\n        entering invokes TagInvoice", StringComparison.Ordinal)
-                .Replace("status = \"sent\"", "status = \"unknown\"", StringComparison.Ordinal),
-            "SendInvoice");
+                .Replace("on InvoiceSent -> Sent", "on InvoiceRegistered -> Sent\n        on InvoiceSent -> Sent", StringComparison.Ordinal),
+            "RegisterInvoice");
         Assert.Equal(["TagInvoice", "ChargeFee"], sent);
     }
 

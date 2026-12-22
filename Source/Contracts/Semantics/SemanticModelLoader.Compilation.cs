@@ -100,7 +100,7 @@ public static partial class SemanticModelLoader
     {
         var selected = sources?.Files.Select(file => Path.GetRelativePath(sources.Root, file).Replace('\\', '/')).ToHashSet(StringComparer.Ordinal);
         return attachmentDiagnostics
-            .Where(diagnostic => selected?.Contains(diagnostic.Location.Path) != false)
+            .Where(diagnostic => diagnostic.Location.Path is not { } path || selected?.Contains(path) != false)
             .Select(diagnostic => new SemanticModelLoadDiagnostic(diagnostic.Code, diagnostic.Message, $"{diagnostic.Location.Path}({diagnostic.Location.Line},{diagnostic.Location.Column})"));
     }
 

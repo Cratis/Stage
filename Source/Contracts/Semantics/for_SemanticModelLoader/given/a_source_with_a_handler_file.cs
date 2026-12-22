@@ -37,7 +37,7 @@ public class a_source_with_a_handler_file : a_source_tree
         _result.Errors.ShouldContain(diagnostic => diagnostic.Code == "STAGE-PLAN-003");
         var error = _result.Errors.Single(diagnostic => diagnostic.Code == code);
         error.Message.ShouldContain(reason);
-        error.Source!.ShouldContain("Billing.play(");
+        error.Source.ShouldContain("Billing.play(");
         _exception.ShouldBeOfExactType<InvalidSemanticModel>();
         _exception.Message.ShouldContain(error.Message);
     }

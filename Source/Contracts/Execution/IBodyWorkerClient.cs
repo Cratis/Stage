@@ -44,6 +44,7 @@ public interface IBodyWorkerClient
     /// <param name="cancellationToken">The caller's cancellation.</param>
     /// <returns>The chosen outlet and returned values, or an explicit refusal or fault.</returns>
     Task<BodyEvaluation> ComputeAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new BodyEvaluation("refused",
+        Task.FromResult(new BodyEvaluation(
+            "refused",
             Diagnostic: BodyDiagnostics.NotExecuted(Cratis.Screenplay.Semantics.SemanticImplementationRole.WorkflowCompute)));
 }

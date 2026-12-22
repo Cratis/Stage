@@ -16,7 +16,9 @@ public sealed partial class ScreenplayBodyExecutionProvider
         SemanticImplementationBody body, SemanticComputeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Refusal(body, role => role == SemanticImplementationRole.WorkflowCompute,
+        if (Refusal(
+                body,
+                role => role == SemanticImplementationRole.WorkflowCompute,
                 "Body changed since compile or is not a workflow compute body.") is { } refusal)
         {
             return SemanticComputeBodyResult.Unsupported(refusal);

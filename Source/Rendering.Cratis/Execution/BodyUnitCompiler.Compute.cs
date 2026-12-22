@@ -38,8 +38,14 @@ public static partial class BodyUnitCompiler
 
             var members = StateProperties(context).ToArray();
             var build = new UnitBuild(unit.Sources, References(context), LanguageVersion.CSharp14, (hash, peSha) => new BodyUnitEntry(
-                requirement.RequirementId, requirement.Role.ToString(), true, UnitHash: hash, PeSha256: peSha, EntryType: unit.EntryType,
-                EntryMethod: BodyUnitSources.ComputeEntryMethod, WrapperType: unit.WrapperType)
+                requirement.RequirementId,
+                requirement.Role.ToString(),
+                true,
+                UnitHash: hash,
+                PeSha256: peSha,
+                EntryType: unit.EntryType,
+                EntryMethod: BodyUnitSources.ComputeEntryMethod,
+                WrapperType: unit.WrapperType)
             {
                 BodySha256 = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body!))),
                 Compute = shape,
@@ -66,14 +72,25 @@ public static partial class BodyUnitCompiler
     {
         var hash = Hash(scope.Context, scope.Descriptor, new(build.Sources, build.References, build.Language.ToString()));
         var trees = build.Sources.Select((source, index) => CSharpSyntaxTree.ParseText(
-            source, new CSharpParseOptions(build.Language), scope.Context.WorkerTree(index))).ToArray();
-        var compilation = CSharpCompilation.Create($"BodyUnit_{hash}", trees, build.References,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release,
-                deterministic: true, nullableContextOptions: NullableContextOptions.Enable));
+            source,
+            new CSharpParseOptions(build.Language),
+            scope.Context.WorkerTree(index))).ToArray();
+        var compilation = CSharpCompilation.Create(
+            $"BodyUnit_{hash}",
+            trees,
+            build.References,
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary,
+                optimizationLevel: OptimizationLevel.Release,
+                deterministic: true,
+                nullableContextOptions: NullableContextOptions.Enable));
         if (compilation.GetDiagnostics().FirstOrDefault(diagnostic =>
                 diagnostic.Severity == DiagnosticSeverity.Error || diagnostic.Id == "CS8625" || diagnostic.Id == "CS8604") is { } error)
         {
-            return BodyUnitAdmission.Refuse(scope.Requirement, "STAGE-ESM-019", "Workflow compute body does not compile.",
+            return BodyUnitAdmission.Refuse(
+                scope.Requirement,
+                "STAGE-ESM-019",
+                "Workflow compute body does not compile.",
                 scope.Context.CompilerDiagnostic(error, "Workflow compute body"));
         }
 

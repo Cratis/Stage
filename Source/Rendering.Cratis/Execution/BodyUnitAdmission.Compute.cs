@@ -22,7 +22,9 @@ internal static partial class BodyUnitAdmission
             .Select(node => (Workflow: workflow, Node: node))).Take(2).ToArray();
         if (candidates.Length != 1 || !ValidEnvelope(requirement))
         {
-            return (null, null, null, Refuse(requirement, "STAGE-ESM-021",
+            return (null, null, null, Refuse(
+                requirement,
+                "STAGE-ESM-021",
                 "The compute requirement has no unique workflow node or has an unsupported envelope or language."));
         }
 
@@ -35,23 +37,33 @@ internal static partial class BodyUnitAdmission
         }
         if (!SemanticTypedContextAdmission.HasComputeDescriptor(descriptors, requirement) || descriptors[0].Compute is not { } result)
         {
-            return (null, null, null, Refuse(requirement, "STAGE-ESM-021",
+            return (null, null, null, Refuse(
+                requirement,
+                "STAGE-ESM-021",
                 $"Workflow '{workflow.Name}' node '{node.Name}' has no wrapper-ready compute descriptor."));
         }
         if (ComputeNameRefusal(result) is { } names)
         {
-            return (null, null, null, Refuse(requirement, "STAGE-ESM-021",
+            return (null, null, null, Refuse(
+                requirement,
+                "STAGE-ESM-021",
                 $"Workflow '{workflow.Name}' node '{node.Name}' has invalid C# compute names: {names}."));
         }
         if (result.Outlets is [var only] && only != "next")
         {
-            return (null, null, null, Refuse(requirement, "STAGE-ESM-021",
+            return (null, null, null, Refuse(
+                requirement,
+                "STAGE-ESM-021",
                 $"Workflow '{workflow.Name}' node '{node.Name}' declares only outlet '{only}'; a single outlet must be 'next'."));
         }
 
         var diagnostics = ImmutableArray.CreateBuilder<ArtifactRenderDiagnostic>();
-        if (!SemanticImplementationAdmission.TryGetVerifiedBody(context.Request, requirement.RequirementId,
-                requirement.Source?.SemanticId ?? context.Application.Id, diagnostics, out var body))
+        if (!SemanticImplementationAdmission.TryGetVerifiedBody(
+                context.Request,
+                requirement.RequirementId,
+                requirement.Source?.SemanticId ?? context.Application.Id,
+                diagnostics,
+                out var body))
         {
             return (null, null, null, Refuse(requirement, diagnostics[0].Code, diagnostics[0].Message));
         }
@@ -60,7 +72,9 @@ internal static partial class BodyUnitAdmission
             .Select(member => (member.Name, Path: member.Source.Path.Split('/'))).ToArray();
         if (earlier.Any(member => member.Path.Length != 2))
         {
-            return (null, null, null, Refuse(requirement, "STAGE-ESM-021",
+            return (null, null, null, Refuse(
+                requirement,
+                "STAGE-ESM-021",
                 $"Workflow '{workflow.Name}' node '{node.Name}' has an unbound earlier result field."));
         }
 

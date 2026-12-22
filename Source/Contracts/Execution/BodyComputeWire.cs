@@ -10,11 +10,11 @@ namespace Cratis.Stage.Contracts.Execution;
 
 internal static class BodyComputeWire
 {
-    static readonly HashSet<string> _failureOutcomes = new(StringComparer.Ordinal) { "refused", "faulted", "exceeded-time", "exceeded-memory" };
+    static readonly ImmutableArray<string> _failureOutcomes = ["refused", "faulted", "exceeded-time", "exceeded-memory"];
 
     internal static bool Valid(BodyEvaluation evaluation, BodyComputeShape? shape) => evaluation.Outcome == "computed"
         ? Read(evaluation, shape) is not null
-        : evaluation is { Compute: null, Value: null, Messages.IsEmpty: true } && _failureOutcomes.Contains(evaluation.Outcome);
+        : evaluation is { Compute: null, Value: null, Messages.IsEmpty: true } && _failureOutcomes.Contains(evaluation.Outcome, StringComparer.Ordinal);
 
     internal static SemanticComputeBodyResult? Read(BodyEvaluation evaluation, BodyComputeShape? shape)
     {

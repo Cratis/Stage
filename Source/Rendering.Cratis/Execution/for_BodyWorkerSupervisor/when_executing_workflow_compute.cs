@@ -40,8 +40,15 @@ public class when_executing_workflow_compute : Specification
         var subjectId = loaded.Plan.ReadModels.Values.Single().Properties.Single(property => property.Name == "invoiceId").Id;
         var subject = new SemanticCompositeValue([
             new(subjectScore, SemanticValue.Number(7)), new(subjectId, SemanticValue.Text("3fa85f64-5717-4562-b3fc-2c963f66afa6"))]);
-        var context = new SemanticComputeContext("Collect", "Risk", subject, null, new([new(triggerScore, SemanticValue.Number(5))]),
-            ImmutableDictionary<string, ImmutableArray<SemanticAbilityFieldValue>>.Empty, null, null);
+        var context = new SemanticComputeContext(
+            "Collect",
+            "Risk",
+            subject,
+            null,
+            new([new(triggerScore, SemanticValue.Number(5))]),
+            ImmutableDictionary.Create<string, ImmutableArray<SemanticAbilityFieldValue>>(),
+            null,
+            null);
 
         var first = await provider.ComputeAsync(body, context, CancellationToken.None);
         var second = await provider.ComputeAsync(body, context, CancellationToken.None);
@@ -56,7 +63,7 @@ public class when_executing_workflow_compute : Specification
         missing.Diagnostic.ShouldNotBeNull();
 
         // Reuse the same process to check that the evaluation route cannot dispatch a compute unit.
-        (await worker.EvaluateAsync(new(entry.RequirementId, ImmutableDictionary<string, JsonElement>.Empty))).Outcome.ShouldEqual("faulted");
+        (await worker.EvaluateAsync(new(entry.RequirementId, ImmutableDictionary.Create<string, JsonElement>()))).Outcome.ShouldEqual("faulted");
     }
 
     [Fact]

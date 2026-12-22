@@ -42,7 +42,7 @@ public class when_a_compute_reply_has_the_wrong_shape : Specification
         var request = new BodyWorkerRequest("healthy", "compute")
         {
             Unit = unit,
-            Evaluation = new(unit.RequirementId, ImmutableDictionary<string, JsonElement>.Empty)
+            Evaluation = new(unit.RequirementId, ImmutableDictionary.Create<string, JsonElement>())
         };
         (await worker.SendAsync(request)).Evaluation!.Outcome.ShouldEqual("computed");
 

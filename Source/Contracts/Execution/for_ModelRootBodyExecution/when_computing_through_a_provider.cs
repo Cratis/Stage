@@ -25,10 +25,19 @@ public class when_computing_through_a_provider : given.a_model_root
             Compute = new("High", [new("score", SemanticValueWire.Write(SemanticValue.Number(80)))])
         });
         Create();
-        await using var provider = await execution.CreateAsync(application,
-            new Dictionary<string, SemanticImplementationBody> { [unit.RequirementId] = body }, CancellationToken.None);
-        var context = new SemanticComputeContext("Review", "Score", null, null, null,
-            ImmutableDictionary<string, ImmutableArray<SemanticAbilityFieldValue>>.Empty, null, null);
+        await using var provider = await execution.CreateAsync(
+            application,
+            new Dictionary<string, SemanticImplementationBody> { [unit.RequirementId] = body },
+            CancellationToken.None);
+        var context = new SemanticComputeContext(
+            "Review",
+            "Score",
+            null,
+            null,
+            null,
+            ImmutableDictionary.Create<string, ImmutableArray<SemanticAbilityFieldValue>>(),
+            null,
+            null);
 
         var result = await provider.ComputeAsync(changed ? body with { Content = "return false;" } : body, context, CancellationToken.None);
 

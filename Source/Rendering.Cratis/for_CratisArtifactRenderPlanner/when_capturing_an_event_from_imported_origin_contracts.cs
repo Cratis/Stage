@@ -16,7 +16,6 @@ using Cratis.Specifications;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.for_CratisRenderer;
-using Cratis.Stage.Rendering.Cratis.Realization;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 using Microsoft.CodeAnalysis;
 using Xunit;
@@ -44,7 +43,7 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
         _origin = origin;
         AddCarrierToConsumer();
         var profile = CratisRendering.CreateProfile(_model.Application.Name, new CratisRenderingOptions("Contracts", "Contracts") { ServiceLayout = true });
-        Assert.True(OriginContractsInput.TryWith(profile, [new(ReferencePath, manifest)], out var withOrigin));
+        var withOrigin = CratisRendering.WithOriginContracts(profile, [new(ReferencePath, manifest)]);
         var execution = SemanticExecutionPlan.Compile(_model);
         Assert.True(execution.Success, string.Join(Environment.NewLine, execution.Issues.Select(issue => issue.Details)));
         _importing = new CratisArtifactRenderPlanner().Plan(new ArtifactRenderRequest(_model, execution.Plan, withOrigin, new(ArtifactRenderScopeKind.Application, _model.Application.Id)));

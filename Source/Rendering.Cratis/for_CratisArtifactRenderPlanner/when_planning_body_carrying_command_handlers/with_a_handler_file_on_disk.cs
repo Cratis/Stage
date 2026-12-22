@@ -65,10 +65,10 @@ public class with_a_handler_file_on_disk(ITestOutputHelper output) : Specificati
     }
 
     [Theory]
-    [InlineData(HandlerFile, false)]
-    [InlineData("../x.cs", false)]
-    [InlineData(HandlerFile, true)]
-    public async Task should_not_load_a_model_with_an_unavailable_handler_file(string file, bool symlinked)
+    [InlineData(HandlerFile, false, "STAGE-PLAN-003")]
+    [InlineData("../x.cs", false, "STAGE-PLAN-003")]
+    [InlineData(HandlerFile, true, "STAGE-PLAN-001")]
+    public async Task should_not_load_a_model_with_an_unavailable_handler_file(string file, bool symlinked, string code)
     {
         if (symlinked)
         {
@@ -89,7 +89,7 @@ public class with_a_handler_file_on_disk(ITestOutputHelper output) : Specificati
 
         result.Success.ShouldBeFalse();
         result.Loaded.ShouldBeNull();
-        result.Errors.ShouldContain(diagnostic => diagnostic.Code == "STAGE-PLAN-003");
+        result.Errors.ShouldContain(diagnostic => diagnostic.Code == code);
     }
 
     Task WriteSource(string file) => File.WriteAllTextAsync(Path.Combine(ModelRoot, "Billing.play"), Source.Replace(HandlerFile, file, StringComparison.Ordinal));

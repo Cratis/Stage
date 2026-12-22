@@ -39,5 +39,5 @@ internal static partial class SemanticSpecificationAdmission
         scope.From.SelectMany(from => from.Mappings).Concat(scope.Every?.Mappings ?? [])
             .Concat(scope.Joins.SelectMany(join => join.Mappings))
             .Where(mapping => mapping.Source is SemanticProjectionEventContextValue value &&
-                (value.Path is "correlationId" or "sequenceNumber" || (value.Path == "occurred" && !controlsOccurrence)));
+                (value.Path == "correlationId" || value.Path == "sequenceNumber" || (value.Path == "occurred" && !controlsOccurrence)));
 }

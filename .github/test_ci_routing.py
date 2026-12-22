@@ -603,6 +603,7 @@ class ReducerMongoMatrixTests(unittest.TestCase):
             "when_verifying_scoped_projections_against_mongo.should_report_both_mongo_shapes_when_configured",
             "when_verifying_routed_appends_against_mongo.should_append_all_routes_when_configured",
             "when_verifying_reducer_filters_against_mongo.should_filter_reducer_appends_when_configured",
+            "when_verifying_update_only_projections_against_mongo.should_keep_a_missing_row_missing_when_configured",
             "when_verifying_reactions_against_the_pinned_kernel.should_settle_event_reactions_when_configured",
             "when_verifying_reducer_migration_against_the_pinned_kernel.should_keep_one_builder_with_the_previous_observer_id_when_configured",
             "when_verifying_inline_code_against_the_pinned_kernel.should_verify_demo_when_configured",
@@ -676,7 +677,7 @@ class ReducerMongoMatrixTests(unittest.TestCase):
     def test_each_persistence_leg_requires_exactly_its_original_tests(self):
         rendering = self.expected_names("rendering-probes")
         reconnect = self.expected_names("reconnect")
-        self.assertEqual(11, len(rendering))
+        self.assertEqual(12, len(rendering))
         self.assertEqual(6, len(reconnect))
         self.assertFalse(rendering & reconnect)
         for probe, names in (("rendering-probes", rendering), ("reconnect", reconnect)):

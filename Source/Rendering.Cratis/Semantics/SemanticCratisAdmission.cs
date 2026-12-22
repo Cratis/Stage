@@ -50,6 +50,13 @@ internal static partial class SemanticCratisAdmission
         _ = SemanticSurfaceLedger.Entries;
         _ = SemanticDependencyIndex.OutOfIndex;
         PassesPreconditions(context, slices, diagnostics);
+        foreach (var specification in slices.SelectMany(located => located.Slice.Specifications))
+        {
+            if (context.SpecificationsUsingUnimplementedReadModels.TryGetValue(specification.Id, out var readModel))
+            {
+                diagnostics.Add(Error("STAGE-ESM-011", $"Specification '{specification.Name}' needs unimplemented read model '{context.ReadModels[readModel].Name}'.", specification.Id));
+            }
+        }
 
         ValidatePassiveReadModels(context, slices, diagnostics);
         ValidatePolicyBindings(context, diagnostics);
@@ -170,7 +177,9 @@ internal static partial class SemanticCratisAdmission
                 context.ResponseType(command))));
 
     internal static IEnumerable<GeneratedTypeDeclaration> GeneratedSpecificationDeclarations(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices) =>
-        slices.SelectMany(located => located.Slice.Specifications.Where(specification => !context.RefusedSpecifications.Contains(specification.Id)).SelectMany(specification =>
+        slices.SelectMany(located => located.Slice.Specifications
+            .Where(specification => !context.RefusedSpecifications.Contains(specification.Id) && !context.SpecificationsUsingUnimplementedReadModels.ContainsKey(specification.Id))
+            .SelectMany(specification =>
             SemanticSpecificationArtifactRenderer.ClassNames(specification, context).Select(name => new GeneratedTypeDeclaration(
                 specification.Id,
                 "Specification",

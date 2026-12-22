@@ -114,6 +114,10 @@ internal static class SemanticStateViewArtifactRenderer
                     builder.Line($"// STAGE-DEGRADE-002: {path} mapping omitted (reached through an optional property)");
                 }
             }
+            else if (context.UnimplementedReadModels.ContainsKey(readModel.Id))
+            {
+                builder.Line("// STAGE-DEGRADE-002: the unsupported projection is not registered");
+            }
             else if (context.Degradations.Exists(degradation => degradation.Diagnostic.Artifact == readModel.Id))
             {
                 builder.Line("// STAGE-DEGRADE-002: no projection or reducer builds this read model");

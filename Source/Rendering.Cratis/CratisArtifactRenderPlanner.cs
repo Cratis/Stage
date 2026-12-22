@@ -145,6 +145,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         context = new SemanticApplicationContext(admittedRequest, options);
         context.ScopeFlatProjections();
         context.DegradeEventContextMappings(diagnostics);
+        context.DegradeUnsupportedProjections(diagnostics);
         context.DenyUnsupportedValidations(diagnostics);
 
         var omission = OmissionFor(attempt);
@@ -665,8 +666,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     {
         // No endpoints from this pass will ship. Preserve the original refusals alongside the blockers.
         var refused = CreatePlan(request, [], [.. failure.Diagnostics.Where(diagnostic =>
-            diagnostic.Code != ArtifactRenderDegradationCodes.UnsupportedConstruct || !failure.Context.UnimplementedQueries.ContainsKey(diagnostic.Artifact)),
-            .. failure.Context.UnimplementedQueries.Values]);
+            diagnostic.Code != ArtifactRenderDegradationCodes.UnsupportedConstruct ||
+            (!failure.Context.UnimplementedQueries.ContainsKey(diagnostic.Artifact) &&
+                !failure.Context.UnimplementedReadModels.Values.Any(rejection => rejection.Artifact == diagnostic.Artifact))),
+            .. failure.Context.UnimplementedQueries.Values.Concat(failure.Context.UnimplementedReadModels.Values).Distinct()]);
 
         // Only an audited ESM pair may render around a failure; a newer in-range pair keeps the whole-plan refusal.
         if (attempt is not null || options.Strict || range.Standing.Version != EsmVersionStanding.Audited) return (refused, null);

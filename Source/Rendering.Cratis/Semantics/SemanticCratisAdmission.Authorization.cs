@@ -16,19 +16,19 @@ internal static partial class SemanticCratisAdmission
 {
     internal static bool IsRoleClaim(string type) => string.Equals(type, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase);
 
-    internal static IEnumerable<SemanticPolicy> OpaquePolicies(SemanticAuthorization authorization, IEnumerable<SemanticPolicy> policies) => authorization switch
-    {
-        SemanticPolicyReference reference => policies.SingleOrDefault(policy => policy.Name == reference.Name) is { } policy && HasOpaque(policy.Condition) ? [policy] : [],
-        SemanticLogicalAuthorization logical => OpaquePolicies(logical.Left, policies).Concat(OpaquePolicies(logical.Right, policies)),
-        _ => []
-    };
-
-    static bool HasOpaque(SemanticPolicyCondition condition) => condition switch
+    internal static bool HasOpaque(SemanticPolicyCondition condition) => condition switch
     {
         SemanticOpaquePolicyCondition => true,
         SemanticNotPolicyCondition not => HasOpaque(not.Operand),
         SemanticLogicalPolicyCondition logical => HasOpaque(logical.Left) || HasOpaque(logical.Right),
         _ => false
+    };
+
+    internal static IEnumerable<SemanticPolicy> OpaquePolicies(SemanticAuthorization authorization, IEnumerable<SemanticPolicy> policies) => authorization switch
+    {
+        SemanticPolicyReference reference => policies.SingleOrDefault(policy => policy.Name == reference.Name) is { } policy && HasOpaque(policy.Condition) ? [policy] : [],
+        SemanticLogicalAuthorization logical => OpaquePolicies(logical.Left, policies).Concat(OpaquePolicies(logical.Right, policies)),
+        _ => []
     };
 
     static void ValidateCallerFixtures(SemanticSlice slice, List<ArtifactRenderDiagnostic> diagnostics)

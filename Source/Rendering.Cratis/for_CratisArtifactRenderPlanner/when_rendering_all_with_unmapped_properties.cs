@@ -26,10 +26,7 @@ public class when_rendering_all_with_unmapped_properties : Specification
     void should_refuse_a_property_chronicle_would_default(string property)
     {
         var plan = Plan(property);
-        Assert.False(plan.Success);
-        Assert.Empty(plan.Artifacts);
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017" &&
-            diagnostic.Message.Contains("neither mapped by all nor optional", StringComparison.Ordinal));
+        Assert.Contains("neither mapped by all nor optional", when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan).Message, StringComparison.Ordinal);
     }
 
     [Theory]

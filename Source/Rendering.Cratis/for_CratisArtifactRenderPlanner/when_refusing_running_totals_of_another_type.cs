@@ -63,7 +63,7 @@ public class when_refusing_running_totals_of_another_type
         }
         else
         {
-            Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017" && diagnostic.Message.Contains("another type", StringComparison.Ordinal));
+            Assert.Contains("another type", when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan).Message, StringComparison.Ordinal);
         }
     }
 }

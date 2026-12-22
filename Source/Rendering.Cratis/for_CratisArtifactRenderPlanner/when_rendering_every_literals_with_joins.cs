@@ -41,10 +41,7 @@ public class when_rendering_every_literals_with_joins : Specification
         var source = every_literal_join_projection.Source;
         var index = source.LastIndexOf(original, StringComparison.Ordinal);
         var plan = Plan(source[..index] + mapping + source[(index + original.Length)..]);
-        Assert.False(plan.Success);
-        Assert.Empty(plan.Artifacts);
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017" &&
-            diagnostic.Message.Contains("Every mappings need a Chronicle fluent equivalent", StringComparison.Ordinal));
+        Assert.Contains("Every mappings need a Chronicle fluent equivalent", when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan).Message, StringComparison.Ordinal);
     }
 
     static ArtifactRenderPlan Plan(string source)

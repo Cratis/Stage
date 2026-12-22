@@ -53,7 +53,10 @@ internal static partial class SemanticSpecificationAdmission
 
     static IEnumerable<SemanticSpecification> AdmissibleSpecifications(SemanticApplicationContext context, SemanticSlice slice, ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
-        var withoutIdentity = WithoutIdentityDetailSpecifications(slice.Specifications, context, diagnostics);
+        var withoutIdentity = WithoutIdentityDetailSpecifications(
+            slice.Specifications.Where(specification => !context.SpecificationsUsingUnimplementedReadModels.ContainsKey(specification.Id)),
+            context,
+            diagnostics);
         var withoutV2 = SemanticCommandBodyAdmission.WithoutResultV2Specifications(withoutIdentity, context, diagnostics);
         var withoutCascades = WithoutReactionCascades(context, withoutV2, diagnostics);
         var withoutBodies = SemanticCommandBodyAdmission.WithoutBodySpecifications(withoutCascades, context, diagnostics);

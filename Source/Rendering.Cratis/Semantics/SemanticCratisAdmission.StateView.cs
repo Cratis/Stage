@@ -13,6 +13,29 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </summary>
 internal static partial class SemanticCratisAdmission
 {
+    internal static IEnumerable<(SemanticProjection Projection, ArtifactRenderDiagnostic Rejection)> DegradableProjections(
+        SemanticApplicationContext context,
+        SemanticSlice slice)
+    {
+        if (InvalidStateViewBuilders(context, slice)) yield break;
+        foreach (var projection in slice.Projections.Where(projection => projection.Target == SemanticProjectionTargetKind.ReadModel))
+        {
+            var readModel = context.ReadModels[projection.ReadModel];
+            if (context.IsPassive(readModel.Id) || context.PerformedQueryRejections.ContainsKey(readModel.Id) ||
+                StateViewReadModelRejection(context, slice, readModel, projection) is not null ||
+                StateViewReadModelRejection(context, slice, readModel, null) is not null ||
+                !ProjectionReferencedEventNamesAreUnique.Check(projection, context.Events))
+            {
+                continue;
+            }
+
+            if (ProjectionRejection(context, projection, readModel) is { } rejection)
+            {
+                yield return (projection, rejection);
+            }
+        }
+    }
+
     static void ValidateStateView(
         SemanticApplicationContext context,
         SemanticSlice slice,
@@ -21,10 +44,7 @@ internal static partial class SemanticCratisAdmission
         // A state view that only hosts a graph has no read model: the graph is application-level and rendered with the application.
         if (Graphs.SemanticGraphAdmission.HostsOnlyGraphs(context.Application, slice)) return;
 
-        if ((slice.ReadModels.Length == 0 && slice.Reducers.IsEmpty) ||
-            slice.Projections.Any(projection => !slice.ReadModels.Any(model => model.Id == projection.ReadModel)) ||
-            slice.Reducers.Any(reducer => !slice.ReadModels.Any(model => model.Id == reducer.ReadModel)) ||
-            slice.ReadModels.Any(model => !context.PerformedQueryRejections.ContainsKey(model.Id) && BuilderCount(slice, model) != ExpectedBuilders(context, slice, model) && !IsBuilderless(context, slice, model)))
+        if (InvalidStateViewBuilders(context, slice))
         {
             diagnostics.Add(Error("STAGE-ESM-007", $"State-view slice '{slice.Name}' needs exactly one projection for each read model.", slice.Id));
             return;
@@ -44,35 +64,9 @@ internal static partial class SemanticCratisAdmission
             }
 
             var projection = slice.Projections.SingleOrDefault(_ => _.ReadModel == readModel.Id);
-            var composite = SemanticVersionFeatures.HasCompositeKey(readModel);
-            if (readModel.Properties.Any(_ => !TypeExists(context, _.Type)) || (!composite && readModel.Properties.Count(_ => _.IsIdentifier) != 1))
+            if (StateViewReadModelRejection(context, slice, readModel, projection) is { } readModelRejection)
             {
-                diagnostics.Add(projection is null
-                    ? Error("STAGE-ESM-008", $"Read model '{readModel.Name}' needs resolvable properties and one identifier.", readModel.Id)
-                    : Error("STAGE-ESM-008", $"Projection '{projection.Name}' needs a resolvable read model with one identifier.", projection.Id));
-                continue;
-            }
-
-            // Every read model renders as a record with its queries, whether a projection or a reducer
-            // builds it, and both are persisted through Chronicle's sinks. So these checks run before
-            // the projection-specific ones below.
-            if (!ChronicleReadModelPropertyNamesAreSafe.Check(readModel.Properties))
-            {
-                diagnostics.Add(projection is null
-                    ? Error("STAGE-ESM-017", $"Read model '{readModel.Name}' cannot render: a property name collides with Chronicle's property paths or another generated property.", readModel.Id)
-                    : Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: a read-model property name collides with Chronicle's property paths or another generated property.", projection.Id));
-                continue;
-            }
-
-            if (!ReadModelQueryNamesAreUnique(context, slice, readModel))
-            {
-                diagnostics.Add(Error("STAGE-ESM-012", $"Read model '{readModel.Name}' cannot render in generated C#: {ReadModelNameCollision(context, slice, readModel)}.", readModel.Id));
-                continue;
-            }
-
-            if (composite && SemanticCompositeKeyAdmission.Rejection(context, readModel, projection, slice) is { } compositeRejection)
-            {
-                diagnostics.Add(Error(SemanticVersionFeatures.CompositeReadModelKeys, $"Read model '{readModel.Name}' cannot render its composite key: {compositeRejection}", projection?.Id ?? readModel.Id));
+                diagnostics.Add(readModelRejection);
                 continue;
             }
 
@@ -96,44 +90,9 @@ internal static partial class SemanticCratisAdmission
                 continue;
             }
 
-            var loweredScope = GeneratedPascalCase.ProjectionNameMatchesReadModel(projection.Name, readModel.Name)
-                ? null
-                : SemanticFlatProjectionScopes.RenderableScope(projection, readModel, context);
-            if ((projection.Scope ?? loweredScope) is { } scope)
+            if (ProjectionRejection(context, projection, readModel) is { } rejection)
             {
-                if (!GeneratedPascalCase.ProjectionTypeNameIsSafe(projection.Name))
-                {
-                    diagnostics.Add(Error("STAGE-ESM-012", $"Projection '{projection.Name}' has a name that collides with its generated C# members.", projection.Id));
-                    continue;
-                }
-
-                var rejection = SemanticScopedProjectionSupport.Rejection(scope, context, readModel.Properties);
-                var reason = rejection ?? (projection.Scope is not null && !projection.Transitions.IsEmpty ? "A scope cannot also have flat transitions." : null);
-                if (reason is not null)
-                {
-                    diagnostics.Add(Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: {reason}", projection.Id));
-                }
-
-                continue;
-            }
-
-            if (projection.Transitions.Length != 1)
-            {
-                diagnostics.Add(Error("STAGE-ESM-008", $"Projection '{projection.Name}' does not have one resolvable read-model transition.", projection.Id));
-                continue;
-            }
-
-            var transition = projection.Transitions[0];
-            if (context.Events.TryGetValue(transition.EventContract, out var sourceEvent) &&
-                sourceEvent.Properties.Any(property => !ChronicleEventPropertyNameIsSafe.Check(property.Name)))
-            {
-                diagnostics.Add(Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: an event property name collides with Chronicle expression syntax.", projection.Id));
-                continue;
-            }
-
-            if (!FlatProjectionRenders(context, projection, readModel))
-            {
-                diagnostics.Add(Error("STAGE-ESM-009", $"Projection '{projection.Name}' cannot preserve its affected instance with model-bound Cratis projection semantics.", projection.Id));
+                diagnostics.Add(rejection);
             }
         }
 
@@ -159,8 +118,88 @@ internal static partial class SemanticCratisAdmission
                 $"Query '{query.Name}' is not implemented (501) ({rejection.Code}): {rejection.Message}",
                 query.Id);
             diagnostics.Add(warning);
-            context.Degradations.Add(new(warning, $"Use a query shape the Cratis target can render for '{query.Name}'."));
+            context.Degradations.Add(new(warning, context.UnimplementedReadModels.ContainsKey(query.ReadModel)
+                ? $"Supply a supported projection for '{readModel!.Name}'."
+                : $"Use a query shape the Cratis target can render for '{query.Name}'."));
         }
+    }
+
+    static bool InvalidStateViewBuilders(SemanticApplicationContext context, SemanticSlice slice) =>
+        (slice.ReadModels.Length == 0 && slice.Reducers.IsEmpty) ||
+            slice.Projections.Any(projection => !slice.ReadModels.Any(model => model.Id == projection.ReadModel)) ||
+            slice.Reducers.Any(reducer => !slice.ReadModels.Any(model => model.Id == reducer.ReadModel)) ||
+            slice.ReadModels.Any(model => !context.UnimplementedReadModels.ContainsKey(model.Id) &&
+                !context.PerformedQueryRejections.ContainsKey(model.Id) && BuilderCount(slice, model) != ExpectedBuilders(context, slice, model) && !IsBuilderless(context, slice, model));
+
+    static ArtifactRenderDiagnostic? StateViewReadModelRejection(
+        SemanticApplicationContext context,
+        SemanticSlice slice,
+        SemanticReadModel readModel,
+        SemanticProjection? projection)
+    {
+        var composite = SemanticVersionFeatures.HasCompositeKey(readModel);
+        if (readModel.Properties.Any(_ => !TypeExists(context, _.Type)) || (!composite && readModel.Properties.Count(_ => _.IsIdentifier) != 1))
+        {
+            return projection is null
+                ? Error("STAGE-ESM-008", $"Read model '{readModel.Name}' needs resolvable properties and one identifier.", readModel.Id)
+                : Error("STAGE-ESM-008", $"Projection '{projection.Name}' needs a resolvable read model with one identifier.", projection.Id);
+        }
+
+        // Every read model renders as a record with its queries, whether a projection or a reducer
+        // builds it, and both are persisted through Chronicle's sinks. So these checks run before
+        // the projection-specific ones below.
+        if (!ChronicleReadModelPropertyNamesAreSafe.Check(readModel.Properties))
+        {
+            return projection is null
+                ? Error("STAGE-ESM-017", $"Read model '{readModel.Name}' cannot render: a property name collides with Chronicle's property paths or another generated property.", readModel.Id)
+                : Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: a read-model property name collides with Chronicle's property paths or another generated property.", projection.Id);
+        }
+
+        if (!ReadModelQueryNamesAreUnique(context, slice, readModel))
+        {
+            return Error("STAGE-ESM-012", $"Read model '{readModel.Name}' cannot render in generated C#: {ReadModelNameCollision(context, slice, readModel)}.", readModel.Id);
+        }
+
+        if (composite && SemanticCompositeKeyAdmission.Rejection(context, readModel, projection, slice) is { } compositeRejection)
+        {
+            return Error(SemanticVersionFeatures.CompositeReadModelKeys, $"Read model '{readModel.Name}' cannot render its composite key: {compositeRejection}", projection?.Id ?? readModel.Id);
+        }
+
+        return null;
+    }
+
+    static ArtifactRenderDiagnostic? ProjectionRejection(SemanticApplicationContext context, SemanticProjection projection, SemanticReadModel readModel)
+    {
+        var loweredScope = GeneratedPascalCase.ProjectionNameMatchesReadModel(projection.Name, readModel.Name)
+            ? null
+            : SemanticFlatProjectionScopes.RenderableScope(projection, readModel, context);
+        if ((projection.Scope ?? loweredScope) is { } scope)
+        {
+            if (!GeneratedPascalCase.ProjectionTypeNameIsSafe(projection.Name))
+            {
+                return Error("STAGE-ESM-012", $"Projection '{projection.Name}' has a name that collides with its generated C# members.", projection.Id);
+            }
+
+            var rejection = SemanticScopedProjectionSupport.Rejection(scope, context, readModel.Properties);
+            var reason = rejection ?? (projection.Scope is not null && !projection.Transitions.IsEmpty ? "A scope cannot also have flat transitions." : null);
+            return reason is null ? null : Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: {reason}", projection.Id);
+        }
+
+        if (projection.Transitions.Length != 1)
+        {
+            return Error("STAGE-ESM-008", $"Projection '{projection.Name}' does not have one resolvable read-model transition.", projection.Id);
+        }
+
+        var transition = projection.Transitions[0];
+        if (context.Events.TryGetValue(transition.EventContract, out var sourceEvent) &&
+            sourceEvent.Properties.Any(property => !ChronicleEventPropertyNameIsSafe.Check(property.Name)))
+        {
+            return Error("STAGE-ESM-017", $"Projection '{projection.Name}' cannot render: an event property name collides with Chronicle expression syntax.", projection.Id);
+        }
+
+        return FlatProjectionRenders(context, projection, readModel)
+            ? null
+            : Error("STAGE-ESM-009", $"Projection '{projection.Name}' cannot preserve its affected instance with model-bound Cratis projection semantics.", projection.Id);
     }
 
     static (ArtifactRenderDiagnostic? Rejection, bool HasSignature) QueryShapeRejection(
@@ -172,6 +211,11 @@ internal static partial class SemanticCratisAdmission
             query.Filters.Any(filter => !TypeExists(context, filter.Type)))
         {
             return (Error("STAGE-ESM-010", $"Query '{query.Name}' needs a read model and resolvable parameter types.", query.Id), false);
+        }
+
+        if (context.UnimplementedReadModels.TryGetValue(readModel.Id, out var projectionRejection))
+        {
+            return (projectionRejection, true);
         }
 
         if (SemanticQueryWhereRendering.Rejection(context, query, readModel) is { } whereRejection)
@@ -236,7 +280,7 @@ internal static partial class SemanticCratisAdmission
 
     // A read model nothing builds and no performer answers renders as an empty read model: its queries keep their authorization and return nothing.
     static bool IsBuilderless(SemanticApplicationContext context, SemanticSlice slice, SemanticReadModel model) =>
-        BuilderCount(slice, model) == 0 && ExpectedBuilders(context, slice, model) == 1;
+        !context.UnimplementedReadModels.ContainsKey(model.Id) && BuilderCount(slice, model) == 0 && ExpectedBuilders(context, slice, model) == 1;
 
     static void DegradeBuilderless(SemanticApplicationContext context, SemanticReadModel readModel, List<ArtifactRenderDiagnostic> diagnostics)
     {

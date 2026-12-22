@@ -11,20 +11,51 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <param name="locals">The command handler name allocator.</param>
 internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext context, SemanticHandleLocals locals)
 {
-    internal const string ErrorType = "IdentityDetailUnavailable";
-
     int _conversion;
 
     internal string Parameter => $"global::Cratis.Arc.Authorization.ICurrentPrincipalAccessor {locals.Name("currentPrincipal")}";
 
     string Reader => locals.Name("stageIdentityDetails");
 
-    internal static HashSet<SemanticId> OptionalTargets(SemanticApplicationContext context, SemanticId @event) =>
-        [.. context.Commands.Values.SelectMany(command => command.Produces).Where(produced => produced.EventContract == @event)
-            .SelectMany(produced => produced.Mappings)
-            .Where(mapping => mapping.Source is SemanticIdentityDetailExpression)
-            .Select(mapping => mapping.TargetProperty)
-            .Intersect(context.Events[@event].Properties.Where(property => property.Type.IsOptional).Select(property => property.Id))];
+    internal static HashSet<SemanticId> OptionalTargets(SemanticApplicationContext context, SemanticId @event)
+    {
+        var contract = context.Events[@event];
+        if (context.Application.Identity is null || contract.Origin is not null || !contract.Properties.Any(property => property.Type.IsOptional)) return [];
+
+        // Use the whole model: scoping or omitting a producer must not change the event schema.
+        var slices = context.AllSlices.Select(located => located.Slice).ToArray();
+        var producers = slices.SelectMany(slice => slice.Commands)
+            .SelectMany(command => SemanticCommandEventEntries.For(command).Select(entry => (command, entry)))
+            .Where(producer => producer.entry.EventContract == @event).ToArray();
+        if (producers.Length == 0 || producers.Any(producer => producer.command.Handler is not null)) return [];
+
+        var optional = contract.Properties.Where(property => property.Type.IsOptional && producers.All(producer =>
+            producer.entry.Mappings.Any(mapping => mapping.TargetProperty == property.Id && mapping.Source is SemanticIdentityDetailExpression detail &&
+                SemanticIdentityDetailAdmission.ClaimSource(context.Application, detail) is not null))).ToArray();
+        return optional.Length == 0 || HasOtherProducer(context, slices, @event) ? [] : [.. optional.Select(property => property.Id)];
+    }
+
+    static bool HasOtherProducer(SemanticApplicationContext context, SemanticSlice[] slices, SemanticId @event) =>
+        SemanticReactionProductions.In(context.Application).Any(production => production.Produced.EventContract == @event) ||
+        slices.SelectMany(slice => slice.Reactions.IsDefault ? [] : slice.Reactions).SelectMany(reaction => reaction.Triggers)
+            .SelectMany(trigger => trigger.Invokes).SelectMany(invocation => invocation.Branches).SelectMany(branch => branch.Produces)
+            .Any(produced => produced.EventContract == @event) ||
+        slices.Any(slice =>
+            slice.Captures.Any(capture => capture.Appends.Concat(capture.Children.SelectMany(child => child.Appends))
+                .Concat(capture.Nested.SelectMany(nested => nested.Appends)).Any(append => append.EventContract == @event)) ||
+            slice.Projections.Any(projection => projection.Target == SemanticProjectionTargetKind.Event && projection.ReadModel == @event) ||
+            slice.Reducers.Any(reducer => reducer.Target == SemanticProjectionTargetKind.Event && reducer.ReadModel == @event)) ||
+        HasFixtureProducer(context, @event);
+
+    // Command invocations (including state entries) use the command's own producer entries.
+    // These fixtures instead construct and append the event themselves.
+    static bool HasFixtureProducer(SemanticApplicationContext context, SemanticId @event) =>
+        context.Specifications.Values.Any(specification =>
+            !(specification.When is { } action && context.Commands.TryGetValue(action.Command, out var command) && SemanticIdentityDetailAdmission.Uses(command)) &&
+            (specification.GivenEvents.Any(fact => fact.EventContract == @event) || specification.WhenAppended?.EventContract == @event)) ||
+        context.Application.GraphSpecifications.Any(specification => specification.Given.Any(fact => fact.EventContract == @event) || specification.WhenAppended?.EventContract == @event) ||
+        context.Application.StateMachines.SelectMany(machine => machine.Specifications).Concat(context.Application.Workflows.SelectMany(workflow => workflow.Specifications))
+            .Any(specification => specification.Given.Any(fact => fact.EventContract == @event) || specification.WhenAppended?.EventContract == @event);
 
     internal static RenderedFile Render(string rootNamespace) => new("GeneratedCommands/CommandIdentityDetails.cs", $$"""
         // <auto-generated />
@@ -51,7 +82,7 @@ internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext
                 {
                     var values = principal.Claims.Where(candidate => StringComparer.OrdinalIgnoreCase.Equals(candidate.Type, claim))
                         .Select(candidate => candidate.Value).Distinct(StringComparer.Ordinal).Take(2).ToArray();
-                    if (values.Length > 1) throw new IdentityDetailUnavailable("An identity detail requires one claim value.", malformed: true);
+                    if (values.Length > 1) throw new {{SemanticIdentityDetailAdmission.ErrorType}}("An identity detail requires one claim value.", malformed: true);
                     value = values.Length == 0 ? null : values[0];
                     _values.Add(claim, value);
                 }
@@ -62,7 +93,7 @@ internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext
         /// <summary>Validates one claim against the mapped event property without disclosing the claim.</summary>
         internal sealed class IdentityDetailValue(string detail, string? value)
         {
-            internal IdentityDetailUnavailable Absent() => new($"Identity detail '{detail}' is absent for this caller.");
+            internal {{SemanticIdentityDetailAdmission.ErrorType}} Absent() => new($"Identity detail '{detail}' is absent for this caller.");
 
             internal string? Text()
             {
@@ -103,11 +134,11 @@ internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext
 
             internal T? ConvertValue<T>(Func<string, T?> parse) where T : struct => Text() is { } text ? parse(text) ?? throw Incompatible() : null;
 
-            IdentityDetailUnavailable Incompatible() => new($"Identity detail '{detail}' is incompatible with the event property.");
+            {{SemanticIdentityDetailAdmission.ErrorType}} Incompatible() => new($"Identity detail '{detail}' is incompatible with the event property.");
         }
 
         /// <summary>Reports claim resolution failures before any event is returned to Arc.</summary>
-        internal sealed class IdentityDetailUnavailable(string message, bool malformed = false) : Exception(message)
+        internal sealed class {{SemanticIdentityDetailAdmission.ErrorType}}(string message, bool malformed = false) : Exception(message)
         {
             internal ValidationResult ToError() => malformed
                 ? ValidationResult.Error(Message, reason: ValidationResultReason.MalformedRequest, reasonDetail: "Stage.IdentityDetail")

@@ -58,6 +58,46 @@ public class when_executing_identity_detail_mappings
             .Select(artifact => new RenderedFile(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))));
     });
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("omitted", false)]
+    [InlineData("input", false)]
+    [InlineData("reaction", false)]
+    public void should_admit_optional_payload_only_if_every_production_reads_the_claim(string? otherProducer, bool admitted)
+    {
+        var source = otherProducer switch
+        {
+            "reaction" => Source + "\n" + """
+                    slice Automation ReplayCaller
+                      reaction Replay
+                        when RequiredRecorded
+                          produces OptionalRecorded
+                            for department
+                            department = department
+                            floor = 1
+                """,
+            "omitted" or "input" => Source.Replace("      event RequiredRecorded", """
+                      command RecordOther
+                        id String identifier
+                        otherDepartment String
+                        produces OptionalRecorded
+                          for id
+                          floor = $identity.floor
+                """ + (otherProducer == "input" ? "\n          department = otherDepartment" : string.Empty) + "\n      event RequiredRecorded", StringComparison.Ordinal),
+            _ => Source
+        };
+        var plan = invoice_model.Plan(invoice_model.Compile(source));
+
+        if (admitted)
+        {
+            Assert.True(plan.Success && plan.Degradations.IsEmpty, string.Join(Environment.NewLine, plan.Diagnostics));
+        }
+        else
+        {
+            Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Message.Contains("property 'department' is optional", StringComparison.Ordinal));
+        }
+    }
+
     [Fact]
     public async Task should_append_each_concurrent_callers_claim()
     {

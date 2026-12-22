@@ -10,6 +10,8 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <summary>Audits only the identity detail reads in declarative command event mappings.</summary>
 internal static class SemanticIdentityDetailAdmission
 {
+    internal const string ErrorType = "IdentityDetailUnavailable";
+
     internal static EsmSupportStanding Known(EsmSupportStanding standing, ExecutableSemanticModel model)
     {
         if (!standing.UnknownMembers.Any(IsIdentityFinding)) return standing;
@@ -38,10 +40,12 @@ internal static class SemanticIdentityDetailAdmission
         return standing with { UnknownMembers = findings.ToImmutable() };
     }
 
-    internal static SemanticClaimIdentitySource? ClaimSource(SemanticApplication application, SemanticIdentityDetailExpression detail) =>
-        application.Identity?.Details.FirstOrDefault(declared => string.Equals(declared.Name, detail.Detail, StringComparison.Ordinal)) is
-            { Source: SemanticClaimIdentitySource source } declared && declared.Type == detail.Type &&
-        !string.Equals(source.Claim, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase) ? source : null;
+    internal static SemanticClaimIdentitySource? ClaimSource(SemanticApplication application, SemanticIdentityDetailExpression detail)
+    {
+        var declared = application.Identity?.Details.FirstOrDefault(candidate => string.Equals(candidate.Name, detail.Detail, StringComparison.Ordinal));
+        return declared is { Source: SemanticClaimIdentitySource source } && declared.Type == detail.Type &&
+            !string.Equals(source.Claim, ClaimTypes.Role, StringComparison.OrdinalIgnoreCase) ? source : null;
+    }
 
     internal static string UnsupportedSource(SemanticCommand command, SemanticIdentityDetailExpression detail) =>
         $"Command '{command.Name}' cannot read identity detail '{detail.Detail}': only non-role claim sources are supported.";

@@ -236,7 +236,7 @@ internal static class GeneratedTypeNames
         }
         if (selectedSlices.SelectMany(located => located.Slice.Commands).Any(SemanticIdentityDetailAdmission.Uses))
         {
-            foreach (var type in new[] { "CommandIdentityDetails", "IdentityDetailValue", SemanticIdentityDetailRendering.ErrorType })
+            foreach (var type in new[] { "CommandIdentityDetails", "IdentityDetailValue", SemanticIdentityDetailAdmission.ErrorType })
             {
                 foreach (var name in Names("GeneratedCommands", type, application.Id, "Generated", generated: true)) yield return name;
             }

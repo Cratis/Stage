@@ -17,7 +17,8 @@ internal static partial class BodyUnitSources
     internal const string ComputeBodyMethod = "RunBody";
     internal const string ComputeEntryMethod = "Invoke";
 
-    internal static ComputeSources RenderCompute(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor, BodyComputeShape shape, BlockSyntax body)
+    internal static ComputeSources RenderCompute(
+        SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor, BodyComputeShape shape, BlockSyntax body)
     {
         using var qualified = QualifiedSpelling.Begin();
         var wrapper = context.ContextNames.ContextWrapper(descriptor);
@@ -26,18 +27,25 @@ internal static partial class BodyUnitSources
         var names = modeled.Concat(shape.Outlets.Select(BodyUnitAdmission.ComputeIdentifier)).ToArray();
         var factory = Unique("Outlets", names);
         var answer = Unique("Answer", names.Append(factory));
-        var implicitNext = shape.Outlets is ["next"];
-        var result = implicitNext ? Unique("__next", body.DescendantTokens().Select(token => BodyUnitAdmission.ComputeIdentifier(token.ValueText))) : "result";
+        var implicitNext = shape.Outlets is [var onlyOutlet] && onlyOutlet == "next";
+        var result = implicitNext
+            ? Unique("__next", body.DescendantTokens().Select(token => BodyUnitAdmission.ComputeIdentifier(token.ValueText)))
+            : "result";
         if (implicitNext) body = (BlockSyntax)new NextReturn(shape.Returns, result).Visit(body)!;
         var statements = string.Concat(body.Statements.Select(statement => statement.ToFullString()));
         var types = new SemanticTypeSystem(context);
         var returns = descriptor.Compute!.Returns;
         var parameters = string.Join(", ", returns.Select(field => $"{types.Type(field.Type.ModelType!)} {Escape(field.Name)}"));
-        var nulls = string.Join(" || ", returns.Where(field => !field.Type.ModelType!.IsOptional && IsReference(field.Type.ModelType!, context)).Select(field => $"{Escape(field.Name)} is null"));
-        var rejectNull = nulls.Length == 0 ? string.Empty : $"{nulls} ? throw new global::System.ArgumentException(\"A required compute field is null.\") : ";
+        var nulls = string.Join(" || ", returns.Where(field => !field.Type.ModelType!.IsOptional && IsReference(field.Type.ModelType!, context))
+            .Select(field => $"{Escape(field.Name)} is null"));
+        var rejectNull = nulls.Length == 0
+            ? string.Empty
+            : $"{nulls} ? throw new global::System.ArgumentException(\"A required compute field is null.\") : ";
         var values = string.Join(", ", shape.Returns.Select(Escape));
+        var arguments = values.Length == 0 ? string.Empty : ", " + values;
         var methods = string.Join("\n", shape.Outlets.Select(outlet =>
-            $"public {answer} {Escape(outlet)}({parameters}) => {rejectNull}new {answer}([{SymbolDisplay.FormatLiteral(outlet, true)}{(values.Length == 0 ? string.Empty : ", " + values)}]);"));
+            $"public {answer} {Escape(outlet)}({parameters}) => " +
+            $"{rejectNull}new {answer}([{SymbolDisplay.FormatLiteral(outlet, true)}{arguments}]);"));
         var authored = $$"""
             namespace {{context.TypedContextsNamespace}};
             public static class {{entry}}
@@ -60,8 +68,10 @@ internal static partial class BodyUnitSources
         var subject = context.ReadModels[descriptor.Members.Single(member => member.Name == "Subject").Type.Shape!.Value];
         var subjectType = Identifiers.ToPascalCase(subject.Name);
         var subjectProperties = string.Join(", ", subject.Properties.Select(property => $"{types.Type(property.Type)} {Identifiers.ToPascalCase(property.Name)}"));
-        var subjectSource = $"namespace {SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(subject.Id).Path)} {{ public record {subjectType}({subjectProperties}); }}";
-        var events = descriptor.Members.Where(member => member.Source.Kind == SemanticContextSourceKinds.TriggerFact).Select(member => context.Events[member.Type.Shape!.Value]);
+        var subjectNamespace = SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(subject.Id).Path);
+        var subjectSource = $"namespace {subjectNamespace} {{ public record {subjectType}({subjectProperties}); }}";
+        var events = descriptor.Members.Where(member => member.Source.Kind == SemanticContextSourceKinds.TriggerFact)
+            .Select(member => context.Events[member.Type.Shape!.Value]);
         return new([
             authored, SemanticBodyCompilation.ImplicitUsings, SemanticTypedContextRenderer.Render(descriptor, context).Content, subjectSource,
             .. SemanticBodyDeclarations.Events(context, events), .. SemanticBodyDeclarations.RealConcepts(context),
@@ -79,7 +89,9 @@ internal static partial class BodyUnitSources
     static string Escape(string name)
     {
         var identifier = BodyUnitAdmission.ComputeIdentifier(name);
-        return SyntaxFacts.GetKeywordKind(identifier) == SyntaxKind.None && SyntaxFacts.GetContextualKeywordKind(identifier) == SyntaxKind.None ? name : $"@{name}";
+        return SyntaxFacts.GetKeywordKind(identifier) == SyntaxKind.None && SyntaxFacts.GetContextualKeywordKind(identifier) == SyntaxKind.None
+            ? name
+            : $"@{name}";
     }
 
     static string Unique(string stem, IEnumerable<string> names)
@@ -102,9 +114,12 @@ internal static partial class BodyUnitSources
             while (expression is ParenthesizedExpressionSyntax parentheses) expression = parentheses.Expression;
             if (expression is not AnonymousObjectCreationExpressionSyntax answer) return node;
             var declared = fields.ToDictionary(BodyUnitAdmission.ComputeIdentifier, StringComparer.Ordinal);
-            var names = answer.Initializers.Select(initializer => Name(initializer) is { } name ? BodyUnitAdmission.ComputeIdentifier(name) : string.Empty).ToArray();
+            var names = answer.Initializers.Select(initializer =>
+                Name(initializer) is { } name ? BodyUnitAdmission.ComputeIdentifier(name) : string.Empty).ToArray();
             if (names.Length != fields.Count || !declared.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(names))
+            {
                 throw new InvalidTypedContext("The single-next answer must contain exactly the declared return names.");
+            }
             var arguments = answer.Initializers.Select((initializer, index) => SyntaxFactory.Argument(initializer.Expression)
                 .WithNameColon(SyntaxFactory.NameColon(SyntaxFactory.IdentifierName(Escape(declared[names[index]])))));
             return node.WithExpression(SyntaxFactory.InvocationExpression(SyntaxFactory.ParseExpression($"{factory}.next"),

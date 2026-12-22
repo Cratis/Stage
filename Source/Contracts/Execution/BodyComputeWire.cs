@@ -10,14 +10,22 @@ namespace Cratis.Stage.Contracts.Execution;
 
 internal static class BodyComputeWire
 {
+    static readonly HashSet<string> _failureOutcomes = new(StringComparer.Ordinal) { "refused", "faulted", "exceeded-time", "exceeded-memory" };
+
     internal static bool Valid(BodyEvaluation evaluation, BodyComputeShape? shape) => evaluation.Outcome == "computed"
         ? Read(evaluation, shape) is not null
-        : evaluation is { Compute: null, Value: null, Messages.IsEmpty: true, Outcome: "refused" or "faulted" or "exceeded-time" or "exceeded-memory" };
+        : evaluation is { Compute: null, Value: null, Messages.IsEmpty: true } && _failureOutcomes.Contains(evaluation.Outcome);
 
     internal static SemanticComputeBodyResult? Read(BodyEvaluation evaluation, BodyComputeShape? shape)
     {
-        if (shape is null || evaluation is not { Outcome: "computed", Value: null, Diagnostic: null, Messages.IsEmpty: true, Compute: { } reply } ||
-            shape.Returns.IsDefault || shape.Outlets.IsDefaultOrEmpty || reply.Returned.IsDefault || reply.Returned.Length != shape.Returns.Length || !shape.Outlets.Contains(reply.Outlet, StringComparer.Ordinal)) return null;
+        if (shape is null || evaluation.Outcome != "computed" ||
+            evaluation is not { Value: null, Diagnostic: null, Messages.IsEmpty: true, Compute: { } reply } ||
+            shape.Returns.IsDefault || shape.Outlets.IsDefaultOrEmpty || reply.Returned.IsDefault ||
+            reply.Returned.Length != shape.Returns.Length || !shape.Outlets.Contains(reply.Outlet, StringComparer.Ordinal))
+        {
+            return null;
+        }
+
         var values = ImmutableArray.CreateBuilder<SemanticAbilityFieldValue>(reply.Returned.Length);
         try
         {

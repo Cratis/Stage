@@ -16,8 +16,10 @@ public static class WorkflowComputeAdmission
     public static string? TriggerRefusal(SemanticWorkflow workflow, SemanticWorkflowNode node, int descriptorCount)
     {
         var triggers = workflow.Nodes.Where(candidate => candidate.Kind == SemanticWorkflowNodeKind.Trigger).ToArray();
-        var events = triggers.Where(trigger => trigger.TriggerKind == SemanticWorkflowTriggerKind.Event).Select(trigger => trigger.Event).Distinct().Count();
-        var reason = (descriptorCount > 1 || events > 1, events == 1 && triggers.Any(trigger => trigger.TriggerKind != SemanticWorkflowTriggerKind.Event)) switch
+        var events = triggers.Where(trigger => trigger.TriggerKind == SemanticWorkflowTriggerKind.Event)
+            .Select(trigger => trigger.Event).Distinct().Count();
+        var mixedTriggers = events == 1 && triggers.Any(trigger => trigger.TriggerKind != SemanticWorkflowTriggerKind.Event);
+        var reason = (descriptorCount > 1 || events > 1, mixedTriggers) switch
         {
             (true, _) => "more than one event context is possible",
             (_, true) => "its event trigger is mixed with a non-event trigger",

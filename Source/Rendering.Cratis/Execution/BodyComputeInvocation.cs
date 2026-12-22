@@ -10,9 +10,16 @@ internal static class BodyComputeInvocation
 {
     internal static BodyEvaluation Read(object? result, BodyUnitEntry unit)
     {
-        if (result is not object?[] fields || unit.Compute is not { } shape || fields.Length != shape.Returns.Length + 1 || fields[0] is not string outlet || !shape.Outlets.Contains(outlet, StringComparer.Ordinal))
+        if (result is not object?[] fields || unit.Compute is not { } shape ||
+            fields.Length != shape.Returns.Length + 1 || fields[0] is not string outlet ||
+            !shape.Outlets.Contains(outlet, StringComparer.Ordinal))
+        {
             return new("faulted", Diagnostic: BodyDiagnostics.Format(BodyDiagnostics.WorkerFailed, "Workflow compute body did not return an answer."));
-        return new("computed") { Compute = new(outlet, [.. shape.Returns.Select((name, index) => new BodyComputeValue(name, SemanticValueWire.Write(BodyStateWriter.Write(fields[index + 1], unit))))]) };
+        }
+
+        var returned = shape.Returns.Select((name, index) =>
+            new BodyComputeValue(name, SemanticValueWire.Write(BodyStateWriter.Write(fields[index + 1], unit))));
+        return new("computed") { Compute = new(outlet, [.. returned]) };
     }
 
     internal static bool ShapeMatches(BodyComputeShape? left, BodyComputeShape? right) => left is null || right is null

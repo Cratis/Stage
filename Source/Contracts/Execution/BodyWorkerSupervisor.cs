@@ -73,7 +73,8 @@ public sealed class BodyWorkerSupervisor(BodyWorkerOptions options) : IBodyWorke
     public Task<BodyEvaluation> HandleAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => InvokeAsync("handle", request, cancellationToken);
 
     /// <inheritdoc/>
-    public Task<BodyEvaluation> ComputeAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) => InvokeAsync("compute", request, cancellationToken);
+    public Task<BodyEvaluation> ComputeAsync(BodyEvaluationRequest request, CancellationToken cancellationToken = default) =>
+        InvokeAsync("compute", request, cancellationToken);
 
     /// <summary>Issues one correlated request. Only a subsequent call can restart a failed execute worker.</summary>
     /// <param name="request">The correlated worker request.</param>

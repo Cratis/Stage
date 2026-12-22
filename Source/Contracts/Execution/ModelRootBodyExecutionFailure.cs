@@ -32,7 +32,8 @@ internal sealed class ModelRootBodyExecutionFailure(string diagnostic) : ISemant
         return new(SemanticCommandBodyResult.Unsupported(diagnostic));
     }
 
-    public ValueTask<SemanticComputeBodyResult> ComputeAsync(SemanticImplementationBody body, SemanticComputeContext context, CancellationToken cancellationToken)
+    public ValueTask<SemanticComputeBodyResult> ComputeAsync(
+        SemanticImplementationBody body, SemanticComputeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return new(SemanticComputeBodyResult.Unsupported(diagnostic));

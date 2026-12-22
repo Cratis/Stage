@@ -12,4 +12,10 @@ namespace Cratis.Stage.Contracts.Execution;
 /// <param name="Earlier">The earlier result fields flattened onto the wrapper.</param>
 /// <param name="Outlets">The declared outlets.</param>
 /// <param name="Returns">The declared returned field names, in order.</param>
-public sealed record BodyComputeShape(string Workflow, string Node, bool HasTrigger, ImmutableArray<BodyComputeInput> Earlier, ImmutableArray<string> Outlets, ImmutableArray<string> Returns);
+public sealed record BodyComputeShape(
+    string Workflow,
+    string Node,
+    bool HasTrigger,
+    ImmutableArray<BodyComputeInput> Earlier,
+    ImmutableArray<string> Outlets,
+    ImmutableArray<string> Returns);

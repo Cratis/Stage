@@ -21,16 +21,23 @@ public class when_computing_with_earlier_results : Specification
     {
         const string source = "return new { score = 4 };";
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source)));
-        var body = new SemanticImplementationBody(new(SemanticImplementationRole.WorkflowCompute, default!, null, "csharp", null, hash, null!) { RequirementId = "risk" }, source);
+        var requirement = new SemanticImplementationRequirement(SemanticImplementationRole.WorkflowCompute, default!, null, "csharp", null, hash, null!)
+        {
+            RequirementId = "risk"
+        };
+        var body = new SemanticImplementationBody(requirement, source);
         var worker = Substitute.For<IBodyWorkerClient>();
         var shape = new BodyComputeShape("Review", "Risk", false, [new("AssessScore", "Assess", "score")], ["next"], ["score"]);
-        await using var provider = new ScreenplayBodyExecutionProvider(new("revision", [new("risk", "WorkflowCompute", true) { BodySha256 = hash, Compute = shape }]), worker);
+        var entry = new BodyUnitEntry("risk", "WorkflowCompute", true) { BodySha256 = hash, Compute = shape };
+        await using var provider = new ScreenplayBodyExecutionProvider(new("revision", [entry]), worker);
         BodyEvaluationRequest? sent = null;
-        worker.ComputeAsync(Arg.Do<BodyEvaluationRequest>(request => sent = request), Arg.Any<CancellationToken>()).Returns(new BodyEvaluation("computed")
+        var computed = new BodyEvaluation("computed")
         {
             Compute = new("next", [new("score", SemanticValueWire.Write(SemanticValue.Number(4)))])
-        });
-        var earlier = ImmutableDictionary<string, ImmutableArray<SemanticAbilityFieldValue>>.Empty.Add("Other", [new("score", SemanticValue.Number(99))]);
+        };
+        worker.ComputeAsync(Arg.Do<BodyEvaluationRequest>(request => sent = request), Arg.Any<CancellationToken>()).Returns(computed);
+        var earlier = ImmutableDictionary<string, ImmutableArray<SemanticAbilityFieldValue>>.Empty
+            .Add("Other", [new("score", SemanticValue.Number(99))]);
         if (hasPrior) earlier = earlier.Add("Assess", [new("score", SemanticValue.Number(7))]);
         var context = new SemanticComputeContext("Review", "Risk", null, null, null, earlier, null, null);
 

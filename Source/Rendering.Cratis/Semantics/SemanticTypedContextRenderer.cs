@@ -42,7 +42,9 @@ internal static class SemanticTypedContextRenderer
             if (member.Source is null || !KnownSource(member.Source.Kind) && !IsComputeSource(member.Source.Kind, descriptor.Role))
                 throw Rejected($"Member '{member.Name}' has an unknown source kind.");
             var type = Resolve(member.Type, member.Name);
-            if ((member.IsNullable || descriptor.Role == SemanticImplementationRole.WorkflowCompute && (member.Name is "Tenant" or "Occurred")) && !type.EndsWith('?')) type += "?";
+            var optionalComputeRuntime = descriptor.Role == SemanticImplementationRole.WorkflowCompute &&
+                (member.Name == "Tenant" || member.Name == "Occurred");
+            if ((member.IsNullable || optionalComputeRuntime) && !type.EndsWith('?')) type += "?";
             if (member.IsDerived)
             {
                 if (member.Name == "IsFirst" && member.Source.Kind == SemanticContextSourceKinds.Derived && member.Source.Path == "State" && type == "bool")
@@ -168,7 +170,8 @@ internal static class SemanticTypedContextRenderer
     };
 
     static bool IsComputeSource(string kind, SemanticImplementationRole role) => role == SemanticImplementationRole.WorkflowCompute &&
-        kind is SemanticContextSourceKinds.Workflow or SemanticContextSourceKinds.WorkflowNode or SemanticContextSourceKinds.TriggerFact or SemanticContextSourceKinds.NodeResult;
+        (kind == SemanticContextSourceKinds.Workflow || kind == SemanticContextSourceKinds.WorkflowNode ||
+         kind == SemanticContextSourceKinds.TriggerFact || kind == SemanticContextSourceKinds.NodeResult);
 
     static bool KnownSource(string kind) => new[]
     {

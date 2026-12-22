@@ -21,29 +21,57 @@ internal static partial class BodyUnitAdmission
             .Where(node => node.Kind == SemanticWorkflowNodeKind.Compute && node.RequirementId == requirement.RequirementId)
             .Select(node => (Workflow: workflow, Node: node))).Take(2).ToArray();
         if (candidates.Length != 1 || !ValidEnvelope(requirement))
-            return (null, null, null, Refuse(requirement, "STAGE-ESM-021", "The compute requirement has no unique workflow node or has an unsupported envelope or language."));
+        {
+            return (null, null, null, Refuse(requirement, "STAGE-ESM-021",
+                "The compute requirement has no unique workflow node or has an unsupported envelope or language."));
+        }
 
         var (workflow, node) = candidates[0];
-        var descriptors = context.Request.TypedContextDescriptors.Where(descriptor => descriptor.RequirementId == requirement.RequirementId).ToArray();
+        var descriptors = context.Request.TypedContextDescriptors
+            .Where(descriptor => descriptor.RequirementId == requirement.RequirementId).ToArray();
         if (WorkflowComputeAdmission.TriggerRefusal(workflow, node, descriptors.Length) is { } triggers)
+        {
             return (null, null, null, Refuse(requirement, "STAGE-ESM-021", triggers));
+        }
         if (!SemanticTypedContextAdmission.HasComputeDescriptor(descriptors, requirement) || descriptors[0].Compute is not { } result)
-            return (null, null, null, Refuse(requirement, "STAGE-ESM-021", $"Workflow '{workflow.Name}' node '{node.Name}' has no wrapper-ready compute descriptor."));
+        {
+            return (null, null, null, Refuse(requirement, "STAGE-ESM-021",
+                $"Workflow '{workflow.Name}' node '{node.Name}' has no wrapper-ready compute descriptor."));
+        }
         if (ComputeNameRefusal(result) is { } names)
-            return (null, null, null, Refuse(requirement, "STAGE-ESM-021", $"Workflow '{workflow.Name}' node '{node.Name}' has invalid C# compute names: {names}."));
+        {
+            return (null, null, null, Refuse(requirement, "STAGE-ESM-021",
+                $"Workflow '{workflow.Name}' node '{node.Name}' has invalid C# compute names: {names}."));
+        }
         if (result.Outlets is [var only] && only != "next")
-            return (null, null, null, Refuse(requirement, "STAGE-ESM-021", $"Workflow '{workflow.Name}' node '{node.Name}' declares only outlet '{only}'; a single outlet must be 'next'."));
+        {
+            return (null, null, null, Refuse(requirement, "STAGE-ESM-021",
+                $"Workflow '{workflow.Name}' node '{node.Name}' declares only outlet '{only}'; a single outlet must be 'next'."));
+        }
 
         var diagnostics = ImmutableArray.CreateBuilder<ArtifactRenderDiagnostic>();
-        if (!SemanticImplementationAdmission.TryGetVerifiedBody(context.Request, requirement.RequirementId, requirement.Source?.SemanticId ?? context.Application.Id, diagnostics, out var body))
+        if (!SemanticImplementationAdmission.TryGetVerifiedBody(context.Request, requirement.RequirementId,
+                requirement.Source?.SemanticId ?? context.Application.Id, diagnostics, out var body))
+        {
             return (null, null, null, Refuse(requirement, diagnostics[0].Code, diagnostics[0].Message));
+        }
         var descriptor = descriptors[0];
         var earlier = descriptor.Members.Where(member => member.Source.Kind == SemanticContextSourceKinds.NodeResult)
             .Select(member => (member.Name, Path: member.Source.Path.Split('/'))).ToArray();
         if (earlier.Any(member => member.Path.Length != 2))
-            return (null, null, null, Refuse(requirement, "STAGE-ESM-021", $"Workflow '{workflow.Name}' node '{node.Name}' has an unbound earlier result field."));
-        return (descriptor, new(workflow.Name, node.Name, descriptor.Members.Any(member => member.Source.Kind == SemanticContextSourceKinds.TriggerFact),
-            [.. earlier.Select(member => new BodyComputeInput(member.Name, member.Path[0], member.Path[1]))], result.Outlets, [.. result.Returns.Select(field => field.Name)]), body, null);
+        {
+            return (null, null, null, Refuse(requirement, "STAGE-ESM-021",
+                $"Workflow '{workflow.Name}' node '{node.Name}' has an unbound earlier result field."));
+        }
+
+        var shape = new BodyComputeShape(
+            workflow.Name,
+            node.Name,
+            descriptor.Members.Any(member => member.Source.Kind == SemanticContextSourceKinds.TriggerFact),
+            [.. earlier.Select(member => new BodyComputeInput(member.Name, member.Path[0], member.Path[1]))],
+            result.Outlets,
+            [.. result.Returns.Select(field => field.Name)]);
+        return (descriptor, shape, body, null);
     }
 
     internal static string ComputeIdentifier(string name) =>
@@ -60,7 +88,9 @@ internal static partial class BodyUnitAdmission
         {
             if (string.IsNullOrEmpty(name) || name[0] == '@' || name.Contains('\\') || !name.IsNormalized(NormalizationForm.FormC) ||
                 !SyntaxFacts.IsValidIdentifier(name) && SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None)
+            {
                 return $"'{name}' is not an NFC C# identifier";
+            }
             var identifier = ComputeIdentifier(name);
             if (!distinct.TryAdd(identifier, name)) return $"'{distinct[identifier]}' and '{name}' denote the same C# identifier";
         }

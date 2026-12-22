@@ -29,11 +29,21 @@ public class when_a_compute_reply_has_the_wrong_shape : Specification
                 Compute = new(mismatch == "outlet" ? "Low" : "High", [new(mismatch == "field" ? "amount" : "score", value)])
             }
         };
-        var healthy = new BodyWorkerResponse("healthy") { Evaluation = new("computed") { Compute = new("High", [new("score", SemanticValueWire.Write(SemanticValue.Number(80)))]) } };
+        var healthy = new BodyWorkerResponse("healthy")
+        {
+            Evaluation = new("computed") { Compute = new("High", [new("score", SemanticValueWire.Write(SemanticValue.Number(80)))]) }
+        };
         var hello = JsonSerializer.Serialize(new BodyWorkerHello("hello", BodyWorkerMessages.ProtocolVersion, "fixture"), BodyWorkerMessages.Json);
-        var script = $"printf '%s\\n' '{hello}'\nread -r line\nprintf '%s\\n' '{JsonSerializer.Serialize(healthy, BodyWorkerMessages.Json)}'\nread -r line\nprintf '%s\\n' '{JsonSerializer.Serialize(reply, BodyWorkerMessages.Json)}'\nread -r line";
-        await using var worker = new BodyWorkerSupervisor(new(string.Empty, cache) { Launch = new("/bin/sh", ["-c", script]), TimeoutMs = 10000 }, new("fixture", [unit]));
-        var request = new BodyWorkerRequest("healthy", "compute") { Unit = unit, Evaluation = new(unit.RequirementId, ImmutableDictionary<string, JsonElement>.Empty) };
+        var script = $"printf '%s\\n' '{hello}'\nread -r line\n" +
+            $"printf '%s\\n' '{JsonSerializer.Serialize(healthy, BodyWorkerMessages.Json)}'\nread -r line\n" +
+            $"printf '%s\\n' '{JsonSerializer.Serialize(reply, BodyWorkerMessages.Json)}'\nread -r line";
+        var options = new BodyWorkerOptions(string.Empty, cache) { Launch = new("/bin/sh", ["-c", script]), TimeoutMs = 10000 };
+        await using var worker = new BodyWorkerSupervisor(options, new("fixture", [unit]));
+        var request = new BodyWorkerRequest("healthy", "compute")
+        {
+            Unit = unit,
+            Evaluation = new(unit.RequirementId, ImmutableDictionary<string, JsonElement>.Empty)
+        };
         (await worker.SendAsync(request)).Evaluation!.Outcome.ShouldEqual("computed");
 
         var result = await worker.SendAsync(request with { Id = "probe" });

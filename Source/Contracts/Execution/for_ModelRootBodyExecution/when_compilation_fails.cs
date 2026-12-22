@@ -35,7 +35,8 @@ public class when_compilation_fails : given.a_model_root
         (await provider.ValidateAsync(Body, Context, CancellationToken.None)).Diagnostic.ShouldEqual(diagnostic);
         var reducer = new SemanticReducerContext { Event = SemanticValue.Null, Key = SemanticValue.Text("key"), Occurred = DateTimeOffset.UnixEpoch, SequenceNumber = 0 };
         (await provider.ReduceAsync(Body, reducer, CancellationToken.None)).Diagnostic.ShouldEqual(diagnostic);
-        var compute = new SemanticComputeContext("Review", "Score", null, null, null, ImmutableDictionary<string, ImmutableArray<SemanticAbilityFieldValue>>.Empty, null, null);
+        var compute = new SemanticComputeContext("Review", "Score", null, null, null,
+            ImmutableDictionary<string, ImmutableArray<SemanticAbilityFieldValue>>.Empty, null, null);
         (await provider.ComputeAsync(Body, compute, CancellationToken.None)).Diagnostic.ShouldEqual(result.Diagnostic);
         await worker.DidNotReceive().EvaluateAsync(Arg.Any<BodyEvaluationRequest>(), Arg.Any<CancellationToken>());
     }

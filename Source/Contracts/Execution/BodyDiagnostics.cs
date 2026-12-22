@@ -45,11 +45,12 @@ public static partial class BodyDiagnostics
 
     /// <summary>Names the unexecuted body kind and its planned delivery slice.</summary>
     /// <param name="role">The body role that is not executed.</param>
-    public static string NotExecuted(SemanticImplementationRole role) => role == SemanticImplementationRole.WorkflowCompute
-        ? "WorkflowCompute is not executed by `cratis run` yet (Stage#1325 slice S3)."
-        : role == SemanticImplementationRole.CommandHandler
-        ? $"This {role} is not executed by `cratis run`. {DescribedCommandHandlerGuidance}"
-        : $"{role} is not executed by `cratis run` yet (Stage#891 slice {_slices.GetValueOrDefault(role, "not scheduled")}).";
+    public static string NotExecuted(SemanticImplementationRole role) => role switch
+    {
+        SemanticImplementationRole.WorkflowCompute => "WorkflowCompute is not executed by `cratis run` yet (Stage#1325 slice S3).",
+        SemanticImplementationRole.CommandHandler => $"This {role} is not executed by `cratis run`. {DescribedCommandHandlerGuidance}",
+        _ => $"{role} is not executed by `cratis run` yet (Stage#891 slice {_slices.GetValueOrDefault(role, "not scheduled")})."
+    };
 
     /// <summary>Formats one sanitized line without file paths or stack frames.</summary>
     /// <param name="code">The stable diagnostic code.</param>

@@ -20,6 +20,7 @@ public class with_a_filtered_observable_optional_lookup : given.a_query_shape
 
     void Because() => _diagnostics = [.. SemanticCratisAdmission.Evaluate(_context, [_context.Slice(_slice.Id) with { Slice = _slice }])];
 
-    [Fact] void should_record_a_placeholder_for_the_query() =>
+    [Fact]
+    void should_record_a_placeholder_for_the_query() =>
         Assert.Contains(_diagnostics, diagnostic => diagnostic.Code == "STAGE-DEGRADE-002" && diagnostic.Artifact == _query.Id);
 }

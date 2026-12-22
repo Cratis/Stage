@@ -71,22 +71,21 @@ public class when_calling_an_unimplemented_query
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseCratisArc();
-        var token = TestContext.Current.CancellationToken;
-        await app.StartAsync(token);
+        await app.StartAsync();
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()), Timeout = TimeSpan.FromSeconds(10) };
         var snapshot = $"{routes["FilteredById"]}?invoiceId=one&status=2026-01-01T00%3A00%3A00Z";
         var live = $"{routes["FilteredInvoices"]}?status=2026-01-01T00%3A00%3A00Z&waitForFirstResult=true";
-        using var supported = await client.GetAsync(routes["AllInvoices"], token);
-        using var denied = await client.GetAsync(snapshot, token);
+        using var supported = await client.GetAsync(routes["AllInvoices"]);
+        using var denied = await client.GetAsync(snapshot);
         Assert.True(supported.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden);
         Assert.Equal(supported.StatusCode, denied.StatusCode);
 
         client.DefaultRequestHeaders.Add("X-Test-Caller", "clerk");
         foreach (var route in new[] { snapshot, live })
         {
-            using var response = await client.GetAsync(route, token);
+            using var response = await client.GetAsync(route);
             Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
-            var body = await response.Content.ReadAsStringAsync(token);
+            var body = await response.Content.ReadAsStringAsync();
             Assert.Contains("stage_not_implemented", body, StringComparison.Ordinal);
             Assert.DoesNotContain("STAGE-DEGRADE-002", body, StringComparison.Ordinal);
             Assert.DoesNotContain(nameof(NotSupportedException), body, StringComparison.Ordinal);

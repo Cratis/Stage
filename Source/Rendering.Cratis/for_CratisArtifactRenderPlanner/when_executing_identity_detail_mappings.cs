@@ -8,14 +8,24 @@ using System.Text;
 using System.Text.Json;
 using Cratis.Arc.Authorization;
 using Cratis.Arc.Chronicle.Testing.Commands;
+using Cratis.Arc.Commands;
 using Cratis.Arc.Http;
 using Cratis.Arc.Testing.Commands;
+using Cratis.Chronicle;
 using Cratis.Chronicle.Events;
+using Cratis.Chronicle.EventSequences;
+using Cratis.Chronicle.Testing;
+using Cratis.Chronicle.Testing.Events;
+using Cratis.Chronicle.Transactions;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.given;
 using Cratis.Stage.Rendering.Cratis.for_CratisRenderer;
+using Cratis.Types;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 using Xunit;
+using ChronicleDefaults = Cratis.Chronicle.Testing.Defaults;
+using ModelBoundCommandHandlerProvider = Cratis.Arc.Commands.ModelBound.CommandHandlerProvider;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 
@@ -55,7 +65,7 @@ public class when_executing_identity_detail_mappings
         Assert.True(plan.Success && plan.Degradations.IsEmpty, string.Join(Environment.NewLine, plan.Diagnostics));
         return RenderedOutput.Load(plan.Artifacts.Where(artifact => artifact.RelativePath.EndsWith(".cs", StringComparison.Ordinal) &&
                 !artifact.RelativePath.EndsWith("Program.cs", StringComparison.Ordinal))
-            .Select(artifact => new RenderedFile(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))));
+            .Select(artifact => new RenderedFile(artifact.RelativePath, Encoding.UTF8.GetString(artifact.Bytes.AsSpan()))), clientOnly: true);
     });
 
     [Theory]
@@ -186,12 +196,18 @@ public class when_executing_identity_detail_mappings
     static async Task<Outcome> Execute<TCommand>(ClaimsPrincipal principal, CurrentPrincipalAccessor accessor, Barrier? ready)
         where TCommand : class
     {
+        var defaults = new ChronicleDefaults(new InMemoryClientArtifactsProvider
+        {
+            EventTypes = [.. _application.Value.GetTypes().Where(type => type.Name is "RequiredRecorded" or "OptionalRecorded")]
+        });
+        using var store = (EventStoreForTesting)defaults.EventStore;
         await using var scenario = new CommandScenario<TCommand>();
+        using var appends = UseRenderedArtifacts(scenario, defaults);
         scenario.Services.AddSingleton<ICurrentPrincipalAccessor>(accessor);
         using var scope = accessor.BeginScope(principal);
         if (ready is not null) Assert.True(ready.SignalAndWait(TimeSpan.FromSeconds(15)));
         var result = await scenario.Execute((TCommand)Activator.CreateInstance(typeof(TCommand), "caller-event")!);
-        Assert.False(result.HasExceptions);
+        Assert.False(result.HasExceptions, string.Join("; ", result.ExceptionMessages));
         if (!result.IsSuccess)
         {
             Assert.Empty(scenario.AppendedEvents);
@@ -200,8 +216,26 @@ public class when_executing_identity_detail_mappings
 
         var appended = Assert.Single(scenario.AppendedEvents);
         Assert.True(appended.Result.IsSuccess);
-        var stored = Assert.Single(await scenario.EventLog.GetFromSequenceNumber(EventSequenceNumber.First));
+        var stored = Assert.Single(await store.EventLog.GetFromSequenceNumber(EventSequenceNumber.First));
         return new(JsonSerializer.SerializeToElement(stored.Content, stored.Content.GetType(), _json), []);
+    }
+
+    // The scenario discovered its artifacts before the rendered assembly was loaded, so they are registered explicitly.
+    static IDisposable UseRenderedArtifacts<TCommand>(CommandScenario<TCommand> scenario, ChronicleDefaults defaults)
+        where TCommand : class
+    {
+        var types = Substitute.For<ITypes>();
+        types.All.Returns(_application.Value.GetTypes());
+        scenario.Services.AddSingleton<IInstancesOf<ICommandHandlerProvider>>(new KnownInstancesOf<ICommandHandlerProvider>([new ModelBoundCommandHandlerProvider(types)]));
+        var store = defaults.EventStore;
+        scenario.Services.AddSingleton<IEventStore>(store);
+        scenario.Services.AddSingleton<IUnitOfWorkManager>(store.UnitOfWorkManager);
+        scenario.Services.AddSingleton<IEventTypes>(defaults.EventTypes);
+        scenario.Services.AddSingleton<IEventSerializer>(defaults.EventSerializer);
+        scenario.Services.AddSingleton<IEventLog>(store.EventLog);
+        scenario.Services.AddSingleton<IEventSequence>(store.EventLog);
+        var appended = (List<AppendedEventWithResult>)scenario.Context[ChronicleCommandScenarioExtender.AppendedEventsKey];
+        return store.EventLog.AppendOperations.Subscribe(appended.AddRange);
     }
 
     sealed record Outcome(JsonElement? Payload, string[] Messages);

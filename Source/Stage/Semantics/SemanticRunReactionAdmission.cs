@@ -76,7 +76,9 @@ internal static class SemanticRunReactionAdmission
     {
         var planRefusal = commands.Select(id => SemanticPlanAdmission.CheckSpecificationCommand(plan, id)).FirstOrDefault(refusal => refusal is not null);
 
-        return planRefusal ?? ReadRequirementRefusal(plan, commands);
+        return planRefusal ??
+            commands.Select(id => SemanticRunAdmission.IdentityDetailRangeRefusal(plan, plan.Commands[id])).FirstOrDefault(refusal => refusal is not null) ??
+            ReadRequirementRefusal(plan, commands);
     }
 
     static SemanticUnsupportedCapability? ReadRequirementRefusal(SemanticExecutionPlan plan, IEnumerable<SemanticId> commands)

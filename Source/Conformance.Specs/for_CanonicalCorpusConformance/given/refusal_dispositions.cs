@@ -61,10 +61,6 @@ public static class refusal_dispositions
             new("STAGE-ESM-016", null, "sem1:a55be00486eb54c6479044e7fc77e39aa352a828ed12d92c572f4854720069df")
         ]),
 
-        // These goldens carry a command that reads caller identity details, which Stage does not resolve per request.
-        (["EsmGoldenVectors.V81", "EsmGoldenVectors.V82", "EsmGoldenVectors.V83"], conformance_surface.Host, [new("STAGE-ESM-016", "slice", "sem1:06d12c4ffa5e8c0420191f6639e954808e0ee467ca6c073c9b1d8ba620e54cc8")]),
-        (["EsmGoldenVectors.V81", "EsmGoldenVectors.V82", "EsmGoldenVectors.V83"], conformance_surface.Renderer, [new("STAGE-ESM-016", null, "sem1:db44e0966eb7889c99761c9a217a37fa185c7fb3751b7b35fdf8dae62e2fd803")]),
-
         // A generate rule has an implementation body the interpreter never runs: the Host refuses the command by design (Stage#510).
         (["GenerationFixturesCorpus.V21", "GenerationFixturesCorpus.V21R2"], conformance_surface.Host, [new("STAGE-ESM-028", "command", "sem1:cb7e91a776653c53ea020a87d6d589bb82d105ed85303402d8081ebf9d62a964")]),
 

@@ -98,7 +98,7 @@ internal static partial class SemanticCratisAdmission
 
         SemanticCommandBodyAdmission.Verify(command, context, diagnostics);
 
-        if (CommandResultError(command) is { } resultError)
+        if (CommandResultError(context, command) is { } resultError)
         {
             diagnostics.Add(resultError);
             return;
@@ -158,7 +158,8 @@ internal static partial class SemanticCratisAdmission
         context.Events.TryGetValue(produced.EventContract, out var @event) && produced.Condition is null &&
         HasRenderableProductionCondition(produced, command, context) &&
         @event.Tags.Concat(produced.Tags).Distinct(StringComparer.Ordinal).Count() == @event.Tags.Length + produced.Tags.Length &&
-        @event.Properties.All(property => TypeExists(context, property.Type, @event.Id) && !property.Type.IsOptional) &&
+        @event.Properties.All(property => TypeExists(context, property.Type, @event.Id) &&
+            (!property.Type.IsOptional || SemanticIdentityDetailRendering.OptionalTargets(context, @event.Id).Contains(property.Id))) &&
         (HandlerOwnsProduction(context, command) || (SemanticCommandEventEntries.IsResultV2(command)
             ? HasRenderableResultDestination(command, produced)
             : HasRenderableDestinationAndMappings(produced, command, @event, context.Application)));

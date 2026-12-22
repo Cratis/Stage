@@ -49,6 +49,7 @@ internal static partial class SemanticCratisAdmission
     {
         foreach (var @event in slice.Events)
         {
+            var optionalDetails = SemanticIdentityDetailRendering.OptionalTargets(context, @event.Id);
             foreach (var property in @event.Properties)
             {
                 if (!TypeExists(context, property.Type, @event.Id))
@@ -56,7 +57,7 @@ internal static partial class SemanticCratisAdmission
                     diagnostics.Add(CommandCapability(command, $"event '{@event.Name}' property '{property.Name}' has an unresolved type; Stage cannot emit its C# type. Declare a supported primitive, concept, or composite type."));
                 }
 
-                if (property.Type.IsOptional)
+                if (property.Type.IsOptional && !optionalDetails.Contains(property.Id))
                 {
                     diagnostics.Add(CommandCapability(command, $"event '{@event.Name}' property '{property.Name}' is optional; Cratis events have no optional properties. Make it required (in Studio's model board, tick 'Required' on the property) or remove it."));
                 }

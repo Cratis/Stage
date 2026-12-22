@@ -159,7 +159,7 @@ internal static partial class SemanticCratisAdmission
         HasRenderableProductionCondition(produced, command, context) &&
         @event.Tags.Concat(produced.Tags).Distinct(StringComparer.Ordinal).Count() == @event.Tags.Length + produced.Tags.Length &&
         @event.Properties.All(property => TypeExists(context, property.Type, @event.Id) &&
-            (!property.Type.IsOptional || produced.Mappings.Any(mapping => mapping.TargetProperty == property.Id && mapping.Source is SemanticIdentityDetailExpression))) &&
+            (!property.Type.IsOptional || SemanticIdentityDetailRendering.OptionalTargets(context, @event.Id).Contains(property.Id))) &&
         (HandlerOwnsProduction(context, command) || (SemanticCommandEventEntries.IsResultV2(command)
             ? HasRenderableResultDestination(command, produced)
             : HasRenderableDestinationAndMappings(produced, command, @event, context.Application)));

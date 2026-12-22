@@ -656,6 +656,9 @@ remain refused in the renderer (`STAGE-ESM-016`).
 Both targets refuse reads of details from `ClaimTypes.Role` (including case variants), query, code or file sources
 with `STAGE-ESM-016`, naming the detail. Rendered reaction invocations that reach claim-reading commands also
 remain refused with `STAGE-ESM-016`: a reaction has no caller.
+The renderer also refuses a state machine entry or workflow action that sends such a command, with
+`STAGE-LIFECYCLE-010`. The sandbox runs commands sent by reactions, state machines and workflows as an
+unauthenticated caller, so every detail is absent: a required property refuses the command and an optional one is omitted.
 
 A generated specification that runs a claim-reading command directly uses the claims of its `given caller`.
 Without one it runs as an unauthenticated caller, so every detail is absent. Such a specification can expect

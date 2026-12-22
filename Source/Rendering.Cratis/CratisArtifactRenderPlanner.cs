@@ -176,8 +176,14 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             }
             catch (Exception exception) when (exception is InvalidTypedContext or UnsupportedSemanticRendering && RenderFailure(exception, descriptor.OperationId!.Value) is { } failure)
             {
-                // A descriptor failure is outside any slice artifact, so it refuses the whole render and is never omission-eligible.
-                diagnostics.AddRange(failure);
+                if (exception is InvalidTypedContext && HasOmittableWrapperOwner(context, descriptor))
+                {
+                    OwnerFailed(context, diagnostics, failure);
+                }
+                else
+                {
+                    diagnostics.AddRange(failure);
+                }
             }
         }
 
@@ -775,6 +781,13 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             .. SemanticEventContractsArtifactRenderer.Render(located, context).Select(Artifact),
             .. LocalizationCatalogs.RenderSlice(located, context)
         ];
+    }
+
+    static bool HasOmittableWrapperOwner(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor)
+    {
+        if (!context.AllowsSliceTypedContextOmission || descriptor.Role == SemanticImplementationRole.PolicyPredicate) return false;
+        return descriptor.OperationId is { } owner && owner != context.Application.Id &&
+            context.AllSlices.Count(located => located.Declares(owner)) == 1;
     }
 
     static ArtifactRenderDiagnostic[]? RenderFailure(Exception exception, SemanticId owner) => exception switch

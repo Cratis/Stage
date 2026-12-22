@@ -157,7 +157,7 @@ internal static partial class SemanticCratisAdmission
                         diagnostics.Add(Error(verdict.Code!, $"Reducer '{reducer.Name}' transition '{transition.RequirementId}': {verdict.Reason}", reducer.ReadModel) with { WorkerDiagnostic = verdict.WorkerDiagnostic });
                     }
                 }
-                catch (Exception exception)
+                catch (Exception exception) when (exception is not InvalidTypedContext || !context.AllowsSliceTypedContextOmission)
                 {
                     diagnostics.Add(Error("STAGE-ESM-021", $"Reducer '{reducer.Name}' transition '{transition.RequirementId}' could not be analysed: {exception.Message}", reducer.ReadModel));
                 }

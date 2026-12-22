@@ -37,6 +37,7 @@ internal sealed partial class SemanticApplicationContext
     public SemanticApplicationContext(ArtifactRenderRequest request, CratisRenderingOptions options)
     {
         Request = request;
+        AllowsSliceTypedContextOmission = !options.Strict && options.Refusals == ArtifactRefusalMode.RenderAround;
         var performed = SemanticPerformedQueries.Lift(request);
         Application = performed.Application;
         PerformedQueries = performed.Performed;
@@ -183,6 +184,11 @@ internal sealed partial class SemanticApplicationContext
 
     // A fluent projection selected only to preserve the name keeps the flat fixture identity check.
     internal List<SemanticProjectionTransition> NamePreservingFlatTransitions { get; } = [];
+
+    /// <summary>
+    /// Gets whether slice-owned typed-context failures may be rendered around.
+    /// </summary>
+    internal bool AllowsSliceTypedContextOmission { get; }
 
     /// <summary>
     /// Gets the identities of the queries a performer answers, which the application lists beside the declared ones.

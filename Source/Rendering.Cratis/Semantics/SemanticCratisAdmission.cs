@@ -237,9 +237,17 @@ internal static partial class SemanticCratisAdmission
         }
         catch (InvalidTypedContext exception)
         {
-            diagnostics.Add(Error("STAGE-ESM-021", exception.Message, artifact));
+            var diagnostic = Error("STAGE-ESM-021", exception.Message, artifact);
+            diagnostics.Add(diagnostic);
+            if (context.AllowsSliceTypedContextOmission && IsSliceArtifact(context, artifact))
+            {
+                context.OwnerScopedRefusals.Add(diagnostic);
+            }
         }
     }
+
+    static bool IsSliceArtifact(SemanticApplicationContext context, SemanticId artifact) =>
+        artifact != context.Application.Id && context.AllSlices.Any(located => located.Slice.Id == artifact);
 
     static void ValidateReservedNamespace(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices, List<ArtifactRenderDiagnostic> diagnostics)
     {

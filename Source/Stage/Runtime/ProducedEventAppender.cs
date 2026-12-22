@@ -22,7 +22,7 @@ namespace Cratis.Stage.Runtime;
 /// <param name="client">The <see cref="IChronicleClient"/> for the running event store.</param>
 /// <param name="eventStore">The name of the event store the engine runs against.</param>
 /// <param name="logger">The logger used to report a failed append.</param>
-public sealed class ProducedEventAppender(IChronicleClient client, StageEventStoreName eventStore, ILogger<ProducedEventAppender> logger) : IAppendProducedEvents
+public sealed class ProducedEventAppender(IChronicleClient client, StageEventStoreName eventStore, ILogger<ProducedEventAppender> logger) : IAppendProducedEvents, IAppendProducedEventsUnlessCancelled
 {
     const uint FirstGeneration = 1;
 

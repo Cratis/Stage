@@ -13,7 +13,7 @@ public class and_the_append_is_rejected : given.a_command_handler
 {
     Exception? _error;
 
-    void Establish() => _appender.Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>())
+    void Establish() => _appender.Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>())
         .ThrowsAsync(new ProducedEventAppendRejected("Append rejected"));
 
     async Task Because() => _error = await Catch.Exception(() => HandlerFor("invoiceId").Handle(ContextFor("{\"invoiceId\":\"33333333-3333-3333-3333-333333333333\"}")).AsTask());

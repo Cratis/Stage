@@ -117,8 +117,14 @@ public sealed class StageCommandHandler(
             caller.Values,
             tenant.IsDefault ? PortableTenantValues.Default : PortableTenantValues.Translate(tenant.Value, TenantId.Default.Value, TenantId.NotSet.Value));
 
-        await appender.Append(EventSourceId(values), events, caller.Values, cancellationToken);
+        await Append(EventSourceId(values), events, caller.Values, cancellationToken);
     }
+
+    // Appenders without cancellation support still append; the token was last checked before the payloads were built.
+    Task Append(string eventSourceId, IReadOnlyList<ProducedEventPayload> events, IReadOnlyDictionary<string, string> caller, CancellationToken cancellationToken) =>
+        appender is IAppendProducedEventsUnlessCancelled cancellable
+            ? cancellable.Append(eventSourceId, events, caller, cancellationToken)
+            : appender.Append(eventSourceId, events, caller);
 
     // Each command resolves its own caller; providers without asynchronous resolution are read synchronously.
     async ValueTask<StageIdentityDetails> ResolveCaller(CancellationToken cancellationToken)

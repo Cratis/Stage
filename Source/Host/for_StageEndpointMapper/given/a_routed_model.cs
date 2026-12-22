@@ -85,7 +85,7 @@ public class a_routed_model : Specification
         var identity = Substitute.For<IProvideStageIdentity>();
         identity.Current().Returns(new Dictionary<string, string>());
         var appender = Substitute.For<IAppendProducedEvents>();
-        appender.Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>(), Arg.Any<CancellationToken>())
+        appender.Append(Arg.Any<string>(), Arg.Any<IReadOnlyList<ProducedEventPayload>>(), Arg.Any<IReadOnlyDictionary<string, string>>())
             .Returns(call =>
             {
                 _appends.Add((_commands[^1].Type, call.Arg<string>(), call.Arg<IReadOnlyList<ProducedEventPayload>>()));

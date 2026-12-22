@@ -23,7 +23,7 @@ internal static partial class SemanticAvailabilityRendering
     internal static IReadOnlyList<SemanticAvailabilityGate> Gates(SemanticApplicationContext context)
     {
         var gates = new Dictionary<string, SemanticAvailabilityGate>(StringComparer.Ordinal);
-        foreach (var located in context.AllSlices.Where(located => !context.OmittedOwners.Contains(located.Slice.Id)))
+        foreach (var located in RenderedSlices(context))
         {
             AddContainingGates(gates, context, located);
             AddSliceGates(gates, context, located);
@@ -36,6 +36,9 @@ internal static partial class SemanticAvailabilityRendering
 
         return [.. gates.Values];
     }
+
+    static IEnumerable<LocatedSemanticSlice> RenderedSlices(SemanticApplicationContext context) =>
+        context.AllSlices.Where(located => !context.OmittedOwners.Contains(located.Slice.Id));
 
     static void AddContainingGates(Dictionary<string, SemanticAvailabilityGate> gates, SemanticApplicationContext context, LocatedSemanticSlice located)
     {

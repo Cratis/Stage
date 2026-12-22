@@ -206,7 +206,7 @@ internal static partial class SemanticAvailabilityRendering
         string.Concat(context.Application.Name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
 
     static IReadOnlyList<(string Namespace, string[] Names)> Scopes(SemanticApplicationContext context) =>
-        [.. context.AllSlices
+        [.. RenderedSlices(context)
             .Select(located => (Namespace: SliceNaming.Namespace(context.RootNamespace, located.Path), Names: (string[])[located.Module.Name, .. located.FeaturePath.Select(feature => feature.Name), located.Slice.Name]))
             .DistinctBy(scope => scope.Namespace)
             .OrderBy(scope => scope.Namespace, StringComparer.Ordinal)];

@@ -21,5 +21,5 @@ public class and_a_modeled_rule_does_not_hold : given.a_command_handler
 
     [Fact] void should_reject_it_as_a_validation_failure() => _error.ShouldBeOfExactType<CommandInputRejected>();
     [Fact] void should_report_the_modeled_message() => _error.Message.ShouldEqual("Name the author.");
-    [Fact] void should_append_nothing() => _appender.DidNotReceiveWithAnyArgs().Append(default!, default!, default!, default);
+    [Fact] void should_append_nothing() => _appender.DidNotReceiveWithAnyArgs().Append(default!, default!, default!);
 }

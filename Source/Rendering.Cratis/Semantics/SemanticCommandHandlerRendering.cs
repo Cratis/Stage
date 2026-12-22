@@ -39,9 +39,17 @@ internal static class SemanticCommandHandlerRendering
             parameters += $", {SemanticCommandHandlerResultRendering.Type(command)} result";
         }
 
-        builder.OpenBlock($"private static {(v2 ? "void" : ReturnType(command, context))} {Method(command, context)}({parameters})")
-            .Inline(context.RetainInlineInput(inline), inline.Placement, reportDegradation: diagnostic => context.InlineDiagnostics.Add(new(diagnostic.Code, Contracts.Rendering.ArtifactRenderDiagnosticSeverity.Warning, diagnostic.Message, command.Id)))
-            .EndBlock().BlankLine();
+        builder.OpenBlock($"private static {(v2 ? "void" : ReturnType(command, context))} {Method(command, context)}({parameters})");
+        var code = context.RetainInlineInput(inline);
+        if (inline.Degraded)
+        {
+            builder.Line(CSharpInlineLanguagePack.LanguageMismatchPlaceholder);
+        }
+        else
+        {
+            builder.Inline(code, inline.Placement, reportDegradation: diagnostic => context.InlineDiagnostics.Add(new(diagnostic.Code, Contracts.Rendering.ArtifactRenderDiagnosticSeverity.Warning, diagnostic.Message, command.Id)));
+        }
+        builder.EndBlock().BlankLine();
     }
 
     internal static void RenderContext(CSharpCodeBuilder builder, SemanticCommand command, SemanticApplicationContext context)

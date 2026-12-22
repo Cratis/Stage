@@ -146,7 +146,10 @@ internal static class SemanticVersionFeatureAdmission
     }
 
     // Render-only: the execution runtime still sees PendingCommandHandler as unsupported.
-    static bool AdmittedCommandHandler(SemanticVersionFeature feature, SemanticApplicationContext context) =>
-        feature.Code == SemanticVersionFeatures.PendingCommandHandler && context.Commands.TryGetValue(feature.Artifact, out var command) &&
-        SemanticCommandBodyAdmission.IsCSharp(command, context);
+    static bool AdmittedCommandHandler(SemanticVersionFeature feature, SemanticApplicationContext context)
+    {
+        if (feature.Code != SemanticVersionFeatures.PendingCommandHandler || !context.Commands.TryGetValue(feature.Artifact, out var command)) return false;
+        var classification = SemanticCommandHandlerAdmission.Classify(command, context.Request);
+        return classification.Kind == SemanticCommandHandlerAdmission.HandlerKind.CSharp || SemanticCommandHandlerAdmission.CanDegrade(command, context, classification);
+    }
 }

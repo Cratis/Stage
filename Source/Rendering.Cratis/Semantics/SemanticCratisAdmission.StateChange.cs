@@ -149,10 +149,13 @@ internal static partial class SemanticCratisAdmission
     static bool HasUnallocatedDestination(SemanticApplicationContext context, SemanticCommand command, SemanticProducedEvent produced) =>
         !HandlerOwnsProduction(context, command) && SemanticDestinations.Of(command, produced) is null;
 
-    // Only a handler refused with STAGE-IMPL-002 (pending, or resolved in a language other than C#) owns the production; that refusal replaces these checks.
-    // A resolved C# handler returns payloads only, so its destination and mappings are validated like any other production.
-    static bool HandlerOwnsProduction(SemanticApplicationContext context, SemanticCommand command) =>
-        SemanticCommandHandlerAdmission.Classify(command, context.Request).Kind is SemanticCommandHandlerAdmission.HandlerKind.Pending or SemanticCommandHandlerAdmission.HandlerKind.Foreign;
+    // A refused handler replaces these checks; a renderable handler does not own its production's destination or mappings.
+    static bool HandlerOwnsProduction(SemanticApplicationContext context, SemanticCommand command)
+    {
+        var classification = SemanticCommandHandlerAdmission.Classify(command, context.Request);
+        return classification.Kind == SemanticCommandHandlerAdmission.HandlerKind.Pending ||
+            (classification.Kind == SemanticCommandHandlerAdmission.HandlerKind.Foreign && !SemanticCommandHandlerAdmission.CanDegrade(command, context, classification));
+    }
 
     static bool HasRenderableProductionShape(SemanticProducedEvent produced, SemanticCommand command, SemanticApplicationContext context) =>
         context.Events.TryGetValue(produced.EventContract, out var @event) && produced.Condition is null &&

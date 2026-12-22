@@ -124,6 +124,22 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         context.DegradeEventContextMappings([]);
         context.DenyUnsupportedValidations([]);
         var slices = context.SelectedSlices();
+        if (!OriginContractsInput.TryRead(request.Profile, out var origins))
+        {
+            diagnostics.Add(SemanticOriginContracts.Error(context.Application.Id, "The origin contracts profile input is invalid. Supply a supported manifest and a matching relative project path."));
+            return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
+        }
+        if (!origins.IsEmpty)
+        {
+            var imported = SemanticOriginContracts.Match(context, origins, diagnostics);
+            diagnostics.AddRange(SemanticImportedEventUses.Refused(context, slices, imported));
+            if (diagnostics.Exists(LocalizationCatalogs.BlocksRender))
+            {
+                return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
+            }
+            context.ImportedEvents = imported;
+        }
+        var importedEvents = context.ImportedEvents;
         diagnostics.AddRange(SemanticVersionFeatureAdmission.Verify(context, slices));
         diagnostics.AddRange(SemanticImplementationAdmission.Verify(request));
         diagnostics.AddRange(SemanticTypedContextAdmission.Verify(request, out var descriptors));
@@ -139,7 +155,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
                     .Where(group => group.Count() == 1).Select(group => group.Single())],
             TypedContextDescriptors = descriptors
         };
-        context = new SemanticApplicationContext(admittedRequest, options);
+        context = new SemanticApplicationContext(admittedRequest, options) { ImportedEvents = importedEvents };
         context.ScopeFlatProjections();
         context.DegradeEventContextMappings(diagnostics);
         context.DenyUnsupportedValidations(diagnostics);
@@ -149,23 +165,6 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         slices = omission.Apply(context.SelectedSlices());
         SemanticCratisAdmission.Evaluate(context, slices, diagnostics);
         if (diagnostics.Exists(LocalizationCatalogs.BlocksRender)) return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
-
-        if (request.Profile.Inputs.Any(input => input.Name == OriginContractsInput.Name))
-        {
-            if (OriginContractsInput.TryRead(request.Profile, out var origins))
-            {
-                SemanticOriginContracts.Validate(context, origins, diagnostics);
-                if (!diagnostics.Exists(LocalizationCatalogs.BlocksRender))
-                {
-                    diagnostics.Add(SemanticOriginContracts.Error(context.Application.Id, "Rendering with imported origin contracts is not yet supported. Remove the import to render local contracts."));
-                }
-            }
-            else
-            {
-                diagnostics.Add(SemanticOriginContracts.Error(context.Application.Id, "The origin contracts profile input is invalid. Supply a supported manifest and a matching relative project path."));
-            }
-            return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
-        }
 
         var lifecycleRefusals = SemanticLifecycleAdmission.Check(context);
         diagnostics.AddRange(lifecycleRefusals.Select(refusal => Error(refusal.Code, refusal.Message, refusal.Artifact.IsSet ? refusal.Artifact : context.Application.Id)));

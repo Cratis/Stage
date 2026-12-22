@@ -166,10 +166,8 @@ internal static partial class SemanticCommandSpecificationRenderer
             builder.Using(context.CommonNamespace);
         }
 
-        var eventArguments = @event.Properties.Select(property =>
-            types.Value(given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
         var eventSource = SemanticSpecificationEventSources.Expression(context, types, given, scope.Specification);
-        var eventValue = $"new {types.EventType(@event)}({string.Join(", ", eventArguments)})";
+        var eventValue = types.EventFact(@event, given.Values);
         if (given.Route is { } route)
         {
             builder.Line($"(await _scenario.EventLog.Append({eventSource}, {eventValue}, {SemanticSpecificationRouteRendering.Arguments(route, context, types)})).IsSuccess.ShouldBeTrue();");
@@ -287,12 +285,12 @@ internal static partial class SemanticCommandSpecificationRenderer
 
     static string ExpectedCollectionName(SemanticProperty property, int index) => $"_expected_event_{index}_{Identifiers.ToSnakeCase(property.Name)}";
 
-    static string EventPropertyPredicate(SemanticProperty property, SemanticValue value, SemanticTypeSystem types, int index)
+    static string EventPropertyPredicate(SemanticEventContract contract, SemanticProperty property, SemanticValue value, SemanticTypeSystem types, int index)
     {
         var name = Identifiers.ToPascalCase(property.Name);
         if (!property.Type.IsCollection)
         {
-            return $"@event.{name} == {types.Value(value, property.Type)}";
+            return $"{types.ReadEventProperty(contract, property, "@event")} == {types.Value(value, property.Type)}";
         }
 
         if (value is SemanticNullValue)

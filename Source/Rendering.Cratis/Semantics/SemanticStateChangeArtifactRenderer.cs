@@ -46,7 +46,7 @@ internal static class SemanticStateChangeArtifactRenderer
         {
             builder.Using("Cratis.Chronicle.EventSequences");
         }
-        if (located.Slice.Commands.SelectMany(command => command.Properties).Concat(located.Slice.Events.Where(_ => !context.EventContracts.ContainsEvent(_.Id)).SelectMany(_ => _.Properties))
+        if (located.Slice.Commands.SelectMany(command => command.Properties).Concat(located.Slice.Events.Where(context.RendersEventLocally).SelectMany(_ => _.Properties))
             .Any(_ => SemanticTypeSystem.DeclarationNeedsCommon(_.Type)))
         {
             builder.Using(context.CommonNamespace);
@@ -117,7 +117,7 @@ internal static class SemanticStateChangeArtifactRenderer
         {
             RenderCommand(builder, command, context, types);
         }
-        foreach (var declaredEvent in located.Slice.Events.Where(declared => !context.EventContracts.ContainsEvent(declared.Id)))
+        foreach (var declaredEvent in located.Slice.Events.Where(context.RendersEventLocally))
         {
             RenderEvent(builder, declaredEvent, types, context);
         }

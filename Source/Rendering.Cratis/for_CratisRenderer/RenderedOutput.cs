@@ -82,14 +82,15 @@ internal static class RenderedOutput
     /// <param name="clientOnly">Whether to disambiguate client SDK types that overlap the kernel assemblies in the test host.</param>
     /// <returns>The loaded rendered application assembly.</returns>
     /// <exception cref="RenderedOutputDoesNotCompile">The rendered output does not compile.</exception>
-    public static Assembly Load(IEnumerable<RenderedFile> files, bool clientOnly = false)
+    public static Assembly Load(IEnumerable<RenderedFile> files, bool clientOnly = false) => Load(CreateCompilation(files), clientOnly);
+
+    internal static Assembly Load(CSharpCompilation compilation, bool clientOnly, bool requireNoWarnings = false)
     {
-        var compilation = CreateCompilation(files);
         if (clientOnly)
         {
             // The test host also loads the kernel, which declares client SDK types such as IEventSequence in the same
             // namespaces; keeping the kernel out of the global alias leaves only the client SDK visible to the output.
-            compilation = compilation.WithReferences(_references.Select(reference => Path.GetFileName(reference.Display) == "Cratis.Chronicle.Core.dll"
+            compilation = compilation.WithReferences(compilation.References.Select(reference => Path.GetFileName(reference.Display) == "Cratis.Chronicle.Core.dll"
                 ? reference.WithAliases(["ChronicleKernel"])
                 : reference));
         }
@@ -99,6 +100,11 @@ internal static class RenderedOutput
         if (!result.Success)
         {
             throw new RenderedOutputDoesNotCompile(Diagnostics(compilation, DiagnosticSeverity.Error));
+        }
+
+        if (requireNoWarnings && result.Diagnostics.Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning))
+        {
+            throw new RenderedOutputDoesNotCompile(Diagnostics(compilation, DiagnosticSeverity.Warning));
         }
 
         assembly.Position = 0;

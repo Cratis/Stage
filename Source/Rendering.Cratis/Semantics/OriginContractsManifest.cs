@@ -8,6 +8,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Rendering.Cratis.Naming;
 using Microsoft.CodeAnalysis.CSharp;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
@@ -72,7 +74,7 @@ internal sealed record OriginContractsManifest(
             manifest = candidate.Canonical();
             return true;
         }
-        catch (Exception exception) when (exception is JsonException or EncoderFallbackException)
+        catch (Exception exception) when (exception is JsonException or EncoderFallbackException or InvalidGeneratedIdentifier)
         {
             return false;
         }
@@ -113,10 +115,14 @@ internal sealed record OriginContractsManifest(
     static bool ValidProperties(ImmutableArray<OriginContractProperty> properties, HashSet<string> types)
     {
         if (properties.IsDefault || properties.Length > MaxProperties) return false;
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        return properties.All(property => property is not null && IsText(property.Name) && names.Add(property.Name) &&
+        var members = new HashSet<string>(StringComparer.Ordinal);
+        return properties.All(property => property is not null && IsText(property.Name) &&
+            ValidMember(Identifiers.ToPascalCase(property.Name), members) &&
             (property.Type is null || types.Contains(property.Type)) && ValidKind(property));
     }
+
+    // Keep the manifest's raw property spelling; validate the emitted C# argument name separately.
+    static bool ValidMember(string name, HashSet<string> members) => !name.Contains('.', StringComparison.Ordinal) && IsClrName(name) && members.Add(name);
 
     static bool ValidKind(OriginContractProperty property) => property.Kind switch
     {

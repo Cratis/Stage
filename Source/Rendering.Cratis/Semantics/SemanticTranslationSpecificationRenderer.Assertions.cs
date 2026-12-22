@@ -40,7 +40,7 @@ internal static partial class SemanticTranslationSpecificationRenderer
         foreach (var property in contract.Properties)
         {
             var value = expected.Values.Single(value => value.TargetProperty == property.Id).Value;
-            var member = $"@event.{context.MemberNames.Property(property)}";
+            var member = types.ReadEventProperty(contract, property, "@event", context.MemberNames.Property(property));
             string predicate;
             if (property.Type.IsCollection && value is not SemanticNullValue)
             {

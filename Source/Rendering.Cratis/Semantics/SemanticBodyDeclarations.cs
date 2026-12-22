@@ -29,7 +29,8 @@ internal static class SemanticBodyDeclarations
     internal static IEnumerable<string> GeneratedEvents(SemanticApplicationContext context)
     {
         var types = new SemanticTypeSystem(context);
-        return context.Events.Values.Select(@event =>
+        // Imported events have no consumer-side declaration, even in the body compiler's synthetic sources.
+        return context.Events.Values.Where(@event => !context.ImportedEvents.ContainsKey(@event.Id)).Select(@event =>
         {
             var builder = new CSharpCodeBuilder().Using(context.CommonNamespace).Namespace(SliceNaming.Namespace(context.RootNamespace, context.DeclaringSlice(@event.Id).Path));
             SemanticStateChangeArtifactRenderer.RenderEvent(builder, @event, types, context);

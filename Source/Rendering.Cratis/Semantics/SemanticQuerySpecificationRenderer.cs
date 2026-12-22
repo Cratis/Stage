@@ -82,9 +82,7 @@ internal static class SemanticQuerySpecificationRenderer
         foreach (var given in specification.GivenEvents)
         {
             var givenEvent = context.Events[given.EventContract];
-            var givenArguments = givenEvent.Properties.Select(property =>
-                types.Value(given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            builder.Line(SeedEvent(query, SemanticSpecificationEventSources.Expression(context, types, given, specification), $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})", given.Route, context, types));
+            builder.Line(SeedEvent(query, SemanticSpecificationEventSources.Expression(context, types, given, specification), types.EventFact(givenEvent, given.Values), given.Route, context, types));
         }
 
         // Live queries read the real scenario log; apply the identity only while appending action facts.
@@ -255,9 +253,7 @@ internal static class SemanticQuerySpecificationRenderer
             var source = SemanticDestinations.ForSpecification(specification, command, produced);
             var eventSource = types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type);
             var route = SemanticSpecificationRouteRendering.ForCommand(specification, context, produced);
-            var arguments = @event.Properties.Select(property =>
-                types.Value(expectedEvent.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+            var payload = types.EventFact(@event, expectedEvent.Values);
             yield return !IsLive(query) && specification.GivenIdentity is { } identity
                 ? SemanticSpecificationIdentityRendering.Replay(context, types, "_scenario", identity, new(eventSource, route, @event, payload, sequence++))
                 : SeedEvent(query, eventSource, payload, route, context, types);

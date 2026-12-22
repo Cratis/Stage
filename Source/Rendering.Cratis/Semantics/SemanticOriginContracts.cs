@@ -14,12 +14,13 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 internal static class SemanticOriginContracts
 {
     /// <summary>
-    /// Reports incompatible imports, without projecting origin names into any generated source.
+    /// Matches imports by event identity and reports incompatible contracts.
     /// </summary>
     /// <param name="context">The indexed consumer application.</param>
     /// <param name="references">The admitted import inputs.</param>
     /// <param name="diagnostics">The blocking diagnostics to add to.</param>
-    internal static void Validate(
+    /// <returns>The contracts matched to their consumer declarations.</returns>
+    internal static IReadOnlyDictionary<SemanticId, OriginContractEvent> Match(
         SemanticApplicationContext context,
         ImmutableArray<OriginContractsReference> references,
         List<ArtifactRenderDiagnostic> diagnostics)
@@ -28,6 +29,7 @@ internal static class SemanticOriginContracts
         var foreignEvents = context.Events.Values.Where(@event => @event.Origin is not null).ToLookup(@event => @event.Origin, StringComparer.Ordinal);
         var clrNames = context.GeneratedTypes.Select(type => $"{type.Namespace}.{type.Name}").ToHashSet(StringComparer.Ordinal);
         var importedIds = new HashSet<string>(StringComparer.Ordinal);
+        var matches = new Dictionary<SemanticId, OriginContractEvent>();
         foreach (var reference in references)
         {
             var origin = reference.Manifest;
@@ -48,10 +50,12 @@ internal static class SemanticOriginContracts
                 }
 
                 ValidateProperties(context, consumer, contract, diagnostics);
+                matches.Add(consumer.Id, contract);
             }
 
             ValidateCollisions(context, origin, localEvents, clrNames, importedIds, diagnostics);
         }
+        return matches;
     }
 
     /// <summary>Refuses rendering with an incompatible or unsupported origin import.</summary>
@@ -64,6 +68,11 @@ internal static class SemanticOriginContracts
     static void ValidateProperties(SemanticApplicationContext context, SemanticEventContract consumer, OriginContractEvent contract, List<ArtifactRenderDiagnostic> diagnostics)
     {
         var properties = contract.Properties.ToDictionary(property => property.Name, StringComparer.Ordinal);
+        foreach (var unsupported in contract.Properties.Where(property => property.Kind is not ("primitive" or "concept")))
+        {
+            diagnostics.Add(Mismatch(consumer, $"property '{unsupported.Name}' is a {unsupported.Kind} at the origin, which is not supported for imported events"));
+        }
+
         foreach (var property in consumer.Properties)
         {
             var local = SemanticOriginContractsExport.Property(property, context);
@@ -75,15 +84,11 @@ internal static class SemanticOriginContracts
             {
                 diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is missing at the origin"));
             }
-            else if (origin.Kind is not ("primitive" or "concept"))
-            {
-                diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is a {origin.Kind} at the origin, which is not supported for imported events"));
-            }
-            else if (local.Primitive != origin.Primitive)
+            else if (origin.Kind is ("primitive" or "concept") && local.Primitive != origin.Primitive)
             {
                 diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is {local.Primitive} here and {origin.Primitive} at the origin"));
             }
-            else if (!local.Optional && origin.Optional)
+            else if (origin.Kind is ("primitive" or "concept") && !local.Optional && origin.Optional)
             {
                 diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is required here but optional at the origin"));
             }

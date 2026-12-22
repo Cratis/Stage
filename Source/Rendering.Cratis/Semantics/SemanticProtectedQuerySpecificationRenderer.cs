@@ -125,9 +125,7 @@ internal static class SemanticProtectedQuerySpecificationRenderer
         foreach (var given in specification.GivenEvents)
         {
             var @event = context.Events[given.EventContract];
-            var arguments = @event.Properties.Select(property =>
-                types.Value(given.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
-            yield return $"{seed}.Given.ForEventSource({SemanticSpecificationEventSources.Expression(context, types, given, specification)}){SemanticSpecificationRouteRendering.Seed(given.Route, context, types)}.Events(new {types.EventType(@event)}({string.Join(", ", arguments)}));";
+            yield return $"{seed}.Given.ForEventSource({SemanticSpecificationEventSources.Expression(context, types, given, specification)}){SemanticSpecificationRouteRendering.Seed(given.Route, context, types)}.Events({types.EventFact(@event, given.Values)});";
         }
 
         foreach (var statement in ReplayEvents(specification, query, context, types, seed))
@@ -163,9 +161,7 @@ internal static class SemanticProtectedQuerySpecificationRenderer
             var source = SemanticDestinations.ForSpecification(specification, command, produced);
             var eventSource = types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type);
             var route = SemanticSpecificationRouteRendering.ForCommand(specification, context, produced);
-            var arguments = @event.Properties.Select(property =>
-                types.Value(eventExpectation.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
-            var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+            var payload = types.EventFact(@event, eventExpectation.Values);
             yield return specification.GivenIdentity is { } identity
                 ? SemanticSpecificationIdentityRendering.Replay(context, types, "_readModelScenario", identity, new(eventSource, route, @event, payload, sequence++))
                 : $"{seed}.Given.ForEventSource({eventSource}){SemanticSpecificationRouteRendering.Seed(route, context, types)}.Events({payload});";

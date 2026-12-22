@@ -44,7 +44,7 @@ internal static partial class SemanticReactionSpecificationRenderer
             foreach (var property in contract.Properties)
             {
                 var value = expected.Values.Single(value => value.TargetProperty == property.Id).Value;
-                builder.Line($"[global::Xunit.FactAttribute] void should_produce_event_{index + 1}_with_{Identifiers.ToSnakeCase(property.Name)}() => ({entry}.Event is {types.EventType(contract)} @event && {ValuePredicate(property, value, ProductionValues(types, context, index))}).ShouldBeTrue();");
+                builder.Line($"[global::Xunit.FactAttribute] void should_produce_event_{index + 1}_with_{Identifiers.ToSnakeCase(property.Name)}() => ({entry}.Event is {types.EventType(contract)} @event && {ValuePredicate(property, value, ProductionValues(types, context, index), contract)}).ShouldBeTrue();");
             }
         }
     }
@@ -70,7 +70,7 @@ internal static partial class SemanticReactionSpecificationRenderer
     {
         var types = scope.Types;
         var @event = context.Events[expected.EventContract];
-        var predicates = @event.Properties.Select(property => ValuePredicate(property, expected.Values.Single(value => value.TargetProperty == property.Id).Value, scope));
+        var predicates = @event.Properties.Select(property => ValuePredicate(property, expected.Values.Single(value => value.TargetProperty == property.Id).Value, scope, @event));
         var source = expected.EventSource is { } identity ? $" && {entry}.EventSourceId == {types.EventSourceExpression(types.Value(identity.Value, identity.Type), identity.Type)}" : string.Empty;
 
         return $"{entry}.Event is {types.EventType(@event)} @event{string.Concat(predicates.Select(predicate => $" && {predicate}"))}{source}";

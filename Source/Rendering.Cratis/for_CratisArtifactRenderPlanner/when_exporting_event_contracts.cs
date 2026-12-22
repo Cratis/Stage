@@ -3,6 +3,7 @@
 
 #if DEBUG
 using System.Text.Json;
+using Cratis.Specifications;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Xunit;
 
@@ -28,9 +29,9 @@ public class when_exporting_event_contracts : given.a_translation_application
         manifest.GetProperty("eventStore").GetString().ShouldEqual(_model.Application.Name);
         manifest.GetProperty("project").GetString().ShouldEqual($"{Project}.csproj");
         contract.GetProperty("id").GetString().ShouldEqual(expected.StoredName ?? Identifiers.ToPascalCase(expected.Name));
-        contract.GetProperty("generation").GetUInt32().ShouldEqual(expected.Revision.Value);
+        Assert.Equal(expected.Revision.Value, contract.GetProperty("generation").GetUInt32());
         contract.GetProperty("type").GetString().ShouldEqual("Contracts.Integration.Translation.PublishOrderShipped.OrderShipped");
-        contract.GetProperty("properties").EnumerateArray().Select(property => property.GetProperty("name").GetString()).ShouldEqual(expected.Properties.Select(property => property.Name));
+        Assert.Equal(expected.Properties.Select(property => property.Name), contract.GetProperty("properties").EnumerateArray().Select(property => property.GetProperty("name").GetString()));
     }
 
     [Fact]

@@ -204,6 +204,10 @@ internal sealed partial class SemanticApplicationContext
     /// </summary>
     internal SemanticEventContracts EventContracts => field ??= SemanticEventContracts.From(this);
 
+    internal IReadOnlyDictionary<SemanticId, OriginContractEvent> ImportedEvents { get; set; } = ImmutableDictionary<SemanticId, OriginContractEvent>.Empty;
+
+    internal bool RendersEventLocally(SemanticEventContract @event) => !ImportedEvents.ContainsKey(@event.Id) && !EventContracts.ContainsEvent(@event.Id);
+
     /// <summary>
     /// Gets why a performed query cannot render, by the identity of the read model it returns.
     /// </summary>

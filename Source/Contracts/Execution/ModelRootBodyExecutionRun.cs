@@ -14,6 +14,9 @@ internal sealed class ModelRootBodyExecutionRun(ISemanticBodyExecutionProvider p
     public ValueTask<SemanticValidationBodyResult> ValidateAsync(SemanticImplementationBody body, SemanticRuleContext context, CancellationToken cancellationToken) => provider.ValidateAsync(body, context, cancellationToken);
     public ValueTask<SemanticReducerBodyResult> ReduceAsync(SemanticImplementationBody body, SemanticReducerContext context, CancellationToken cancellationToken) => provider.ReduceAsync(body, context, cancellationToken);
     public ValueTask<SemanticCommandBodyResult> HandleAsync(SemanticImplementationBody body, SemanticCommandContext context, CancellationToken cancellationToken) => provider.HandleAsync(body, context, cancellationToken);
+    public ValueTask<SemanticComputeBodyResult> ComputeAsync(
+        SemanticImplementationBody body, SemanticComputeContext context, CancellationToken cancellationToken) =>
+        provider.ComputeAsync(body, context, cancellationToken);
 
     public async ValueTask DisposeAsync()
     {

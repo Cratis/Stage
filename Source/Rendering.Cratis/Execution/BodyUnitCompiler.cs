@@ -66,6 +66,7 @@ public static partial class BodyUnitCompiler
     {
         if (requirement.Role == SemanticImplementationRole.ReducerTransition) return CompileReducer(context, requirement, cacheDirectory, emitting);
         if (requirement.Role == SemanticImplementationRole.CommandHandler) return CompileHandler(context, requirement, cacheDirectory, emitting);
+        if (requirement.Role == SemanticImplementationRole.WorkflowCompute) return CompileCompute(context, requirement, cacheDirectory, emitting);
         var (descriptor, body, refusal) = BodyUnitAdmission.Admit(context, requirement);
         if (refusal is not null) return refusal;
         try

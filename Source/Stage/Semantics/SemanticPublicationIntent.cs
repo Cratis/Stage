@@ -4,8 +4,8 @@
 using System.Text.Json;
 using Cratis.Chronicle;
 using Cratis.Chronicle.Contracts.Sequences;
-using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Lifecycles;
 using EventForEventSourceId = Cratis.Chronicle.Contracts.Sequences.EventForEventSourceId;
 using EventSequenceId = Cratis.Chronicle.EventSequences.EventSequenceId;
 using EventType = Cratis.Chronicle.Contracts.Sequences.EventType;
@@ -70,23 +70,8 @@ internal sealed record SemanticPublicationIntent(int Version, IReadOnlyList<Sema
     internal static bool HasProtectedFields(SemanticExecutionPlan plan, IReadOnlyList<SemanticFact> facts) =>
         ProtectedFacts(plan, facts).Any();
 
-    internal static IEnumerable<SemanticFact> ProtectedFacts(SemanticExecutionPlan plan, IReadOnlyList<SemanticFact> facts)
-    {
-        var application = plan.Model.Application;
-        return facts.Where(fact =>
-        {
-            var visitedTypes = new HashSet<SemanticId>();
-            return plan.Events[fact.EventContract].Properties.Any(property => IsProtected(property.Type, visitedTypes));
-        });
-
-        bool IsProtected(SemanticTypeReference type, HashSet<SemanticId> visitedTypes) => type.Kind switch
-        {
-            SemanticTypeReferenceKind.Concept => application.Concepts.Single(concept => concept.Id == type.Target).Compliance is not null,
-            SemanticTypeReferenceKind.CompositeType when visitedTypes.Add(type.Target) =>
-                application.Types.Single(composite => composite.Id == type.Target).Properties.Any(property => IsProtected(property.Type, visitedTypes)),
-            _ => false
-        };
-    }
+    internal static IEnumerable<SemanticFact> ProtectedFacts(SemanticExecutionPlan plan, IReadOnlyList<SemanticFact> facts) =>
+        facts.Where(fact => ProtectedTypes.Any(plan.Model.Application, plan.Events[fact.EventContract].Properties.Select(property => property.Type)));
 
     internal string Serialize() => JsonSerializer.Serialize(this);
 

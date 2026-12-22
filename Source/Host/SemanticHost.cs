@@ -84,7 +84,7 @@ internal static class SemanticHost
         builder.AddStageCratis(eventStore, $"Cratis Stage ({eventStore})", routeOptions, authentication);
         if (surface is not null)
         {
-            StageLifecycleHosting.Add(builder.Services, loaded!.Plan);
+            StageLifecycleHosting.Add(builder.Services, loaded!.Plan, bodies);
         }
 
         builder.AddStageOrleans(grainStorage);
@@ -246,7 +246,7 @@ internal static class SemanticHost
             SemanticSpecificationRuns.Map(app, loaded.Plan, modelPath, loaded);
             var journeyRoutes = scene is null ? null : new StageRoutesSource(new StageSceneRoutes(scene, app.Services, app.Logger), loaded.Model);
             StageJourneyReplay.Map(app, () => journeyRoutes?.Build(), () => RegistrationStatus(rebuilt?.World, issues, app.Services, modelName, modelPath));
-            StageLifecycleEndpoints.Map(app, loaded.Plan, () => lifecycles);
+            StageLifecycleEndpoints.Map(app, loaded.Plan, () => lifecycles, bodies);
             InvocationEndpoints.Map(app);
             if (app.Services.GetService<IInboundDeliveries>() is not null) InboundDeliveryEndpoints.Map(app);
             SemanticReadModelBrowser.Map(app, new(app.Services.GetRequiredService<ISemanticRuntime>(), () => rebuilt is not null, context => issues.Count > 0 ? RefusedResponse(context, issues) : null, admission));
@@ -306,7 +306,7 @@ internal static class SemanticHost
                 var seedLogger = app.Services.GetRequiredService<ILogger<SemanticFactAppender>>();
                 rebuilt = await SemanticChronicleRegistration.RegisterAndRebuild(app.Services.GetRequiredService<IChronicleClient>(), eventStore, new SemanticReplayPlan(loaded.Plan, bodies), seeds, loaded.Realization.Sinks.Graphs, notes, seedLogger);
                 await SemanticInbox.Start(app.Services.GetRequiredService<IChronicleClient>(), eventStore, loaded.Plan, (ISemanticForeignFacts)app.Services.GetRequiredService<ISemanticRuntime>());
-                lifecycles = await StageLifecycleHosting.Start(app.Services, loaded.Plan);
+                lifecycles = await StageLifecycleHosting.Start(app.Services, loaded.Plan, bodies);
             }
             catch (SemanticWorldRebuildRefused exception)
             {

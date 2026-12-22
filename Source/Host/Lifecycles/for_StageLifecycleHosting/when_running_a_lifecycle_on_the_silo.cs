@@ -5,12 +5,18 @@ using System.Collections.Immutable;
 using System.Security.Claims;
 using System.Text.Json;
 using Cratis.Choreography.Hosting;
+using Cratis.Choreography.Workflows;
+using Cratis.Choreography.Workflows.Adapters;
+using Cratis.Choreography.Workflows.Runs;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Lifecycles.for_LifecycleAdmission.given;
 using Cratis.Stage.Host.for_SemanticRuntime.given;
 using Cratis.Stage.Host.for_StageOrleansConfiguration.given;
 using Cratis.Stage.Host.Invocations;
+using Cratis.Stage.Host.Invocations.given;
+using Cratis.Stage.Host.Lifecycles.given;
 using Cratis.Stage.Lifecycles;
 using Cratis.Stage.Semantics;
 using Orleans.Hosting;
@@ -121,6 +127,29 @@ public class when_running_a_lifecycle_on_the_silo
         Assert.Equal(["sent"], [.. await lifecycle.States()]);
     }
 
+    [Fact]
+    public async Task should_route_the_recorded_compute_result_to_the_ability_without_recomputing_on_resume()
+    {
+        var loaded = await a_compute_workflow.Load();
+        var calls = 0;
+        await using var bodies = a_compute_workflow.Bodies(loaded, _ =>
+        {
+            Interlocked.Increment(ref calls);
+            return a_compute_workflow.Reply("review", a_compute_workflow.Field("score", SemanticValue.Number(7)), a_compute_workflow.Field("reason", SemanticValue.Text("late")));
+        });
+        var backend = new ScriptedBackend();
+        await using var lifecycle = await Start(loaded.Plan, bodies, backend);
+        await lifecycle.Execute("RegisterInvoice", Register);
+        await lifecycle.Execute("SendInvoice");
+        await lifecycle.Eventually(async () => (await lifecycle.WorkflowRuns(a_compute_workflow.Workflow)).Any(run => run.Status == "Succeeded"));
+        await lifecycle.Execute("PayInvoice");
+        await lifecycle.ReplayCompletion(a_compute_workflow.Workflow);
+
+        using var input = JsonDocument.Parse(Assert.Single(backend.Calls).Input);
+        Assert.Equal(7, input.RootElement.GetProperty("score").GetInt32());
+        Assert.Equal(1, Volatile.Read(ref calls));
+    }
+
     static string StampSource(bool optionalNull)
     {
         const string stamp = """
@@ -146,23 +175,30 @@ public class when_running_a_lifecycle_on_the_silo
     static void Register(Dictionary<string, JsonElement> payload) =>
         payload["lines"] = JsonSerializer.SerializeToElement(new[] { new { sku = "A" }, new { sku = "B" } });
 
-    static async Task<Lifecycle> Start(string source)
+    static Task<Lifecycle> Start(string source) => Start(a_lifecycle_source.Plan(source));
+
+    static async Task<Lifecycle> Start(SemanticExecutionPlan plan, SemanticBodyExecution? bodies = null, ScriptedBackend? backend = null)
     {
-        var plan = a_lifecycle_source.Plan(source);
         var log = new a_semantic_fact_log();
         var runtime = log.Runtime(plan, SemanticWorld.Empty);
-        var app = await a_local_silo.Start((siloPort, gatewayPort) => Build(plan, runtime, siloPort, gatewayPort));
-        var driver = await StageLifecycleHosting.Start(app.Services, plan);
+        var app = await a_local_silo.Start((siloPort, gatewayPort) => Build(plan, runtime, bodies, backend, siloPort, gatewayPort));
+        var driver = await StageLifecycleHosting.Start(app.Services, plan, bodies);
         return new(app, runtime, log, plan, driver!);
     }
 
-    static WebApplication Build(SemanticExecutionPlan plan, SemanticRuntime runtime, int siloPort, int gatewayPort)
+    static WebApplication Build(SemanticExecutionPlan plan, SemanticRuntime runtime, SemanticBodyExecution? bodies, ScriptedBackend? backend, int siloPort, int gatewayPort)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddSingleton<ISemanticRuntime>(runtime);
-        StageLifecycleHosting.Add(builder.Services, plan);
+        if (backend is not null)
+        {
+            builder.Services.AddSingleton<IAbilityCatalog>(new AbilityCatalog([new(new("Collection", "Review", 1), EffectClass.Safe, [], "sha256:review")]));
+            builder.Services.AddSingleton<IAbilityBackend>(backend);
+        }
+
+        StageLifecycleHosting.Add(builder.Services, plan, bodies);
         builder.Services.AddStageInvocations(builder.Configuration).ComposeWithAbilities();
         builder.AddCratisChoreography(new CratisChoreographyOptions { Clustering = ClusteringMode.Localhost, Storage = GrainStorageMode.InMemory, ClusterId = "lifecycle-spec", ServiceId = "lifecycle-spec", Workflows = true });
         a_local_silo.ListenOn(builder.Services, siloPort, gatewayPort);
@@ -216,6 +252,24 @@ public class when_running_a_lifecycle_on_the_silo
         }
 
         StageLifecycleEffects Effects => app.Services.GetRequiredService<StageLifecycleEffects>();
+
+        public Task<IReadOnlyList<StageWorkflowRun>> WorkflowRuns(string workflow) =>
+            app.Services.GetRequiredService<StageLifecycleEffects>().Runs(workflow);
+
+        public async Task ReplayCompletion(string workflow)
+        {
+            var run = Assert.Single(await WorkflowRuns(workflow));
+            var service = app.Services.GetRequiredService<IWorkflows>();
+            var grain = service.GetRun(StageLifecycleEffects.Scope, new(run.Run));
+            var before = await grain.GetSnapshot();
+            var compute = Assert.Single(before.Executions, execution => execution.Execution.Node.Value == a_compute_workflow.Node);
+            await app.Services.GetRequiredService<IGrainFactory>().GetGrain<Orleans.Runtime.IManagementGrain>(0).ForceActivationCollection(TimeSpan.Zero);
+            await grain.CompleteNode(compute.Execution, compute.Attempt, WorkflowNodeOutcome.Succeeded(new("skip"), new("{}")));
+            await grain.Resume();
+            var after = await grain.GetSnapshot();
+            Assert.Equal(WorkflowRunStatus.Succeeded, after.Status);
+            Assert.Equal("review", Assert.Single(after.Executions, execution => execution.Execution == compute.Execution).Outlet.Value);
+        }
 
         public async ValueTask DisposeAsync()
         {

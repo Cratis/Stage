@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Rendering.Cratis.Execution;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -49,6 +50,18 @@ internal static partial class PureTransitionAdmission
             IPropertyReferenceOperation { Instance: ILocalReferenceOperation, Property: var property } => string.Equals(property.Name, "Count", StringComparison.Ordinal),
             _ => false
         };
+
+        // The only compute-specific call is a generated outlet method on the actual factory parameter.
+        // Its arguments still pass through the ordinary operation walker.
+        bool IsComputeOutlet(IOperation operation) =>
+            analysis.Descriptor.Role == SemanticImplementationRole.WorkflowCompute &&
+            operation is IInvocationOperation { Instance: IParameterReferenceOperation receiver, TargetMethod: { IsStatic: false } method } &&
+            root.Syntax is BlockSyntax { Parent: MethodDeclarationSyntax declaration } &&
+            model.GetDeclaredSymbol(declaration) is { Parameters: [_, var factory] } body &&
+            SymbolEqualityComparer.Default.Equals(receiver.Parameter, factory) &&
+            SymbolEqualityComparer.Default.Equals(method.ContainingType, factory.Type) &&
+            SymbolEqualityComparer.Default.Equals(method.ReturnType, body.ReturnType) &&
+            analysis.Descriptor.Compute!.Outlets.Any(outlet => BodyUnitAdmission.ComputeIdentifier(outlet) == method.Name);
 
         bool IsHandlerBuffer(ITypeSymbol type) => IsHandler && IsByteBufferList(type);
 

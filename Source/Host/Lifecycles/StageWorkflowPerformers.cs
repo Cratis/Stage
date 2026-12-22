@@ -11,6 +11,7 @@ using Cratis.Choreography.Workflows.Runs;
 using Cratis.DependencyInjection;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Execution;
 using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Lifecycles;
 using Cratis.Stage.Semantics;
@@ -23,15 +24,16 @@ namespace Cratis.Stage.Host.Lifecycles;
 /// </summary>
 /// <param name="plan">The execution plan of the loaded model.</param>
 /// <param name="runtime">Gets the semantic runtime commands are sent through.</param>
+/// <param name="bodies">The compiled bodies available to the live host.</param>
 [IgnoreConvention]
-internal sealed class StageWorkflowPerformers(SemanticExecutionPlan plan, Func<ISemanticRuntime> runtime) : IWorkflowNodePerformers
+internal sealed partial class StageWorkflowPerformers(SemanticExecutionPlan plan, Func<ISemanticRuntime> runtime, SemanticBodyExecution? bodies = null) : IWorkflowNodePerformers
 {
-    readonly Dictionary<string, IWorkflowNodePerformer> _performers = Build(plan, runtime);
+    readonly Dictionary<string, IWorkflowNodePerformer> _performers = Build(plan, runtime, bodies);
 
     /// <inheritdoc/>
     public IWorkflowNodePerformer? For(CapabilityReference capability) => _performers.GetValueOrDefault(capability.Id.Value);
 
-    static Dictionary<string, IWorkflowNodePerformer> Build(SemanticExecutionPlan plan, Func<ISemanticRuntime> runtime)
+    static Dictionary<string, IWorkflowNodePerformer> Build(SemanticExecutionPlan plan, Func<ISemanticRuntime> runtime, SemanticBodyExecution? bodies)
     {
         var performers = new Dictionary<string, IWorkflowNodePerformer>(StringComparer.Ordinal);
         foreach (var command in plan.Commands.Values)
@@ -47,6 +49,17 @@ internal sealed class StageWorkflowPerformers(SemanticExecutionPlan plan, Func<I
             }
         }
 
+        if (bodies is not null)
+        {
+            foreach (var graph in LifecycleAdmission.RuntimeGraphs(plan, bodies).Where(graph => graph.IsExecutable))
+            {
+                foreach (var node in graph.Nodes.Where(node => node.Kind == SemanticWorkflowNodeKind.Compute))
+                {
+                    performers[node.Capability] = new ComputePerformer(plan, graph.Workflow, node, bodies);
+                }
+            }
+        }
+
         return performers;
     }
 
@@ -58,7 +71,9 @@ internal sealed class StageWorkflowPerformers(SemanticExecutionPlan plan, Func<I
         {
             var input = JsonNode.Parse(invocation.Input.Value) as JsonObject ?? [];
             var key = input["trigger"]?["subject"]?["id"]?.GetValue<string>() ?? string.Empty;
-            var payload = LifecycleSubjects.CommandPayload(plan, command, key, input["item"], input["trigger"]?["payload"]);
+            var subject = input["trigger"]?["payload"];
+            if (subject is JsonObject fields) fields.Remove(WorkflowComputeSnapshot.Member);
+            var payload = LifecycleSubjects.CommandPayload(plan, command, key, input["item"], subject);
             var occurrence = new SemanticCommandOccurrence(DateTimeOffset.UtcNow, "workflow", "workflow", "workflow");
             var result = await runtime().Execute(command, payload, new ClaimsPrincipal(), occurrence, false);
             return result switch

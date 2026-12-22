@@ -39,10 +39,12 @@ internal static class SemanticTypedContextRenderer
         var localShapes = new Dictionary<SemanticId, (string Name, SemanticContextProperty[] Properties)>();
         foreach (var member in descriptor.Members)
         {
-            if (member.Source is null || !KnownSource(member.Source.Kind))
+            if (member.Source is null || (!KnownSource(member.Source.Kind) && !IsComputeSource(member.Source.Kind, descriptor.Role)))
                 throw Rejected($"Member '{member.Name}' has an unknown source kind.");
             var type = Resolve(member.Type, member.Name);
-            if (member.IsNullable && !type.EndsWith('?')) type += "?";
+            var optionalComputeRuntime = descriptor.Role == SemanticImplementationRole.WorkflowCompute &&
+                (member.Name == "Tenant" || member.Name == "Occurred");
+            if ((member.IsNullable || optionalComputeRuntime) && !type.EndsWith('?')) type += "?";
             if (member.IsDerived)
             {
                 if (member.Name == "IsFirst" && member.Source.Kind == SemanticContextSourceKinds.Derived && member.Source.Path == "State" && type == "bool")
@@ -72,6 +74,7 @@ internal static class SemanticTypedContextRenderer
 
         string RuntimeForDescriptor(string? token) => token switch
         {
+            SemanticContextRuntimeTokens.TenantId when descriptor.Role == SemanticImplementationRole.WorkflowCompute => "string",
             SemanticContextRuntimeTokens.TenantId when descriptor.Role == SemanticImplementationRole.ReducerTransition => $"global::{context.RootNamespace}.TypedContexts.TenantId",
             SemanticContextRuntimeTokens.TenantId or SemanticContextRuntimeTokens.CausedBy when SemanticValidationContextRuntime.IsValidationRole(descriptor.Role) =>
                 SemanticRuleContextRuntime.RuntimeType(context.RootNamespace, token),
@@ -165,6 +168,10 @@ internal static class SemanticTypedContextRenderer
         SemanticContextRuntimeTokens.Causation => "global::Cratis.Screenplay.Contexts.Causation",
         _ => throw Rejected($"Unknown portable runtime token '{token}'.")
     };
+
+    static bool IsComputeSource(string kind, SemanticImplementationRole role) => role == SemanticImplementationRole.WorkflowCompute &&
+        (kind == SemanticContextSourceKinds.Workflow || kind == SemanticContextSourceKinds.WorkflowNode ||
+         kind == SemanticContextSourceKinds.TriggerFact || kind == SemanticContextSourceKinds.NodeResult);
 
     static bool KnownSource(string kind) => new[]
     {

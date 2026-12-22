@@ -22,6 +22,7 @@ internal static partial class SemanticCratisAdmission
         {
             var readModel = context.ReadModels[projection.ReadModel];
             if (context.IsPassive(readModel.Id) || context.PerformedQueryRejections.ContainsKey(readModel.Id) ||
+                !GeneratedPascalCase.ProjectionTypeNameIsSafe(projection.Name) ||
                 StateViewReadModelRejection(context, slice, readModel, projection) is not null ||
                 StateViewReadModelRejection(context, slice, readModel, null) is not null ||
                 !ProjectionReferencedEventNamesAreUnique.Check(projection, context.Events))

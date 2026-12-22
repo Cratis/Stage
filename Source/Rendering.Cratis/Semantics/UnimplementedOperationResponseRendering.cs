@@ -23,6 +23,7 @@ internal static class UnimplementedOperationResponseRendering
     /// <returns>The generated mapper source.</returns>
     internal static RenderedFile Render(SemanticApplicationContext context) => new(
         $"GeneratedPolicies/{TypeName}.cs",
+
         // This fixed source has no modeled references or imports to resolve.
         new CSharpCodeBuilder().Namespace(context.PoliciesNamespace)
             .Summary("Maps Stage's unimplemented operation placeholders to a safe public response.")

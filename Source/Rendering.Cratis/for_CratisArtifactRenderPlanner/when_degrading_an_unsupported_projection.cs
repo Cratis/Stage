@@ -51,7 +51,7 @@ public class when_degrading_an_unsupported_projection : Specification
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void beside_a_supported_slice(bool strict)
+    public void should_only_degrade_beside_a_supported_slice_when_not_strict(bool strict)
     {
         var plan = event_context_projection_model.Plan(Unsupported + SupportedSlice, strict);
         Assert.Contains(plan.Diagnostics, diagnostic =>
@@ -76,7 +76,7 @@ public class when_degrading_an_unsupported_projection : Specification
     }
 
     [Fact]
-    public void with_a_specification_expecting_the_read_model()
+    public void should_skip_a_specification_expecting_the_read_model()
     {
         var plan = event_context_projection_model.Plan(Unsupported + SpecificationSource);
         Assert.Equal(ArtifactRenderOutcome.Degraded, plan.Outcome);
@@ -87,10 +87,10 @@ public class when_degrading_an_unsupported_projection : Specification
     }
 
     [Fact]
-    public void read_by_a_command() => AssertProjectionRefused(event_context_projection_model.Plan("command reads protected\n" + Unsupported + ReadingCommand));
+    public void should_refuse_degradation_when_read_by_a_command() => AssertProjectionRefused(event_context_projection_model.Plan("command reads protected\n" + Unsupported + ReadingCommand));
 
     [Fact]
-    public void with_an_attached_body_elsewhere_in_the_application()
+    public void should_refuse_degradation_with_an_attached_body_elsewhere_in_the_application()
     {
         var plan = handler_model.Plan(handler_model.Request(source: Unsupported + "\n" + handler_model.Source, retainIdentities: true));
         AssertProjectionRefused(plan);

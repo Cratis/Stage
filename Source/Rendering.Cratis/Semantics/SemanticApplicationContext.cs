@@ -589,7 +589,7 @@ internal sealed partial class SemanticApplicationContext
     {
         try
         {
-            return SemanticCratisAdmission.DegradableProjections(this, slice).ToArray();
+            return [.. SemanticCratisAdmission.DegradableProjections(this, slice)];
         }
         catch (Exception exception) when (exception is UnsupportedSemanticRendering or InvalidTypedContext)
         {

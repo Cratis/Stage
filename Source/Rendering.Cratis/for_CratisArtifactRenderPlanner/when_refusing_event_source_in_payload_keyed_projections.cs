@@ -55,9 +55,9 @@ public class when_refusing_event_source_in_payload_keyed_projections
         """;
 
     [Theory]
-    [InlineData("a second producer addresses the event by another type", "Sku", true)]
-    [InlineData("a target of another type than the producers address", "PurchaseOrderId", false)]
-    public async Task should_refuse_the_identity_that_is_not_of_the_target_type(string name, string targetType, bool secondProducer)
+    [InlineData("Sku", true)]
+    [InlineData("PurchaseOrderId", false)]
+    public async Task should_refuse_the_identity_that_is_not_of_the_target_type(string targetType, bool secondProducer)
     {
         var source = Template.Replace("TARGETTYPE", targetType, StringComparison.Ordinal);
         if (!secondProducer)

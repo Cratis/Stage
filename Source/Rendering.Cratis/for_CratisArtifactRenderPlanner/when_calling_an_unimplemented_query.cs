@@ -98,7 +98,7 @@ public class when_calling_an_unimplemented_query
         Assert.NotNull(method);
         var handler = new ModelBoundCommandHandler(command, method);
         var catalog = Substitute.For<ICommandHandlerProviders>();
-        catalog.Handlers.Returns(new ICommandHandler[] { handler });
+        catalog.Handlers.Returns([handler]);
         catalog.TryGetHandlerFor(Arg.Any<object>(), out Arg.Any<ICommandHandler?>()).Returns(call =>
         {
             call[1] = handler;
@@ -145,6 +145,7 @@ public class when_calling_an_unimplemented_query
         Assert.NotNull(endpoints);
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+
         // This host exercises endpoint dispatch and throwing bodies, without registering a Chronicle store.
 #pragma warning disable ARCCHR0005
         builder.AddCratisArc(
@@ -165,7 +166,7 @@ public class when_calling_an_unimplemented_query
     }
 
     static IExceptionResponseMapper Mapper(System.Reflection.Assembly assembly) =>
-        Assert.IsAssignableFrom<IExceptionResponseMapper>(Activator.CreateInstance(assembly.GetTypes().Single(type => type.IsAssignableTo(typeof(IExceptionResponseMapper)))));
+        Assert.IsType<IExceptionResponseMapper>(Activator.CreateInstance(assembly.GetTypes().Single(type => type.IsAssignableTo(typeof(IExceptionResponseMapper)))), exactMatch: false);
 
     static IQueryPerformerProviders Catalog(Type readModel, IEnumerable<string> names, IServiceProvider services)
     {

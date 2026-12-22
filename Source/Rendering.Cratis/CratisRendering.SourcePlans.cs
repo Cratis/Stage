@@ -8,6 +8,7 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.Agents;
+using Cratis.Stage.Rendering.Cratis.Realization;
 using Cratis.Stage.Rendering.Cratis.Scaffolding;
 using Cratis.Stage.Rendering.Cratis.Scene;
 using Cratis.Stage.Rendering.Cratis.Semantics;
@@ -276,6 +277,19 @@ public static partial class CratisRendering
                     return (null, ProfileError("The caller's profile must omit domain placement; use the Domain option."));
                 }
                 profile = supplied;
+            }
+
+            if (!options.OriginContracts.IsDefaultOrEmpty && profile.Inputs.Any(input => input.Name == OriginContractsInput.Name))
+            {
+                return (null, ProfileError("The caller's profile must omit origin contracts when the OriginContracts option is set."));
+            }
+            if (!OriginContractsInput.TryWith(profile, options.OriginContracts, out profile))
+            {
+                return (null, CratisPlanResult.Error(OriginContractsInput.InvalidImportCode, "Origin contracts require valid, supported manifests with unique event stores and relative project paths matching the manifest project names."));
+            }
+            if (scaffoldOnly && !options.OriginContracts.IsDefaultOrEmpty)
+            {
+                return (null, CratisPlanResult.Error(OriginContractsInput.InvalidImportCode, "Origin contracts imports require a source model and cannot be used for scaffold-only planning."));
             }
 
             return PrepareStrictProfile(options, profile, domain);

@@ -764,6 +764,7 @@ carries `Code`, `Message`, `Source` (root-relative path, line and column) and `S
 | `STAGE-PLAN-031` | Information: a scaffold profile carries Scene input; Scene artifacts are produced only by application-scope plans. |
 | `STAGE-PLAN-033` | Error: the received ESM document was refused by Screenplay's reader, for example because it is outside the caller's range, exceeds a structural limit, or is not canonical. |
 | `STAGE-PLAN-034` | Warning: the received ESM document contains an unknown member. The diagnostic identifies its owner and path without including its value. |
+| `STAGE-PLAN-035` | Invalid origin contracts import option. Supply a supported manifest and a relative path matching its project name. Import each event store at most once, and only when planning from a source model. |
 | `STAGE-AGENTS-001` | Information: with `SuggestAgents`, a model without an `agents` block gets a suggested read-only block. See [Agents allowlist suggestion](agents-allowlist-suggestion.md). |
 
 Existing renderer `STAGE-CRATIS`, `STAGE-ESM`, and authorization diagnostics pass through

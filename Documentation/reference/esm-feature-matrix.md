@@ -145,6 +145,7 @@ in that slice. The renderer supports fixed application time zones and literal or
 `produces` mappings can assign `now`, `today` or `date of now` with the same offsets and receipt instant
 used by the command clock. The Cratis renderer still refuses optional event properties, including
 clock-mapped `Date?` and `DateTime?` targets (Chronicle analyzer `CHR0012`); use a required target.
+A property mapped from an identity detail is the exception: it may be optional.
 Rendered reactions cannot invoke these commands because Arc starts a new receipt rather than using
 the triggering event’s occurrence.
 

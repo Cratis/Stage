@@ -68,6 +68,11 @@ internal static class SemanticStateChangeArtifactRenderer
         var optionalDetails = SemanticIdentityDetailRendering.OptionalTargets(context, @event.Id);
         var parameters = string.Join(", ", @event.Properties.Select(property =>
             $"{(optionalDetails.Contains(property.Id) ? OmitAbsentIdentityDetail : string.Empty)}{types.Type(property.Type, ReducerCollection(@event, property, context))} {Identifiers.ToPascalCase(property.Name)}"));
+        if (optionalDetails.Count > 0)
+        {
+            builder.Line("#pragma warning disable CHR0012 // The model declares an identity detail the caller may not have.");
+        }
+
         context.Docs(@event.Id).Render(builder, $"Records that {Identifiers.ToWords(@event.Name)}.")
              .Parameters(@event.Properties)
             .Attribute(@event.StoredName is { } stored
@@ -95,6 +100,11 @@ internal static class SemanticStateChangeArtifactRenderer
             }
 
             builder.EndBlock();
+        }
+
+        if (optionalDetails.Count > 0)
+        {
+            builder.Line("#pragma warning restore CHR0012");
         }
 
         builder.BlankLine();

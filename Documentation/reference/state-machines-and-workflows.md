@@ -22,7 +22,7 @@ machine instance follows the facts for its subject key. Workflows use that same 
 
 | Construct | Runtime behavior |
 | --- | --- |
-| State machine | Derived from committed facts with the same rule the specifications use: take the first transition on the event, in declaration order, whose guard (condition) holds over the followed read model after that event and whose target the current state allows. Otherwise, leave the state unchanged. |
+| State machine | Derived from committed facts with the same rule the specifications use: take the first transition on the event, in declaration order, whose guard (condition) holds over the followed read model after that event and whose target the current state allows. Otherwise, leave the state unchanged. The first event the followed read model or a transition uses starts the instance in the state the read model names after that event, or in the initial state if it names none; starting in a state runs its entry effects. |
 | `entering invokes <Command>` | The runtime invokes the command through the semantic runtime, supplying the subject key as the command's identifier. This path does not fill other properties from the followed read model. |
 | `entering starts <Workflow>` | The runtime admits a run of a supported workflow on the silo. |
 | `entering invokes <System>.<Ability>` | The runtime records a durable [ability invocation](./ability-invocations.md) for the instance that entered the state, with its input composed from literals and the followed read model. Redelivering the same entering invokes it once. |
@@ -139,8 +139,11 @@ values are the state names to resume from the read model.
 
 Application renders generate Debug specifications for state machine examples that replay explicit event sources on the
 default route, use one generated projection for the followed read model, and assert only the resulting state without
-triggering entry effects. The generated specifications replay the events through that projection and deliver them to
-an activated instance of the generated state machine. They do not run Stage's reference evaluator.
+triggering entry effects. When the read model records the machine's state, an example is generated only if no state has
+entry effects, because the machine can start in any state the read model names. The generated specifications replay the
+events through that projection and then deliver the ones the projection or a transition uses to the generated state machine.
+As in a running application, the first delivered event activates the machine in the state the read model has after that event.
+They do not run Stage's reference evaluator.
 
 Workflow examples and state machine examples outside this subset remain available to the reference verifier. The render
 plan reports `STAGE-LIFECYCLE-012` for each uncovered expectation, with the reason and its authored location when the

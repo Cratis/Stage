@@ -63,7 +63,7 @@ public class when_calling_an_unimplemented_query
         var readModel = assembly.GetTypes().Single(type => type.Name == "InvoiceSummary");
         builder.Services.AddSingleton<IQueryPerformerProviders>(services => Catalog(readModel, routes.Keys, services));
         var mapper = Assert.IsAssignableFrom<IExceptionResponseMapper>(Activator.CreateInstance(assembly.GetTypes().Single(type => type.IsAssignableTo(typeof(IExceptionResponseMapper)))));
-        builder.Services.AddSingleton<IInstancesOf<IExceptionResponseMapper>>(new KnownInstancesOf<IExceptionResponseMapper>(mapper));
+        builder.Services.AddSingleton<IInstancesOf<IExceptionResponseMapper>>(new KnownInstancesOf<IExceptionResponseMapper>([mapper]));
         Assert.False(mapper.TryMap(new NotSupportedException("Unrelated failure"), out _));
         Assert.False(mapper.TryMap(new InvalidOperationException("STAGE-DEGRADE-002"), out _));
 

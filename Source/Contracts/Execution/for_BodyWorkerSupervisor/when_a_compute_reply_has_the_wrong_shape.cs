@@ -48,7 +48,7 @@ public class when_a_compute_reply_has_the_wrong_shape : Specification
                 ImmutableDictionary<string, SemanticTypeReference>.Empty.Add(currency.ToString(), SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.Text)))
         };
         var unit = new BodyUnitEntry("compute", "WorkflowCompute", true) { Compute = shape };
-        ImmutableArray<BodyComputeValue> valid = [Field("score", SemanticValue.Number(80)), Money(new(currency, SemanticValue.Text("EUR"))), Field("status", SemanticValue.Text("open"))];
+        ImmutableArray<BodyComputeValue> valid = [Field("score", SemanticValue.Number(80)), Money((currency, SemanticValue.Text("EUR"))), Field("status", SemanticValue.Text("open"))];
         var fields = mismatch switch
         {
             "field" => valid.SetItem(0, valid[0] with { Name = "amount" }),
@@ -57,10 +57,10 @@ public class when_a_compute_reply_has_the_wrong_shape : Specification
             "fractional Int" => valid.SetItem(0, Field("score", SemanticValue.Number(80.5m))),
             "Int out of range" => valid.SetItem(0, Field("score", SemanticValue.Number(int.MaxValue + 1m))),
             "required null" => valid.SetItem(0, Field("score", SemanticValue.Null)),
-            "nested null" => valid.SetItem(1, Money(new(currency, SemanticValue.Null))),
+            "nested null" => valid.SetItem(1, Money((currency, SemanticValue.Null))),
             "missing member" => valid.SetItem(1, Money()),
-            "extra member" => valid.SetItem(1, Money(new(currency, SemanticValue.Text("EUR")), new(SemanticId.Create(SemanticKind.Property, "note"), SemanticValue.Text("extra")))),
-            "text that is not normalized" => valid.SetItem(1, Money(new(currency, SemanticValue.Text("e\u0301")))),
+            "extra member" => valid.SetItem(1, Money((currency, SemanticValue.Text("EUR")), (SemanticId.Create(SemanticKind.Property, "note"), SemanticValue.Text("extra")))),
+            "text that is not normalized" => valid.SetItem(1, Money((currency, SemanticValue.Text("e\u0301")))),
             "undeclared enum value" => valid.SetItem(2, Field("status", SemanticValue.Text("closed"))),
             "missing field" => valid.RemoveAt(2),
             "extra field" => valid.Add(Field("extra", SemanticValue.Number(80))),
@@ -95,5 +95,6 @@ public class when_a_compute_reply_has_the_wrong_shape : Specification
 
     static BodyComputeValue Field(string name, SemanticValue value) => new(name, SemanticValueWire.Write(value));
 
-    static BodyComputeValue Money(params SemanticPropertyValue[] members) => Field("money", SemanticValue.Composite([.. members]));
+    static BodyComputeValue Money(params (SemanticId Property, SemanticValue Value)[] members) =>
+        Field("money", SemanticValue.Composite([.. members.Select(member => new SemanticPropertyValue(member.Property, member.Value))]));
 }

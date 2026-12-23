@@ -72,7 +72,7 @@
     <PackageVersion Include="Cratis.Screenplay.Contexts" Version="7.46.0" />
     <PackageVersion Include="Cratis.Screenplay.Matching" Version="$(CratisScreenplayVersion)" />
     <!-- Spec-only: the released conformance corpus consumed by the Cratis renderer's planner fixtures, at the Screenplay version the renderer compiles with. -->
-    <PackageVersion Include="Cratis.Screenplay.CanonicalCorpus" Version="7.44.0" />
+    <PackageVersion Include="Cratis.Screenplay.CanonicalCorpus" Version="7.46.0" />
     <PackageVersion Include="Cratis.Screenplay.Conformance" Version="7.46.0-preview" />
     <PackageVersion Include="Cratis.Templates" Version="1.11.2" />
     <PackageVersion Include="Scriban" Version="[7.5.3]" />

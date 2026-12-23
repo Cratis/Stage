@@ -25,7 +25,7 @@ The files below are added to the application, in the namespace `<Root>.Generated
 | `Emails/` | The templates and images of the model, laid out the way Herald reads them. |
 | `.runtime/ante.onboarding.json` | The settings of Ante, in the shape of its `Ante:Onboarding` contract. |
 
-The project references `Cratis.Ante.Contracts` and `Cratis.Showrunner.Herald`, and `Cratis.Showrunner.BoxOffice` when the model names an `offering`. Herald reads the event store name from the client options, which an ASP.NET Core host leaves empty, so `OnboardingRegistration` sets it to the application's store. The `Cratis.Ante.Contracts` 3.2.1 package for Ante v3 requires Chronicle 19.261.0 or later. Stage already pins 19.261.0 for the client and the matching kernel image in `docker-compose.yml`.
+The project references `Cratis.Ante.Contracts` and `Cratis.Showrunner.Herald`, and `Cratis.Showrunner.BoxOffice` when the model names an `offering`. Herald reads the event store name from the client options, which an ASP.NET Core host leaves empty, so `OnboardingRegistration` sets it to the application's store. The `Cratis.Ante.Contracts` 3.2.1 package for Ante v3 requires Chronicle 19.261.0 or later. Stage pins 19.269.0 for the client and the matching kernel image in `docker-compose.yml`.
 
 ## Provisioning
 

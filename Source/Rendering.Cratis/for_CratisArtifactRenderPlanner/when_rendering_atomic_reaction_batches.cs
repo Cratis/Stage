@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 #if DEBUG
+using System.Reflection;
 using Cratis.Chronicle;
 using Cratis.Chronicle.Events;
 using Cratis.Chronicle.EventSequences;
@@ -42,23 +43,18 @@ public class when_rendering_atomic_reaction_batches : given.an_atomic_reaction
     public async Task should_submit_one_complete_batch_and_propagate_its_outcome(bool rejected)
     {
         var store = Substitute.For<IEventStore>();
-        var log = Substitute.For<IEventLog>();
+        var log = DispatchProxy.Create<IEventLog, BatchLogProxy>();
+        var capture = (BatchLogProxy)(object)log;
+        capture.Outcome = rejected
+            ? AppendManyResult.Failed(CorrelationId.New(), [new AppendError("Batch refused")])
+            : AppendManyResult.Success(CorrelationId.New(), [EventSequenceNumber.First]);
         store.EventLog.Returns(log);
-        EventForEventSourceId[] submitted = [];
-        log.AppendMany(Arg.Any<IEnumerable<EventForEventSourceId>>()).Returns(call =>
-        {
-            submitted = [.. call.Arg<IEnumerable<EventForEventSourceId>>()];
-            return rejected
-                ? AppendManyResult.Failed(CorrelationId.New(), [new AppendError("Batch refused")])
-                : AppendManyResult.Success(CorrelationId.New(), [EventSequenceNumber.First]);
-        });
         var handler = new EventsForEventSourceIdResultHandler();
         var context = new ReactorContext(EventContext.EmptyWithEventSourceId("trigger"), _reactor, []);
         handler.CanHandle(context, store, _effects).ShouldBeTrue();
         var result = await handler.Handle(context, store, _effects);
         result.IsSuccess.ShouldEqual(!rejected);
-        submitted.ShouldEqual(_effects);
-        await log.Received(1).AppendMany(Arg.Any<IEnumerable<EventForEventSourceId>>());
+        capture.Submitted.Single().ShouldEqual(_effects);
     }
 
     [Fact]
@@ -78,6 +74,26 @@ public class when_rendering_atomic_reaction_batches : given.an_atomic_reaction
         var started = Activator.CreateInstance(type.Assembly.GetType("Reactions.Work.Processing.FollowUp.Started"), string.Empty);
         var effects = (IEnumerable<object>)type.GetMethod("Started").Invoke(_reactor, [started, EventContext.EmptyWithEventSourceId("trigger")]);
         effects.ShouldBeEmpty();
+    }
+
+    // DispatchProxy can answer Chronicle's inherited default-interface capability getter without Castle interception.
+    public class BatchLogProxy : DispatchProxy
+    {
+        internal AppendManyResult Outcome { get; set; } = null!;
+        internal List<EventForEventSourceId[]> Submitted { get; } = [];
+
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => targetMethod?.Name switch
+        {
+            "get_SupportsIdempotentAppends" => false,
+            nameof(IEventSequence.AppendMany) when args?[0] is IEnumerable<EventForEventSourceId> events => Append(events),
+            _ => throw new NotSupportedException(targetMethod?.Name)
+        };
+
+        Task<AppendManyResult> Append(IEnumerable<EventForEventSourceId> events)
+        {
+            Submitted.Add([.. events]);
+            return Task.FromResult(Outcome);
+        }
     }
 }
 #endif

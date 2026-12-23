@@ -34,6 +34,7 @@ import { useTableSearch } from './stageTableSearch';
 import { fixedDataFilters } from './stageDataSources';
 import { stageRowClass } from './stagePresentation';
 import { useScreenName } from './stageStructure';
+import { StageSummary } from './StageSummary';
 import { StageConfirmDialog } from './StageConfirmDialog';
 import { stageConfirmDialogComponent } from './stageDialogScreens';
 import { StageKanbanBoard, kanbanBoardKey } from './stageItemChange';
@@ -692,11 +693,12 @@ function toolbarCommandFields(schema: string | undefined, properties: SchemaProp
 /**
  * The components the Stage renders a scene with: Scene's own core vocabulary, with the two that have to reach
  * this running application - the table that reads a modeled query, and the action that executes a modeled
- * command - replaced by versions that do.
+ * command - replaced by versions that do, and the summary by one that draws a child collection as rows.
  */
 export const stageComponents: Record<string, ComponentType<RegisteredProps>> = {
     ...(coreComponents as Record<string, ComponentType<RegisteredProps>>),
     'core:table': StageTable,
+    'core:summary': StageSummary,
     'core:action': StageAction,
     'core:guarded-action': StageGuardedAction,
     'core:outletItems': StageOutletItems,

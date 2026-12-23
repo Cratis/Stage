@@ -579,7 +579,9 @@ engine for short-lived play sessions, not durable workloads.
 
 A denied command responds with HTTP 403. Failed validation and constraints respond with HTTP 400; a
 constraint result includes its name in `reasonDetail`. An unsupported command responds with HTTP 501 and
-`Stage-Unsupported-Capability` and `Stage-Unsupported-Artifact` headers. `/validate` evaluates the same
+`Stage-Unsupported-Capability` and `Stage-Unsupported-Artifact` headers. An unsupported query gets the same
+answer, also when it is requested as an event stream (`Accept: text/event-stream`) or as a websocket: the
+refusal comes before the stream or the websocket handshake starts. `/validate` evaluates the same
 model without appending facts. Semantic queries require a modeled snapshot lookup; the compatibility All/ById
 queries read the in-process world, not Chronicle projections. If an append's outcome cannot be established, Stage faults the session and returns `Unsupported(World)` for subsequent commands and queries; `/stage/status` then reports `unsupported`. Restart rebuilds from the Chronicle log only when its
 history passes the same strict admission checks.

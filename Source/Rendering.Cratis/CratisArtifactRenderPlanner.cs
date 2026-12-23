@@ -529,8 +529,14 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             StageModuleRenderer.Render(context, userInterface),
             [context.Application.Id]));
 
-        return [.. diagnostics, .. UnpopulatedItemForms.In(runtimeScene.RootElement, context.ReadModels.Values, context.Queries.Values, context.MemberNames.WireProperty)
-            .Select(message => new ArtifactRenderDiagnostic(UnpopulatedItemForms.DiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, message, context.Application.Id))];
+        return
+        [
+            .. diagnostics,
+            .. UnpopulatedItemForms.In(runtimeScene.RootElement, context.ReadModels.Values, context.Queries.Values, context.MemberNames.WireProperty)
+                .Select(message => new ArtifactRenderDiagnostic(UnpopulatedItemForms.DiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, message, context.Application.Id)),
+            .. UnpopulatedItemForms.MissingInputsIn(runtimeScene.RootElement, context.Commands.Values, keys.Keys, context.MemberNames.WireProperty)
+                .Select(message => new ArtifactRenderDiagnostic(UnpopulatedItemForms.MissingInputDiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, message, context.Application.Id))
+        ];
     }
 
     // Application plans carry the UI of every slice. A scoped plan carries shared UI only when the caller names the

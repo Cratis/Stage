@@ -18,6 +18,7 @@ public class when_reporting_an_unpopulated_item_action_form : given.a_model_path
     Task Establish() => File.WriteAllTextAsync(_path, """
         module Library
           form EditBookForm for EditBook
+            field title label "Title"
             columns manual
               column title label "Title"
           feature Books
@@ -30,6 +31,7 @@ public class when_reporting_an_unpopulated_item_action_form : given.a_model_path
               command EditBook
                 id Uuid identifier
                 title String
+                edition String
                 produces BookEdited
                   for id
                   title = title
@@ -78,6 +80,13 @@ public class when_reporting_an_unpopulated_item_action_form : given.a_model_path
     {
         _status.RootElement.GetProperty("state").GetString().ShouldEqual("ready");
         var warning = Assert.Single(_status.RootElement.GetProperty("notes").EnumerateArray(), note => note.GetProperty("code").GetString() == UnpopulatedItemForms.DiagnosticCode);
+        warning.GetProperty("severity").GetInt32().ShouldEqual((int)DiagnosticSeverity.Warning);
+    }
+
+    [Fact]
+    void should_expose_a_warning_for_the_unsupplied_required_input_on_the_adopted_screen()
+    {
+        var warning = Assert.Single(_status.RootElement.GetProperty("notes").EnumerateArray(), note => note.GetProperty("code").GetString() == UnpopulatedItemForms.MissingInputDiagnosticCode);
         warning.GetProperty("severity").GetInt32().ShouldEqual((int)DiagnosticSeverity.Warning);
     }
 }

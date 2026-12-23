@@ -31,7 +31,7 @@ static class CratisSafetyRefusals
     /// Some codes are shared, so the emitting admission decides. STAGE-ESM-016 is a safety refusal only for the ESM range admission's
     /// version and audit trust refusals; its other emitters refuse unsupported model shapes. STAGE-ESM-015 and STAGE-ESM-006 are safety
     /// refusals except for the shape refusals their admissions name: a handler's composite snapshot, and productions refused for an
-    /// arithmetic condition, duplicate tags or an event type while their destination and mappings render. The admissions are replayed
+    /// unsupported condition, duplicate tags or an event type while their destination and mappings render. The admissions are replayed
     /// only for the errors that need them; when a replay cannot complete, the error stays a safety refusal.
     /// </remarks>
     internal static Func<ArtifactRenderDiagnostic, bool> For(SemanticApplicationContext context, IReadOnlyCollection<ArtifactRenderDiagnostic> errors)

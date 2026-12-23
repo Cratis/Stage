@@ -61,7 +61,7 @@ internal static class OriginContractsInput
             var path = import!.ProjectPath;
             if (!IsRelativePath(path))
             {
-                problems.Add(new(OriginContractsImportProblemKind.InvalidProjectPath, index, $"The origin contracts project path must be a relative path of at most {MaxPathLength} characters that uses forward slashes, has any '..' segments first and has no empty segments, MSBuild expressions or special characters."));
+                problems.Add(new(OriginContractsImportProblemKind.InvalidProjectPath, index, $"The origin contracts project path must be a relative path of at most {MaxPathLength} characters that uses forward slashes, has any '..' segments first and has no '.' or empty segments, segments that start or end with a space or end with a dot, MSBuild expressions or special characters."));
             }
             else if (!IsFor(path, manifest.Project))
             {

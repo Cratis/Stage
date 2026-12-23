@@ -21,6 +21,7 @@ public class when_checking_origin_contracts : Specification
     [InlineData("missing path", OriginContractsImportProblemKind.InvalidProjectPath)]
     [InlineData("absolute path", OriginContractsImportProblemKind.InvalidProjectPath)]
     [InlineData("MSBuild expression", OriginContractsImportProblemKind.InvalidProjectPath)]
+    [InlineData("current directory segment", OriginContractsImportProblemKind.InvalidProjectPath)]
     [InlineData("later parent segment", OriginContractsImportProblemKind.InvalidProjectPath)]
     [InlineData("other project", OriginContractsImportProblemKind.ProjectMismatch)]
     [InlineData("same event store", OriginContractsImportProblemKind.DuplicateEventStore)]
@@ -34,6 +35,7 @@ public class when_checking_origin_contracts : Specification
             "missing path" => _warehouse with { ProjectPath = null! },
             "absolute path" => _warehouse with { ProjectPath = "/Warehouse/Warehouse.Events.Contracts.csproj" },
             "MSBuild expression" => _warehouse with { ProjectPath = "$(Warehouse)/Warehouse.Events.Contracts.csproj" },
+            "current directory segment" => _warehouse with { ProjectPath = "./Warehouse/Warehouse.Events.Contracts.csproj" },
             "later parent segment" => _warehouse with { ProjectPath = "Warehouse/../Warehouse.Events.Contracts.csproj" },
             "other project" => _warehouse with { ProjectPath = "../Warehouse/Other.csproj" },
             _ => _shipping

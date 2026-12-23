@@ -252,9 +252,7 @@ internal static class SemanticQuerySpecificationRenderer
             var source = SemanticDestinations.ForSpecification(specification, command, produced);
             var eventSource = types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type);
             var route = SemanticSpecificationRouteRendering.ForCommand(specification, context, produced);
-            var arguments = @event.Properties.Select(property =>
-                types.Value(expectedEvent.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+            var payload = types.EventFact(@event, expectedEvent.Values);
             yield return !IsLive(query) && specification.GivenIdentity is { } identity
                 ? SemanticSpecificationIdentityRendering.Replay(context, types, "_scenario", identity, new(eventSource, route, @event, payload, sequence++))
                 : SeedEvent(query, eventSource, payload, route, context, types);
@@ -267,10 +265,8 @@ internal static class SemanticQuerySpecificationRenderer
         foreach (var (given, index) in specification.GivenEvents.Select((given, index) => (given, index)))
         {
             var givenEvent = context.Events[given.EventContract];
-            var givenArguments = givenEvent.Properties.Select(property =>
-                types.Value(given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
             var source = SemanticSpecificationEventSources.Expression(context, types, given, specification);
-            var payload = $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})";
+            var payload = types.EventFact(givenEvent, given.Values);
             yield return hasViewClock
                 ? SemanticSpecificationIdentityRendering.ClockedGiven(context, types, new(source, given.Route, givenEvent, payload, index, instant))
                 : SeedEvent(query, source, payload, given.Route, context, types);

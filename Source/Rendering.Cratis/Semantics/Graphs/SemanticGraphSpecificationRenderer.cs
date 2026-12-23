@@ -131,8 +131,7 @@ internal static class SemanticGraphSpecificationRenderer
     static string NewEvent(SemanticSpecificationEvent fact, SemanticApplicationContext context, SemanticTypeSystem types)
     {
         var contract = context.Events[fact.EventContract];
-        var arguments = contract.Properties.Select(property => types.Value(fact.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
-        return $"new {types.EventType(contract)}({string.Join(", ", arguments)})";
+        return types.EventFact(contract, fact.Values);
     }
 
     static string ElementType(SemanticGraph graph, SemanticGraphElementStep element, SemanticApplicationContext context) =>

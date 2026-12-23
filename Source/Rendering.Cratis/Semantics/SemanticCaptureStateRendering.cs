@@ -3,7 +3,6 @@
 
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
-using Cratis.Stage.Rendering.Cratis.Naming;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
@@ -126,7 +125,7 @@ internal static class SemanticCaptureStateRendering
         builder.Line($"static {Record}? {plan["Observe"]}(object content) => content switch").Line("{");
         foreach (var source in sources)
         {
-            var fields = source.Properties.Select(property => $"[{Literal(property.Name)}] = @event.{Identifiers.ToPascalCase(property.Name)}");
+            var fields = source.Properties.Select(property => $"[{Literal(property.Name)}] = {types.ReadEventProperty(source, property, "@event")}");
             builder.Line($"    {types.EventType(source)} @event => new() {{ {string.Join(", ", fields)} }},");
         }
         builder.Line("    _ => null").Line("};").BlankLine();

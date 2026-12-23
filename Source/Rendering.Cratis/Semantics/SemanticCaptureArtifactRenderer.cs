@@ -59,7 +59,7 @@ internal static class SemanticCaptureArtifactRenderer
         }
         var key = source.Properties.Single(property => property.Name == capture.Key);
         var identityType = SemanticCaptureIdentitySupport.UsesTypedIdentity(context.Request.Model.SemanticVersion) ? append.EventSourceType : key.Type;
-        var destination = types.EventSourceExpression($"@event.{Identifiers.ToPascalCase(key.Name)}", identityType);
+        var destination = types.EventSourceExpression(types.ReadEventProperty(source, key, "@event"), identityType);
         var guard = SemanticCaptureStateRendering.Condition(append.When, context.CaptureMembers(capture));
         if (guard is not null) builder.OpenBlock($"if ({guard})");
         var arguments = contract.Properties.Select(property => Mapping(append, property, types, context.CaptureMembers(capture)));

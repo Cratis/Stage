@@ -61,18 +61,16 @@ internal static partial class SemanticReactionSpecificationRenderer
         foreach (var given in specification.GivenEvents)
         {
             var contract = context.Events[given.EventContract];
-            var arguments = contract.Properties.Select(property => types.Value(given.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
             var source = SemanticSpecificationEventSources.Expression(context, types, given, specification);
             builder.Line(decision
-                ? $"_scenario.Given.ForEventSource({source}).Events(new {types.EventType(contract)}({string.Join(", ", arguments)}));"
-                : $"(await _scenario.EventLog.Append({source}, new {types.EventType(contract)}({string.Join(", ", arguments)}))).IsSuccess.ShouldBeTrue();");
+                ? $"_scenario.Given.ForEventSource({source}).Events({types.EventFact(contract, given.Values)});"
+                : $"(await _scenario.EventLog.Append({source}, {types.EventFact(contract, given.Values)})).IsSuccess.ShouldBeTrue();");
         }
         var append = prelude.Append;
         var appended = context.Events[append.EventContract];
-        var appendArguments = appended.Properties.Select(property => types.Value(append.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
         var reactor = ReactorType(prelude, context);
         builder.Line($"var reactor = new {reactor}();")
-            .Line($"var @event = new {types.EventType(appended)}({string.Join(", ", appendArguments)});");
+            .Line($"var @event = {types.EventFact(appended, append.Values)};");
         RenderOccurrence(builder, specification, prelude, types);
         builder
             .Line($"var effects = reactor.{Identifiers.ToPascalCase(appended.Name)}(@event, eventContext);");
@@ -168,7 +166,7 @@ internal static partial class SemanticReactionSpecificationRenderer
             var values = ProductionValues(types, context, index);
             var fields = contract.Properties.Select(property => (property, expected.Values.Single(value => value.TargetProperty == property.Id).Value)).ToArray();
             RenderExpectedCollections(builder, fields, values);
-            var predicates = fields.Select(field => ValuePredicate(field.property, field.Value, values));
+            var predicates = fields.Select(field => ValuePredicate(field.property, field.Value, values, contract));
             var source = expected.EventSource is { } identity
                 ? $" && _facts[{index}].Context.EventSourceId == {types.EventSourceExpression(types.Value(identity.Value, identity.Type), identity.Type)}" : string.Empty;
             builder.Line($"[global::Xunit.FactAttribute] void should_append_event_{index + 1}() => (_facts[{index}].Content is {types.EventType(contract)} @event{string.Concat(predicates.Select(predicate => $" && {predicate}"))}{source}).ShouldBeTrue();");

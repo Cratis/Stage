@@ -124,6 +124,22 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         context.DegradeEventContextMappings([]);
         context.DenyUnsupportedValidations([]);
         var slices = context.SelectedSlices();
+        if (!OriginContractsInput.TryRead(request.Profile, out var origins))
+        {
+            diagnostics.Add(SemanticOriginContracts.Error(context.Application.Id, "The origin contracts profile input is invalid. Supply a supported manifest and a matching relative project path."));
+            return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
+        }
+        if (!origins.IsEmpty)
+        {
+            var imported = SemanticOriginContracts.Match(context, origins, diagnostics);
+            diagnostics.AddRange(SemanticImportedEventUses.Refused(context, slices, imported));
+            if (diagnostics.Exists(LocalizationCatalogs.BlocksRender))
+            {
+                return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
+            }
+            context.ImportedEvents = imported;
+        }
+        var importedEvents = context.ImportedEvents;
         diagnostics.AddRange(SemanticVersionFeatureAdmission.Verify(context, slices));
         var degradablePendingHandlers = slices.SelectMany(located => located.Slice.Commands)
             .Select(command => SemanticCommandHandlerAdmission.DegradablePendingRequirement(command, context))
@@ -142,7 +158,11 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
                     .Where(group => group.Count() == 1).Select(group => group.Single())],
             TypedContextDescriptors = descriptors
         };
-        context = new SemanticApplicationContext(admittedRequest, options);
+        context = new SemanticApplicationContext(admittedRequest, options)
+        {
+            ImportedEvents = importedEvents,
+            ImportedTypes = [.. origins.SelectMany(origin => origin.Manifest.TypeNames())]
+        };
         context.ScopeFlatProjections();
         context.DegradeEventContextMappings(diagnostics);
         context.DenyUnsupportedValidations(diagnostics);
@@ -434,7 +454,12 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             return;
         }
 
-        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null, SemanticGraphAdmission.Declares(context.Application), RehearsalAccessRendering.For(context), usesLifecycleSpecifications));
+        var contractsFolder = context.EventContracts.Any && !context.EventContracts.Blockers(context).Any() ? context.ContractsFolder : null;
+        artifacts.AddRange(CratisScaffoldArtifacts.Render(request.Profile, context.RootNamespace, [context.Application.Id], request.Model.Application.Name, SemanticLifecycleArtifactRenderer.HasEventTriggers(context), contractsFolder, SemanticGraphAdmission.Declares(context.Application), RehearsalAccessRendering.For(context), usesLifecycleSpecifications));
+        if (contractsFolder is not null)
+        {
+            artifacts.Add(SemanticOriginContractsExport.Render(context));
+        }
     }
 
     // The application's shared UI: the Scene composition, the module binding it to the generated Arc proxies, and the

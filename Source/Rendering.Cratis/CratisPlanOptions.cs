@@ -95,6 +95,11 @@ public sealed record CratisPlanOptions(string ApplicationName, string ProjectNam
     public ImmutableArray<UserInterfaceDomain> UserInterfaceDomains { get; init; } = [];
 
     /// <summary>
+    /// Gets the relative project paths and manifest text for imported origin event contracts. Empty preserves local rendering.
+    /// </summary>
+    public ImmutableArray<OriginContractsImport> OriginContracts { get; init; } = [];
+
+    /// <summary>
     /// Gets the caller's complete Cratis profile for source and scaffold planning, or null to use the default profile.
     /// The profile must match the application names and omit domain placement, which is owned by <see cref="Domain"/>.
     /// Scaffold-only planning includes its strings catalog but reports Scene output as application-scope only.

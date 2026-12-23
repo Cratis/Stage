@@ -33,14 +33,12 @@ internal static class SemanticReadModelSpecificationGivens
                 builder.Using(givenNamespace);
             }
 
-            var givenArguments = givenEvent.Properties.Select(property =>
-                types.Value(given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
             var givenSource = given.EventSource;
             givenNeedsCommon |= (givenSource is not null && SemanticTypeSystem.ValueNeedsCommon(givenSource.Value, givenSource.Type)) ||
                 givenEvent.Properties.Any(property => SemanticTypeSystem.ValueNeedsCommon(
                     given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
             var source = SemanticSpecificationEventSources.Expression(context, types, given, specification);
-            var payload = $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})";
+            var payload = types.EventFact(givenEvent, given.Values);
             if (hasViewClock)
             {
                 builder.Line(SemanticSpecificationIdentityRendering.ClockedGiven(context, types, new(source, given.Route, givenEvent, payload, index, instant)));

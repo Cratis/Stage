@@ -75,11 +75,9 @@ internal static class SemanticReadModelSpecificationReplay
             needsCommon |= SemanticTypeSystem.ValueNeedsCommon(source.Value, source.Type) ||
                 @event.Properties.Any(property => SemanticTypeSystem.ValueNeedsCommon(
                     expectedEvent.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            var arguments = @event.Properties.Select(property =>
-                types.Value(expectedEvent.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
             var eventSource = types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type);
             var route = SemanticSpecificationRouteRendering.ForCommand(specification, context, produced);
-            var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+            var payload = types.EventFact(@event, expectedEvent.Values);
             if (specification.GivenIdentity is { } identity)
             {
                 builder.Line(SemanticSpecificationIdentityRendering.Replay(context, types, "_scenario", identity, new(eventSource, route, @event, payload, sequence++)));

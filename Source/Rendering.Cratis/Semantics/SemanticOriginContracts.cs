@@ -41,7 +41,7 @@ internal static class SemanticOriginContracts
             }
 
             var contracts = origin.Events.ToDictionary(@event => (@event.Id, @event.Generation));
-            ImmutableArray<OriginContractDefinition> described = origin.Definitions.IsDefault ? [] : origin.Definitions;
+            var described = origin.Definitions.IsDefault ? [] : origin.Definitions;
             var definitions = described.ToDictionary(definition => definition.Type, StringComparer.Ordinal);
             foreach (var consumer in consumers)
             {

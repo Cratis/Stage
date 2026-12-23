@@ -68,9 +68,9 @@ public class when_importing_origin_contracts : given.a_translation_specification
             "size limit" => new string(' ', (1024 * 1024) + 1),
             "event limit" => (manifest with { Events = [.. Enumerable.Range(0, 4097).Select(index => new OriginContractEvent($"E{index}", 1, $"Shipping.E{index}", OriginContractsManifest.Shape([]), []))] }).Write(),
             "missing definitions" => (manifest with { Version = 2 }).Write(),
-            "missing definition" => ChangeManifest(DeliveryManifest(), "missing definition").Write(),
-            "unknown element" => ChangeManifest(DeliveryManifest(), "unknown element").Write(),
-            "wrong definition shape" => ChangeManifest(DeliveryManifest(), "wrong definition shape").Write(),
+            "missing definition" => ChangeManifest(DeliveryManifest().Manifest, "missing definition").Write(),
+            "unknown element" => ChangeManifest(DeliveryManifest().Manifest, "unknown element").Write(),
+            "wrong definition shape" => ChangeManifest(DeliveryManifest().Manifest, "wrong definition shape").Write(),
             "version 1 with definitions" => (manifest with { Definitions = [] }).Write(),
             _ => manifest.Write()
         };
@@ -134,20 +134,20 @@ public class when_importing_origin_contracts : given.a_translation_specification
     [InlineData("optional member", "delivery.label")]
     public void should_refuse_incompatible_shared_shapes(string mismatch, string path)
     {
-        var origin = DeliveryManifest();
-        var result = PlanImport(ProjectPath, ChangeManifest(origin, mismatch).Write());
+        var (origin, model) = DeliveryManifest();
+        var result = PlanImport(ProjectPath, ChangeManifest(origin, mismatch).Write(), model);
 
         result.Success.ShouldBeFalse();
         Assert.Empty(result.Artifacts);
-        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-001" && diagnostic.Artifact == ForeignEvent().Id &&
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-001" && diagnostic.Artifact == ForeignEvent(model).Id &&
             diagnostic.Message.Contains(path, StringComparison.Ordinal));
     }
 
     [Fact]
     void should_refuse_two_origins_for_one_consumer_type()
     {
-        var first = DeliveryManifest();
-        var foreign = ForeignEvent();
+        var (first, consumer) = DeliveryManifest();
+        var foreign = ForeignEvent(consumer);
         var other = foreign with
         {
             Id = SemanticId.Create(SemanticKind.EventContract, "shipment-received"),
@@ -156,7 +156,7 @@ public class when_importing_origin_contracts : given.a_translation_specification
             Origin = "warehouse",
             Properties = [.. foreign.Properties.Select(property => property with { Id = SemanticId.Create(SemanticKind.Property, $"received-{property.Name}") })]
         };
-        _model = Transform(_model, slice => slice.Events.Any(contract => contract.Id == foreign.Id) ? slice with { Events = slice.Events.Add(other) } : slice);
+        var model = Transform(consumer, slice => slice.Events.Any(contract => contract.Id == foreign.Id) ? slice with { Events = slice.Events.Add(other) } : slice);
         var contract = first.Events.Single();
         var otherProperties = contract.Properties.Select(ToWarehouse).ToArray();
         var second = first with
@@ -168,9 +168,10 @@ public class when_importing_origin_contracts : given.a_translation_specification
             Definitions = [.. first.Definitions.Select(definition => OriginContractDefinition.Create(
                 definition.Type.Replace("Shipping.", "Warehouse.", StringComparison.Ordinal), definition.Kind, definition.Members, [.. definition.Properties.Select(ToWarehouse)]))]
         };
-        var result = CratisRendering.PlanFrom(new LoadedSemanticModel(_model, SemanticExecutionPlan.Compile(_model).Plan),
-            new([PlanSelectionEntry.Module(_model.Application.Modules.Single().Name)]),
-            new(_model.Application.Name, "Contracts", "Contracts") { OriginContracts = [new(ProjectPath, first.Write()), new("../../Warehouse/Warehouse.Events.Contracts.csproj", second.Write())] });
+        var result = CratisRendering.PlanFrom(
+            new LoadedSemanticModel(model, SemanticExecutionPlan.Compile(model).Plan),
+            new([PlanSelectionEntry.Module(model.Application.Modules.Single().Name)]),
+            new(model.Application.Name, "Contracts", "Contracts") { OriginContracts = [new(ProjectPath, first.Write()), new("../../Warehouse/Warehouse.Events.Contracts.csproj", second.Write())] });
 
         Assert.Empty(result.Artifacts);
         Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-001" &&
@@ -182,8 +183,8 @@ public class when_importing_origin_contracts : given.a_translation_specification
     [Fact]
     void should_match_a_recursive_composite()
     {
-        var origin = DeliveryManifest(recursive: true);
-        var result = PlanImport(ProjectPath, origin.Write());
+        var (origin, model) = DeliveryManifest(recursive: true);
+        var result = PlanImport(ProjectPath, origin.Write(), model);
 
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
     }
@@ -191,15 +192,14 @@ public class when_importing_origin_contracts : given.a_translation_specification
     [Fact]
     void should_require_a_new_manifest_for_an_enum_from_version_one()
     {
-        var origin = DeliveryManifest();
+        var (origin, model) = DeliveryManifest();
         var contract = origin.Events.Single();
         var carrier = contract.Properties.Single(property => property.Kind == "enum");
-        var legacy = new OriginContractsManifest(1, origin.EventStore, origin.Project, origin.Types,
-            [contract with { Properties = [carrier], Shape = OriginContractsManifest.Shape([carrier]) }]);
-        var result = PlanImport(ProjectPath, legacy.Write());
+        var legacy = new OriginContractsManifest(1, origin.EventStore, origin.Project, origin.Types, [contract with { Properties = [carrier], Shape = OriginContractsManifest.Shape([carrier]) }]);
+        var result = PlanImport(ProjectPath, legacy.Write(), model);
 
         Assert.Empty(result.Artifacts);
-        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-001" && diagnostic.Artifact == ForeignEvent().Id &&
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-001" && diagnostic.Artifact == ForeignEvent(model).Id &&
             diagnostic.Message.Contains("carrier", StringComparison.Ordinal));
     }
 
@@ -209,14 +209,23 @@ public class when_importing_origin_contracts : given.a_translation_specification
     [InlineData("reducer")]
     public async Task should_refuse_uses_outside_the_selected_slice(string construct)
     {
-        var origin = DeliveryManifest();
+        var (origin, consumer) = DeliveryManifest();
         var unrelated = await when_rendering_a_pure_reducer.Load(when_rendering_a_pure_reducer.Source);
-        var foreign = ForeignEvent();
-        var type = foreign.Properties.Single(property => property.Name == "carrier").Type;
-        AddModule(unrelated.Model, slice => construct switch
+        var foreign = ForeignEvent(consumer);
+        var carrier = foreign.Properties.Single(property => property.Name == "carrier");
+        var delivery = foreign.Properties.Single(property => property.Name == "delivery");
+        var collection = NewProperty(delivery with { Type = delivery.Type with { IsCollection = true } });
+        var slices = unrelated.Model.Application.Modules.Single().Features.Single().Slices;
+        var affected = construct switch
         {
-            "command" => slice with { Commands = [.. slice.Commands.Select(command => command with { Properties = command.Properties.Add(NewCarrier(type)) })] },
-            "read model" => slice with { ReadModels = [.. slice.ReadModels.Select(model => model with { Properties = model.Properties.Add(NewCarrier(type)) })] },
+            "command" => slices.SelectMany(slice => slice.Commands).Single().Id,
+            "read model" => slices.SelectMany(slice => slice.ReadModels).Single().Id,
+            _ => foreign.Id
+        };
+        var changed = TransformSlices(unrelated.Model.Application, slice => construct switch
+        {
+            "command" => slice with { Commands = [.. slice.Commands.Select(command => command with { Properties = command.Properties.Add(NewProperty(carrier)) })] },
+            "read model" => slice with { ReadModels = [.. slice.ReadModels.Select(model => model with { Properties = model.Properties.Add(collection) })] },
             _ => slice with
             {
                 Reducers = [.. slice.Reducers.Select(reducer => reducer with
@@ -225,10 +234,14 @@ public class when_importing_origin_contracts : given.a_translation_specification
                 })]
             }
         });
-        var plan = PlanSelected(origin, unrelated);
+        var model = ExecutableSemanticModel.Create(consumer.LanguageVersion, consumer.SemanticVersion, consumer.Application with
+        {
+            Modules = [.. consumer.Application.Modules, .. changed.Modules]
+        });
+        var plan = PlanSelected(origin, new(model, SemanticExecutionPlan.Compile(model).Plan));
 
         Assert.Empty(plan.Artifacts);
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-001");
+        plan.Diagnostics.Single(diagnostic => diagnostic.Code == "STAGE-IMPORT-001").Artifact.ShouldEqual(affected);
     }
 
     [Theory]
@@ -236,22 +249,47 @@ public class when_importing_origin_contracts : given.a_translation_specification
     [InlineData("_ = nameof(CarrierKind);", false)]
     public async Task should_only_refuse_an_imported_type_identifier_in_an_unrelated_body(string line, bool allowed)
     {
-        var origin = DeliveryManifest();
-        var source = when_rendering_a_pure_reducer.Source.Replace("return new Total", $"{line}\n          return new Total", StringComparison.Ordinal);
-        var unrelated = await when_rendering_a_pure_reducer.Load(source);
-        AddModule(unrelated.Model, slice => slice);
-        var plan = PlanSelected(origin, unrelated, application: true);
+        const string consumer = """
+            concept OrderId : Uuid
+            concept CarrierKind : Enum
+              rail = -1
+              road = 90
+            module Integration
+              feature Translation
+                slice Translate TrackShipments
+                  direction inbound
+                  event ShipmentDispatched from "shipping"
+                    orderId OrderId
+                    carrier CarrierKind
+                  event OrderDispatched
+                    orderId OrderId
+                  capture ShipmentTracking
+                    source events
+                      from ShipmentDispatched
+                    key orderId
+                    append OrderDispatched
+                      orderId = $.orderId
+            """;
+        var origin = DeliveryManifest().Manifest;
+        var reducer = when_rendering_a_pure_reducer.Source.Replace("return new Total", $"{line}\n          return new Total", StringComparison.Ordinal);
+        // Load both modules in one compilation so the reducer descriptors identify the rendered model revision.
+        var loaded = await when_rendering_a_pure_reducer.Load($"{consumer}\n{reducer}");
+        var plan = PlanSelected(origin, loaded, application: true);
 
-        if (allowed) Assert.True(plan.Success, string.Join(Environment.NewLine, plan.Diagnostics));
+        if (allowed)
+        {
+            Assert.True(plan.Success, string.Join(Environment.NewLine, plan.Diagnostics));
+        }
         else
         {
             Assert.Empty(plan.Artifacts);
             Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-001" &&
-                diagnostic.Artifact == unrelated.ImplementationRequirements.Single().Source.SemanticId);
+                diagnostic.Artifact == loaded.ImplementationRequirements.Single().Source.SemanticId);
         }
     }
 
-    static SemanticProperty NewCarrier(SemanticTypeReference type) => new(SemanticId.Create(SemanticKind.Property, "unrelated-carrier"), "carrier", type, false);
+    static SemanticProperty NewProperty(SemanticProperty property) =>
+        property with { Id = SemanticId.Create(SemanticKind.Property, $"unrelated-{property.Name}") };
 
     static OriginContractsManifest ChangeManifest(OriginContractsManifest manifest, string mismatch)
     {
@@ -320,7 +358,7 @@ public class when_importing_origin_contracts : given.a_translation_specification
         return refusal.Message;
     }
 
-    OriginContractsManifest DeliveryManifest(bool recursive = false)
+    (OriginContractsManifest Manifest, ExecutableSemanticModel Model) DeliveryManifest(bool recursive = false)
     {
         var origin = when_capturing_an_event_from_imported_origin_contracts.OriginModel();
         var delivery = origin.Application.Types.Single();
@@ -340,18 +378,22 @@ public class when_importing_origin_contracts : given.a_translation_specification
             Type = source.Properties.Single(property => property.Name == "delivery").Type with { IsOptional = true }
         };
         if (recursive) delivery = delivery with { Properties = delivery.Properties.Add(recursiveProperty) };
-        _model = ExecutableSemanticModel.Create(origin.LanguageVersion, origin.SemanticVersion, application with
+        var model = ExecutableSemanticModel.Create(origin.LanguageVersion, origin.SemanticVersion, application with
         {
             Concepts = [.. application.Concepts, .. origin.Application.Concepts],
             Types = [.. application.Types, delivery]
         });
         var options = new CratisRenderingOptions("Shipping", "Shipping");
-        var originContext = new SemanticApplicationContext(new(origin, SemanticExecutionPlan.Compile(origin).Plan,
-            CratisRendering.CreateProfile(origin.Application.Name, options), new(ArtifactRenderScopeKind.Application, origin.Application.Id)), options);
+        var request = new ArtifactRenderRequest(
+            origin,
+            SemanticExecutionPlan.Compile(origin).Plan,
+            CratisRendering.CreateProfile(origin.Application.Name, options),
+            new(ArtifactRenderScopeKind.Application, origin.Application.Id));
+        var originContext = new SemanticApplicationContext(request, options);
         var contractManifest = Manifest("Uuid");
         var propertiesAtOrigin = contractManifest.Events.Single().Properties.AddRange(properties.Select(property => SemanticOriginContractsExport.Property(property, originContext)));
         var enumConcept = origin.Application.Concepts.Single(concept => concept.Name == "CarrierKind");
-        return contractManifest with
+        var manifest = contractManifest with
         {
             Version = 2,
             Types = ["Shipping.Common.CarrierKind", "Shipping.Common.Delivery", "Shipping.Common.ShipmentOrderId"],
@@ -359,35 +401,35 @@ public class when_importing_origin_contracts : given.a_translation_specification
                 OriginContractDefinition.Create("Shipping.Common.Delivery", "composite", [], [.. delivery.Properties.Select(property => SemanticOriginContractsExport.Property(property, originContext))])],
             Events = [contractManifest.Events.Single() with { Properties = propertiesAtOrigin, Shape = OriginContractsManifest.Shape(propertiesAtOrigin) }]
         };
+        return (manifest, model);
     }
 
-    void AddModule(ExecutableSemanticModel model, Func<SemanticSlice, SemanticSlice> change) =>
-        _model = ExecutableSemanticModel.Create(_model.LanguageVersion, _model.SemanticVersion, _model.Application with
-        {
-            Modules = [.. _model.Application.Modules, .. TransformSlices(model.Application, change).Modules]
-        });
-
-    ArtifactRenderPlan PlanSelected(OriginContractsManifest manifest, LoadedSemanticModel bodies, bool application = false)
+    static ArtifactRenderPlan PlanSelected(OriginContractsManifest manifest, LoadedSemanticModel loaded, bool application = false)
     {
-        var profile = CratisRendering.CreateProfile(_model.Application.Name, new("Contracts", "Contracts"));
-        var scope = application ? new ArtifactRenderScope(ArtifactRenderScopeKind.Application, _model.Application.Id) :
-            new ArtifactRenderScope(ArtifactRenderScopeKind.Module, _model.Application.Modules[0].Id);
-        return new CratisArtifactRenderPlanner().Plan(new ArtifactRenderRequest(_model, SemanticExecutionPlan.Compile(_model).Plan,
-            CratisRendering.WithOriginContracts(profile, [new(ProjectPath, manifest.Write())]), scope)
+        var model = loaded.Model;
+        var profile = CratisRendering.CreateProfile(model.Application.Name, new("Contracts", "Contracts"));
+        var scope = application ? new ArtifactRenderScope(ArtifactRenderScopeKind.Application, model.Application.Id) :
+            new ArtifactRenderScope(ArtifactRenderScopeKind.Module, model.Application.Modules[0].Id);
+        var request = new ArtifactRenderRequest(model, loaded.Plan, CratisRendering.WithOriginContracts(profile, [new(ProjectPath, manifest.Write())]), scope)
         {
-            ImplementationRequirements = bodies.ImplementationRequirements,
-            ImplementationContents = bodies.ImplementationContents,
-            TypedContextDescriptors = bodies.TypedContextDescriptors
-        });
+            ImplementationRequirements = loaded.ImplementationRequirements,
+            ImplementationContents = loaded.ImplementationContents,
+            TypedContextDescriptors = loaded.TypedContextDescriptors
+        };
+        return new CratisArtifactRenderPlanner().Plan(request);
     }
 
-    CratisPlanResult PlanImport(string path, string text) => CratisRendering.PlanFrom(
-        new LoadedSemanticModel(_model, SemanticExecutionPlan.Compile(_model).Plan),
-        new([PlanSelectionEntry.Module(_model.Application.Modules.Single().Name)]),
-        new(_model.Application.Name, "Contracts", "Contracts") { OriginContracts = [new(path, text)] });
+    CratisPlanResult PlanImport(string path, string text, ExecutableSemanticModel? consumer = null)
+    {
+        var model = consumer ?? _model;
+        return CratisRendering.PlanFrom(
+            new LoadedSemanticModel(model, SemanticExecutionPlan.Compile(model).Plan),
+            new([PlanSelectionEntry.Module(model.Application.Modules.Single().Name)]),
+            new(model.Application.Name, "Contracts", "Contracts") { OriginContracts = [new(path, text)] });
+    }
 
-    SemanticEventContract ForeignEvent() =>
-        _model.Application.Modules.Single().Features.Single().Slices.SelectMany(slice => slice.Events).Single(contract => contract.Origin is not null);
+    SemanticEventContract ForeignEvent(ExecutableSemanticModel? consumer = null) =>
+        (consumer ?? _model).Application.Modules.Single().Features.Single().Slices.SelectMany(slice => slice.Events).Single(contract => contract.Origin is not null);
 
     OriginContractsManifest Manifest(string originPrimitive)
     {

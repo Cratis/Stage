@@ -159,7 +159,7 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
         var parameters = _imported.GetConstructors().Single().GetParameters();
         var carrier = parameters.Single(parameter => parameter.Name == "Carrier");
         var argument = Enum.Parse(carrier.ParameterType, "Road");
-        var fact = Activator.CreateInstance(_imported, parameters.Select(parameter => parameter == carrier ? argument : null).ToArray());
+        var fact = Activator.CreateInstance(_imported, [.. parameters.Select(parameter => parameter == carrier ? argument : null)]);
         var options = new JsonSerializerOptions();
         options.Converters.Add(new EnumConverterFactory());
         var decoded = JsonSerializer.Deserialize(JsonSerializer.Serialize(fact, _imported, options), _imported, options);

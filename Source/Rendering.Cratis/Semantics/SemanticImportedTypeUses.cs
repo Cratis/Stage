@@ -24,7 +24,10 @@ internal static class SemanticImportedTypeUses
         var events = context.Events.Values.Where(@event => @event.Properties.Any(property => properties.ContainsKey(property.Id)))
             .ToDictionary(@event => @event.Id);
 
-        foreach (var edge in new SemanticDependencyIndex(context, preserveMembers: true).Edges)
+        // The member-preserving index includes declaration identities; they do not consume the type.
+        var uses = new SemanticDependencyIndex(context, preserveMembers: true).Edges
+            .Where(edge => edge.Member is not ("SemanticConcept.Id" or "SemanticCompositeType.Id" or "SemanticProperty.Id"));
+        foreach (var edge in uses)
         {
             if (affected.TryGetValue(edge.Dependency, out var type) && !CanNameType(context, edge, events))
             {

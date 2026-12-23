@@ -546,7 +546,7 @@ internal static class SemanticVersionFeatures
             yield return route;
         }
 
-        if ((specification.GivenClock is not null && !SemanticSpecificationClock.TryGet(specification, out _)) || specification.WhenClock is not null || specification.WhenTrigger is not null ||
+        if (HasUnsupportedGivenClock(specification) || specification.WhenClock is not null || specification.WhenTrigger is not null ||
             specification.WhenCapture is not null || !specification.GivenCaptures.IsDefaultOrEmpty)
         {
             var capability = specification.GivenClock is not null || specification.WhenClock is not null ? StageExecutionCapability.Time : StageExecutionCapability.Reaction;
@@ -687,6 +687,10 @@ internal static class SemanticVersionFeatures
         SemanticValidationRuleKind.RulePredicate or SemanticValidationRuleKind.CodeValidation or
         SemanticValidationRuleKind.Contains or SemanticValidationRuleKind.NotContains or
         SemanticValidationRuleKind.StartsWith or SemanticValidationRuleKind.EndsWith or SemanticValidationRuleKind.DecimalPlaces;
+
+    static bool HasUnsupportedGivenClock(SemanticSpecification specification) => specification.GivenClock is not null &&
+        !SemanticSpecificationClock.TryGet(specification, out _) &&
+        !(specification.ThenQueries.IsEmpty && SemanticSpecificationClock.TryGetViewOccurrence(specification, out _));
 
     static SemanticVersionFeature ReactionBodyFeature(SemanticReaction reaction, SemanticReactionTrigger trigger) =>
         new(Automation, StageExecutionCapability.Reaction, reaction.Id, "reaction", $"Reaction '{reaction.Name}' has an opaque body for trigger kind '{trigger.Kind}', which Stage does not support yet.");

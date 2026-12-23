@@ -95,7 +95,8 @@ internal static class SemanticVersionFeatureAdmission
     static IEnumerable<SemanticVersionFeature> SpecificationFeatures(SemanticSpecification specification, SemanticApplicationContext context)
     {
         var features = SemanticVersionFeatures.InSpecification(specification).Except(SemanticVersionFeatures.RoutesInSpecification(specification));
-        return SemanticSpecificationAdmission.CanRenderLiveCalendarQuery(specification, context)
+        return SemanticSpecificationAdmission.CanRenderLiveCalendarQuery(specification, context) ||
+            SemanticSpecificationAdmission.CanRenderClockedViewQuery(specification, context)
             ? features.Where(feature => feature.Code != SemanticVersionFeatures.Automation)
             : features;
     }

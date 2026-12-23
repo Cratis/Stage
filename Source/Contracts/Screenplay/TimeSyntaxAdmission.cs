@@ -15,8 +15,6 @@ public sealed class TimeSyntaxAdmission : ScreenplaySyntaxWalker
     /// </summary>
     public const string Code = "STAGE-ESM-016";
 
-    static bool IsTime(string name) => string.Equals(name, "Time", StringComparison.Ordinal);
-
     /// <inheritdoc/>
     public override void VisitApplication(ApplicationSyntax syntax)
     {
@@ -46,4 +44,6 @@ public sealed class TimeSyntaxAdmission : ScreenplaySyntaxWalker
                 [$"{Code}: Stage does not support the Time primitive (ESM v86) at {node.Location}; storage would drop fractional digits."]);
         }
     }
+
+    static bool IsTime(string name) => string.Equals(name, "Time", StringComparison.Ordinal);
 }

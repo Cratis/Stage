@@ -302,6 +302,11 @@ internal static partial class SemanticRunProjectionAdmission
 
     static string? ScopeLoweringRejection(SemanticExecutionPlan plan, SemanticProjection projection, SemanticProjectionScope scope, SemanticReadModel readModel, SemanticSpecification specification)
     {
+        if (HasUnsupportedOccurrenceScope(scope))
+        {
+            return "Event occurrence is not supported in join mappings or in every mappings on a scope with joins.";
+        }
+
         var identifier = readModel.Properties.Single(property => property.IsIdentifier).Type;
         if (projection.Transitions.Length > 0 ||
             HasUnloweredShape(scope) ||
@@ -314,11 +319,23 @@ internal static partial class SemanticRunProjectionAdmission
             return "This admitted ESM scope needs a per-run lowering beyond scalar from/set mappings.";
         }
 
+        if (SemanticScopedProjectionSupport.ReadsOccurrence(scope) &&
+            !SemanticSpecificationClock.TryGetOccurrence(specification, out _) && !SemanticSpecificationClock.TryGetViewOccurrence(specification, out _))
+        {
+            return "A projection mapping event occurrence requires an authored `given clock`.";
+        }
+
         return scope.Joins.Any(join => !JoinIdentityMatches(plan, specification, join, readModel.Properties, childIdentity: null)) ||
             scope.Children.Any(child => !ChildJoinIdentitiesMatch(plan, specification, child, readModel.Properties))
             ? JoinIdentityRefusal
             : null;
     }
+
+    // The reference evaluator does not define occurrence mapping semantics for these join scopes.
+    static bool HasUnsupportedOccurrenceScope(SemanticProjectionScope scope) =>
+        scope.Joins.Any(join => join.Mappings.Any(SemanticScopedProjectionSupport.IsOccurrence)) ||
+        (!scope.Joins.IsEmpty && scope.Every?.Mappings.Any(SemanticScopedProjectionSupport.IsOccurrence) == true) ||
+        scope.Children.Any(child => HasUnsupportedOccurrenceScope(child.Scope));
 
     static bool HasUnloweredShape(SemanticProjectionScope scope) =>
         scope.Removals.Any(removal => removal.ParentKey is not null) ||
@@ -326,7 +343,7 @@ internal static partial class SemanticRunProjectionAdmission
 
     static bool EveryMappingSupported(SemanticProjectionMapping mapping) =>
         mapping.Operation == SemanticProjectionOperation.Set && mapping.Target.Length == 1 &&
-        mapping.Source is SemanticProjectionEventSourceIdentity or SemanticProjectionLiteral;
+        (mapping.Source is SemanticProjectionEventSourceIdentity or SemanticProjectionLiteral || SemanticScopedProjectionSupport.IsOccurrence(mapping));
 
     static string? FlatRejection(SemanticExecutionPlan plan, SemanticProjection projection, SemanticReadModel readModel, SemanticSpecification specification)
     {
@@ -438,8 +455,10 @@ internal static partial class SemanticRunProjectionAdmission
         if (mapping.Factor is not null) return mapping.Operation is SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract && mapping.Source is SemanticProjectionEventProperty { Path.Length: 1 };
         return mapping.Operation switch
         {
-            SemanticProjectionOperation.Set => mapping.Source is SemanticProjectionEventProperty or SemanticProjectionEventSourceIdentity or SemanticProjectionLiteral or SemanticProjectionTemplate,
-            SemanticProjectionOperation.SetOnce => mapping.Source is SemanticProjectionEventProperty or SemanticProjectionLiteral or SemanticProjectionTemplate,
+            SemanticProjectionOperation.Set => mapping.Source is SemanticProjectionEventProperty or SemanticProjectionEventSourceIdentity or SemanticProjectionLiteral or SemanticProjectionTemplate ||
+                SemanticScopedProjectionSupport.IsOccurrence(mapping),
+            SemanticProjectionOperation.SetOnce => mapping.Source is SemanticProjectionEventProperty or SemanticProjectionLiteral or SemanticProjectionTemplate ||
+                SemanticScopedProjectionSupport.IsOccurrence(mapping),
             SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract => mapping.Source is SemanticProjectionEventProperty { Path.Length: 1 } or SemanticProjectionLiteral,
             SemanticProjectionOperation.Increment or SemanticProjectionOperation.Decrement => mapping.Source is null,
             _ => false

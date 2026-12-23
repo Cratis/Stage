@@ -180,8 +180,8 @@ The generated `CommandScenario` does not settle reactions, whereas the reference
 
 Generated backend `$context.occurred` mappings remain supported through `EventContext.Occurred`, but
 context-dependent generated reaction specifications retain `STAGE-ESM-011`. Authored clocks on generated
-append/redelivery specifications additionally retain `STAGE-ESM-024`; the renderer's clock fixture support
-remains command-only. These specification-scoped diagnostics are warnings during artifact planning:
+append/redelivery specifications additionally retain `STAGE-ESM-024`; the renderer supports clock fixtures
+in command and view specifications. These specification-scoped diagnostics are warnings during artifact planning:
 Stage omits the unrenderable specification while preserving renderable specifications and production
 artifacts. Each warning names the specification, original code and reason. A production-scoped
 refusal still fails the whole render. The constraint-target guard remains unchanged. See

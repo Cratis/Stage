@@ -14,6 +14,7 @@ using Cratis.Chronicle.Testing.ReadModels;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Execution;
+using Cratis.Stage.Rendering.Cratis.Semantics;
 using Cratis.Stage.Rendering.Cratis.Semantics.Projections;
 using Cratis.Stage.Semantics;
 using Cratis.Stage.Specifications.Commands;
@@ -162,7 +163,9 @@ internal static partial class SemanticRunProjections
     static void CollectEvents<TReadModel>(ReadModelScenario<TReadModel> scenario, SemanticProjection projection, SemanticRunContext context, SemanticRuntimeTypes types)
         where TReadModel : class
     {
-        var readsActor = projection.Scope is { } projectionScope && SemanticProjectionTemplates.ReadsActor(projectionScope);
+        var readsOccurrence = projection.Scope is { } occurrenceScope && SemanticScopedProjectionSupport.ReadsOccurrence(occurrenceScope);
+        var needsContext = readsOccurrence || (projection.Scope is { } actorScope && SemanticProjectionTemplates.ReadsActor(actorScope)) ||
+            SemanticSpecificationClock.TryGetViewOccurrence(context.WorldFixture, out _);
         var historyIdentity = HistoryAuditIdentity(context.WorldFixture);
         for (var index = 0; index < context.Facts.Count; index++)
         {
@@ -221,14 +224,13 @@ internal static partial class SemanticRunProjections
                 }
             }
             var payload = types.Materialize(fact);
-            if (readsActor)
+            if (needsContext)
             {
                 var metadata = EventContext.EmptyWithEventSourceId(source) with
                 {
                     EventType = context.Plan.Events[fact.EventContract].ContractId.ToString(),
                     SequenceNumber = new((ulong)index),
-                    Occurred = context.Occurrences[index] ?? context.Occurred,
-
+                    Occurred = ProjectionOccurrence(context, index, readsOccurrence),
                     CausedBy = AuditIdentity(context, index, historyIdentity)
                 };
                 _ = scenario.ProcessAppendedEvents([new(metadata, payload)]);
@@ -239,6 +241,11 @@ internal static partial class SemanticRunProjections
             }
         }
     }
+
+    static DateTimeOffset ProjectionOccurrence(SemanticRunContext context, int index, bool readsOccurrence) =>
+        context.Occurrences[index] ?? (readsOccurrence
+            ? throw new SemanticProjectionLoweringRefused(new NotSupportedException("A projection mapping event occurrence requires an authored `given clock`."))
+            : context.Occurred);
 
     // Clocked history retains its synthetic actor independently of the action's identity.
     static Identity? HistoryAuditIdentity(SemanticSpecification fixture) =>
@@ -321,7 +328,7 @@ internal static partial class SemanticRunProjections
         }
     }
 
-    static void DefineEveryMappings(SemanticProjectionScope scope, SemanticReadModel model, Action<string, SemanticValue?> set)
+    static void DefineEveryMappings(SemanticProjectionScope scope, SemanticReadModel model, Action<string, SemanticProjectionValue?> set)
     {
         var every = scope.Every!;
         var identifier = model.Properties.Single(property => property.IsIdentifier);
@@ -333,20 +340,23 @@ internal static partial class SemanticRunProjections
         foreach (var mapping in SemanticScopedProjectionSupport.NativeEveryMappings(scope))
         {
             var target = model.Properties.Single(property => property.Id == mapping.Target[0]);
-            set(target.Name, (mapping.Source as SemanticProjectionLiteral)?.Value);
+            set(target.Name, mapping.Source);
         }
     }
 
-    // A null value represents the event-source mapping, not a supported null literal Set.
-    static void SetEvery<TReadModel, TParent>(IAllSetBuilder<TReadModel, TParent> set, string target, SemanticValue? value)
+    static void SetEvery<TReadModel, TParent>(IAllSetBuilder<TReadModel, TParent> set, string target, SemanticProjectionValue? source)
     {
-        if (value is null)
+        switch (source)
         {
-            set.ToEventSourceId();
-        }
-        else
-        {
-            SetLiteral(set, target, value);
+            case SemanticProjectionLiteral literal:
+                SetLiteral(set, target, literal.Value);
+                break;
+            case SemanticProjectionEventContextValue value when string.Equals(value.Path, "occurred", StringComparison.Ordinal):
+                set.ToEventContextProperty(context => context.Occurred);
+                break;
+            default:
+                set.ToEventSourceId();
+                break;
         }
     }
 

@@ -105,8 +105,10 @@ public class when_importing_origin_contracts : given.a_translation_specification
     [Fact]
     void should_refuse_an_imported_event_in_a_state_machine_transition()
     {
-        var machine = new SemanticStateMachine("OrderLifecycle", SemanticId.Create(SemanticKind.ReadModel, "order"), [], [new("Packed", ForeignEvent().Id, null, "Shipped")]);
-        var model = ExecutableSemanticModel.Create(_model.LanguageVersion, _model.SemanticVersion, _model.Application with { StateMachines = [machine] });
+        var order = new SemanticReadModel(SemanticId.Create(SemanticKind.ReadModel, "order"), "Order", [new(SemanticId.Create(SemanticKind.Property, "order-id"), "orderId", SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.Uuid), true)]);
+        var machine = new SemanticStateMachine("OrderLifecycle", order.Id, [new("Packed", true, false, []), new("Shipped", false, true, [])], [new("Packed", ForeignEvent().Id, null, "Shipped")]);
+        var application = Transform(_model, slice => slice.Name == "TrackShipments" ? slice with { ReadModels = [order] } : slice).Application;
+        var model = ExecutableSemanticModel.Create(LanguageVersion.V36, SemanticVersion.V36, application with { StateMachines = [machine] });
 
         RefusedUse(model, slice => slice).ShouldContain("transition in state machine 'OrderLifecycle'");
     }

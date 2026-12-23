@@ -102,14 +102,19 @@ internal static class SemanticImportedTypeUses
         foreach (var requirement in request.ImplementationRequirements)
         {
             if (requirement is null || !SemanticImplementationBodySelector.IsTarget(requirement) ||
-                !contents.TryGetValue(requirement.RequirementId, out var body)) continue;
+                !contents.TryGetValue(requirement.RequirementId, out var body))
+            {
+                continue;
+            }
+
             var mentions = CSharpSyntaxTree.ParseText(body, CSharpParseOptions.Default.WithDocumentationMode(DocumentationMode.None))
                 .GetRoot().DescendantTokens(descendIntoTrivia: true)
                 .Where(token => token.IsKind(SyntaxKind.IdentifierToken) && names.Contains(token.ValueText))
                 .Select(token => token.ValueText).Distinct(StringComparer.Ordinal);
             foreach (var name in mentions)
             {
-                yield return SemanticOriginContracts.Error(requirement.Source?.SemanticId ?? context.Application.Id,
+                yield return SemanticOriginContracts.Error(
+                    requirement.Source?.SemanticId ?? context.Application.Id,
                     $"Implementation requirement '{requirement.RequirementId}' cannot name imported shared type '{name}'.");
             }
         }

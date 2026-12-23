@@ -70,6 +70,8 @@ internal sealed record OriginContractsManifest(
         }
     }
 
+    bool HasDefinitions { get; init; }
+
     /// <summary>Hashes the property list in constructor order.</summary>
     /// <param name="properties">The constructor properties.</param>
     /// <returns>The lowercase shape digest.</returns>
@@ -146,8 +148,6 @@ internal sealed record OriginContractsManifest(
             ValidProperties(@event.Properties, types, definitions) && @event.Shape == Shape(@event.Properties)) &&
             JsonSerializer.SerializeToUtf8Bytes(this, StrictJson).Length <= MaxBytes;
     }
-
-    bool HasDefinitions { get; init; }
 
     // Keep the manifest's raw property spelling; validate the emitted C# argument name separately.
     static bool ValidMember(string name, HashSet<string> members) => !name.Contains('.', StringComparison.Ordinal) && IsClrName(name) && members.Add(name);

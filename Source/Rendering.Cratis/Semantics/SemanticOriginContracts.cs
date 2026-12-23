@@ -41,7 +41,8 @@ internal static class SemanticOriginContracts
             }
 
             var contracts = origin.Events.ToDictionary(@event => (@event.Id, @event.Generation));
-            var definitions = (origin.Definitions.IsDefault ? ImmutableArray<OriginContractDefinition>.Empty : origin.Definitions).ToDictionary(definition => definition.Type, StringComparer.Ordinal);
+            ImmutableArray<OriginContractDefinition> described = origin.Definitions.IsDefault ? [] : origin.Definitions;
+            var definitions = described.ToDictionary(definition => definition.Type, StringComparer.Ordinal);
             foreach (var consumer in consumers)
             {
                 var key = (Id: SemanticOriginContractsExport.EventId(consumer), Generation: consumer.Revision.Value);
@@ -68,7 +69,8 @@ internal static class SemanticOriginContracts
     internal static ArtifactRenderDiagnostic Error(SemanticId owner, string message) =>
         new("STAGE-IMPORT-001", ArtifactRenderDiagnosticSeverity.Error, message, owner);
 
-    static bool IsScalar(string kind) => kind is "primitive" or "concept";
+    static bool IsScalar(string kind) =>
+        string.Equals(kind, "primitive", StringComparison.Ordinal) || string.Equals(kind, "concept", StringComparison.Ordinal);
 
     static void ValidateLegacyKinds(SemanticEventContract consumer, OriginContractEvent contract, List<ArtifactRenderDiagnostic> diagnostics)
     {

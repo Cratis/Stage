@@ -217,10 +217,13 @@ public class when_importing_origin_contracts : given.a_translation_specification
         {
             "command" => slice with { Commands = [.. slice.Commands.Select(command => command with { Properties = command.Properties.Add(NewCarrier(type)) })] },
             "read model" => slice with { ReadModels = [.. slice.ReadModels.Select(model => model with { Properties = model.Properties.Add(NewCarrier(type)) })] },
-            _ => slice with { Reducers = [.. slice.Reducers.Select(reducer => reducer with
+            _ => slice with
             {
-                Transitions = [.. reducer.Transitions.Select(transition => transition with { EventContract = foreign.Id })]
-            })] }
+                Reducers = [.. slice.Reducers.Select(reducer => reducer with
+                {
+                    Transitions = [.. reducer.Transitions.Select(transition => transition with { EventContract = foreign.Id })]
+                })]
+            }
         });
         var plan = PlanSelected(origin, unrelated);
 

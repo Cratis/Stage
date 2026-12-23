@@ -15,16 +15,14 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <param name="Optional">Whether the property permits absence.</param>
 internal sealed record OriginContractProperty(string Name, string Kind, string? Primitive, string? Type, bool Optional)
 {
-    string? _element;
-
     /// <summary>Gets the scalar kind of a version 2 collection element.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Element
     {
-        get => _element;
+        get;
         init
         {
-            _element = value;
+            field = value;
             HasElement = true;
         }
     }

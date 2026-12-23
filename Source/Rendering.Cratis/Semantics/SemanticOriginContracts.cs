@@ -19,8 +19,8 @@ internal static class SemanticOriginContracts
     /// <param name="context">The indexed consumer application.</param>
     /// <param name="references">The admitted import inputs.</param>
     /// <param name="diagnostics">The blocking diagnostics to add to.</param>
-    /// <returns>The contracts matched to their consumer declarations.</returns>
-    internal static IReadOnlyDictionary<SemanticId, OriginContractEvent> Match(
+    /// <returns>The event and type contracts matched to their consumer declarations.</returns>
+    internal static (IReadOnlyDictionary<SemanticId, OriginContractEvent> Events, IReadOnlyDictionary<SemanticId, OriginContractDefinition> Types) Match(
         SemanticApplicationContext context,
         ImmutableArray<OriginContractsReference> references,
         List<ArtifactRenderDiagnostic> diagnostics)
@@ -30,6 +30,7 @@ internal static class SemanticOriginContracts
         var clrNames = context.GeneratedTypes.Select(type => $"{type.Namespace}.{type.Name}").ToHashSet(StringComparer.Ordinal);
         var importedIds = new HashSet<string>(StringComparer.Ordinal);
         var matches = new Dictionary<SemanticId, OriginContractEvent>();
+        var types = new Dictionary<SemanticId, OriginContractDefinition>();
         foreach (var reference in references)
         {
             var origin = reference.Manifest;
@@ -40,6 +41,7 @@ internal static class SemanticOriginContracts
             }
 
             var contracts = origin.Events.ToDictionary(@event => (@event.Id, @event.Generation));
+            var definitions = (origin.Definitions.IsDefault ? ImmutableArray<OriginContractDefinition>.Empty : origin.Definitions).ToDictionary(definition => definition.Type, StringComparer.Ordinal);
             foreach (var consumer in consumers)
             {
                 var key = (Id: SemanticOriginContractsExport.EventId(consumer), Generation: consumer.Revision.Value);
@@ -49,13 +51,14 @@ internal static class SemanticOriginContracts
                     continue;
                 }
 
-                ValidateProperties(context, consumer, contract, diagnostics);
+                if (origin.Version == OriginContractsManifest.ScalarVersion) ValidateLegacyKinds(consumer, contract, diagnostics);
+                ValidateProperties(context, consumer, contract, definitions, types, diagnostics);
                 matches.Add(consumer.Id, contract);
             }
 
             ValidateCollisions(context, origin, localEvents, clrNames, importedIds, diagnostics);
         }
-        return matches;
+        return (matches, types);
     }
 
     /// <summary>Refuses rendering with an incompatible or unsupported origin import.</summary>
@@ -65,38 +68,112 @@ internal static class SemanticOriginContracts
     internal static ArtifactRenderDiagnostic Error(SemanticId owner, string message) =>
         new("STAGE-IMPORT-001", ArtifactRenderDiagnosticSeverity.Error, message, owner);
 
-    static bool IsSupported(string kind) =>
-        string.Equals(kind, "primitive", StringComparison.Ordinal) || string.Equals(kind, "concept", StringComparison.Ordinal);
+    static bool IsScalar(string kind) => kind is "primitive" or "concept";
 
-    static void ValidateProperties(SemanticApplicationContext context, SemanticEventContract consumer, OriginContractEvent contract, List<ArtifactRenderDiagnostic> diagnostics)
+    static void ValidateLegacyKinds(SemanticEventContract consumer, OriginContractEvent contract, List<ArtifactRenderDiagnostic> diagnostics)
     {
-        var properties = contract.Properties.ToDictionary(property => property.Name, StringComparer.Ordinal);
-        foreach (var unsupported in contract.Properties.Where(property => !IsSupported(property.Kind)))
+        foreach (var property in contract.Properties.Where(property => !IsScalar(property.Kind)))
         {
-            diagnostics.Add(Mismatch(consumer, $"property '{unsupported.Name}' is a {unsupported.Kind} at the origin, which is not supported for imported events"));
-        }
-
-        foreach (var property in consumer.Properties)
-        {
-            var local = SemanticOriginContractsExport.Property(property, context);
-            if (!IsSupported(local.Kind))
-            {
-                diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is a {local.Kind}, which is not supported for imported events"));
-            }
-            else if (!properties.TryGetValue(local.Name, out var origin))
-            {
-                diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is missing at the origin"));
-            }
-            else if (IsSupported(origin.Kind) && local.Primitive != origin.Primitive)
-            {
-                diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is {local.Primitive} here and {origin.Primitive} at the origin"));
-            }
-            else if (IsSupported(origin.Kind) && !local.Optional && origin.Optional)
-            {
-                diagnostics.Add(Mismatch(consumer, $"property '{local.Name}' is required here but optional at the origin"));
-            }
+            diagnostics.Add(Mismatch(consumer, $"property '{property.Name}' is a {property.Kind} at the origin, which the version 1 manifest does not describe; render the origin again with a current Stage"));
         }
     }
+
+    static void ValidateProperties(
+        SemanticApplicationContext context,
+        SemanticEventContract consumer,
+        OriginContractEvent contract,
+        IReadOnlyDictionary<string, OriginContractDefinition> definitions,
+        Dictionary<SemanticId, OriginContractDefinition> types,
+        List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var pending = new Queue<(SemanticProperty Local, OriginContractProperty Origin, string Path)>();
+        var visited = new HashSet<(SemanticId, string)>();
+        Enqueue(consumer.Properties, contract.Properties, string.Empty);
+        while (pending.TryDequeue(out var entry))
+        {
+            var (local, origin, path) = entry;
+            var type = local.Type;
+            var declared = SemanticOriginContractsExport.Property(local, context);
+            var (definition, typePath) = MatchProperty(declared, origin, path, definitions, Refuse);
+            if (definition is null) continue;
+
+            if (!types.TryAdd(type.Target, definition) && types[type.Target].Type != definition.Type)
+            {
+                Refuse(typePath, $"would use both imported types '{types[type.Target].Type}' and '{definition.Type}' for the same declaration");
+            }
+            if (!visited.Add((type.Target, definition.Type))) continue;
+
+            if (definition.Kind == "composite") Enqueue(context.Types[type.Target].Properties, definition.Properties, typePath);
+            else ValidateEnum(context.Concepts[type.Target], definition, reason => Refuse(typePath, reason));
+        }
+
+        void Enqueue(ImmutableArray<SemanticProperty> local, ImmutableArray<OriginContractProperty> origin, string parent)
+        {
+            var properties = origin.ToDictionary(property => property.Name, StringComparer.Ordinal);
+            foreach (var property in local)
+            {
+                var path = parent is "" ? property.Name : $"{parent}.{property.Name}";
+                if (properties.TryGetValue(property.Name, out var atOrigin)) pending.Enqueue((property, atOrigin, path));
+                else Refuse(path, "is missing at the origin");
+            }
+        }
+
+        void Refuse(string path, string reason) => diagnostics.Add(Mismatch(consumer, $"property '{path}' {reason}"));
+    }
+
+    static (OriginContractDefinition? Definition, string Path) MatchProperty(
+        OriginContractProperty declared,
+        OriginContractProperty origin,
+        string path,
+        IReadOnlyDictionary<string, OriginContractDefinition> definitions,
+        Action<string, string> refuse)
+    {
+        if (LegacyShape(origin, definitions.Count)) return (null, path);
+
+        if (declared.Kind == "collection" && origin.Kind == "collection")
+        {
+            if (!declared.Optional && origin.Optional) refuse(path, "is required here but optional at the origin");
+            origin = origin.AsElement();
+            declared = declared.AsElement();
+            path += "[]";
+        }
+
+        if (IsScalar(declared.Kind) && IsScalar(origin.Kind))
+        {
+            if (declared.Primitive != origin.Primitive) refuse(path, $"is {declared.Primitive} here and {origin.Primitive} at the origin");
+            else if (!declared.Optional && origin.Optional) refuse(path, "is required here but optional at the origin");
+            return (null, path);
+        }
+        if (declared.Kind != origin.Kind || origin.Type is null || !definitions.TryGetValue(origin.Type, out var definition))
+        {
+            refuse(path, $"is a {declared.Kind} here and a {origin.Kind} at the origin");
+            return (null, path);
+        }
+        if (!declared.Optional && origin.Optional) refuse(path, "is required here but optional at the origin");
+        if (LastName(declared.Type!) == LastName(definition.Type)) return (definition, path);
+        refuse(path, $"names type '{LastName(declared.Type!)}' here and '{LastName(definition.Type)}' at the origin");
+        return (null, path);
+    }
+
+    static bool LegacyShape(OriginContractProperty property, int definitionCount) => property.Kind switch
+    {
+        "collection" => property.Element is null,
+        "enum" or "composite" => definitionCount == 0,
+        _ => false
+    };
+
+    static void ValidateEnum(SemanticConcept concept, OriginContractDefinition definition, Action<string> refuse)
+    {
+        var origin = definition.Members.ToDictionary(member => member.Name, StringComparer.Ordinal);
+        foreach (var member in SemanticEnumMembers.Effective(concept))
+        {
+            if (!origin.Remove(member.Name, out var match)) refuse($"member '{member.Name}' is missing at the origin");
+            else if (member.Value != match.Value) refuse($"member '{member.Name}' is {member.Value} here and {match.Value} at the origin");
+        }
+        foreach (var member in origin.Keys) refuse($"has an extra member '{member}' at the origin");
+    }
+
+    static string LastName(string name) => name[(name.LastIndexOf('.') + 1)..];
 
     static void ValidateCollisions(
         SemanticApplicationContext context,

@@ -15,10 +15,9 @@ internal static class SemanticImportedEventRendering
     {
         var source = origin.Properties.Single(candidate => candidate.Name == property.Name);
         var target = property.Type;
-        var primitive = Unwrap(source, types, member);
-        var expression = target.Kind == SemanticTypeReferenceKind.Concept
-            ? $"new {types.Type(target with { IsOptional = false })}({primitive})"
-            : primitive;
+        var expression = source.Kind == "collection"
+            ? ReadCollection(source.AsElement(), target with { IsCollection = false, IsOptional = false }, types, member)
+            : ReadScalar(source, target, types, member);
         return source.Optional && expression != member ? $"({member} is null ? ({types.Type(target)})null : {expression})" : expression;
     }
 
@@ -26,15 +25,49 @@ internal static class SemanticImportedEventRendering
         OriginContractEvent origin,
         SemanticEventContract contract,
         ImmutableArray<SemanticPropertyValue> values,
-        SemanticTypeSystem types)
+        SemanticTypeSystem types,
+        SemanticApplicationContext context) =>
+        Construct(origin.Type, origin.Properties, contract.Properties, values, types, context);
+
+    internal static string Composite(
+        OriginContractDefinition origin,
+        SemanticCompositeType local,
+        SemanticCompositeValue value,
+        SemanticTypeSystem types,
+        SemanticApplicationContext context) =>
+        Construct(origin.Type, origin.Properties, local.Properties, value.Properties, types, context);
+
+    static string ReadCollection(OriginContractProperty element, SemanticTypeReference target, SemanticTypeSystem types, string member)
     {
-        var arguments = origin.Properties.Select(property =>
+        const string parameter = "item";
+        var expression = ReadScalar(element, target, types, parameter);
+        return expression == parameter ? member : $"global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select({member}, {parameter} => {expression}))";
+    }
+
+    static string ReadScalar(OriginContractProperty source, SemanticTypeReference target, SemanticTypeSystem types, string member)
+    {
+        if (source.Kind is "enum" or "composite") return member;
+        var primitive = Unwrap(source, types, member);
+        return target.Kind == SemanticTypeReferenceKind.Concept
+            ? $"new {types.Type(target with { IsOptional = false })}({primitive})"
+            : primitive;
+    }
+
+    static string Construct(
+        string type,
+        ImmutableArray<OriginContractProperty> origin,
+        ImmutableArray<SemanticProperty> properties,
+        ImmutableArray<SemanticPropertyValue> values,
+        SemanticTypeSystem types,
+        SemanticApplicationContext context)
+    {
+        var arguments = origin.Select(property =>
         {
-            var local = contract.Properties.SingleOrDefault(candidate => candidate.Name == property.Name);
+            var local = properties.SingleOrDefault(candidate => candidate.Name == property.Name);
             var value = local is null ? null : values.SingleOrDefault(candidate => candidate.TargetProperty == local.Id)?.Value;
-            return $"{Identifiers.ToPascalCase(property.Name)}: {Argument(property, value, types)}";
+            return $"{Identifiers.ToPascalCase(property.Name)}: {Argument(property, value, local?.Type.Target, types, context)}";
         });
-        return $"new global::{origin.Type}({string.Join(", ", arguments)})";
+        return $"new global::{type}({string.Join(", ", arguments)})";
     }
 
     static string Unwrap(OriginContractProperty source, SemanticTypeSystem types, string member)
@@ -50,7 +83,7 @@ internal static class SemanticImportedEventRendering
             : primitive;
     }
 
-    static string Argument(OriginContractProperty property, SemanticValue? value, SemanticTypeSystem types)
+    static string Argument(OriginContractProperty property, SemanticValue? value, SemanticId? target, SemanticTypeSystem types, SemanticApplicationContext context)
     {
         if (value is null)
         {
@@ -59,6 +92,20 @@ internal static class SemanticImportedEventRendering
         if (value is SemanticNullValue)
         {
             return property.Optional ? "null" : "default!";
+        }
+
+        if (property.Kind == "collection" && value is SemanticArrayValue array)
+        {
+            var element = property.AsElement();
+            return $"[{string.Join(", ", array.Values.Select(item => Argument(element, item, target, types, context)))}]";
+        }
+        if (property.Kind == "enum" && value is SemanticTextValue text)
+        {
+            return $"global::{property.Type}.{Identifiers.ToPascalCase(text.Value)}";
+        }
+        if (property.Kind == "composite" && value is SemanticCompositeValue composite && target is { } id)
+        {
+            return Composite(context.ImportedSharedTypes[id], context.Types[id], composite, types, context);
         }
 
         var primitive = Enum.Parse<SemanticPrimitiveType>(property.Primitive!);

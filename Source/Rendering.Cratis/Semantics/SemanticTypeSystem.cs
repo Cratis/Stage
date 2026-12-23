@@ -18,6 +18,8 @@ internal sealed class SemanticTypeSystem(SemanticApplicationContext context, CSh
 {
     readonly bool _usesLongWholeNumbers = context.Request.Model.SemanticVersion.IsAtLeast(SemanticVersion.V8);
 
+    internal bool UseOriginTypes { get; init; }
+
     internal SemanticSpecificationValuesRenderer? SpecificationValues { get; init; }
 
     /// <summary>
@@ -95,7 +97,7 @@ internal sealed class SemanticTypeSystem(SemanticApplicationContext context, CSh
     /// <exception cref="UnsupportedSemanticRendering">The type reference is not handled by this renderer.</exception>
     public string Type(SemanticTypeReference reference, bool reducerInput = false)
     {
-        var scalar = reference.Kind switch
+        var scalar = OriginType(reference.Target) ?? reference.Kind switch
         {
             SemanticTypeReferenceKind.Primitive => Primitive(reference.Primitive),
             SemanticTypeReferenceKind.Concept => CommonType(context.Concepts[reference.Target].Name),
@@ -246,7 +248,7 @@ internal sealed class SemanticTypeSystem(SemanticApplicationContext context, CSh
 
     internal string EventFact(SemanticEventContract @event, ImmutableArray<SemanticPropertyValue> values) =>
         context.ImportedEvents.TryGetValue(@event.Id, out var imported)
-            ? SemanticImportedEventRendering.Fact(imported, @event, values, this)
+            ? SemanticImportedEventRendering.Fact(imported, @event, values, this, context)
             : $"new {EventType(@event)}({string.Join(", ", @event.Properties.Select(property => Value(values.Single(value => value.TargetProperty == property.Id).Value, property.Type)))})";
 
     internal SemanticPrimitiveType ConceptPrimitive(SemanticTypeReference concept) => context.Concepts[concept.Target].Primitive;
@@ -281,7 +283,7 @@ internal sealed class SemanticTypeSystem(SemanticApplicationContext context, CSh
             var concept = context.Concepts[type.Target];
             return concept.Values.IsEmpty
                 ? $"new {CommonType(concept.Name)}({PrimitiveValue(value, concept.Primitive)})"
-                : EnumMember(CommonType(concept.Name), concept, value);
+                : EnumMember(Type(type with { IsOptional = false }), concept, value);
         }
 
         if (type.Kind == SemanticTypeReferenceKind.CompositeType && value is SemanticCompositeValue composite)
@@ -292,6 +294,8 @@ internal sealed class SemanticTypeSystem(SemanticApplicationContext context, CSh
         return PrimitiveValue(value, type.Primitive);
     }
 
+    string? OriginType(SemanticId target) => UseOriginTypes && context.ImportedSharedTypes.TryGetValue(target, out var imported) ? $"global::{imported.Type}" : null;
+
     string Named(string @namespace, string name, ReferenceContext referenceContext = ReferenceContext.Type, int arity = 0)
     {
         var reference = new TypeReference(@namespace, name, arity, referenceContext);
@@ -300,6 +304,11 @@ internal sealed class SemanticTypeSystem(SemanticApplicationContext context, CSh
 
     string CompositeValue(SemanticCompositeValue composite, SemanticCompositeType type)
     {
+        if (UseOriginTypes && context.ImportedSharedTypes.TryGetValue(type.Id, out var imported))
+        {
+            return SemanticImportedEventRendering.Composite(imported, type, composite, this, context);
+        }
+
         var values = type.Properties.Select(property =>
             InlineValue(composite.Properties.SingleOrDefault(member => member.TargetProperty == property.Id)?.Value ?? SemanticValue.Null, property.Type));
         return $"new {CommonType(type.Name)}({string.Join(", ", values)})";

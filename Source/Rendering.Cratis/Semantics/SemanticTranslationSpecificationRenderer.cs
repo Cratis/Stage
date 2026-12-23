@@ -15,7 +15,7 @@ internal static partial class SemanticTranslationSpecificationRenderer
 {
     internal static RenderedFile Render(SemanticSpecification specification, SemanticApplicationContext context)
     {
-        var types = new SemanticTypeSystem(context) { SpecificationValues = new(context, specification) };
+        var types = new SemanticTypeSystem(context) { UseOriginTypes = true, SpecificationValues = new(context, specification) };
         var located = context.DeclaringSlice(specification.Id);
         var capture = SemanticTranslationSpecificationAdmission.Capture(located.Slice, specification.WhenAppended!);
         var publication = SemanticTranslationSpecificationAdmission.Publication(located.Slice, specification.WhenAppended!);

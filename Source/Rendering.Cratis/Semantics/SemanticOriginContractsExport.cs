@@ -21,14 +21,19 @@ internal static class SemanticOriginContractsExport
     internal static PlannedArtifact Render(SemanticApplicationContext context)
     {
         var folder = context.ContractsFolder;
-        var events = context.AllSlices.SelectMany(located => located.Slice.Events
+        ImmutableArray<OriginContractEvent> events = [.. context.AllSlices.SelectMany(located => located.Slice.Events
             .Where(@event => context.EventContracts.ContainsEvent(@event.Id) && !context.OmittedOwners.Contains(@event.Id))
-            .Select(@event => Event(@event, SliceNaming.Namespace(context.RootNamespace, located.Path), context)));
-        var types = context.Concepts.Values.Where(concept => context.EventContracts.ContainsConcept(concept.Id) && !context.OmittedOwners.Contains(concept.Id))
-            .Select(concept => CommonName(context, concept.Name))
-            .Concat(context.Types.Values.Where(type => context.EventContracts.ContainsType(type.Id) && !context.OmittedOwners.Contains(type.Id))
-                .Select(type => CommonName(context, type.Name)));
-        var manifest = new OriginContractsManifest(OriginContractsManifest.CurrentVersion, context.Application.Name, $"{folder}.csproj", [.. types], [.. events]);
+            .Select(@event => Event(@event, SliceNaming.Namespace(context.RootNamespace, located.Path), context)))];
+        var concepts = context.Concepts.Values.Where(concept => context.EventContracts.ContainsConcept(concept.Id) && !context.OmittedOwners.Contains(concept.Id)).ToArray();
+        var composites = context.Types.Values.Where(type => context.EventContracts.ContainsType(type.Id) && !context.OmittedOwners.Contains(type.Id)).ToArray();
+        ImmutableArray<string> types = [.. concepts.Select(concept => CommonName(context, concept.Name)), .. composites.Select(type => CommonName(context, type.Name))];
+        ImmutableArray<OriginContractDefinition> definitions = [.. concepts.Where(concept => !concept.Values.IsEmpty)
+            .Select(concept => OriginContractDefinition.Create(CommonName(context, concept.Name), "enum", [.. SemanticEnumMembers.Effective(concept)], [])),
+            .. composites.Select(type => OriginContractDefinition.Create(CommonName(context, type.Name), "composite", [], [.. type.Properties.Select(property => Property(property, context))]))];
+        var needsVersion2 = !definitions.IsEmpty || events.Any(@event => @event.Properties.Any(property => property.Kind == "collection"));
+        var version = needsVersion2 ? OriginContractsManifest.CurrentVersion : OriginContractsManifest.ScalarVersion;
+        var manifest = new OriginContractsManifest(version, context.Application.Name, $"{folder}.csproj", types, events);
+        if (needsVersion2) manifest = manifest with { Definitions = definitions };
         return PlannedArtifact.CreateText($"{folder}/{folder}.json", manifest.Write(), [context.Application.Id]);
     }
 
@@ -44,7 +49,9 @@ internal static class SemanticOriginContractsExport
     internal static OriginContractProperty Property(SemanticProperty property, SemanticApplicationContext context)
     {
         var (kind, primitive, name) = PropertyType(property.Type, context);
-        return new(property.Name, property.Type.IsCollection ? "collection" : kind, primitive, name, property.Type.IsOptional);
+        return property.Type.IsCollection
+            ? new(property.Name, "collection", primitive, name, property.Type.IsOptional) { Element = kind }
+            : new(property.Name, kind, primitive, name, property.Type.IsOptional);
     }
 
     static OriginContractEvent Event(SemanticEventContract @event, string @namespace, SemanticApplicationContext context)

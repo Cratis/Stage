@@ -23,7 +23,7 @@ internal static class SemanticStateViewArtifactRenderer
     public static RenderedFile Render(LocatedSemanticSlice located, SemanticApplicationContext context)
     {
         var builder = context.CodeBuilder().Namespace(SliceNaming.Namespace(context.RootNamespace, located.Path));
-        Configure(builder, located, context);
+        ConfigureWrittenSlice(builder, located, context);
         RenderMembers(builder, located, context);
         RenderDeclaredEvents(builder, located, context);
         var path = Path.Combine([.. SliceNaming.FolderPath(located.Path), SliceNaming.FileName(located.Slice.Name)]);
@@ -37,6 +37,16 @@ internal static class SemanticStateViewArtifactRenderer
 
     internal static void Configure(CSharpCodeBuilder builder, LocatedSemanticSlice located, SemanticApplicationContext context) =>
         context.ReducerBindings(located).Configure(builder);
+
+    internal static void ConfigureWrittenSlice(CSharpCodeBuilder builder, LocatedSemanticSlice located, SemanticApplicationContext context)
+    {
+        var imports = context.ReducerBindings(located).Imports;
+        var keepCommon = context.ImportedSharedTypes.Count == 0 ||
+            SemanticStateChangeArtifactRenderer.NeedsCommon(located, context, useOriginTypes: true) ||
+            located.Slice.ReadModels.SelectMany(model => model.Properties).Any(property => SemanticTypeSystem.DeclarationNeedsCommon(property.Type)) ||
+            located.Slice.Queries.Any(QueryNeedsCommon);
+        foreach (var import in imports.Where(import => keepCommon || import != context.CommonNamespace)) builder.Using(import);
+    }
 
     internal static void ConfigureImports(CSharpCodeBuilder builder, LocatedSemanticSlice located, SemanticApplicationContext context)
     {
@@ -79,7 +89,7 @@ internal static class SemanticStateViewArtifactRenderer
     // with the slice: nothing else renders it. An automation slice renders its own events.
     internal static void RenderDeclaredEvents(CSharpCodeBuilder builder, LocatedSemanticSlice located, SemanticApplicationContext context)
     {
-        var types = new SemanticTypeSystem(context);
+        var types = new SemanticTypeSystem(context) { UseOriginTypes = true };
         foreach (var declaredEvent in located.Slice.Events.Where(context.RendersEventLocally))
         {
             builder.BlankLine();

@@ -33,7 +33,10 @@ internal static class SemanticImportedEventUses
             SemanticOriginContracts.Error(use.Event, $"Imported event '{context.Events[use.Event].Name}' cannot be used in {use.Construct}."));
     }
 
-    static IEnumerable<(SemanticId Event, string Construct)> ApplicationUses(SemanticApplication application) =>
+    internal static IEnumerable<(SemanticId Event, string Construct)> BodyUses(SemanticSlice slice) =>
+        ReducerUses(slice).Concat((slice.Reactions.IsDefault ? [] : slice.Reactions).SelectMany(ReactionUses));
+
+    internal static IEnumerable<(SemanticId Event, string Construct)> ApplicationUses(SemanticApplication application) =>
         (application.GraphProjections.IsDefault ? [] : application.GraphProjections).SelectMany(projection => projection.Nodes.Concat(projection.Edges)
             .SelectMany(element => element.Handlers).Select(handler => (handler.Event, $"graph projection '{projection.Name}'")))
         .Concat(application.Workflows.SelectMany(workflow => workflow.Nodes
@@ -47,9 +50,7 @@ internal static class SemanticImportedEventUses
                 ProjectionReferencedEventNamesAreUnique.Contracts(projection)
                     .Concat(projection.Target == SemanticProjectionTargetKind.Event ? [projection.ReadModel] : [])
                     .Select(id => (id, $"projection '{projection.Name}'")))
-            .Concat(slice.Reducers.SelectMany(reducer => reducer.Transitions.Select(transition => transition.EventContract)
-                .Concat(reducer.Target == SemanticProjectionTargetKind.Event ? [reducer.ReadModel] : [])
-                .Select(id => (id, $"reducer '{reducer.Name}'"))))
+            .Concat(ReducerUses(slice))
             .Concat(slice.Commands.SelectMany(command => SemanticCommandEventEntries.For(command)
                 .Select(produced => (produced.EventContract, $"production by command '{command.Name}'"))))
             .Concat(slice.Captures.SelectMany(capture => capture.Appends
@@ -57,6 +58,11 @@ internal static class SemanticImportedEventUses
                 .Concat((capture.Nested.IsDefault ? [] : capture.Nested).SelectMany(nested => nested.Appends))
                 .Select(append => (append.EventContract, $"append by capture '{capture.Name}'"))))
             .Concat((slice.Reactions.IsDefault ? [] : slice.Reactions).SelectMany(ReactionUses));
+
+    static IEnumerable<(SemanticId Event, string Construct)> ReducerUses(SemanticSlice slice) =>
+        slice.Reducers.SelectMany(reducer => reducer.Transitions.Select(transition => transition.EventContract)
+            .Concat(reducer.Target == SemanticProjectionTargetKind.Event ? [reducer.ReadModel] : [])
+            .Select(id => (id, $"reducer '{reducer.Name}'")));
 
     static IEnumerable<(SemanticId Event, string Construct)> ReactionUses(SemanticReaction reaction) =>
         reaction.Triggers.Where(trigger => trigger.Kind == SemanticReactionTriggerKind.Event)

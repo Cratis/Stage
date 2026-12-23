@@ -38,7 +38,7 @@ internal sealed class SemanticDependencyGraph
         _propertyTypes[reference] = propertyTypeOf;
     }
 
-    internal IReadOnlyList<SemanticDependencyEdge> Resolve()
+    internal IReadOnlyList<SemanticDependencyEdge> Resolve(bool preserveMembers = false)
     {
         var edges = new HashSet<SemanticDependencyEdge>();
         foreach (var reference in _references)
@@ -48,7 +48,7 @@ internal sealed class SemanticDependencyGraph
                 Incomplete(new(SemanticDependencyIncompletenessKind.UnresolvedIdentity, reference.Dependent, reference.Member, _propertyTypes[reference], $"{reference.Member}: unresolved identity '{reference.Dependency}' used by '{reference.Dependent}'."));
                 continue;
             }
-            if (reference.Dependent != owner) edges.Add(reference with { Dependency = owner });
+            if (reference.Dependent != owner) edges.Add(preserveMembers ? reference : reference with { Dependency = owner });
         }
         return [.. edges.OrderBy(edge => edge.Dependency.ToString(), StringComparer.Ordinal)
             .ThenBy(edge => edge.Dependent.ToString(), StringComparer.Ordinal).ThenBy(edge => edge.Kind).ThenBy(edge => edge.Member, StringComparer.Ordinal)];

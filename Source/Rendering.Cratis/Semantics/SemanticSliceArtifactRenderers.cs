@@ -60,7 +60,7 @@ internal static class SemanticSliceArtifactRenderers
         static RenderedFile RenderReadSurface(LocatedSemanticSlice located, SemanticApplicationContext context)
         {
             var builder = context.CodeBuilder().Namespace(SliceNaming.Namespace(context.RootNamespace, located.Path));
-            context.ReducerBindings(located).Configure(builder);
+            SemanticStateViewArtifactRenderer.ConfigureWrittenSlice(builder, located, context);
             SemanticStateChangeArtifactRenderer.RenderMembers(builder, located, context);
             builder.BlankLine();
             SemanticStateViewArtifactRenderer.RenderMembers(builder, located, context);

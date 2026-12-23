@@ -17,11 +17,11 @@ internal static class SemanticAutomationArtifactRenderer
         var hasReadSurface = SemanticReadSurface.IsDeclaredBy(located.Slice);
         if (hasReadSurface)
         {
-            context.ReducerBindings(located).Configure(builder);
+            SemanticStateViewArtifactRenderer.ConfigureWrittenSlice(builder, located, context);
         }
         else
         {
-            SemanticStateChangeArtifactRenderer.Configure(builder, located, context);
+            SemanticStateChangeArtifactRenderer.Configure(builder, located, context, useOriginTypes: true);
         }
         SemanticStateChangeArtifactRenderer.RenderMembers(builder, located, context);
         if (hasReadSurface)

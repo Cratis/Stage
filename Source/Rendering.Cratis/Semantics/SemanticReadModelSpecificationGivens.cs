@@ -23,6 +23,7 @@ internal static class SemanticReadModelSpecificationGivens
     {
         var (builder, types, context, located) = scope;
         var givenNeedsCommon = false;
+        var hasViewClock = SemanticSpecificationClock.TryGetViewOccurrence(specification, out var instant);
         foreach (var (given, index) in givenEvents.Select((fact, index) => (fact, index)))
         {
             var givenEvent = context.Events[given.EventContract];
@@ -38,7 +39,11 @@ internal static class SemanticReadModelSpecificationGivens
                     given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
             var source = SemanticSpecificationEventSources.Expression(context, types, given, specification);
             var payload = types.EventFact(givenEvent, given.Values);
-            if (appendIdentity is not null && index == givenEvents.Count - 1)
+            if (hasViewClock)
+            {
+                builder.Line(SemanticSpecificationIdentityRendering.ClockedGiven(context, types, new(source, given.Route, givenEvent, payload, index, instant)));
+            }
+            else if (appendIdentity is not null && index == givenEvents.Count - 1)
             {
                 builder.Line(SemanticSpecificationIdentityRendering.Replay(context, types, "_scenario", appendIdentity, new(source, given.Route, givenEvent, payload, index)));
             }

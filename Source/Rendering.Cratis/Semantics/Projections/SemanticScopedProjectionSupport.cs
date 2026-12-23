@@ -53,6 +53,19 @@ internal static class SemanticScopedProjectionSupport
     public static IEnumerable<SemanticProjectionMapping> NativeEveryMappings(SemanticProjectionScope scope) =>
         scope.Every?.Mappings.Where(mapping => RendersEveryLiteralsNatively(scope) || mapping.Source is not SemanticProjectionLiteral) ?? [];
 
+    /// <summary>Checks whether a scope maps an event's occurrence time.</summary>
+    /// <param name="scope">The projection scope.</param>
+    /// <returns>Whether any mapping reads the occurrence time.</returns>
+    internal static bool ReadsOccurrence(SemanticProjectionScope scope) =>
+        scope.From.Any(from => from.Mappings.Any(IsOccurrence)) || scope.Joins.Any(join => join.Mappings.Any(IsOccurrence)) ||
+        (scope.Every?.Mappings.Any(IsOccurrence) ?? false) || scope.Children.Any(child => ReadsOccurrence(child.Scope));
+
+    /// <summary>Checks whether a mapping reads an event's occurrence time.</summary>
+    /// <param name="mapping">The projection mapping.</param>
+    /// <returns>Whether the mapping reads the occurrence time.</returns>
+    internal static bool IsOccurrence(SemanticProjectionMapping mapping) =>
+        mapping.Source is SemanticProjectionEventContextValue value && string.Equals(value.Path, "occurred", StringComparison.Ordinal);
+
     static string? RootRoleConflict(SemanticProjectionScope scope, SemanticApplicationContext context)
     {
         var roots = scope.From.ToDictionary(from => from.EventContract);

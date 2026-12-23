@@ -21,6 +21,7 @@ internal static partial class SemanticCratisAdmission
     internal static IEnumerable<ArtifactRenderDiagnostic> ProductionShapeRefusals(SemanticApplicationContext context, SemanticCommand command)
     {
         if (command.Produces.Any(produced => HasUnsupportedArithmetic(produced, command, context))) yield return UnsupportedArithmetic(command);
+        foreach (var refusal in UnrenderableConditions(context, command)) yield return refusal;
         SemanticProducedEvent[] unrenderable = [.. UnrenderableProductions(context, command)];
         if (unrenderable.Length > 0 && unrenderable.All(produced => HasRenderableRouting(produced, command, context))) yield return UnrenderableProduction(command);
     }
@@ -129,6 +130,8 @@ internal static partial class SemanticCratisAdmission
             diagnostics.Add(UnsupportedArithmetic(command));
         }
 
+        diagnostics.AddRange(UnrenderableConditions(context, command));
+
         if (UnrenderableProductions(context, command).Any())
         {
             diagnostics.Add(UnrenderableProduction(command));
@@ -140,7 +143,19 @@ internal static partial class SemanticCratisAdmission
 
     static IEnumerable<SemanticProducedEvent> UnrenderableProductions(SemanticApplicationContext context, SemanticCommand command) =>
         SemanticCommandEventEntries.For(command).Where(produced => !HasUnallocatedDestination(context, command, produced) && !HasRenderableProductionShape(produced, command, context) &&
+            !IsRefusedForConditionOnly(produced, command, context) &&
             (!SemanticConditionArithmetic.Uses(produced.When) || HasRenderableProductionCondition(produced, command, context)));
+
+    static IEnumerable<ArtifactRenderDiagnostic> UnrenderableConditions(SemanticApplicationContext context, SemanticCommand command) =>
+        SemanticCommandEventEntries.For(command)
+            .Where(produced => !HasUnallocatedDestination(context, command, produced) && IsRefusedForConditionOnly(produced, command, context))
+            .Select(produced => UnrenderableCondition(produced, command, context))
+            .Distinct();
+
+    // Everything but the portable condition renders, so the refusal can name the condition instead of the destination and mappings.
+    static bool IsRefusedForConditionOnly(SemanticProducedEvent produced, SemanticCommand command, SemanticApplicationContext context) =>
+        !SemanticConditionArithmetic.Uses(produced.When) && !HasRenderableProductionCondition(produced, command, context) &&
+        HasRenderableProductionShape(produced with { When = null }, command, context);
 
     // A production whose destination and mappings render is refused only for its shape (a condition, duplicate tags, or an event type).
     static bool HasRenderableRouting(SemanticProducedEvent produced, SemanticCommand command, SemanticApplicationContext context) =>
@@ -150,6 +165,24 @@ internal static partial class SemanticCratisAdmission
 
     static ArtifactRenderDiagnostic UnsupportedArithmetic(SemanticCommand command) =>
         Error("STAGE-ESM-006", $"Produced event of command '{command.Name}' uses an unsupported {nameof(SemanticConditionOperand.Arithmetic)} operand shape. Use numeric scalar operands with arithmetic on the left of the comparison.", command.Id);
+
+    static ArtifactRenderDiagnostic UnrenderableCondition(SemanticProducedEvent produced, SemanticCommand command, SemanticApplicationContext context)
+    {
+        string[] names = [.. UnrenderableComparisons(produced.When!, command, context)
+            .SelectMany(comparison => new[] { comparison.Left.Property, comparison.Right.Property })
+            .SelectMany(id => command.Properties.Where(property => property.Id == id))
+            .Select(property => $"'{property.Name}'")
+            .Distinct(StringComparer.Ordinal)];
+        var operands = names.Length == 0 ? string.Empty : $" on {string.Join(" and ", names)}";
+        return Error("STAGE-ESM-006", $"Produced event '{context.Events[produced.EventContract].Name}' of command '{command.Name}' has a production condition{operands} that cannot be rendered. Compare required single values of the same type, and order only numbers and dates.", command.Id);
+    }
+
+    static IEnumerable<SemanticComparison> UnrenderableComparisons(SemanticCondition condition, SemanticCommand command, SemanticApplicationContext context) => condition switch
+    {
+        SemanticLogicalCondition logical => UnrenderableComparisons(logical.Left, command, context).Concat(UnrenderableComparisons(logical.Right, command, context)),
+        SemanticComparison comparison when !CanRenderProductionCondition(comparison, command, context) => [comparison],
+        _ => []
+    };
 
     static ArtifactRenderDiagnostic UnrenderableProduction(SemanticCommand command) =>
         Error("STAGE-ESM-006", $"Produced event of command '{command.Name}' cannot be rendered without changing its destination or mappings.", command.Id);
@@ -199,7 +232,10 @@ internal static partial class SemanticCratisAdmission
             .Select(property => property.Id);
 
     static bool HasRenderableProductionCondition(SemanticProducedEvent produced, SemanticCommand command, SemanticApplicationContext context) =>
-        produced.When is null || SemanticConditionRendering.CanRender(produced.When, command.Properties, context, numericOrderingOnly: true, dates: true, arithmetic: true);
+        produced.When is null || CanRenderProductionCondition(produced.When, command, context);
+
+    static bool CanRenderProductionCondition(SemanticCondition condition, SemanticCommand command, SemanticApplicationContext context) =>
+        SemanticConditionRendering.CanRender(condition, command.Properties, context, numericOrderingOnly: true, dates: true, arithmetic: true, namedValues: true);
 
     static bool HasValidatedConcept(SemanticApplicationContext context, SemanticTypeReference type, HashSet<SemanticId> visited) =>
         type.Kind switch

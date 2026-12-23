@@ -11,29 +11,37 @@ internal static class SemanticUnsupportedResponses
 {
     internal static async Task Rewrite(HttpContext context, Func<Task> next)
     {
-        if (!context.Request.Path.StartsWithSegments("/api") || IsStreaming(context.Request))
+        if (!context.Request.Path.StartsWithSegments("/api"))
         {
-            // A stream is written for as long as the client stays connected: buffering it would hold every frame back.
             await next();
             return;
         }
 
         var original = context.Response.Body;
-        await using var buffer = new MemoryStream();
-        context.Response.Body = buffer;
+
+        // A stream is written for as long as the client stays connected, so its frames pass straight through. Arc
+        // writes a refusal before it starts a stream or accepts a websocket, so the first write tells them apart.
+        await using var body = new SemanticResponseBody(original, () => !IsStreaming(context.Request) || IsUnsupported(context));
+        context.Response.Body = body;
         try
         {
             await next();
             context.Response.Body = original;
-            buffer.Position = 0;
-            if (context.Response.StatusCode == StatusCodes.Status500InternalServerError &&
-                context.Items[SemanticRuntimeMarkers.UnsupportedMessage] is string message)
+            if (!body.IsHeld)
             {
-                var body = await JsonNode.ParseAsync(buffer) as JsonObject ?? throw new UnsupportedSemanticResponse();
+                return;
+            }
 
-                var messages = body.Select(property => property.Key).FirstOrDefault(key => key.Equals("exceptionMessages", StringComparison.OrdinalIgnoreCase)) ?? "exceptionMessages";
-                body[messages] = JsonSerializer.SerializeToNode(new[] { message });
-                var bytes = JsonSerializer.SerializeToUtf8Bytes(body);
+            var buffer = body.Held;
+            buffer.Position = 0;
+            if (IsUnsupported(context))
+            {
+                var message = (string)context.Items[SemanticRuntimeMarkers.UnsupportedMessage]!;
+                var result = await JsonNode.ParseAsync(buffer) as JsonObject ?? throw new UnsupportedSemanticResponse();
+
+                var messages = result.Select(property => property.Key).FirstOrDefault(key => key.Equals("exceptionMessages", StringComparison.OrdinalIgnoreCase)) ?? "exceptionMessages";
+                result[messages] = JsonSerializer.SerializeToNode(new[] { message });
+                var bytes = JsonSerializer.SerializeToUtf8Bytes(result);
                 context.Response.StatusCode = StatusCodes.Status501NotImplemented;
                 context.Response.ContentLength = bytes.Length;
                 await original.WriteAsync(bytes, context.RequestAborted);
@@ -47,6 +55,10 @@ internal static class SemanticUnsupportedResponses
             context.Response.Body = original;
         }
     }
+
+    static bool IsUnsupported(HttpContext context) =>
+        context.Response.StatusCode == StatusCodes.Status500InternalServerError &&
+        context.Items[SemanticRuntimeMarkers.UnsupportedMessage] is string;
 
     static bool IsStreaming(HttpRequest request) =>
         request.Headers.Accept.Any(value => value?.Contains("text/event-stream", StringComparison.OrdinalIgnoreCase) == true) ||

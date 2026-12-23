@@ -579,7 +579,9 @@ engine for short-lived play sessions, not durable workloads.
 
 A denied command responds with HTTP 403. Failed validation and constraints respond with HTTP 400; a
 constraint result includes its name in `reasonDetail`. An unsupported command responds with HTTP 501 and
-`Stage-Unsupported-Capability` and `Stage-Unsupported-Artifact` headers. `/validate` evaluates the same
+`Stage-Unsupported-Capability` and `Stage-Unsupported-Artifact` headers. An unsupported query gets the same
+answer, also when it is requested as an event stream (`Accept: text/event-stream`) or as a websocket: the
+refusal comes before the stream or the websocket handshake starts. `/validate` evaluates the same
 model without appending facts. Semantic queries require a modeled snapshot lookup; the compatibility All/ById
 queries read the in-process world, not Chronicle projections. If an append's outcome cannot be established, Stage faults the session and returns `Unsupported(World)` for subsequent commands and queries; `/stage/status` then reports `unsupported`. Restart rebuilds from the Chronicle log only when its
 history passes the same strict admission checks.
@@ -616,6 +618,12 @@ claim, otherwise the name identifier claim, otherwise `sub`. For a persona that 
 a `narrow` policy such as `request.requestedBy == $identity.id` returns the records the persona recorded itself. A
 caller that is not authenticated, has none of these claims, or has two different values of the deciding claim has no
 identifier, and a policy that compares with it denies.
+
+A policy that reads recorded state is decided against the state of the session, for commands and for queries by key.
+A query first reads what has been recorded since; a command check does not. A record that does not exist denies.
+Graph queries cannot be authorized this way: when such a policy decides whether the caller gets in, the query responds
+with HTTP 501 and `Stage-Unsupported-Capability: Authorization`, and `/stage/semantic/admission` lists the query as
+unsupported.
 
 Arc's forwarded-header trust remains off. In sandbox mode, Stage removes every incoming header whose name
 starts with `x-ms-client-principal` (any letter case) from every request, before authentication, static files

@@ -97,13 +97,18 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
     public bool SupportsPaging => false;
 
     /// <inheritdoc/>
-    public bool IsAuthorized(QueryContext context) => Authorize() is null;
+    public bool IsAuthorized(QueryContext context) => Authorize(context) is null || Undecided(context) is not null;
 
     /// <inheritdoc/>
     public async ValueTask<object?> Perform(QueryContext context)
     {
-        if (Authorize() is { } refusal)
+        if (Authorize(context) is { } refusal)
         {
+            if (Undecided(context) is { } details)
+            {
+                throw SemanticUnsupportedQueries.Refuse(_query.Id?.ToString() ?? _query.Name, nameof(SemanticExecutionCapability.Authorization), details, _context.HttpContext);
+            }
+
             throw new SemanticQueryRejected(refusal);
         }
 
@@ -135,12 +140,30 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
         return typed;
     }
 
-    string? Authorize()
+    string? Authorize(QueryContext context)
     {
         if (_query.Authorization is null) return null;
-        var principal = _context.HttpContext?.User ?? new ClaimsPrincipal();
-        return SemanticGraphQueryAuthorization.Refusal(_query, _runtime.Plan, SemanticCallers.From(principal));
+        return SemanticGraphQueryAuthorization.Refusal(_query, _runtime.Plan, Caller(), PolicyArguments(context));
     }
+
+    string? Undecided(QueryContext context) => SemanticRecordedStatePolicies.UndecidedReason(_query, _runtime.Plan, Caller(), PolicyArguments(context));
+
+    // An argument the caller leaves out stays out, so a policy that compares with it denies.
+    Dictionary<string, SemanticValue> PolicyArguments(QueryContext context)
+    {
+        var arguments = new Dictionary<string, SemanticValue>(StringComparer.Ordinal);
+        foreach (var argument in _query.Arguments)
+        {
+            if (context.Arguments?.TryGetValue(argument.Name, out var value) == true && value is not null)
+            {
+                arguments[argument.Name] = SemanticQueryKeys.From(value.ToString(), argument.Type, _runtime.Plan.Model.Application);
+            }
+        }
+
+        return arguments;
+    }
+
+    SemanticCaller Caller() => SemanticCallers.From(_context.HttpContext?.User ?? new ClaimsPrincipal());
 
     async Task<IReadOnlyList<object>> Evaluate(QueryContext context)
     {

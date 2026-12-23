@@ -13,11 +13,11 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </summary>
 internal static class SemanticConditionRendering
 {
-    internal static bool CanRender(SemanticCondition condition, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, bool numericOrderingOnly = false, bool dates = false, SemanticReadScope? reads = null, bool arithmetic = false) => condition switch
+    internal static bool CanRender(SemanticCondition condition, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, bool numericOrderingOnly = false, bool dates = false, SemanticReadScope? reads = null, bool arithmetic = false, bool namedValues = false) => condition switch
     {
         SemanticLogicalCondition logical => Enum.IsDefined(logical.Operator) &&
-            CanRender(logical.Left, properties, context, numericOrderingOnly, dates, reads, arithmetic) &&
-            CanRender(logical.Right, properties, context, numericOrderingOnly, dates, reads, arithmetic),
+            CanRender(logical.Left, properties, context, numericOrderingOnly, dates, reads, arithmetic, namedValues) &&
+            CanRender(logical.Right, properties, context, numericOrderingOnly, dates, reads, arithmetic, namedValues),
         SemanticComparison comparison when SemanticConditionArithmetic.Uses(comparison) => arithmetic && CanRenderArithmetic(comparison, properties, context, reads),
         SemanticComparison comparison when SemanticCommandClockSupport.Uses(comparison) =>
             (!numericOrderingOnly || dates) && SemanticCommandClockSupport.Comparison(comparison, properties, context.Application, reads is null ? null : reads.Property),
@@ -26,7 +26,7 @@ internal static class SemanticConditionRendering
             !ComparesReadDate(comparison, properties, context, reads) &&
             CanCompareUuids(comparison, properties, context, reads) &&
             (DateComparison(comparison, properties, context) is not null ? dates || !numericOrderingOnly :
-                CanCompareNamedValues(comparison, properties, context, numericOrderingOnly, reads) &&
+                CanCompareNamedValues(comparison, properties, context, namedValues || !numericOrderingOnly, reads) &&
                 (!numericOrderingOnly || comparison.Operator is SemanticComparisonOperator.Equal or SemanticComparisonOperator.NotEqual ||
                     (IsNumeric(comparison.Left, properties, context, reads) && IsNumeric(comparison.Right, properties, context, reads)))),
         _ => false
@@ -81,13 +81,12 @@ internal static class SemanticConditionRendering
         return type?.Kind == SemanticTypeReferenceKind.Concept && context.Concepts.TryGetValue(type.Target, out var concept) && !concept.Values.IsEmpty ? concept : null;
     }
 
-    static bool CanCompareNamedValues(SemanticComparison comparison, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, bool numericOrderingOnly, SemanticReadScope? reads)
+    static bool CanCompareNamedValues(SemanticComparison comparison, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, bool namedValues, SemanticReadScope? reads)
     {
         var left = NamedConcept(comparison.Left, properties, context, reads);
         var right = NamedConcept(comparison.Right, properties, context, reads);
         if (left is null && right is null) return true;
-        if (numericOrderingOnly) return false;
-        return comparison.Operator is SemanticComparisonOperator.Equal or SemanticComparisonOperator.NotEqual &&
+        return namedValues && comparison.Operator is SemanticComparisonOperator.Equal or SemanticComparisonOperator.NotEqual &&
             NamedOperandsMatch(comparison, left, right);
     }
 

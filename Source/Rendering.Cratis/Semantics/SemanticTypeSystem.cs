@@ -283,7 +283,7 @@ internal sealed class SemanticTypeSystem(SemanticApplicationContext context, CSh
             var concept = context.Concepts[type.Target];
             return concept.Values.IsEmpty
                 ? $"new {CommonType(concept.Name)}({PrimitiveValue(value, concept.Primitive)})"
-                : EnumMember(Type(type with { IsOptional = false }), concept, value);
+                : EnumMember(OriginType(type.Target) ?? CommonType(concept.Name), concept, value);
         }
 
         if (type.Kind == SemanticTypeReferenceKind.CompositeType && value is SemanticCompositeValue composite)

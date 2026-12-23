@@ -40,12 +40,16 @@ internal static class SemanticStateViewArtifactRenderer
 
     internal static void ConfigureWrittenSlice(CSharpCodeBuilder builder, LocatedSemanticSlice located, SemanticApplicationContext context)
     {
-        var imports = context.ReducerBindings(located).Imports;
         var keepCommon = context.ImportedSharedTypes.Count == 0 ||
             SemanticStateChangeArtifactRenderer.NeedsCommon(located, context, useOriginTypes: true) ||
             located.Slice.ReadModels.SelectMany(model => model.Properties).Any(property => SemanticTypeSystem.DeclarationNeedsCommon(property.Type)) ||
             located.Slice.Queries.Any(QueryNeedsCommon);
-        foreach (var import in imports.Where(import => keepCommon || import != context.CommonNamespace)) builder.Using(import);
+        if (keepCommon)
+        {
+            Configure(builder, located, context);
+            return;
+        }
+        foreach (var import in context.ReducerBindings(located).Imports.Where(import => import != context.CommonNamespace)) builder.Using(import);
     }
 
     internal static void ConfigureImports(CSharpCodeBuilder builder, LocatedSemanticSlice located, SemanticApplicationContext context)

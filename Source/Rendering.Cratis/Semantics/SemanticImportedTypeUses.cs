@@ -84,7 +84,7 @@ internal static class SemanticImportedTypeUses
     };
 
     static bool CanUseProperty(SemanticApplicationContext context, SemanticDependencyEdge edge) =>
-        edge.Kind != SemanticDependencyKind.TypedContext &&
+        edge.Kind is not (SemanticDependencyKind.TypedContext or SemanticDependencyKind.HistoricalEvent) &&
         (edge.Member == "SemanticCaptureMapping.TargetProperty" || IsTranslationSpecification(context, edge.Dependent));
 
     static bool IsTranslationSpecification(SemanticApplicationContext context, SemanticId owner) =>
@@ -109,7 +109,7 @@ internal static class SemanticImportedTypeUses
                 .Select(token => token.ValueText).Distinct(StringComparer.Ordinal);
             foreach (var name in mentions)
             {
-                yield return SemanticOriginContracts.Error(requirement.Source.SemanticId,
+                yield return SemanticOriginContracts.Error(requirement.Source?.SemanticId ?? context.Application.Id,
                     $"Implementation requirement '{requirement.RequirementId}' cannot name imported shared type '{name}'.");
             }
         }

@@ -273,6 +273,7 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticTypeReferenceKind", rejected("STAGE-ESM-003"), "Unknown");
         Add(entries, "SemanticPrimitiveType", rendered, "Uuid Text WholeNumber DecimalNumber Boolean Date DateTime");
         Add(entries, "SemanticPrimitiveType", rejected("STAGE-ESM-002"), "Unknown");
+        Add(entries, "SemanticPrimitiveType", rejected("STAGE-ESM-016"), "Time");
 
         // Message includes localized $strings keys only with a validated catalog; missing default keys block as STAGE-ESM-018.
         Add(entries, "SemanticValidationRule", rendered, "Kind Message Property Severity Operand");
@@ -402,7 +403,7 @@ internal static class SemanticSurfaceLedger
 
         // ESM v82 update-only root From renders natively. The feature gate (STAGE-ESM-093) refuses child/nested From,
         // parent keys and events shared with Join or RemovedWithJoin. UpdateOnly on FromDerivatives, FromEventProperty
-        // or a graph projection has no representation in Screenplay 7.45.1.
+        // or a graph projection has no representation in Screenplay 7.46.0.
         Add(entries, "SemanticProjectionFrom", rendered, "UpdateOnly");
         Add(entries, "SemanticProjectionJoin", rendered, "EventContract Key Mappings On");
         Add(entries, "SemanticProjectionJoinRemoval", rendered, "EventContract Key");

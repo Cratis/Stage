@@ -75,7 +75,7 @@ With [ESM v82](schemas/esm-v82.schema.json), a root projection `from` handler ca
 changes an existing matching row and never creates one or backfills later. Stage renders it as Chronicle's `UpdateOnly()`
 or `updateOnly: true` on a model-bound `FromEvent` attribute. Stage still refuses update-only child or nested handlers,
 handlers with a parent key, and events shared with a join or join removal (`STAGE-ESM-093`). Chronicle also disallows
-update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.45.1 cannot express those shapes.
+update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.46.0 cannot express those shapes.
 
 Stage's executor honors update-only handlers. Stage refuses to generate a read-model or query specification if its
 events reach an update-only handler of the projection under test (`STAGE-ESM-011`), because Chronicle's `ReadModelScenario`
@@ -100,13 +100,20 @@ Chronicle audit identity for the action under test, independently of `given call
 that Stage does not support are still refused (for example `STAGE-ESM-013` for reaction mappings from `$context.causedBy.name`).
 Specifications without the fixture render as before, and models below v85 need no migration.
 
+[ESM v86](schemas/esm-v86.schema.json) adds the `Time` primitive for time-of-day values.
+Stage refuses the whole model with `STAGE-ESM-016`, including on legacy paths: MongoDB storage in
+[Arc](https://github.com/Cratis/Arc/issues/4365) and [Chronicle](https://github.com/Cratis/Chronicle/issues/7102)
+keeps only milliseconds, not all seven fractional digits. Declaring or importing a type named `Time` does not use
+this primitive. [Stage #1533](https://github.com/Cratis/Stage/issues/1533) tracks rendering support.
+
 ## What the sandbox runs and what it refuses
 
-The sandbox refuses a whole model only when it cannot tell what the model means. Everything else is refused for
-the single command, trigger, reaction or specification that needs it, and the rest of the model runs.
+The sandbox refuses the whole model when its ESM pair is refused or the sandbox cannot tell what the model means.
+Other refusals apply to the single command, trigger, reaction or specification, and the rest of the model runs.
 
 | Feature | Sandbox | Renderer | Diagnostic |
 | --- | --- | --- | --- |
+| `Time` primitive (ESM v86) | The model is refused | The model is refused, including on the legacy syntax path | `STAGE-ESM-016` |
 | Application triggers and the reactions they start | Refused individually, not executed; the rest of the model runs | Refused | `STAGE-ESM-024` |
 | `now`, `today` and `date of` in scalar command conditions and property validation rules | Runs using the supplied operation instant, with UTC, an application time zone or a literal command calendar | Renders using the captured command receipt instant and the command calendar | — |
 | Clock expressions in command `produces` mappings (ESM 62) | Run from the command receipt; a reaction uses the triggering event’s `Occurred` | Render from the command receipt into required event properties | `STAGE-ESM-039` (reaction invocation); optional event properties remain refused |

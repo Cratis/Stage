@@ -58,6 +58,7 @@ public static class CanonicalSceneJson
         PreserveLiteralNullValues(node);
         OmitEmptyComposition(node);
         CommandFieldChoices.Write(application, node.AsObject());
+        OutletFilterChoices.Write(application, node.AsObject());
         return Write(node);
     }
 

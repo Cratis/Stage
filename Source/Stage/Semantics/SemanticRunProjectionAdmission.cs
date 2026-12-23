@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
@@ -20,10 +21,15 @@ internal static partial class SemanticRunProjectionAdmission
     internal static SemanticUnsupportedCapability? Check(SemanticExecutionPlan plan, SemanticSpecification specification, IEnumerable<SemanticId> reachableEvents) =>
         RequiredLookupRefusal(plan, specification) ?? CheckProjections(plan, specification, reachableEvents);
 
-    internal static SemanticUnsupportedCapability? CheckFact(SemanticExecutionPlan plan, SemanticSpecificationEvent fact)
+    internal static SemanticUnsupportedCapability? CheckFact(SemanticExecutionPlan plan, SemanticSpecificationEvent fact, DateTimeOffset? occurrence)
     {
         // Reuse the same concrete source/key checks as fixture admission before a reaction fact is appended.
-        var fixture = new SemanticSpecification(fact.EventContract, "Reaction production", [fact], [], null, [], [], [], []);
+        // The append is the fixture's one action, so an authored occurrence admits projections that map it.
+        var fixture = new SemanticSpecification(fact.EventContract, "Reaction production", [], [], null, [], [], [], [])
+        {
+            WhenAppended = new(fact.EventContract, fact.Values) { EventSource = fact.EventSource, Route = fact.Route },
+            GivenClock = occurrence?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)
+        };
 
         return Check(plan, fixture, [fact.EventContract]);
     }

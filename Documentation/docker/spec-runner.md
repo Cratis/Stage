@@ -74,10 +74,10 @@ claims remain unknown. Invoked generated commands require unavailable determinis
 Command, direct-append and named-redelivery specifications accept a millisecond-aligned `given clock` no earlier
 than the Unix epoch. Offset-bearing source clocks normalize to canonical UTC. That authored instant supplies
 `$context.occurred` throughout reaction productions, cascades, invocation arguments, invoked commands and
-refusal productions, formatted as UTC round-trip text such as `2027-03-04T08:00:00.1230000Z`. In a view
-specification with given events and no action, that clock sets every given event's occurrence time,
-including when a projection reads `$eventContext.occurred` in a supported mapping. The runner
-does not support that member in joins or in `every` mappings on a scope with joins.
+refusal productions, formatted as UTC round-trip text such as `2027-03-04T08:00:00.1230000Z`. It is also
+the occurrence time of every event the specification gives or adds, including when a projection reads
+`$eventContext.occurred` in a supported mapping. In a view specification with given events and no action,
+that clock sets every given event's occurrence time in the same way. The runner does not support that member in joins or in `every` mappings on a scope with joins.
 Without `given clock`, a reached reaction production using `$context.occurred` rejects with
 `Reaction '<name>' uses $context, which needs the scenario's 'given clock'.` An invocation argument using it
 rejects with `An execution expression is unresolved in its declared root scope.` A false `where` skips these

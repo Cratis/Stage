@@ -2,9 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { useMemo, type ReactNode } from 'react';
-import type { ApplicationStructure, FeatureNode, Layout, NavigationModel, Screen, ScreenTemplate, SliceNode } from '@cratis/scene.model';
-import { InputSourceKind, outletChainOf, placementSlotsOf, type ActionSlice, type OutletLevel } from '@cratis/scene.engine';
+import { FilterControl, OutletItemKind, type ApplicationStructure, type FeatureNode, type Layout, type NavigationModel, type OutletFilter, type Screen, type ScreenTemplate, type SliceNode } from '@cratis/scene.model';
+import { InputSourceKind, effectiveOutlet, outletChainOf, placementSlotsOf, type ActionSlice, type OutletLevel } from '@cratis/scene.engine';
 import { SceneOutletsProvider, type SceneOutletsContextValue } from '@cratis/scene.react';
+import { humanize } from './humanize';
 import { schemaPropertiesOf } from './stageFormSchema';
 
 /** The parts of a Stage application the outlets of a screen resolve through. */
@@ -16,6 +17,9 @@ export interface StageOutletsSource {
     outletLevels?: OutletLevel[];
     structure?: ApplicationStructure;
     commandSchemas?: Record<string, string>;
+
+    /** The values of each enumeration query parameter an outlet filter sets, by `Query.parameter`. */
+    filterValues?: Record<string, string[]>;
 }
 
 /**
@@ -67,7 +71,21 @@ export function stageOutletsOf(source: StageOutletsSource, screenName: string | 
         .filter(([, elements]) => elements.some(element => (element as { componentName?: string }).componentName !== 'core:slot'))
         .map(([slot]) => slot);
     const slots = placementSlotsOf([...(layout?.slots ?? []), ...(template?.slots ?? [])], filled);
-    return { chain, contributors, slices: stageActionSlicesOf(source), slots };
+    const filterChoices = filterChoicesOf(chain, contributors, source.filterValues);
+    return { chain, contributors, slices: stageActionSlicesOf(source), slots, filterChoices };
+}
+
+// Choices are keyed by filter id, so they come from the items each outlet of the screen ends up with, not from every declaration.
+function filterChoicesOf(chain: OutletLevel[], contributors: OutletLevel[], values: StageOutletsSource['filterValues']): SceneOutletsContextValue['filterChoices'] {
+    if (!values) return undefined;
+    const outlets = new Set(chain.flatMap(level => (level.outlets ?? []).map(outlet => outlet.name)));
+    const items = [...outlets].flatMap(name => effectiveOutlet(chain, name, contributors).items.map(entry => entry.item));
+    const filters = items.filter((item): item is OutletFilter => item.kind === OutletItemKind.Filter);
+    return Object.fromEntries(filters.flatMap(item => {
+        if (item.control !== FilterControl.Choice || !item.sets) return [];
+        const members = values[`${item.sets.query}.${item.sets.parameter}`];
+        return members ? [[item.id, members.map(member => ({ value: member, label: humanize(member) }))]] : [];
+    }));
 }
 
 /**

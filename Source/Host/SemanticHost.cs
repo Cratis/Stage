@@ -527,7 +527,9 @@ internal static class SemanticHost
 
         // The EventModel visitor names the application after its first modeled module (or EventModel
         // when none is declared), rather than after the source folder used by the semantic compiler.
-        app.MapGet("/stage/scene", () => Results.Json(routes.Scene.ForRuntime(), StageSceneJson.Options));
+
+        // Serialized as its runtime type, so that what Stage carries beside the Scene model reaches the runtime.
+        app.MapGet("/stage/scene", () => Results.Json<object>(routes.Scene.ForRuntime(), StageSceneJson.Options));
         app.MapGet("/stage/routes", () => Results.Json(stageRoutes.Build(), StageJson.Options));
         app.MapGet("/stage/locales", () => Results.Json(strings.Locales(), StageJson.Options));
         app.MapGet("/stage/strings/{locale}", (string locale) => Results.Json(strings.Dictionary(locale), StageJson.Options));

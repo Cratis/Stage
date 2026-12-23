@@ -11,7 +11,7 @@ internal static class SemanticGraphBrowser
     internal const string Route = "/stage/graphs";
 
     internal static void Map(WebApplication app, ISemanticRuntime runtime, Func<bool> ready, Func<HttpContext, IResult?>? refusal = null) =>
-        app.MapGet($"{Route}/{{name}}", (HttpContext context, string name) => Detail(context, name, runtime, ready, refusal));
+        app.MapGet($"{Route}/{{name}}", (HttpContext context, string name) => SemanticReadModelBrowser.OrUnread(context, () => Detail(context, name, runtime, ready, refusal)));
 
     static async Task<IResult> Detail(HttpContext context, string name, ISemanticRuntime runtime, Func<bool> ready, Func<HttpContext, IResult?>? refusal)
     {

@@ -481,19 +481,20 @@ guarded empty write for a successful command with no facts. If that guard defini
 the Host can retry the same decision, with its generated values unchanged, only if settlement invoked no
 commands. An invoked command prevents automatic retry; the operation returns a concurrency violation.
 Repeated tail movement also returns a conflict after eight attempts. An unknown write outcome is never
-retried or reported as success: the session faults until it can be reconstructed. Unreadable or unsupported
+retried or reported as success: the session faults until it can be reconstructed. Incomplete or unsupported
 outside history also faults the session. Legacy custom appenders without fact-reading or guarded-write
 capabilities retain their conservative safety checks.
 
 Against Chronicle, semantic queries and compatibility read-model queries read the log tail first and
 incorporate outside facts through that observed tail before returning results. Appends after that tail
-is read are picked up by a later operation. If the outside suffix cannot be read completely or cannot
+is read are picked up by a later operation. If the outside suffix is incomplete or cannot
 extend the semantic world, the session faults instead of returning stale success; `/stage/status` reports
 `unsupported` with the fault reason. `ready` means the session is initialized and has no known runtime
 fault, not that it continuously follows the log: status checks do not refresh it. Live query subscriptions
 see outside appends when the next query or command refreshes the world; there is no background polling.
 Each query costs one tail read against the kernel while the session is held, so a slow kernel delays
-concurrent queries. A tail or read failure faults the session until it restarts.
+concurrent queries. If the tail or the outside facts cannot be fetched, only that operation is refused
+and the next one reads again; history that was read but cannot be used still faults the session until it restarts.
 
 The Cratis renderer renders protected reads as Arc read protection (see [Protected reads rendering](../reference/protected-reads-rendering.md)),
 refusing only the shapes it cannot preserve with `STAGE-ESM-044`. The Contracts `EventModelLoader` admits the preamble and records it as `EventModel.ProtectedCommandReads`; the legacy syntax renderer, the `eventmodel` Host engine, the structural runner and `StageCommandHandlerProvider` refuse such a model with the same code. Without the preamble,

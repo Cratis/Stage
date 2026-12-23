@@ -17,8 +17,8 @@ internal static class SemanticReadModelBrowser
 
     internal static void Map(WebApplication app, BrowserContext browser)
     {
-        app.MapGet(Route, (Func<HttpContext, Task<IResult>>)(context => List(context, browser)));
-        app.MapGet($"{Route}/{{id}}", (HttpContext context, string id) => Detail(context, id, browser));
+        app.MapGet(Route, (Func<HttpContext, Task<IResult>>)(context => OrUnread(context, () => List(context, browser))));
+        app.MapGet($"{Route}/{{id}}", (HttpContext context, string id) => OrUnread(context, () => Detail(context, id, browser)));
     }
 
     internal static void MapEventModel(WebApplication app)
@@ -50,6 +50,21 @@ internal static class SemanticReadModelBrowser
     internal static IResult? Fault(ISemanticRuntime runtime) => runtime is ISemanticRuntimeStatus { FaultReason: { } reason }
         ? Results.Json(new { state = "faulted", reason }, StageJson.Options, statusCode: StatusCodes.Status503ServiceUnavailable)
         : null;
+
+    // The world could not be read this time. The session is intact, so the caller may ask again.
+    internal static async Task<IResult> OrUnread(HttpContext context, Func<Task<IResult>> read)
+    {
+        try
+        {
+            return await read();
+        }
+        catch (SemanticQueryUnsupported unread)
+        {
+            context.Response.Headers.RetryAfter = "1";
+
+            return Results.Json(new { state = "unavailable", reason = unread.Message }, StageJson.Options, statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
 
     static IResult EventModelResponse() => Results.Json(
         new

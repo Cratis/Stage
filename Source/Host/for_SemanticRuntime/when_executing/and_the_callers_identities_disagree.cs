@@ -8,12 +8,13 @@ using Cratis.Arc.Validation;
 using Cratis.Execution;
 using Cratis.Specifications;
 using Cratis.Stage.Api;
+using Cratis.Stage.Host.for_SemanticRuntime.given;
 using Cratis.Stage.Semantics;
 using Xunit;
 
 namespace Cratis.Stage.Host.for_SemanticRuntime.when_executing;
 
-public class and_the_callers_identities_disagree : given.a_semantic_runtime
+public class and_the_callers_identities_disagree : a_semantic_runtime
 {
     CommandResult _result = null!;
 

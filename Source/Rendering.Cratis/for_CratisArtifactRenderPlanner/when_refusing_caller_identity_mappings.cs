@@ -39,6 +39,7 @@ public class when_refusing_caller_identity_mappings
     {
         const string Reaction = """
 
+                slice Automation Recording
                   command Start
                     id String identifier
                     produces Started

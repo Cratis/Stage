@@ -41,7 +41,9 @@ public static class StageSceneConversion
     {
         new ScreenTemplateAdmission().VisitApplication(application);
 
-        return CommandFieldChoices.Attach(TableSearches.Attach(WithDesignSystem(new ScreenplaySceneVisitor().Visit(ItemFormActionInputs.Apply(application)), application, null), application), application);
+        var scene = WithDesignSystem(new ScreenplaySceneVisitor().Visit(ItemFormActionInputs.Apply(application)), application, null);
+
+        return CommandFieldChoices.Attach(OutletFilterChoices.Attach(TableSearches.Attach(scene, application), application), application);
     }
 
     /// <summary>
@@ -59,7 +61,7 @@ public static class StageSceneConversion
         {
             ConversionDiagnostics = [.. converted.ConversionDiagnostics.Where(diagnostic => diagnostic.Code != UiSyntaxAdmission.PickerDiagnosticCode), .. diagnostics.All]
         };
-        return CommandFieldChoices.Attach(TableSearches.Attach(supported, application), application);
+        return CommandFieldChoices.Attach(OutletFilterChoices.Attach(TableSearches.Attach(supported, application), application), application);
     }
 
     static SceneApplication WithDesignSystem(SceneApplication scene, ApplicationSyntax application, global::Cratis.Scene.Screenplay.ConversionDiagnostics? diagnostics)

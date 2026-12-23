@@ -89,7 +89,7 @@ public class when_planning_literal_running_total_operands
         // Chronicle's Add throws on a property it has set to null (clear), where the reference starts again from 0.
         var plan = when_rendering_a_pure_reducer.Plan(await when_rendering_a_pure_reducer.Load(OptionalTotals));
 
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017" && diagnostic.Message.Contains("cannot also be cleared", StringComparison.Ordinal));
+        Assert.Contains("cannot also be cleared", when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan).Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -108,7 +108,7 @@ public class when_planning_literal_running_total_operands
         }
         else
         {
-            Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017" && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error);
+            when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan);
         }
     }
 }

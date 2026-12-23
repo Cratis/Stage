@@ -92,6 +92,9 @@ internal static class SemanticRunScopedMappings
 
             switch (mapping.Operation)
             {
+                case SemanticProjectionOperation.Clear:
+                    from.Clear(property);
+                    break;
                 case SemanticProjectionOperation.Set:
                     if (mapping.Source is SemanticProjectionLiteral literal)
                     {

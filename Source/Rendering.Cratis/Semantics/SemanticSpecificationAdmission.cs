@@ -53,7 +53,10 @@ internal static partial class SemanticSpecificationAdmission
 
     static IEnumerable<SemanticSpecification> AdmissibleSpecifications(SemanticApplicationContext context, SemanticSlice slice, ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
-        var withoutIdentity = WithoutIdentityDetailSpecifications(slice.Specifications, context, diagnostics);
+        var withoutIdentity = WithoutIdentityDetailSpecifications(
+            slice.Specifications.Where(specification => !context.SpecificationsUsingUnimplementedReadModels.ContainsKey(specification.Id)),
+            context,
+            diagnostics);
         var withoutV2 = SemanticCommandBodyAdmission.WithoutResultV2Specifications(withoutIdentity, context, diagnostics);
         var withoutCascades = WithoutReactionCascades(context, withoutV2, diagnostics);
         var withoutBodies = SemanticCommandBodyAdmission.WithoutBodySpecifications(withoutCascades, context, diagnostics);
@@ -95,7 +98,15 @@ internal static partial class SemanticSpecificationAdmission
             diagnostics.Add(new("STAGE-ESM-016", ArtifactRenderDiagnosticSeverity.Error, calendarRejection, specification.Id));
             return;
         }
+
         if (TryRefuseUnboundEventMetadata(context, specification, diagnostics)) return;
+
+        if (UnimplementedQuery(context, specification) is { } query)
+        {
+            diagnostics.Add(new("STAGE-ESM-011", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' needs results from unimplemented query '{query.Name}'.", specification.Id));
+            return;
+        }
+
         if (TryValidateProjectedFacts(context, specification, diagnostics)) return;
         if (TryRefuseAppend(context, specification, diagnostics)) return;
 

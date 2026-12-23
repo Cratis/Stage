@@ -16,7 +16,7 @@ internal static partial class SemanticSpecificationAdmission
     {
         foreach (var specification in slice.Specifications)
         {
-            if (specification.ThenInvocations.IsDefaultOrEmpty) continue;
+            if (specification.ThenInvocations.IsDefaultOrEmpty || context.SpecificationsUsingUnimplementedReadModels.ContainsKey(specification.Id)) continue;
             if (HasIdentityDetailAdmission(context, slice, specification)) continue;
             if (InvocationRejection(context, slice, specification) is not { } reason) continue;
             diagnostics.Add(new("STAGE-ESM-016", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' cannot render ThenInvocations: {reason}", specification.Id));

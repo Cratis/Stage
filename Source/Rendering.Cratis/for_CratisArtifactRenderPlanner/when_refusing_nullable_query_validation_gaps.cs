@@ -27,9 +27,15 @@ public class when_refusing_nullable_query_validation_gaps : Specification
         var located = context.SelectedSlices().Single(value => value.Slice.Queries.Length > 0);
         var slice = key ? located.Slice with
         {
-            Queries = [.. located.Slice.Queries.Select(query => query with { Argument = query.Argument with { Type = query.Argument.Type with { IsOptional = true } } })]
+            Queries = [.. located.Slice.Queries.Select(query => query.Name == "InvoicesById" && query.Argument is { } argument
+                ? query with { Argument = argument with { Type = argument.Type with { IsOptional = true } } }
+                : query)]
         } : located.Slice;
         var diagnostics = SemanticCratisAdmission.Evaluate(context, [located with { Slice = slice }]);
-        diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-ESM-010" && diagnostic.Message.Contains("Arc skips validation for null arguments", StringComparison.Ordinal)).ShouldBeTrue();
+        var query = Assert.Single(slice.Queries, candidate => candidate.Name == "InvoicesById");
+        Assert.Contains(diagnostics, diagnostic => diagnostic.Code == ArtifactRenderDegradationCodes.UnsupportedConstruct &&
+            diagnostic.Artifact == query.Id && diagnostic.Message.Contains("STAGE-ESM-010", StringComparison.Ordinal) &&
+            diagnostic.Message.Contains("Arc skips validation for null arguments", StringComparison.Ordinal));
+        Assert.Contains(query.Id, context.UnimplementedQueries.Keys);
     }
 }

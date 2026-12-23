@@ -114,6 +114,10 @@ internal static class SemanticStateViewArtifactRenderer
                     builder.Line($"// STAGE-DEGRADE-002: {path} mapping omitted (reached through an optional property)");
                 }
             }
+            else if (context.UnimplementedReadModels.ContainsKey(readModel.Id))
+            {
+                builder.Line("// STAGE-DEGRADE-002: the unsupported projection is not registered");
+            }
             else if (context.Degradations.Exists(degradation => degradation.Diagnostic.Artifact == readModel.Id))
             {
                 builder.Line("// STAGE-DEGRADE-002: no projection or reducer builds this read model");
@@ -132,7 +136,8 @@ internal static class SemanticStateViewArtifactRenderer
             RenderPassivity(builder, readModel, context);
             builder.Attribute("global::Cratis.Arc.Queries.ModelBound.ReadModelAttribute")
                 .OpenBlock(Declaration(readModel, located, context));
-            foreach (var (name, summary) in SemanticQueryToneRendering.Members(queries))
+            var implemented = queries.Where(query => !context.UnimplementedQueries.ContainsKey(query.Id)).ToArray();
+            foreach (var (name, summary) in SemanticQueryToneRendering.Members(implemented))
             {
                 builder.Summary(summary).Line($"public string? {name} {{ get; init; }}").BlankLine();
             }
@@ -142,12 +147,12 @@ internal static class SemanticStateViewArtifactRenderer
                 RenderQuery(builder, query, readModel, types, context);
             }
 
-            foreach (var query in queries.Where(query => query.Where is not null))
+            foreach (var query in implemented.Where(query => query.Where is not null))
             {
                 SemanticQueryWhereRendering.RenderMatch(builder, query, readModel, context.MemberNames.Query(query), context);
             }
 
-            foreach (var query in queries.Where(query => query.Tones is not null))
+            foreach (var query in implemented.Where(query => query.Tones is not null))
             {
                 SemanticQueryToneRendering.RenderApply(builder, query, readModel, context.MemberNames.Query(query), context);
             }
@@ -234,6 +239,12 @@ internal static class SemanticStateViewArtifactRenderer
         var readModelName = Identifiers.ToPascalCase(readModel.Name);
         var methodName = context.MemberNames.Query(query);
         var documentation = RenderQueryDocumentation(builder, query, context);
+        if (context.UnimplementedQueries.ContainsKey(query.Id))
+        {
+            SemanticQueryContextRuntime.RenderPlaceholder(documentation, query, readModelName, methodName, types);
+            return;
+        }
+
         if (context.PerformedQueries.Contains(query.Id))
         {
             RenderPerformedQuery(documentation, query, readModelName, methodName, types, context);
@@ -290,9 +301,14 @@ internal static class SemanticStateViewArtifactRenderer
     static CSharpCodeBuilder RenderQueryDocumentation(CSharpCodeBuilder builder, SemanticKeyedQuery query, SemanticApplicationContext context)
     {
         var documentation = context.Docs(query.Id).Render(builder.BlankLine(), $"Queries {Identifiers.ToWords(context.ReadModels[query.ReadModel].Name)} through {context.MemberNames.Query(query)}.");
-        if (!context.PerformedQueries.Contains(query.Id))
+        var placeholder = context.UnimplementedQueries.ContainsKey(query.Id);
+        if (placeholder || !context.PerformedQueries.Contains(query.Id))
         {
-            documentation.Parameter("readModels", "The read-model store.");
+            if (!placeholder)
+            {
+                documentation.Parameter("readModels", "The read-model store.");
+            }
+
             if (query.Argument is { Source: null } argument)
             {
                 documentation.Parameter(QueryArgument.For(argument, new SemanticTypeSystem(context)).Name, $"The {Identifiers.ToWords(argument.Name)} to query.");
@@ -372,7 +388,7 @@ internal static class SemanticStateViewArtifactRenderer
     static string Declaration(SemanticReadModel readModel, LocatedSemanticSlice located, SemanticApplicationContext context)
     {
         var types = new SemanticTypeSystem(context);
-        var queries = located.Slice.Queries.Where(query => query.ReadModel == readModel.Id).ToArray();
+        var queries = located.Slice.Queries.Where(query => query.ReadModel == readModel.Id && !context.UnimplementedQueries.ContainsKey(query.Id)).ToArray();
         var projection = context.Projections.Values.SingleOrDefault(candidate => candidate.ReadModel == readModel.Id);
         if (projection is { Scope: null })
         {

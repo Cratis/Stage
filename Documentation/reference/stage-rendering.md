@@ -129,8 +129,10 @@ conversion diagnostics before creating a profile; warnings alone do not refuse i
 | `STAGE-SCENE-ARRANGEMENT-002` | Error | Unsupported container kind |
 | `STAGE-SCENE-ARRANGEMENT-003` | Render finding | Unsupported Scene arrangement type |
 | `STAGE-SCENE-ARRANGEMENT-004` | Error | Invalid placement size or unknown size class |
+| `STAGE-SCENE-UI-001` | Error | UI syntax Stage cannot carry over, with its source location. This includes a `title` or another directive beside a `template` in the same screen. |
 | `STAGE-SCENE-LAYOUT-001` | Warning | Own layout the Stage frontend's fallback cannot draw in full |
 | `STAGE-SCENE-FORM-001` | Warning | An item action opens a form without a populate source, although the form has fields matching the screen's table row. Stage warns when it can identify one table row source. Add `populate from item` to prefill the form. Reported in the render plan and in `/stage/status` notes. |
+| `STAGE-SCENE-FORM-005` | Warning | An item action opens a form that leaves a required command input unsupplied. Stage warns only when no known source can fill the input. Add `with <input> from item.<field>` or a form field. Reported in the render plan and in `/stage/status` notes. |
 
 `ArrangementSelector.TrySelect` returns `false` for an unsupported arrangement type. `RenderPlanner` reports
 `ArrangementUnsupported` (value `20`) with `STAGE-SCENE-ARRANGEMENT-003` instead of throwing. A known freeform
@@ -364,6 +366,14 @@ Nullable keys and optional concept filters with `not empty` rules receive `STAGE
 Arc skips null concept values, while the reference validates nullable concept keys and rejects
 explicitly null filters. An omitted optional filter remains distinct from a supplied null.
 
+When Stage cannot safely render an admitted query's filter, tone or result shape, it retains the route, caller parameters and authorization. An authorized request to that endpoint returns HTTP 501 with `stage_not_implemented` instead of rows or exception details. Stage reports `STAGE-DEGRADE-002` with the reason and skips specifications that need the query's results. Strict planning rejects the degradation. Unsupported authorization or narrowing and signatures that cannot be generated remain refusals.
+
+An admitted command handler with a missing or non-C# body follows the same HTTP 501 rule: normal authorization still applies, and authorized callers receive `stage_not_implemented` without exception details or appended events.
+
+If Stage cannot render a state-view projection, it can retain the read-model type without registering the projection. Queries over that type keep their route and authorization but return HTTP 501 to authorized callers without executing a query body. Bound screens receive that query error. Specifications that seed, expect or query the read model are reported as skipped. The warning retains the original diagnostic code and cause: existing stored rows are no longer updated by the omitted projection. Strict planning still rejects the degradation.
+
+Stage leaves the original refusal in place unless the dependency index is complete and only queries and specifications depend on the projection or read model. Commands, reactions, abilities, captures, graphs, narrowing rules, state machines, workflows and unknown readers prevent omission. So does an opaque policy or an attached C# body anywhere in the application whose reads cannot be proved safe. This does not extend to passive replay, automation or translation slices, event-target projections, or whole-plan safety refusals.
+
 A query a `performer` answers is an opaque read: the executable model leaves it out of the slice's queries and carries its shape - the read model, cardinality, delivery, `by` key and filters, and who may call it (`SemanticPerformedQueryShape.Authorization`, Screenplay 4.236) - on the `QueryPerformer` implementation requirement. Stage renders it as the query that shape states: the read model record, the query method with its route, parameters (filters in declaration order, optional ones defaulted) and the `[Authorize]` policy the model names, and a read model such a query returns needs no projection or reducer. When a verified inline `csharp` or file body is attached, Stage embeds it in a compile-checked helper. The body returns a read-model instance (or null) for a single query, or `IEnumerable<ReadModel>` for a collection. `readModels` is the current read-model collection; caller arguments are available both as their camelCase parameter names and as PascalCase properties on `context.Arguments`. The application-local context also supplies `Tenant` (string), `Identity` (`ClaimsPrincipal`), and `ReceivedAt` (`DateTimeOffset` captured by Arc at query receipt). It deliberately has no command causation, `CausedBy`, or event `Occurred` member. Snapshot queries load instances once. The body is synchronous C#, not a pure reducer sandbox. Observable/live performers have no body-owned stream and render as explicit gaps rather than applying a body to read-model emissions. A body in another language now refuses planning with `STAGE-IMPL-LANGUAGE`; it never becomes a gap or stub, even in Stub mode. A missing attachment, changed or hash-invalid body, or body compile error retains its existing diagnostics and gap handling. Both planning and direct shape rendering produce the same compilable method boundary, throwing `NotImplementedException` with `Query '<name>' (requirement <id>) is not runnable: <reason>`. Planning reports one `STAGE-IMPL-006` Warning per such query ("performer rendered as a gap"), preserving the original reason, compiler diagnostic and body source location when available. The generated artifacts remain available.
 
 Each gap has `ArtifactImplementationGapOrigin.Unverified`, an additive public contract member with minor-version intent, the compiler requirement identity, and the generated stub's signature, body locator and unrealized typed-context metadata. `STAGE-NOT-RUNNABLE.md` lists every gap in the plan. Any non-empty `ImplementationGaps` makes `Outcome` `Partial`; `Success` still means no Error diagnostics, so a partial gap plan can be successful without being fully runnable. Verified synchronous bodies remain unchanged, with `Outcome` `Complete` and no marker when no gaps exist. `STAGE-ESM-019`, `STAGE-ESM-020` and `STAGE-IMPL-005` keep their Error meanings for cases that still refuse; they are not reused as warnings. The semantic runtime continues to list the read model but not the opaque query. A policy implemented by code, a composite `by` key, an unresolved argument type, an observable single result or a required argument after an optional one refuse the read model with `STAGE-ESM-007`, naming the query and why. Explicit `scoped to` clauses remain refused by Screenplay (`PLAY0268`); Stage does not silently drop them.
@@ -455,13 +465,15 @@ In audited ESM versions only, a slice that fails while rendering degrades the sa
 failure, such as an unsupported construct the renderer attributes to its owner (`STAGE-ESM-012`), an invalid generated identifier
 (`STAGE-ESM-019`), an invalid typed context (`STAGE-ESM-021`) or an unprovable import
 (`STAGE-CSHARP-IMPORT`), omits every selected construct of that slice, because a slice artifact
-cannot be split. Each omitted construct records a `STAGE-DEGRADE-002` warning that keeps the
-original code and message, and owners proven to depend on it record `STAGE-DEGRADE-005`.
+cannot be split. In render-around mode, this also applies to invalid typed contexts found during
+slice admission or when rendering a wrapper for an operation owned by exactly one slice. Each
+omitted construct records a `STAGE-DEGRADE-002` warning that keeps the original code and message,
+and owners proven to depend on it record `STAGE-DEGRADE-005`.
 Rejected inline code (`STAGE-INLINE-INTEGRITY`) and refused authored reaction bodies are safety
-refusals and always refuse the whole render. Admission errors on commands, queries, reactions and shared types, typed-context
-descriptors that cannot be rendered for their operation, and failures in shared output that no
-single owner renders (policies, event sources, shared types, the scaffold, Scene data filters or
-the user interface), still refuse the whole render.
+refusals and always refuse the whole render. Other admission errors on commands, queries, reactions and shared types,
+invalid typed-context descriptors outside a single slice or rejected by descriptor verification,
+and failures in shared output that no single owner renders (policies, event sources, shared types,
+the scaffold, Scene data filters or the user interface), still refuse the whole render.
 
 The dependency proof tolerates unknown variants or unresolved identities only in the root
 event's own property-type subtree at supported traversal locations. Unclassified gaps,
@@ -640,7 +652,10 @@ An input of an action that names a subject, bound from anything other than `item
 the action, the input, its binding and its source location.
 
 Stage carries the subject as the Stage-local scene properties `actionSubject` and `subjectInputs`
-until Scene ships a typed `ActionSubject`.
+until Scene ships a typed `ActionSubject`. For plain `for item` actions on slice-owned screens, Stage
+uses Screenplay's effective inputs to fill required, non-generated command inputs that the form does
+not show and that are not already bound. On free screens, including those adopted by a slice, use an explicit
+`with <input> from item.<field>` binding to supply an input from the row.
 
 ## Claim-sourced event properties
 
@@ -990,7 +1005,9 @@ Non-colliding members retain their existing output.
 named `Handle` or `GetEventSourceId`, unsafe event/composite/response/concept members,
 unsafe read-model properties, identical query overloads, and colliding query parameters
 (including the injected `readModels` argument). Chronicle property-path collisions remain
-`STAGE-ESM-017`. These refusals identify the declaration rather than renaming stored data.
+`STAGE-ESM-017`; the projection is omitted with a `STAGE-DEGRADE-002` warning when only queries
+and specifications of the same read model depend on it, and refused otherwise. The diagnostics
+identify the declaration rather than renaming stored data.
 
 ## Generated C# observable list queries
 
@@ -1031,7 +1048,8 @@ The adapter subscribes only when its consumer subscribes; disposing the consumer
 subscription releases the underlying observation. Key arguments retain their concept types.
 
 Non-identifier keys, filtered optional lookups, and required single-result observable
-queries remain refused with `STAGE-ESM-010`. Screenplay rejects an unkeyed optional
+queries are not rendered: they return HTTP 501, and the `STAGE-DEGRADE-002` warning cites
+`STAGE-ESM-010`. Strict planning rejects them. Screenplay rejects an unkeyed optional
 lookup before Stage sees it, because an unkeyed query must return a collection.
 
 This support does not admit observable performer bodies. An observable collection

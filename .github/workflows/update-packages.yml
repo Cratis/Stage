@@ -25,7 +25,8 @@ jobs:
       # Keep Cratis.Choreography* compatible with the Choreography the pinned Chronicle kernel is built on
       # (Cratis.Chronicle.Testing's dependency). Newer job grain interfaces (Restart in 2.23) break the kernel's
       # Orleans proxies in Cratis.Chronicle.Core inside every rendered application. Bump with Chronicle.
-      nuget-package-exclusions: StyleCop.Analyzers,Microsoft.NETCore.App.Ref,Microsoft.Extensions.Telemetry.Abstractions,Microsoft.AspNetCore.TestHost,Microsoft.TemplateEngine.Abstractions,Microsoft.TemplateEngine.Edge,Microsoft.TemplateEngine.Orchestrator.RunnableProjects,Cratis.Fundamentals,Scriban,Cratis.Choreography,Cratis.Choreography.Chronicle,Cratis.Choreography.Storage.MongoDB
+      # Preserve the Roslyn holds because this list replaces the shared defaults.
+      nuget-package-exclusions: StyleCop.Analyzers,Microsoft.NETCore.App.Ref,Microsoft.Extensions.Telemetry.Abstractions,Microsoft.AspNetCore.TestHost,Microsoft.TemplateEngine.Abstractions,Microsoft.TemplateEngine.Edge,Microsoft.TemplateEngine.Orchestrator.RunnableProjects,Cratis.Fundamentals,Scriban,Cratis.Choreography,Cratis.Choreography.Chronicle,Cratis.Choreography.Storage.MongoDB,Microsoft.CodeAnalysis.CSharp,Microsoft.CodeAnalysis.Workspaces.Common,Microsoft.CodeAnalysis.Analyzers
       post-update-command: python3 Verification/verify-runtime-compatibility.py --self-test --synchronize && python3 Verification/synchronize-rendered-pins.py --self-test && python3 Verification/synchronize-rendered-pins.py
       publication-mode: pull-request
       pull-request-label: patch

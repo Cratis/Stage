@@ -75,7 +75,7 @@ With [ESM v82](schemas/esm-v82.schema.json), a root projection `from` handler ca
 changes an existing matching row and never creates one or backfills later. Stage renders it as Chronicle's `UpdateOnly()`
 or `updateOnly: true` on a model-bound `FromEvent` attribute. Stage still refuses update-only child or nested handlers,
 handlers with a parent key, and events shared with a join or join removal (`STAGE-ESM-093`). Chronicle also disallows
-update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.44.0 cannot express those shapes.
+update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.45.1 cannot express those shapes.
 
 Stage's executor honors update-only handlers. Stage refuses to generate a read-model or query specification if its
 events reach an update-only handler of the projection under test (`STAGE-ESM-011`), because Chronicle's `ReadModelScenario`

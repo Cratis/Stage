@@ -24,6 +24,9 @@ contract or appends that contract to the local event log. Chronicle's event resu
 returned local envelopes, including their contract and append tags. Publication writes to the outbox,
 not the local event log.
 
+To use the origin's generated C# types instead of local foreign contracts, see
+[Import an origin's event contracts](plan-from-sources.md#import-an-origins-event-contracts).
+
 ## Inbound subset
 
 A supported capture has an events source, one foreign origin, a key on every source contract, and

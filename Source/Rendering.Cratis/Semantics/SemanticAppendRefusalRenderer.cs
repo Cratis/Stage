@@ -29,18 +29,16 @@ internal static class SemanticAppendRefusalRenderer
         foreach (var given in specification.GivenEvents)
         {
             var contract = context.Events[given.EventContract];
-            var arguments = contract.Properties.Select(property => types.Value(given.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
             var source = types.EventSourceExpression(types.Value(given.EventSource!.Value, given.EventSource.Type), given.EventSource.Type);
-            builder.Line($"(await _scenario.EventLog.Append({source}, new {types.EventType(contract)}({string.Join(", ", arguments)}))).IsSuccess.ShouldBeTrue();");
+            builder.Line($"(await _scenario.EventLog.Append({source}, {types.EventFact(contract, given.Values)})).IsSuccess.ShouldBeTrue();");
         }
 
         builder.Line("_givenEventCount = _scenario.AppendedEvents.Count(entry => entry.Result.IsSuccess);")
             .EndBlock().BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Because()");
         var append = specification.WhenAppended!;
         var appended = context.Events[append.EventContract];
-        var appendArguments = appended.Properties.Select(property => types.Value(append.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
         var appendSource = types.EventSourceExpression(types.Value(append.EventSource!.Value, append.EventSource.Type), append.EventSource.Type);
-        SemanticSpecificationIdentityRendering.RenderAction(builder, specification.GivenIdentity, $"_result = await _scenario.EventLog.Append({appendSource}, new {types.EventType(appended)}({string.Join(", ", appendArguments)}));");
+        SemanticSpecificationIdentityRendering.RenderAction(builder, specification.GivenIdentity, $"_result = await _scenario.EventLog.Append({appendSource}, {types.EventFact(appended, append.Values)});");
         builder.EndBlock().BlankLine()
             .Line("[global::Xunit.FactAttribute] void should_not_succeed() => _result.IsSuccess.ShouldBeFalse();")
             .Line($"[global::Xunit.FactAttribute] void should_report_the_constraint_violation() => _result.ConstraintViolations.Any(violation => violation.ConstraintName == {CSharpCodeBuilder.StringLiteral(constraint.Name)}).ShouldBeTrue();");

@@ -73,6 +73,11 @@ internal static class CratisScaffoldArtifacts
         }
         planned = context.Realization is null ? planned : RealizationScaffold.Patch(planned, context.Realization, context.RootNamespace, ForwardedIdentitySigning.Settings(context.ApplicationName!, context.Signed));
         planned = context.ContractsFolder is null ? planned : EventContractsScaffold.Patch(planned, context.ContractsFolder);
+        if (context.ApplicationName is not null && planned.RelativePath.EndsWith(".csproj", StringComparison.Ordinal) &&
+            !planned.RelativePath.Contains('/', StringComparison.Ordinal) && OriginContractsInput.TryRead(context.Profile, out var origins) && !origins.IsEmpty)
+        {
+            planned = EventContractsScaffold.AddOriginReferences(planned, origins);
+        }
         planned = context.UsesGraphs && context.ApplicationName is not null ? GraphScaffold.Patch(planned, context.ApplicationName) : planned;
         if (context.UsesLifecycleSpecifications)
         {

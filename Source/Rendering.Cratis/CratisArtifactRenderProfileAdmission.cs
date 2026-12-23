@@ -228,6 +228,12 @@ static class CratisArtifactRenderProfileAdmission
             return false;
         }
 
+        if (!Realization.OriginContractsInput.TryRead(profile, out var origins) || (model is null && !origins.IsEmpty))
+        {
+            mismatch = "The Cratis profile carries malformed, duplicate or non-canonical origin contracts, or carries origin contracts without a source model.";
+            return false;
+        }
+
         return true;
     }
 

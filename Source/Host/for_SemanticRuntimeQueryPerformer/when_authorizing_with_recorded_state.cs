@@ -61,7 +61,7 @@ public class when_authorizing_with_recorded_state : Specification
                       requestedBy = requestedBy
             """);
         _log = new();
-        _http = new() { HttpContext = new DefaultHttpContext() };
+        _http = new();
         var provider = new SemanticRuntimeQueryPerformerProvider([_log.Runtime(plan, SemanticWorld.Empty)], [new DynamicTypeFactory()], [_http]);
         _performer = provider.Performers.Single(performer => performer.Name == "RequestById");
         _beforeRecording = Authorize("first", "alice");
@@ -94,7 +94,11 @@ public class when_authorizing_with_recorded_state : Specification
 
     bool Authorize(string request, string? caller)
     {
-        _http.HttpContext!.User = caller is null ? new() : new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, caller)], "fixture"));
+        // The accessor is async-local, so a context set in Establish does not reach Because.
+        _http.HttpContext = new DefaultHttpContext
+        {
+            User = caller is null ? new() : new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, caller)], "fixture"))
+        };
         return _performer.IsAuthorized(Context(request));
     }
 

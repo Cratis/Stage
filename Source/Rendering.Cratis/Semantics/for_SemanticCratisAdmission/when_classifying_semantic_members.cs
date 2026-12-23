@@ -18,12 +18,13 @@ public class when_classifying_semantic_members
         [SemanticTypeReferenceKind.Primitive, SemanticTypeReferenceKind.Concept, SemanticTypeReferenceKind.CompositeType],
         [SemanticTypeReferenceKind.Unknown, SemanticTypeReferenceKind.IdentityReadModel]);
 
+    // STAGE-ESM-016 refuses a model with the Time primitive (ESM v86) before admission reads its types.
     [Fact]
     public void should_classify_every_primitive_type() => AssertCoverage(
         [SemanticPrimitiveType.Uuid, SemanticPrimitiveType.Text, SemanticPrimitiveType.WholeNumber,
             SemanticPrimitiveType.DecimalNumber, SemanticPrimitiveType.Boolean, SemanticPrimitiveType.Date,
             SemanticPrimitiveType.DateTime],
-        [SemanticPrimitiveType.Unknown]);
+        [SemanticPrimitiveType.Time, SemanticPrimitiveType.Unknown]);
 
     [Fact]
     public void should_classify_every_validation_rule_kind() => AssertCoverage(

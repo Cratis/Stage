@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Screenplay;
 
 namespace Cratis.Stage.Contracts.Scene;
 
@@ -11,6 +12,7 @@ namespace Cratis.Stage.Contracts.Scene;
 internal static class UnpopulatedItemForms
 {
     internal const string DiagnosticCode = "STAGE-SCENE-FORM-001";
+    internal const string MissingInputDiagnosticCode = "STAGE-SCENE-FORM-005";
 
     static readonly JsonElement _emptyArray = JsonSerializer.SerializeToElement(System.Array.Empty<object>());
 
@@ -33,6 +35,93 @@ internal static class UnpopulatedItemForms
             {
                 if (WarningFor(Member(action, "properties"), members) is { } warning) yield return warning;
             }
+        }
+    }
+
+    internal static IEnumerable<string> MissingInputsIn(
+        JsonElement scene,
+        IEnumerable<SemanticCommand> commands,
+        IReadOnlyDictionary<SemanticId, string> keys,
+        Func<SemanticProperty, string> memberName)
+    {
+        var commandsByKey = commands.ToLookup(command => keys[command.Id], StringComparer.Ordinal);
+        return Array(Member(scene, "screens")).SelectMany(screen => WarningsForScreen(screen, commandsByKey, memberName));
+    }
+
+    static IEnumerable<string> WarningsForScreen(
+        JsonElement screen,
+        ILookup<string, SemanticCommand> commands,
+        Func<SemanticProperty, string> memberName)
+    {
+        var actions = ScreenComponents(screen).Where(component => Text(component, "componentName") == "core:action")
+            .Select(component => Member(component, "properties"))
+            .Where(action => Text(action, "actionSubject") == "item" && Text(action, "metadataStatus") == "available");
+
+        foreach (var action in actions)
+        {
+            if (Text(action, "form") is not { } form || Text(action, "command") is not { } name) continue;
+            var key = Text(action, "commandKey") ?? name;
+            if (commands[key].Take(2).ToArray() is not [var command] || CanPopulate(screen, action, form)) continue;
+
+            foreach (var input in MissingInputs(action, command, memberName))
+            {
+                yield return $"Form '{form}' for item action '{name}' does not supply required input '{input}'. Add 'with {input} from item.<field>' or a form field.";
+            }
+        }
+    }
+
+    static IEnumerable<string> MissingInputs(JsonElement action, SemanticCommand command, Func<SemanticProperty, string> memberName)
+    {
+        if (Text(action, "schema") is not { } schemaText || ParseSchema(schemaText) is not { } schema) yield break;
+        using (schema)
+        {
+            var properties = Member(schema.RootElement, "properties");
+            var required = Array(Member(schema.RootElement, "required")).Where(value => value.ValueKind == JsonValueKind.String)
+                .Select(value => value.GetString()).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            // The runtime can generate fields for a form without its own. Diagnose only a known, non-empty field list.
+            var fields = Array(Member(action, "fields")).Select(field => Text(field, "sourceProperty") ?? Text(field, "name")).ToArray();
+            if (fields.Length == 0 || fields.Any(field => field is null)) yield break;
+
+            foreach (var input in command.Properties.Where(input => !input.IsGenerated && !input.Type.IsOptional))
+            {
+                var name = memberName(input);
+                var definition = Member(properties, name);
+                if (!required.Contains(name) || definition.ValueKind != JsonValueKind.Object) continue;
+                if (MaySupplyInput(action, fields, name, definition) || HasBinding(action, input.Name)) continue;
+                yield return input.Name;
+            }
+        }
+    }
+
+    static bool MaySupplyInput(JsonElement action, IEnumerable<string?> fields, string name, JsonElement definition) =>
+        fields.Any(field => field == name || field?.StartsWith($"{name}.", StringComparison.Ordinal) == true) ||
+        HasBinding(action, name) ||
+        // A picker or the identifier fill may get its value from a row, route or session we cannot know at plan/load time.
+        Member(definition, SchemaSynthesizer.ReferenceKeyword).ValueKind != JsonValueKind.Undefined ||
+        (Text(definition, "format") == "uuid" && Text(definition, SchemaSynthesizer.ConceptKeyword) is not null);
+
+    static bool HasBinding(JsonElement action, string name) =>
+        Member(Member(action, "subjectInputs"), name).ValueKind != JsonValueKind.Undefined ||
+        Member(Member(action, "subjectValues"), name).ValueKind != JsonValueKind.Undefined ||
+        Member(Member(action, "arguments"), name).ValueKind != JsonValueKind.Undefined ||
+        Array(Member(action, "arguments")).Any(argument => Text(argument, "name") == name);
+
+    // Population can supply even fields the form does not list. Do not presume what its answer contains.
+    static bool CanPopulate(JsonElement screen, JsonElement action, string form) =>
+        IsPopulateSource(Member(action, "populateSource")) || Array(Member(screen, "forms")).Any(candidate =>
+            Text(candidate, "name") == form && IsPopulateSource(Member(candidate, "populateSource")));
+
+    static bool IsPopulateSource(JsonElement source) => HasPopulateSource(source) || Text(Member(source, "itemBinding"), "path") == string.Empty;
+
+    static JsonDocument? ParseSchema(string schema)
+    {
+        try
+        {
+            return JsonDocument.Parse(schema);
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 

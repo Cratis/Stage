@@ -280,10 +280,7 @@ internal static class StageSceneDocument
     static void Apply(JsonObject screen, IReadOnlyDictionary<string, Command> commands)
     {
         var forms = (screen["forms"] as JsonArray ?? []).OfType<JsonObject>().Select(form => Enrich(form, commands)).ToArray();
-        var formsByCommand = forms
-            .Where(form => Text(form, "forCommand") is not null)
-            .GroupBy(form => Text(form, "forCommand")!, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        var formsByCommand = FirstFormByCommand.In(forms.Where(form => Text(form, "forCommand") is not null), form => Text(form, "forCommand")!);
 
         var slotContent = screen["slotContent"] as JsonObject ?? [];
         foreach (var (_, slot) in slotContent)

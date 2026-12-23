@@ -347,6 +347,8 @@ internal static class SemanticHost
             var document = JsonSerializer.SerializeToElement(scene, StageSceneJson.Options);
             notes.AddRange(UnpopulatedItemForms.In(document, slices.SelectMany(slice => slice.ReadModels), slices.SelectMany(slice => slice.Queries), property => property.Name)
                 .Select(message => new SemanticModelLoadDiagnostic(UnpopulatedItemForms.DiagnosticCode, message) { Severity = DiagnosticSeverity.Warning }));
+            notes.AddRange(UnpopulatedItemForms.MissingInputsIn(document, slices.SelectMany(slice => slice.Commands), CommandSceneKeys.For(model.Model.Application), property => property.Name)
+                .Select(message => new SemanticModelLoadDiagnostic(UnpopulatedItemForms.MissingInputDiagnosticCode, message) { Severity = DiagnosticSeverity.Warning }));
         }
 
         return (model, scene);

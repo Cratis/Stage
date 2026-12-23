@@ -3,6 +3,7 @@
 
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Rendering.Cratis.Naming;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -54,7 +55,8 @@ internal static class SemanticImportedTypeUses
             var type = @event.Properties.Select(property => property.Type.Target).First(affected.ContainsKey);
             yield return SemanticOriginContracts.Error(@event.Id, $"Imported shared type '{affected[type].Type}' cannot be used in the declaration of event '{@event.Name}'.");
         }
-        foreach (var diagnostic in Bodies(context, imports.Values)) yield return diagnostic;
+        var wrappers = affected.Keys.Where(id => !imports.ContainsKey(id)).Select(id => context.Types[id]);
+        foreach (var diagnostic in Bodies(context, imports.Values, wrappers)) yield return diagnostic;
     }
 
     static Dictionary<SemanticId, OriginContractDefinition> ContainingTypes(
@@ -97,9 +99,13 @@ internal static class SemanticImportedTypeUses
         (slice.Captures.Any(capture => capture.EventsSource?.Events.Contains(append.EventContract) == true) ||
             slice.Projections.Any(projection => projection.Scope?.From.Any(from => from.EventContract == append.EventContract) == true));
 
-    static IEnumerable<ArtifactRenderDiagnostic> Bodies(SemanticApplicationContext context, IEnumerable<OriginContractDefinition> imports)
+    static IEnumerable<ArtifactRenderDiagnostic> Bodies(
+        SemanticApplicationContext context,
+        IEnumerable<OriginContractDefinition> imports,
+        IEnumerable<SemanticCompositeType> wrappers)
     {
-        var names = imports.Select(type => type.Type[(type.Type.LastIndexOf('.') + 1)..]).ToHashSet(StringComparer.Ordinal);
+        var importedNames = imports.Select(type => type.Type[(type.Type.LastIndexOf('.') + 1)..]).ToHashSet(StringComparer.Ordinal);
+        var names = importedNames.Concat(wrappers.Select(type => Identifiers.ToPascalCase(type.Name))).ToHashSet(StringComparer.Ordinal);
         var request = context.Request;
         if (request.ImplementationRequirements.IsDefaultOrEmpty || request.ImplementationContents is not { } contents) yield break;
         foreach (var requirement in request.ImplementationRequirements)
@@ -118,9 +124,10 @@ internal static class SemanticImportedTypeUses
                 .Select(token => token.ValueText).Distinct(StringComparer.Ordinal);
             foreach (var name in mentions)
             {
+                var type = importedNames.Contains(name) ? $"imported shared type '{name}'" : $"local composite '{name}' containing an imported shared type";
                 yield return SemanticOriginContracts.Error(
                     requirement.Source?.SemanticId ?? context.Application.Id,
-                    $"Implementation requirement '{requirement.RequirementId}' cannot name imported shared type '{name}'.");
+                    $"Implementation requirement '{requirement.RequirementId}' cannot name {type}.");
             }
         }
     }

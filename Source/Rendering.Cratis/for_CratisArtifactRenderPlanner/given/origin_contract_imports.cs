@@ -104,7 +104,7 @@ public class origin_contract_imports : a_translation_specification_application
         return new CratisArtifactRenderPlanner().Plan(request);
     }
 
-    protected static Task<LoadedSemanticModel> LoadWithReducer(string? line = null)
+    protected static Task<LoadedSemanticModel> LoadWithReducer(string? line = null, string additionalTypes = "")
     {
         const string consumer = """
             concept OrderId : Uuid
@@ -131,7 +131,7 @@ public class origin_contract_imports : a_translation_specification_application
         if (line is not null) reducer = reducer.Replace("return new Total", $"{line}\n          return new Total", StringComparison.Ordinal);
 
         // Load both modules in one compilation so the reducer descriptors identify the rendered model revision.
-        return when_rendering_a_pure_reducer.Load($"{consumer}\n{reducer}");
+        return when_rendering_a_pure_reducer.Load($"{additionalTypes}{consumer}\n{reducer}");
     }
 }
 #endif

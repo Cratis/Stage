@@ -12,29 +12,37 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_imp
 
 public class with_authored_reducer_bodies : given.origin_contract_imports
 {
+    const string Wrappers = "type Envelope\n  carrier CarrierKind\ntype ShipmentEnvelope\n  envelope Envelope\n";
+
     OriginContractsManifest _manifest = null!;
     LoadedSemanticModel _comment = null!;
-    LoadedSemanticModel _identifier = null!;
+    (string Type, LoadedSemanticModel Model)[] _identifiers = null!;
     ArtifactRenderPlan _commentPlan = null!;
-    ArtifactRenderPlan _identifierPlan = null!;
+    (string Type, LoadedSemanticModel Model, ArtifactRenderPlan Plan)[] _identifierPlans = null!;
 
     async Task Establish()
     {
         _manifest = DeliveryManifest().Manifest;
-        _comment = await LoadWithReducer("// CarrierKind");
-        _identifier = await LoadWithReducer("_ = nameof(CarrierKind);");
+        _comment = await LoadWithReducer("// CarrierKind, Envelope, ShipmentEnvelope", Wrappers);
+        _identifiers =
+        [
+            ("CarrierKind", await LoadWithReducer("_ = nameof(CarrierKind);", Wrappers)),
+            ("Envelope", await LoadWithReducer("_ = new Envelope(new());", Wrappers)),
+            ("ShipmentEnvelope", await LoadWithReducer("_ = new ShipmentEnvelope(new(new()));", Wrappers))
+        ];
     }
 
     void Because()
     {
         _commentPlan = PlanSelected(_manifest, _comment, application: true);
-        _identifierPlan = PlanSelected(_manifest, _identifier, application: true);
+        _identifierPlans = [.. _identifiers.Select(item => (item.Type, item.Model, PlanSelected(_manifest, item.Model, application: true)))];
     }
 
-    [Fact] void should_allow_a_comment_naming_an_imported_type() => _commentPlan.Success.ShouldBeTrue();
-    [Fact] void should_emit_no_artifacts_when_an_identifier_names_an_imported_type() => _identifierPlan.Artifacts.ShouldBeEmpty();
-    [Fact] void should_locate_the_import_refusal_at_the_body_that_names_the_imported_type() =>
-        _identifierPlan.Diagnostics.ShouldContain(diagnostic => diagnostic.Code == "STAGE-IMPORT-001" &&
-            diagnostic.Artifact == _identifier.ImplementationRequirements.Single().Source.SemanticId);
+    [Fact] void should_allow_a_body_without_type_identifiers() => _commentPlan.Success.ShouldBeTrue();
+    [Fact] void should_emit_no_artifacts_when_a_body_names_an_affected_type() =>
+        _identifierPlans.Where(item => !item.Plan.Artifacts.IsEmpty).Select(item => item.Type).ShouldBeEmpty();
+    [Fact] void should_locate_each_import_refusal_at_the_body_that_names_the_affected_type() =>
+        _identifierPlans.Where(item => !item.Plan.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-IMPORT-001" &&
+            diagnostic.Artifact == item.Model.ImplementationRequirements.Single().Source.SemanticId)).Select(item => item.Type).ShouldBeEmpty();
 }
 #endif

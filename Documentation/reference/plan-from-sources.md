@@ -818,6 +818,14 @@ Any mismatch is `STAGE-IMPORT-001` and produces no artifacts. A property mismatc
 identifies the event and the property path, including `[]` for a collection element.
 One consumer type declaration cannot bind to two different origins.
 
+Stage also refuses an import that would replace a consumer concept marked as personal
+or secret data. This includes concepts anywhere inside an imported composite and
+marked enum concepts used as event properties or collection elements. Versions 1 and 2
+of the manifest cannot confirm that the imported type preserves those protections.
+Leave out the import and render the local event types instead; keep the protection
+marking. A scalar concept used directly on an event, on its own or as a collection
+element, is still converted to the consumer's own marked type.
+
 Origins whose public contracts contain only primitives and concepts still write
 version 1 manifests. Enums, composites and collections require a version 2 manifest
 and consumers on this release or later. If you have a version 1 manifest that names
@@ -852,7 +860,8 @@ slices outside the selected scope:
 - projections that read a property carrying an imported type (projections that read
   only other properties of the event can still use it);
 - authored C# bodies that use an identifier with the same name as an imported shared
-  type, even if it names an unrelated member. Comments and strings do not count.
+  type or a local composite that contains one at any depth, even if it names an
+  unrelated member. Comments and strings do not count.
 
 ### Switch from generated copies
 

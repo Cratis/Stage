@@ -19,7 +19,7 @@ public class a_refused_request : Specification
         _context.Response.Body = new MemoryStream();
     }
 
-    async Task Because()
+    protected async Task Rewrite()
     {
         // Arc performs the query before it starts a stream or accepts a websocket, and writes a refusal as plain JSON.
         await SemanticUnsupportedResponses.Rewrite(_context, async () =>

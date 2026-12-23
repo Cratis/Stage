@@ -10,6 +10,8 @@ public class for_a_websocket : given.a_refused_request
 {
     void Establish() => _context.Request.Headers.Upgrade = "websocket";
 
+    async Task Because() => await Rewrite();
+
     [Fact] void should_return_501() => _context.Response.StatusCode.ShouldEqual(StatusCodes.Status501NotImplemented);
     [Fact] void should_name_the_reason() => _body.ShouldContain("Unsupported(World) projects");
     [Fact] void should_not_leak_the_redacted_error() => _body.ShouldNotContain("An internal error occurred.");

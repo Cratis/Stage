@@ -258,7 +258,7 @@ internal sealed class SemanticRunReactions(
         }
         foreach (var (fact, _, _) in candidates)
         {
-            if (SemanticRunAdmission.CheckProjectionFact(plan, fact, SemanticRunRoutes.Format(plan, fact.Route)) is { } blocker) return SemanticRunReactionFailure.Refused(blocker);
+            if (SemanticRunAdmission.CheckProjectionFact(plan, fact, SemanticRunRoutes.Format(plan, fact.Route), null, cause.Occurred) is { } blocker) return SemanticRunReactionFailure.Refused(blocker);
         }
         foreach (var fact in candidates.Select(candidate => context.Prepare(candidate.Fact, candidate.Destination, cause.Occurred, candidate.Tags)).ToArray())
         {
@@ -297,7 +297,7 @@ internal sealed class SemanticRunReactions(
         {
             return SemanticRunReactionFailure.Reject(SemanticConstraintEvaluator.Message(violation), violation.Name);
         }
-        if (SemanticRunAdmission.CheckProjectionFact(plan, fact, SemanticRunRoutes.Format(plan, fact.Route)) is { } blocker)
+        if (SemanticRunAdmission.CheckProjectionFact(plan, fact, SemanticRunRoutes.Format(plan, fact.Route), null, metadata.Occurred) is { } blocker)
         {
             return SemanticRunReactionFailure.Refused(blocker);
         }

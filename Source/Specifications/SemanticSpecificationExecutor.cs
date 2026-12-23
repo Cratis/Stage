@@ -229,7 +229,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
         var history = context.Facts.Select((fact, index) => new SemanticConstraintEvaluator.Fact(fact.EventContract, context.Destinations[index], fact.Values)).ToArray();
         if (SemanticConstraintEvaluator.FindViolation(plan, history, [candidate]) is { } violation) return SemanticRunReactionFailure.Reject(SemanticConstraintEvaluator.Message(violation), violation.Name);
         var fact = new SemanticSpecificationEvent(appended.EventContract, appended.Values) { EventSource = appended.EventSource, Route = appended.Route };
-        if (SemanticRunAdmission.CheckProjectionFact(plan, fact, SemanticRunRoutes.Format(plan, fact.Route)) is { } blocker) return SemanticRunReactionFailure.Refused(blocker);
+        if (SemanticRunAdmission.CheckProjectionFact(plan, fact, SemanticRunRoutes.Format(plan, fact.Route), null, context.AuthoredOccurrence) is { } blocker) return SemanticRunReactionFailure.Refused(blocker);
         await context.Append(fact, candidate.Destination, cancellationToken);
         return null;
     }
@@ -427,7 +427,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
 
         foreach (var (fact, _) in produced)
         {
-            if (SemanticRunAdmission.CheckProjectionFact(run.Plan, fact, SemanticRunRoutes.Format(run.Plan, fact.Route)) is { } blocker) return new(Unsupported(slice, expected, blocker));
+            if (SemanticRunAdmission.CheckProjectionFact(run.Plan, fact, SemanticRunRoutes.Format(run.Plan, fact.Route), null, context.AuthoredOccurrence) is { } blocker) return new(Unsupported(slice, expected, blocker));
         }
 
         return context.Facts.Count - expected.GivenEvents.Length + candidates.Length > SemanticRunReactions.MaximumFacts

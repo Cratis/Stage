@@ -36,7 +36,7 @@ public class when_degrading_an_unsupported_projection : Specification
                 correlation Uuid identifier
                 produces ContextRecorded
                   for correlation
-                  correlation = correlation
+                  @correlation = correlation
         """;
     const string SpecificationSource = """
 

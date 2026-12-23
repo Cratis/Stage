@@ -125,13 +125,13 @@ public class when_calling_an_unimplemented_query
 
         client.DefaultRequestHeaders.Add("X-Test-Caller", "visitor");
         using var denied = await client.PostAsJsonAsync(route, payload);
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.True(denied.StatusCode == HttpStatusCode.Forbidden, $"Expected 403 but got {denied.StatusCode}: {await denied.Content.ReadAsStringAsync()}");
 
         client.DefaultRequestHeaders.Remove("X-Test-Caller");
         client.DefaultRequestHeaders.Add("X-Test-Caller", "clerk");
         using var response = await client.PostAsJsonAsync(route, payload);
-        Assert.Equal(HttpStatusCode.NotImplemented, response.StatusCode);
         var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.NotImplemented, $"Expected 501 but got {response.StatusCode}: {body}");
         Assert.Contains("stage_not_implemented", body, StringComparison.Ordinal);
         Assert.DoesNotContain("STAGE-DEGRADE-002", body, StringComparison.Ordinal);
         Assert.DoesNotContain(nameof(NotSupportedException), body, StringComparison.Ordinal);
@@ -166,6 +166,9 @@ public class when_calling_an_unimplemented_query
         queries.Performers.Returns([]);
         builder.Services.AddSingleton(commands);
         builder.Services.AddSingleton(queries);
+
+        // Arc.Chronicle contributes execution scopes that need its store, and Arc creates them before it authorizes a command.
+        builder.Services.AddSingleton<IInstancesOf<ICommandExecutionScope>>(new KnownInstancesOf<ICommandExecutionScope>([]));
         builder.Services.AddAuthentication("Test").AddScheme<AuthenticationSchemeOptions, Credentials>("Test", _ => { });
         builder.Services.AddAuthorization();
         var registration = assembly.GetTypes().Single(type => type.FullName?.EndsWith(".GeneratedPolicies.Registration", StringComparison.Ordinal) == true);

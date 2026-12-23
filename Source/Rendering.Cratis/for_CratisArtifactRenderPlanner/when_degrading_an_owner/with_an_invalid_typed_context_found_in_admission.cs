@@ -34,7 +34,7 @@ public class with_an_invalid_typed_context_found_in_admission
             loaded.AttachmentDiagnostics,
             [changed]);
 
-        Assert.Equal(outcome, plan.Outcome);
+        Assert.True(plan.Outcome == outcome, $"Expected {outcome} but got {plan.Outcome}: {string.Join("; ", plan.Diagnostics)}");
         if (outcome == ArtifactRenderOutcome.Refused)
         {
             Assert.Empty(plan.Artifacts);

@@ -777,6 +777,36 @@ var result = await CratisRendering.PlanFrom(
 A caller-supplied `Profile` must not already carry imports when `OriginContracts` is
 set. `PlanScaffold` refuses imports because it has no source model.
 
+### Check imports before you plan
+
+A tool that takes imports from its user can call `CratisRendering.CheckOriginContracts`
+before it plans or changes any files. The check returns problems instead of throwing,
+and works only on the text you pass:
+
+```csharp
+foreach (var problem in CratisRendering.CheckOriginContracts([import]))
+{
+    Console.Error.WriteLine($"{problem.Code} import {problem.Import}: {problem.Message}");
+}
+```
+
+`Import` is the zero-based position in your list, so you can name the option or file the
+user supplied; the message never repeats the path or manifest content. You get at most
+one problem for each import, in list order:
+
+| `Kind` | Cause |
+| --- | --- |
+| `TooManyImports` | More than 16 imports. `Import` is `null` and no import is read. |
+| `InvalidManifest` | The import is `null`, or its manifest is missing, malformed, of an unsupported version or over a limit. |
+| `InvalidProjectPath` | The path is missing, not a plain relative path with `/`, or longer than 1024 characters. |
+| `ProjectMismatch` | The path does not end with the project file name recorded in the manifest. |
+| `DuplicateEventStore` | An earlier import has a manifest for the same event store. |
+
+An empty result means that `WithOriginContracts` and `CratisPlanOptions.OriginContracts`
+accept the list, so it does not cause `STAGE-PLAN-035`. It does not rule out
+`STAGE-IMPORT-001`: the check has no consumer model, so the
+[matching rules](#matching-rules) apply only when you plan.
+
 ### If you only use scoped plans
 
 A scoped plan does not write the consumer's project file. If you never render this

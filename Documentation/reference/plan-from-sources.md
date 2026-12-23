@@ -786,7 +786,8 @@ and works only on the text you pass:
 ```csharp
 foreach (var problem in CratisRendering.CheckOriginContracts([import]))
 {
-    Console.Error.WriteLine($"{problem.Code} import {problem.Import}: {problem.Message}");
+    var subject = problem.Import is { } position ? $"import {position}" : "imports";
+    Console.Error.WriteLine($"{problem.Code} {subject}: {problem.Message}");
 }
 ```
 
@@ -798,14 +799,17 @@ one problem for each import, in list order:
 | --- | --- |
 | `TooManyImports` | More than 16 imports. `Import` is `null` and no import is read. |
 | `InvalidManifest` | The import is `null`, or its manifest is missing, malformed, of an unsupported version or over a limit. |
-| `InvalidProjectPath` | The path is missing, not a plain relative path with `/`, or longer than 1024 characters. |
+| `InvalidProjectPath` | The path is missing, longer than 1024 characters, or not a plain relative path: it must use `/`, with any `..` segments first and no empty segments, MSBuild expressions or special characters. |
 | `ProjectMismatch` | The path does not end with the project file name recorded in the manifest. |
 | `DuplicateEventStore` | An earlier import has a manifest for the same event store. |
 
 An empty result means that `WithOriginContracts` and `CratisPlanOptions.OriginContracts`
-accept the list, so it does not cause `STAGE-PLAN-035`. It does not rule out
-`STAGE-IMPORT-001`: the check has no consumer model, so the
-[matching rules](#matching-rules) apply only when you plan.
+accept the list. Planning can still refuse it:
+
+- `PlanScaffold` returns `STAGE-PLAN-035` for any import, because it has no source model.
+- `PlanFrom` returns `STAGE-IMPORT-001` when an import does not match the events the
+  consumer declares. The check has no consumer model, so the
+  [matching rules](#matching-rules) apply only when you plan.
 
 ### If you only use scoped plans
 

@@ -161,7 +161,7 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
             var request = Zones.Apply(SemanticExecutionRequest.ForQueries([new(query.Id, key) { Filters = filters }]) with
             {
                 Occurrence = SemanticQueryCalendarSupport.UsesClock(query) ? new(QueryTime.GetUtcNow(), string.Empty, string.Empty, string.Empty) { IsTimeOnly = true } : null,
-                Caller = SemanticCallers.From(principal, resolveQueryIdentity: query.Argument?.Source is not null)
+                Caller = SemanticCallers.From(principal)
             });
             return _evaluator.Execute(Plan, _world, request);
         }

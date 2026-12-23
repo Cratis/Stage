@@ -32,9 +32,10 @@ internal static class SemanticTranslationAdmission
     }
 
     internal static bool AdmitsEvent(SemanticId id, SemanticSlice slice, SemanticApplicationContext context) =>
-        (SemanticTranslationSupport.RenderableSlice(slice, context.Events) || DeclarationOnly(slice, id, context) || ExpectationOnly(slice, id, context)) &&
-        !LocallyProduces(slice, id) && context.Events.TryGetValue(id, out var contract) &&
-        SemanticTranslationSupport.RenderableEvent(contract, context.AllSlices.Select(located => located.Slice), context.Events);
+        context.ImportedEvents.ContainsKey(id) ||
+        ((SemanticTranslationSupport.RenderableSlice(slice, context.Events) || DeclarationOnly(slice, id, context) || ExpectationOnly(slice, id, context)) &&
+            !LocallyProduces(slice, id) && context.Events.TryGetValue(id, out var contract) &&
+            SemanticTranslationSupport.RenderableEvent(contract, context.AllSlices.Select(located => located.Slice), context.Events));
 
     internal static void Validate(SemanticApplicationContext context, SemanticSlice slice, List<ArtifactRenderDiagnostic> diagnostics)
     {

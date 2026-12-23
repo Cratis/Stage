@@ -653,6 +653,199 @@ Chronicle development image in `docker-compose.yml`. Update frontend versions in
 `VersionOverride` through the [customization import](../guides/customize-rendered-application.md#add-project-and-package-references).
 No third-party analyzer packages, CI workflow, devcontainer, or Aspire project is emitted.
 
+## Import an origin's event contracts
+
+When your application consumes public events from another event store (the *origin*),
+you can use the origin's generated event contracts project instead of generating a
+local copy of those events. The planner then emits the origin's C# types in the code it
+renders for your application.
+
+The application that consumes the events is called the *consumer* below. The names
+`Shipping` (origin) and `Billing` (consumer) are illustrative.
+
+### 1. Render the origin and get its manifest
+
+An application-scope render of the origin writes two files in the same folder:
+
+| File | Content |
+| --- | --- |
+| `{ProjectName}.Events.Contracts/{ProjectName}.Events.Contracts.csproj` | The public event types and the types they use. |
+| `{ProjectName}.Events.Contracts/{ProjectName}.Events.Contracts.json` | The manifest: event store name, project file name, and each event's type id, generation, C# type name and properties. |
+
+`PlanFrom` selects modules, features and slices, so it never writes these files. Use
+`CratisRendering.Plan` with `ArtifactRenderScopeKind.Application`, or a publisher that
+renders the whole application. Render the origin again after its public events change;
+a scoped plan does not refresh the manifest.
+
+Stage writes neither file when the origin has no public events of its own, or when one
+needs a concept carrying metadata that the contracts project cannot reference.
+
+### 2. Render the consumer at application scope
+
+Add the imports to the render profile with `CratisRendering.WithOriginContracts`, then
+render the whole application. The render writes a `ProjectReference` to each contracts
+project into the consumer's `.csproj`.
+
+This excerpt assumes a `repositoryRoot` directory containing `Billing` and `Shipping`
+folders, the consumer's sources in `screenplayRoot`, and a `cancellationToken`.
+
+```csharp
+using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Semantics;
+using Cratis.Stage.Rendering.Cratis;
+
+var manifest = await File.ReadAllTextAsync(
+    Path.Combine(repositoryRoot, "Shipping", "Shipping.Events.Contracts", "Shipping.Events.Contracts.json"),
+    cancellationToken);
+var import = new OriginContractsImport(
+    "../Shipping/Shipping.Events.Contracts/Shipping.Events.Contracts.csproj",
+    manifest);
+
+var load = await SemanticModelLoader.LoadAsync(
+    screenplayRoot, ["billing.play"], null, "Billing", cancellationToken);
+if (!load.Success)
+{
+    throw new InvalidOperationException(string.Join(Environment.NewLine, load.Diagnostics));
+}
+
+var loaded = load.Loaded!;
+var profile = CratisRendering.WithOriginContracts(
+    CratisRendering.CreateProfile("Billing", new CratisRenderingOptions("Billing", "Acme.Billing")),
+    [import]);
+var request = new ArtifactRenderRequest(
+    loaded.Model,
+    loaded.Plan,
+    profile,
+    new ArtifactRenderScope(ArtifactRenderScopeKind.Application, loaded.Model.Application.Id))
+{
+    SemanticIdentities = loaded.SemanticIdentities,
+    LifecycleExampleOrigins = loaded.LifecycleExampleOrigins,
+    IdentityCatalog = loaded.IdentityCatalog,
+    ImplementationRequirements = loaded.ImplementationRequirements,
+    ImplementationContents = loaded.ImplementationContents,
+    AttachmentDiagnostics = loaded.AttachmentDiagnostics,
+    TypedContextDescriptors = loaded.TypedContextDescriptors,
+    ReleaseBaseline = loaded.ReleaseBaseline
+};
+
+var plan = new CratisArtifactRenderPlanner().Plan(request);
+```
+
+Check `plan.Success` and `plan.Diagnostics`, then run the
+[publication check](#publication-check) before writing `plan.Artifacts`. If your renders
+add other inputs to the profile, such as realization or sinks, add them here as well.
+
+`WithOriginContracts` replaces any imports the profile already carries. It throws
+`InvalidArtifactRenderContract` for an invalid manifest or project path, two imports
+for one event store, or more imports than the limit. `PlanFrom` reports the same
+conditions as `STAGE-PLAN-035`.
+
+`OriginContractsImport(ProjectPath, Manifest)` takes the path to the contracts project
+and the manifest's JSON text, not the manifest's file path. `ProjectPath`:
+
+- is relative to the consumer's final application `.csproj`;
+- uses `/`, with any `..` segments first; absolute paths and MSBuild expressions are refused;
+- ends with the project file name recorded in the manifest.
+
+You can import up to 16 event stores, one import for each. A manifest is limited to
+1 MiB and 4096 events.
+
+The origin's contracts project must be present wherever the consumer builds, including
+container build contexts and CI checkouts. Include the build files it inherits from its
+own application root, such as `Directory.Build.props` and `Directory.Packages.props`.
+
+Your application discovers every event type in the referenced assembly, including
+events it does not consume.
+
+### 3. Pass the same import on every later render
+
+This applies at every scope. An application render without the import generates the
+local event types again and omits the project reference; a scoped plan without it
+brings the local types back.
+
+For an application render, use `WithOriginContracts` again. For `PlanFrom`, set
+`CratisPlanOptions.OriginContracts`, using the `import` from the example above:
+
+```csharp
+var result = await CratisRendering.PlanFrom(
+    new PlaySources(screenplayRoot, ["billing.play"]),
+    new PlanSelection([PlanSelectionEntry.Module("Invoicing")]),
+    new CratisPlanOptions("Billing", "Billing", "Acme.Billing") { OriginContracts = [import] },
+    cancellationToken);
+```
+
+A caller-supplied `Profile` must not already carry imports when `OriginContracts` is
+set. `PlanScaffold` refuses imports because it has no source model.
+
+### If you only use scoped plans
+
+A scoped plan does not write the consumer's project file. If you never render this
+application at application scope, add the reference yourself in
+`Customizations/Dependencies.props`
+([project references](../guides/customize-rendered-application.md#add-project-and-package-references)),
+and still pass the import to every plan:
+
+```xml title="Customizations/Dependencies.props"
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildProjectDirectory)/../Shipping/Shipping.Events.Contracts/Shipping.Events.Contracts.csproj" />
+  </ItemGroup>
+</Project>
+```
+
+Do not combine this with the reference an application render writes. Stage does not
+read `Customizations/`, so it cannot merge the two. Remove the manual entry before your
+first application render with the import.
+
+### Matching rules
+
+For each imported store, Stage matches every foreign event the consumer declares from
+that store, whether or not the selected slices use it:
+
+| Item | Rule |
+| --- | --- |
+| Event store | The manifest's store is the origin name in the consumer model. At least one foreign event must use it. |
+| Event | Type id (the `id` pin, otherwise the name) and generation must both match. |
+| Declared property | Must exist at the origin under the same name, with the same primitive type. A concept matches through its underlying primitive. |
+| Optionality | An optional origin property cannot be declared required. |
+| Extra origin property | Allowed. Generated specifications give it `default!`. |
+| Property kind | Every property, on both sides, must be a primitive or a concept. Enums, composite types and collections are refused. |
+| Collisions | Origin event type ids and C# type names must not clash with the consumer's own or with another import. |
+
+Any mismatch is `STAGE-IMPORT-001` and produces no artifacts.
+
+### Supported uses
+
+Imported events work as the source of a capture and in the generated specifications
+for that capture.
+
+These uses are refused with `STAGE-IMPORT-001`, naming the event and the construct:
+
+- production by a command or a reaction;
+- capture `append`;
+- a reaction's trigger, with or without an authored body;
+- a state machine transition;
+- projections, including graph projections, and reducers;
+- constraints;
+- a workflow's event trigger or event wait.
+
+Graph projections, state machines and workflows are checked only at application scope;
+scoped plans do not render them.
+
+### Switch from generated copies
+
+1. Render the origin at application scope.
+2. Render the consumer at application scope with `WithOriginContracts`, run the
+   [publication check](#publication-check), and publish. This rewrites the
+   capture output to use the origin's types.
+3. Remove any manual reference to the contracts project from
+   `Customizations/Dependencies.props`.
+4. Build the consumer.
+5. Pass the same import on every later render.
+
+If you only use scoped plans, add the manual reference instead, then plan every slice
+that declares or uses the imported events (selecting every module covers them all).
+
 ## Publication check
 
 Before writing a plan at any scope, publishers must call:
@@ -769,6 +962,8 @@ in the message: outside the root (`PLAY0430`), a link (`PLAY0431`) or missing (`
 | `STAGE-PLAN-031` | Information: a scaffold profile carries Scene input; Scene artifacts are produced only by application-scope plans. |
 | `STAGE-PLAN-033` | Error: the received ESM document was refused by Screenplay's reader, for example because it is outside the caller's range, exceeds a structural limit, or is not canonical. |
 | `STAGE-PLAN-034` | Warning: the received ESM document contains an unknown member. The diagnostic identifies its owner and path without including its value. |
+| `STAGE-PLAN-035` | Invalid origin contracts import option. Supply a supported manifest and a relative path matching its project name. Import each event store at most once, and only when planning from a source model. |
+| `STAGE-IMPORT-001` | An origin event contract is missing or incompatible, collides with a local contract, or is used by a construct that does not support imported events. The diagnostic identifies the affected event or invalid profile input. |
 | `STAGE-AGENTS-001` | Information: with `SuggestAgents`, a model without an `agents` block gets a suggested read-only block. See [Agents allowlist suggestion](agents-allowlist-suggestion.md). |
 
 Existing renderer `STAGE-CRATIS`, `STAGE-ESM`, and authorization diagnostics pass through

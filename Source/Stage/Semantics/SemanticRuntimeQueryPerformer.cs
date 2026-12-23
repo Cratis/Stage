@@ -126,7 +126,7 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
             SemanticWorld.Empty,
             SemanticExecutionRequest.ForQueries([new(_query.Id, Key(context))]) with
             {
-                Caller = SemanticCallers.From(_context.HttpContext?.User ?? new(), resolveQueryIdentity: _query.Argument?.Source is not null)
+                Caller = SemanticCallers.From(_context.HttpContext?.User ?? new())
             });
         return result is not SemanticRejected { Category: SemanticRejectionCategory.Unauthorized };
     }

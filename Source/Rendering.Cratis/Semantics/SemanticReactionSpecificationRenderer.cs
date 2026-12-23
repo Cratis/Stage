@@ -131,7 +131,6 @@ internal static partial class SemanticReactionSpecificationRenderer
         }
         var append = prelude.Append;
         var @event = context.Events[append.EventContract];
-        var arguments = @event.Properties.Select(property => types.Value(append.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
         var source = append.EventSource is { } identity
             ? types.EventSourceExpression(types.Value(identity.Value, identity.Type), identity.Type) : CSharpCodeBuilder.StringLiteral(SemanticSourcelessGivens.NoActionSource(prelude.Origin!));
         if (append.EventSource is null)
@@ -139,7 +138,7 @@ internal static partial class SemanticReactionSpecificationRenderer
             builder.Line("// The model has no append source; this reaction never uses the trigger destination.");
         }
         var input = $"_reactor.Given.ForEventSource({source}){SemanticSpecificationRouteRendering.Seed(append.Route, context, types)}";
-        var payload = $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
+        var payload = types.EventFact(@event, append.Values);
         builder.Line("// Given facts establish history; reactions only observe the append.");
         if (prelude.AppendIdentity is not { } auditIdentity)
         {
@@ -158,9 +157,8 @@ internal static partial class SemanticReactionSpecificationRenderer
         foreach (var (given, index) in specification.GivenEvents.Select((given, index) => (given, index)))
         {
             var contract = context.Events[given.EventContract];
-            var arguments = contract.Properties.Select(property => types.Value(given.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
             var source = SemanticSpecificationEventSources.Expression(context, types, given, specification);
-            builder.Line($"var occurrence{index} = await _reactor.Given.ForEventSource({source}){SemanticSpecificationRouteRendering.Seed(given.Route, context, types)}.History(new {types.EventType(contract)}({string.Join(", ", arguments)}));");
+            builder.Line($"var occurrence{index} = await _reactor.Given.ForEventSource({source}){SemanticSpecificationRouteRendering.Seed(given.Route, context, types)}.History({types.EventFact(contract, given.Values)});");
         }
         builder.Line($"await _reactor.Redeliver(occurrence{specification.WhenRedelivered!.Given});");
     }
@@ -184,10 +182,10 @@ internal static partial class SemanticReactionSpecificationRenderer
         return new(Path.Combine([.. SliceNaming.FolderPath(located.Path), $"{behavior}.cs"]), types.SpecificationContent(builder));
     }
 
-    static string ValuePredicate(SemanticProperty property, SemanticValue value, ValueScope scope)
+    static string ValuePredicate(SemanticProperty property, SemanticValue value, ValueScope scope, SemanticEventContract? contract = null)
     {
         var name = scope.Names.Property(property);
-        var member = $"{scope.Variable}.{name}";
+        var member = contract is null ? $"{scope.Variable}.{name}" : scope.Types.ReadEventProperty(contract, property, scope.Variable, name);
         if (value is SemanticNullValue) return $"{member} is null";
 
         return property.Type.IsCollection

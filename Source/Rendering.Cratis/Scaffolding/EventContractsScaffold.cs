@@ -6,6 +6,7 @@ using System.Security;
 using System.Text;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Rendering.Cratis.Realization;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 
 namespace Cratis.Stage.Rendering.Cratis.Scaffolding;
@@ -62,6 +63,13 @@ internal static class EventContractsScaffold
 
             """,
             sources);
+
+    // The input path is already relative to the final application project, including when ServiceLayout moves it.
+    internal static PlannedArtifact AddOriginReferences(PlannedArtifact artifact, ImmutableArray<OriginContractsReference> origins)
+    {
+        var references = string.Concat(origins.Select(origin => $"    <ProjectReference Include=\"{SecurityElement.Escape(origin.ProjectPath)}\" />\n"));
+        return Rewrite(artifact, text => InsertBefore(text, ProjectMarker, $"  <ItemGroup>\n{references}  </ItemGroup>\n"));
+    }
 
     static string Reference(string contractsFolder) =>
         $"  <PropertyGroup>\n    <DefaultItemExcludes>$(DefaultItemExcludes);{contractsFolder}/**</DefaultItemExcludes>\n  </PropertyGroup>\n" +

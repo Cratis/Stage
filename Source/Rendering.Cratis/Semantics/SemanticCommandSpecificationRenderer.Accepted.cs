@@ -127,7 +127,7 @@ internal static partial class SemanticCommandSpecificationRenderer
         var predicates = @event.Properties.Select(property =>
         {
             var value = expected.Values.Single(_ => _.TargetProperty == property.Id).Value;
-            return (Name: Identifiers.ToSnakeCase(property.Name), Predicate: generated.EventPredicate(produced, property, EventPropertyPredicate(property, value, types, index)));
+            return (Name: Identifiers.ToSnakeCase(property.Name), Predicate: generated.EventPredicate(produced, property, EventPropertyPredicate(@event, property, value, types, index)));
         }).ToArray();
         var sourceValue = generated.DestinationExpression(produced);
         var name = $"should_have_appended_{Identifiers.ToSnakeCase(@event.Name)}";
@@ -195,7 +195,7 @@ internal static partial class SemanticCommandSpecificationRenderer
         var predicates = @event.Properties.Select(property =>
         {
             var value = expected.Values.Single(_ => _.TargetProperty == property.Id).Value;
-            return EventPropertyPredicate(property, value, types, index);
+            return EventPropertyPredicate(@event, property, value, types, index);
         });
         var produced = SemanticProductionSelection.Taken(scope.Context.Application, scope.Command, scope.Specification).First(_ => _.EventContract == expected.EventContract);
         var identity = SemanticDestinations.ForSpecification(scope.Specification, scope.Command, produced);
@@ -246,7 +246,7 @@ internal static partial class SemanticCommandSpecificationRenderer
         var context = scope.Context;
         var types = scope.Types;
         var @event = context.Events[expected.EventContract];
-        var predicates = @event.Properties.Select(property => EventPropertyPredicate(property, expected.Values.Single(value => value.TargetProperty == property.Id).Value, types, index));
+        var predicates = @event.Properties.Select(property => EventPropertyPredicate(@event, property, expected.Values.Single(value => value.TargetProperty == property.Id).Value, types, index));
         var sources = new[] { expected.EventSource, scope.Specification.When!.EventSource }.OfType<SemanticEventSourceIdentity>();
         var source = string.Concat(sources.Select(identity =>
             $" && entry.Event.Context.EventSourceId == {types.EventSourceExpression(types.Value(identity.Value, identity.Type), identity.Type)}"));

@@ -65,7 +65,7 @@ internal static partial class SemanticTranslationSpecificationRenderer
         foreach (var given in specification.GivenEvents)
         {
             var contract = context.Events[given.EventContract];
-            builder.Line($"_history.Add(new(EventContext.Empty with {{ EventSourceId = {Source(given.EventSource, types)}, EventType = typeof({types.EventType(contract)}).GetEventType(), SequenceNumber = new((ulong)_history.Count) }}, {Fact(contract, given.Values, types)}));");
+            builder.Line($"_history.Add(new(EventContext.Empty with {{ EventSourceId = {Source(given.EventSource, types)}, EventType = typeof({types.EventType(contract)}).GetEventType(), SequenceNumber = new((ulong)_history.Count) }}, {types.EventFact(contract, given.Values)}));");
         }
         builder.Line($"_reactor = new {reactor}(_store);").EndBlock().BlankLine();
     }
@@ -78,7 +78,7 @@ internal static partial class SemanticTranslationSpecificationRenderer
             ? $"On{Identifiers.ToPascalCase(contract.Name)}"
             : context.CaptureMembers(SemanticTranslationSpecificationAdmission.Capture(context.DeclaringSlice(specification.Id).Slice, append)
                 ?? throw UnsupportedSemanticRendering.For(nameof(SemanticCapture), specification.Name)).Handler(contract.Id);
-        var invocation = $"_reactor.{handler}({Fact(contract, append.Values, types)}";
+        var invocation = $"_reactor.{handler}({types.EventFact(contract, append.Values)}";
         builder.OpenBlock("async global::System.Threading.Tasks.Task Because()");
         var delivery = $"EventContext.Empty with {{ EventSourceId = {Source(append.EventSource, types)}, SequenceNumber = new((ulong)_history.Count) }}";
         if (publication is not null)
@@ -100,7 +100,4 @@ internal static partial class SemanticTranslationSpecificationRenderer
     static string Source(SemanticEventSourceIdentity? source, SemanticTypeSystem types) => source is null
         ? "global::Cratis.Chronicle.Events.EventSourceId.Unspecified"
         : types.EventSourceExpression(types.Value(source.Value, source.Type), source.Type);
-
-    static string Fact(SemanticEventContract contract, System.Collections.Immutable.ImmutableArray<SemanticPropertyValue> values, SemanticTypeSystem types) =>
-        $"new {types.EventType(contract)}({string.Join(", ", contract.Properties.Select(property => types.Value(values.Single(value => value.TargetProperty == property.Id).Value, property.Type)))})";
 }

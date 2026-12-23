@@ -25,8 +25,8 @@ public class when_refusing_unsupported_multipart_projection_mappings : Specifica
         _mappingFree = Rejection("", "Details optional");
     }
 
-    [Fact] void should_refuse_nested_targets_before_they_are_truncated() => _nested.ShouldEqual("This admitted ESM scope needs a per-run lowering beyond scalar from/set mappings.");
-    [Fact] void should_refuse_clear_before_mapping_execution() => _clear.ShouldEqual("This admitted ESM scope needs a per-run lowering beyond scalar from/set mappings.");
+    [Fact] void should_refuse_nested_targets_before_they_are_truncated() => _nested.ShouldEqual("Projection 'Payments' cannot run 'set details.amount' in the 'from Paid' block. It is needed because it observes reachable event 'Paid'.");
+    [Fact] void should_admit_clear_on_an_optional_target() => _clear.ShouldBeNull();
     [Fact] void should_refuse_a_product_with_an_optional_factor_before_lowering() => _optionalProduct.ShouldEqual("A projection adds or subtracts a product of two event values (ESM v29) that cannot be carried on the event: 'amount' and 'amount' must both be required whole or decimal numbers.");
     [Fact] void should_keep_a_carriable_product_admitted() => _supportedProduct.ShouldBeNull();
     [Fact] void should_refuse_a_mapping_free_from_without_required_non_key_properties() => _mappingFree.ShouldEqual("A mapping-free from block on a read model without required properties does not materialize a Chronicle read model.");

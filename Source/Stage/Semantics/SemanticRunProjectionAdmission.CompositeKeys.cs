@@ -10,8 +10,8 @@ namespace Cratis.Stage.Semantics;
 
 internal static partial class SemanticRunProjectionAdmission
 {
-    internal static string? CheckCompositeKey(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticReadModel readModel, SemanticProjectionScope scope) =>
-        CompositeKeyRejection(plan, specification, readModel, scope);
+    internal static string? CheckCompositeKey(SemanticExecutionPlan plan, SemanticSpecification _, SemanticReadModel readModel, SemanticProjectionScope scope) =>
+        CompositeKeyRejection(plan, readModel, scope) ?? CompositeMappingRejection(plan, readModel, scope) ?? CompositeRendererRejection(plan, readModel, scope);
 
     static bool SeedKeyMatches(SemanticReadModel model, SemanticSpecificationReadModel seed)
     {
@@ -39,9 +39,17 @@ internal static partial class SemanticRunProjectionAdmission
     {
         var readModel = plan.ReadModels[projection.ReadModel];
         var scope = projection.Scope!;
-        if (CompositeKeyRejection(plan, specification, readModel, scope) is { } rejection)
+        if (CompositeKeyRejection(plan, readModel, scope) is { } rejection)
         {
             return rejection;
+        }
+        if (CompositeMappingRejection(plan, readModel, scope) is { } construct)
+        {
+            return LoweringRefusal(plan, projection, readModel, specification, reachable, construct);
+        }
+        if (CompositeRendererRejection(plan, readModel, scope) is { } unsupported)
+        {
+            return unsupported;
         }
         if (ProductRejection(plan, scope, readModel, reachable) is { } product)
         {
@@ -53,10 +61,17 @@ internal static partial class SemanticRunProjectionAdmission
             : null;
     }
 
+    static string? CompositeMappingRejection(SemanticExecutionPlan plan, SemanticReadModel readModel, SemanticProjectionScope scope) =>
+        scope.From.Select(from => FromMappingRejection(plan, readModel.Properties, from)).FirstOrDefault(reason => reason is not null);
+
+    // This also checks that a clear mapping targets an optional property.
+    static string? CompositeRendererRejection(SemanticExecutionPlan plan, SemanticReadModel readModel, SemanticProjectionScope scope) =>
+        SemanticScopedProjectionSupport.Rejection(scope, new SemanticApplicationContext(plan), readModel.Properties);
+
     static bool MappingFreeCompositeFrom(SemanticProjectionScope scope, SemanticReadModel readModel) =>
         readModel.Properties.All(property => property.IsIdentifier || property.Type.IsOptional) && scope.From.Any(from => from.Mappings.IsEmpty);
 
-    static string? CompositeKeyRejection(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticReadModel readModel, SemanticProjectionScope scope)
+    static string? CompositeKeyRejection(SemanticExecutionPlan plan, SemanticReadModel readModel, SemanticProjectionScope scope)
     {
         if (!CompositeShapeSupported(plan, readModel))
         {
@@ -70,12 +85,8 @@ internal static partial class SemanticRunProjectionAdmission
         {
             return "Every from and remove-with block needs all composite key parts exactly once from compatible required event properties, with no parent key.";
         }
-        if (scope.From.Any(from => from.Mappings.Any(mapping => !MappingSupported(mapping))))
-        {
-            return "This admitted ESM scope needs a per-run lowering beyond scalar from/set mappings.";
-        }
 
-        return SemanticScopedProjectionSupport.Rejection(scope, new SemanticApplicationContext(plan), readModel.Properties);
+        return null;
     }
 
     static bool CompositeShapeSupported(SemanticExecutionPlan plan, SemanticReadModel model) =>

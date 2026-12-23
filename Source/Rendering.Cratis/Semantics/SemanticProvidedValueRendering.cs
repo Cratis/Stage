@@ -174,6 +174,7 @@ internal static class SemanticProvidedValueRendering
 
         if (query.Authorization is not null || query.Narrowing is not null) return "reads a protected query; an in-process read would bypass its authorization";
         if (HasUnsupportedQueryFeatures(context, query)) return "reads a query with filters, composite keys or a performer";
+        if (!SemanticCratisAdmission.IsImplementedQuery(context, query)) return "reads a query Stage cannot implement";
         var located = context.DeclaringSlice(query.Id);
         if (context.DeclaringSlice(query.ReadModel).Slice.Id != located.Slice.Id) return "reads a query declared apart from its read model";
         return slices.Any(selected => selected.Slice.Id == located.Slice.Id) ? null : "reads a query of a slice this render does not select";

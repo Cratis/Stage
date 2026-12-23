@@ -92,10 +92,7 @@ public class when_rendering_every_literals : Specification
                       details.label = "fixed"
             """;
         var plan = Plan(source);
-        Assert.False(plan.Success);
-        Assert.Empty(plan.Artifacts);
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017" &&
-            diagnostic.Message.Contains("overlapping or non-Set from mapping", StringComparison.Ordinal));
+        Assert.Contains("overlapping or non-Set from mapping", when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan).Message, StringComparison.Ordinal);
     }
 
     static ArtifactRenderPlan Plan(string source)

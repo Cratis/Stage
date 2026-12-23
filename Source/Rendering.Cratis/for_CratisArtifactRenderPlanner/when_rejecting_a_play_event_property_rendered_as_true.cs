@@ -56,8 +56,6 @@ public class when_rejecting_a_play_event_property_rendered_as_true
         Assert.True(execution.Success, string.Join("; ", execution.Issues));
         var plan = CratisRendering.Plan(model, execution.Plan, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("Projects", "Projects"));
 
-        Assert.False(plan.Success);
-        Assert.Empty(plan.Artifacts);
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017" && diagnostic.Message.Contains("Chronicle expression", StringComparison.Ordinal));
+        Assert.Contains("Chronicle expression", when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan).Message, StringComparison.Ordinal);
     }
 }

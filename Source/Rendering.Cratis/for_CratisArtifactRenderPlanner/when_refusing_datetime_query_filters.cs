@@ -14,6 +14,11 @@ public class when_refusing_datetime_query_filters : Specification
 
     void Because() => _plan = invoice_model.Plan(invoice_model.Compile(a_query_filter_model.Source.Replace("status String", "status DateTime", StringComparison.Ordinal)));
 
-    [Fact] void should_refuse_lossy_text_to_instant_equality() => _plan.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-ESM-010" && diagnostic.Message.Contains("status", StringComparison.Ordinal)).ShouldBeTrue();
-    [Fact] void should_emit_no_partial_artifacts() => _plan.Artifacts.ShouldBeEmpty();
+    [Fact]
+    void should_not_publish_lossy_text_to_instant_equality_as_a_working_filter()
+    {
+        Assert.Equal(ArtifactRenderOutcome.Degraded, _plan.Outcome);
+        Assert.Contains(_plan.Degradations, item => item.Diagnostic.Code == "STAGE-DEGRADE-002" &&
+            item.Diagnostic.Message.Contains("STAGE-ESM-010", StringComparison.Ordinal) && item.Diagnostic.Message.Contains("status", StringComparison.Ordinal));
+    }
 }

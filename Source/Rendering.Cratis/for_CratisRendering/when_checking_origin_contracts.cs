@@ -81,7 +81,7 @@ public class when_checking_origin_contracts : Specification
     {
         var project = $"{store}.Events.Contracts.csproj";
         var manifest = new OriginContractsManifest(
-            OriginContractsManifest.CurrentVersion, store, project, [], [new($"{store}Opened", 1, $"{store}.{store}Opened", OriginContractsManifest.Shape([]), [])]);
+            1, store, project, [], [new($"{store}Opened", 1, $"{store}.{store}Opened", OriginContractsManifest.Shape([]), [])]);
         return new($"../{store}/{project}", manifest.Write());
     }
 }

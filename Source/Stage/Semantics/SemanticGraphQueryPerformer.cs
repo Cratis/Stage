@@ -97,13 +97,18 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
     public bool SupportsPaging => false;
 
     /// <inheritdoc/>
-    public bool IsAuthorized(QueryContext context) => Authorize() is null;
+    public bool IsAuthorized(QueryContext context) => Authorize() is null || Undecided() is not null;
 
     /// <inheritdoc/>
     public async ValueTask<object?> Perform(QueryContext context)
     {
         if (Authorize() is { } refusal)
         {
+            if (Undecided() is { } details)
+            {
+                throw SemanticUnsupportedQueries.Refuse(_query.Id?.ToString() ?? _query.Name, nameof(SemanticExecutionCapability.Authorization), details, _context.HttpContext);
+            }
+
             throw new SemanticQueryRejected(refusal);
         }
 
@@ -138,9 +143,12 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
     string? Authorize()
     {
         if (_query.Authorization is null) return null;
-        var principal = _context.HttpContext?.User ?? new ClaimsPrincipal();
-        return SemanticGraphQueryAuthorization.Refusal(_query, _runtime.Plan, SemanticCallers.From(principal));
+        return SemanticGraphQueryAuthorization.Refusal(_query, _runtime.Plan, Caller());
     }
+
+    string? Undecided() => SemanticRecordedStatePolicies.UndecidedReason(_query, _runtime.Plan, Caller());
+
+    SemanticCaller Caller() => SemanticCallers.From(_context.HttpContext?.User ?? new ClaimsPrincipal());
 
     async Task<IReadOnlyList<object>> Evaluate(QueryContext context)
     {

@@ -62,7 +62,7 @@ public class when_executing_caller_identity_mappings
                   requester = $identity.id
               command RecordConditionally
                 id String identifier
-                track Boolean
+                track Bool
                 produces NameRecorded
                   for id
                   name = $identity.name

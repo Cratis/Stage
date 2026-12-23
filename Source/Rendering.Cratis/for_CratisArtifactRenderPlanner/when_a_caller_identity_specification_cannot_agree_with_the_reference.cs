@@ -13,11 +13,10 @@ public class when_a_caller_identity_specification_cannot_agree_with_the_referenc
 
     [Theory]
     [InlineData("", Caller, "it needs 'given identity'")]
-    [InlineData("", Identity, "add 'given caller' with 'authenticated'")]
-    [InlineData("", "given caller\n  anonymous\n" + Identity, "add 'given caller' with 'authenticated'")]
+    [InlineData("", "given caller\n" + Identity, "add 'given caller' with 'authenticated'")]
     [InlineData("", Caller + "  claim \"sub\" = \"other\"\n" + Identity, "different values for the 'sub' claim")]
     [InlineData("", Caller + "  claim \"preferred_username\" = \"other\"\n" + Identity, "different values for the 'preferred_username' claim")]
-    [InlineData("require claim \"sub\"", Caller + Identity, "could change the authorization decision")]
+    [InlineData("require claim \"sub\" matches \"subject-1\"", Caller + Identity, "could change the authorization decision")]
     [InlineData("require role \"Buyer\" or authenticated", Caller + "  role \"Buyer\"\n" + Identity, null)]
     public void should_refuse_only_what_the_generated_application_would_decide_differently(string requirement, string fixtures, string? reason)
     {

@@ -72,6 +72,7 @@ public class when_executing_caller_identity_specifications(when_executing_caller
                       requesterName = "Other Name"
                       requesterUserName = "user-2"
                   specification DenyingAnAnonymousRequester
+                    given caller
                     when RequestPurchase
                       id = "request-3"
                     then denied

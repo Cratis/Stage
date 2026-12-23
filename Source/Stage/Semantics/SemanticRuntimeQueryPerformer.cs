@@ -121,13 +121,18 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
             return true;
         }
 
-        var result = new SemanticEvaluator().Execute(
-            _runtime.Plan,
-            SemanticWorld.Empty,
-            SemanticExecutionRequest.ForQueries([new(_query.Id, Key(context))]) with
-            {
-                Caller = SemanticCallers.From(_context.HttpContext?.User ?? new())
-            });
+        var principal = _context.HttpContext?.User ?? new();
+
+        // Arc asks synchronously and answers with a denial only here, so a policy that reads recorded state has to wait for the current world.
+        var result = SemanticRecordedStatePolicies.AreUsedBy(_query.Authorization, _runtime.Plan.Model.Application)
+            ? Query(context, _query, principal).GetAwaiter().GetResult()
+            : new SemanticEvaluator().Execute(
+                _runtime.Plan,
+                SemanticWorld.Empty,
+                SemanticExecutionRequest.ForQueries([new(_query.Id, Key(context))]) with
+                {
+                    Caller = SemanticCallers.From(principal)
+                });
         return result is not SemanticRejected { Category: SemanticRejectionCategory.Unauthorized };
     }
 
@@ -272,19 +277,8 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
     SemanticQueryUnsupported Unsupported(SemanticUnsupported unsupported, HttpContext? http) => UnsupportedResponse(
         unsupported.Capability == SemanticExecutionCapability.Unknown ? "World" : unsupported.Capability.ToString(), unsupported.Details, http);
 
-    SemanticQueryUnsupported UnsupportedResponse(string capability, string details, HttpContext? http)
-    {
-        var artifact = _query?.Id.ToString() ?? _model.Id.ToString();
-        if (http is { } context)
-        {
-            context.Items[SemanticRuntimeMarkers.Unsupported] = true;
-            context.Items[SemanticRuntimeMarkers.UnsupportedMessage] = $"Unsupported({capability}) {artifact}: {details}";
-            context.Response.Headers["Stage-Unsupported-Capability"] = capability;
-            context.Response.Headers["Stage-Unsupported-Artifact"] = artifact;
-        }
-
-        return new SemanticQueryUnsupported(details);
-    }
+    SemanticQueryUnsupported UnsupportedResponse(string capability, string details, HttpContext? http) =>
+        SemanticUnsupportedQueries.Refuse(_query?.Id.ToString() ?? _model.Id.ToString(), capability, details, http);
 
     object Convert(SemanticReadModelInstance instance)
     {

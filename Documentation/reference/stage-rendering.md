@@ -556,7 +556,7 @@ state-change destinations, protected identities, body integrity, rejected inline
 `STAGE-ESM-016` version and audit trust refusals. Other `STAGE-ESM-016` errors, such as unsupported
 specification shapes, are owner evidence. So are the shape refusals that share an authorization or
 routing code: a command handler's composite snapshot (`STAGE-ESM-015`), and a production refused for
-an arithmetic condition, duplicate tags or its event type while its destination and mappings render
+its condition, duplicate tags or its event type while its destination and mappings render
 (`STAGE-ESM-006`).
 
 The inventory JSON lists a `kinds` entry for every construct kind except the scope owners. The optional

@@ -9,23 +9,23 @@ using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics.Lifecycles.for_SemanticLifecycleArtifactRenderer;
 
-public class when_a_lifecycle_sends_a_command_that_reads_identity_details : Specification
+public class when_a_lifecycle_sends_a_command_that_reads_identity_details
 {
-    ArtifactRenderPlan _plan = null!;
-
-    IEnumerable<string> Refusals => _plan.Diagnostics.Where(diagnostic => diagnostic.Code == "STAGE-LIFECYCLE-010").Select(diagnostic => diagnostic.Message);
-
-    void Because()
+    [Theory]
+    [InlineData("identity\n  department String from claim \"department\"\n\n", "$identity.department")]
+    [InlineData("", "$identity.id")]
+    public void should_refuse_the_state_entry_and_the_action_that_send_it(string declaration, string read)
     {
         const string Produces = "        produces LateFeeCharged\n          for invoiceId\n";
         const string Event = "      event LateFeeCharged\n";
         if (!a_lifecycle_source.RenderableSource.Contains(Produces + Event, StringComparison.Ordinal)) throw new InvalidOperationException("The renderable lifecycle source no longer has the production this specification turns into an identity detail read.");
-        var source = "identity\n  department String from claim \"department\"\n\n" + a_lifecycle_source.RenderableSource
-            .Replace(Produces + Event, $"{Produces}          department = $identity.department\n{Event}        department String\n", StringComparison.Ordinal);
-        _plan = invoice_model.Plan(invoice_model.Compile(source));
-    }
+        var source = declaration + a_lifecycle_source.RenderableSource
+            .Replace(Produces + Event, $"{Produces}          department = {read}\n{Event}        department String\n", StringComparison.Ordinal);
+        var plan = invoice_model.Plan(invoice_model.Compile(source));
+        var refusals = plan.Diagnostics.Where(diagnostic => diagnostic.Code == "STAGE-LIFECYCLE-010").Select(diagnostic => diagnostic.Message).ToArray();
 
-    [Fact] void should_not_render() => _plan.Success.ShouldBeFalse();
-    [Fact] void should_refuse_the_state_entry_that_sends_it() => Refusals.Any(message => message.Contains("'ChargeFee' sent when 'InvoiceLifecycle' enters a state reads caller identity details", StringComparison.Ordinal)).ShouldBeTrue();
-    [Fact] void should_refuse_the_action_that_sends_it() => Refusals.Any(message => message.Contains("'ChargeFee' sent by 'ChargeLateFee' of workflow 'Collect' reads caller identity details", StringComparison.Ordinal)).ShouldBeTrue();
+        plan.Success.ShouldBeFalse();
+        Assert.Contains(refusals, message => message.Contains("'ChargeFee' sent when 'InvoiceLifecycle' enters a state reads the caller's identity", StringComparison.Ordinal));
+        Assert.Contains(refusals, message => message.Contains("'ChargeFee' sent by 'ChargeLateFee' of workflow 'Collect' reads the caller's identity", StringComparison.Ordinal));
+    }
 }

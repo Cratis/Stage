@@ -40,14 +40,13 @@ public class when_classifying_semantic_members
         [SemanticValidationSeverity.Error],
         [SemanticValidationSeverity.Information, SemanticValidationSeverity.Warning]);
 
-    // Command occurrence values have no exact realization in a command handler; the event-source identity is
-    // read from the event context by projections, which the first read capability does not render yet.
+    // A command handler captures the occurred time and reads the caller from the authorized principal; the event-source identity
+    // is read from the event context by projections, which the first read capability does not render yet.
     [Fact]
     public void should_classify_every_event_context_value_kind() => AssertCoverage(
-        [],
-        [SemanticEventContextValueKind.Unknown, SemanticEventContextValueKind.EventSourceIdentity,
-            SemanticEventContextValueKind.Occurred, SemanticEventContextValueKind.CausedBySubject,
-            SemanticEventContextValueKind.CausedByName, SemanticEventContextValueKind.CausedByUserName]);
+        [SemanticEventContextValueKind.Occurred, SemanticEventContextValueKind.CausedBySubject,
+            SemanticEventContextValueKind.CausedByName, SemanticEventContextValueKind.CausedByUserName],
+        [SemanticEventContextValueKind.Unknown, SemanticEventContextValueKind.EventSourceIdentity]);
 
     // Mapping expressions support resolved properties and protected read paths; specification values are rendered separately.
     // Refusal values exist only in reaction refusal-branch mappings, which the reactor renderer realizes.

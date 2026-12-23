@@ -69,6 +69,8 @@ mapping (`$identity.<detail>`). The sandbox and renderer resolve non-role claim 
 Generated specifications run these commands directly with the `given caller` claims. Rendered reaction invocations
 that reach them remain refused (`STAGE-ESM-016`).
 See [Claim-sourced event properties](stage-rendering.md#claim-sourced-event-properties) for claim handling.
+The built-in `$identity.id`, `$identity.name` and `$identity.userName` render in the same mappings; see
+[Caller identity in event properties](stage-rendering.md#caller-identity-in-event-properties).
 A model that only declares the block is admitted; the block is carried but not rendered. Models below v81 need no migration.
 
 With [ESM v82](schemas/esm-v82.schema.json), a root projection `from` handler can be update-only (`updateOnly: true`): it

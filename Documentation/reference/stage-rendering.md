@@ -669,6 +669,36 @@ when it expects a response, read model or query, or when the generated applicati
 with Screenplay's reference evaluator on a claim value, or on which of several failing details is reported first.
 It also refuses one whose production condition reads a generated value that the specification does not pin.
 
+## Caller identity in event properties
+
+A declarative `produces` mapping may record who performed the command. The value comes from the principal that Arc
+authorized, never from command input. The names in each row mean the same:
+
+| Mapping | Value |
+| --- | --- |
+| `$identity.id`, `$context.identity.id`, `$context.causedBy.subject` | The `sub` claim, or the name identifier claim (`ClaimTypes.NameIdentifier`) when there is no `sub` |
+| `$identity.name`, `$context.identity.name`, `$context.causedBy.name` | The name claim (`ClaimTypes.Name`) |
+| `$identity.userName`, `$context.identity.userName`, `$context.causedBy.userName` | The principal's `Identity.Name` |
+
+The target must be a required text or UUID property, or an open concept over one. A text property records an empty
+text when the caller is anonymous or has no such value; require an authenticated caller with a policy when the event
+must name someone. A UUID property refuses the command instead. Distinct values for the same claim make the request
+malformed. A refused command appends nothing and the refusal does not include the value.
+
+`STAGE-ESM-013` refuses other targets and commands with a `handler`, and names the member. Commands sent by a reaction,
+a state machine or a workflow have no caller, so they are refused when they record one.
+
+The recorded values follow the Stage sandbox. They can differ from two other values:
+
+- The event's own `CausedBy`, which Chronicle and Arc fill in. For a delegated call, Arc stamps the actor there, while
+  the mapping records the represented caller.
+- `$identity.id` in a policy, which reads `urn:cratis:identity:subject`, the name identifier and then `sub`, and which an
+  application can replace. Keep these claims equal if a policy compares the caller with a recorded value.
+
+A generated specification needs `given identity` for the values and `given caller` with `authenticated`. Stage puts the
+identity on the caller's principal, and refuses the specification (`STAGE-ESM-011`) when that would contradict the
+declared claims or could change an authorization decision.
+
 ## Generated C# whole numbers
 
 The semantic Cratis renderer maps whole-number primitives and concepts to `long` for ESM v8 and later,

@@ -97,7 +97,7 @@ public static class refusal_dispositions
             Add($"changed-outcome(expected {expected.Outcome}, actual {actual.Outcome})");
         }
 
-        foreach (var record in expected.Refusals.Where(_ => expected.Outcome != "refused"))
+        foreach (var record in expected.Refusals.Where(_ => expected.Outcome != "refused" && !(surface == conformance_surface.Renderer && expected.Outcome == "degraded")))
         {
             Add($"records-on-unrefused-cell({record.Fingerprint})");
         }

@@ -56,7 +56,7 @@ export const navigationReferencePolicies = {
     Scene: {
         uiProfiles: style, themes: style, layouts: list('Layout'), screenTemplates: list('ScreenTemplate'), dialogTemplates: list('DialogTemplate'),
         screens: list('Screen'), exposures: data, instanceContributions: list('InstanceContribution'), navigation: child('NavigationModel'),
-        structure: data, commandSchemas: data, outletLevels: list('OutletLevel'), responseContracts: data,
+        structure: data, commandSchemas: data, outletLevels: list('OutletLevel'), responseContracts: data, filterValues: data,
         navigationTemplates: list('ScreenTemplate'),
     } satisfies NavigationFields<StageSceneApplication & { navigationTemplates?: Model.ScreenTemplate[] }>,
     Screen: {

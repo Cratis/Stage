@@ -58,11 +58,11 @@ public class when_matching_scoped_event_source_key_types : Specification
     public async Task should_keep_literal_keys_unsupported_for_uuid_identifiers_without_misreporting_the_source_type()
     {
         var plan = Compile("Uuid", "Uuid", Uuid, false, "recorded", $"\"{Uuid}\"");
-        SemanticRunAdmission.Check(plan, plan.Specifications.Values.Single()).Details.ShouldEqual(
-            "This admitted ESM scope needs a per-run lowering beyond scalar from/set mappings.");
+        const string reason = "Projection 'Build' cannot run the key in the 'from Recorded' block. It is needed because it observes reachable event 'Recorded'.";
+        SemanticRunAdmission.Check(plan, plan.Specifications.Values.Single()).Details.ShouldEqual(reason);
         var result = Assert.Single((await new SemanticSpecificationExecutor().Run(plan, new([]), new())).Results);
         result.Outcome.ShouldEqual(SemanticSpecificationOutcome.Unsupported);
-        result.Unsupported.Details.ShouldEqual("This admitted ESM scope needs a per-run lowering beyond scalar from/set mappings.");
+        result.Unsupported.Details.ShouldEqual(reason);
     }
 
     static SemanticExecutionPlan Compile(string sourceType, string identifierType, string key, bool generated, string expected, string projectionKey = "$eventSourceId", bool given = false)

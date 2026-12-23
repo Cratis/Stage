@@ -169,6 +169,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         };
         context.ScopeFlatProjections();
         context.DegradeEventContextMappings(diagnostics);
+        context.DegradeUnsupportedProjections(diagnostics);
         context.DenyUnsupportedValidations(diagnostics);
 
         var omission = OmissionFor(attempt);
@@ -199,8 +200,14 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             }
             catch (Exception exception) when (exception is InvalidTypedContext or UnsupportedSemanticRendering && RenderFailure(exception, descriptor.OperationId!.Value) is { } failure)
             {
-                // A descriptor failure is outside any slice artifact, so it refuses the whole render and is never omission-eligible.
-                diagnostics.AddRange(failure);
+                if (exception is InvalidTypedContext && HasOmittableWrapperOwner(context, descriptor))
+                {
+                    OwnerFailed(context, diagnostics, failure);
+                }
+                else
+                {
+                    diagnostics.AddRange(failure);
+                }
             }
         }
 
@@ -229,8 +236,14 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         {
             artifacts.Add(Artifact(CommandReceiptTimeRendering.Render(context.RootNamespace, context.GeneratedTypes)));
         }
+
+        if (UnimplementedOperationResponseRendering.IsRequired(context))
+        {
+            artifacts.Add(Artifact(UnimplementedOperationResponseRendering.Render(context)));
+        }
+
         var queryCalendar = slices.SelectMany(located => located.Slice.Queries)
-            .Any(SemanticQueryCalendarSupport.UsesContextClock);
+            .Any(query => !context.UnimplementedQueries.ContainsKey(query.Id) && SemanticQueryCalendarSupport.UsesContextClock(query));
         if (queryCalendar || slices.Any(slice => slice.Slice.Commands.Any(command => SemanticCommandClockSupport.ContextMember(command) is not null)))
         {
             artifacts.Add(Artifact(CommandCalendarRendering.Render(context.RootNamespace)));
@@ -520,8 +533,14 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             StageModuleRenderer.Render(context, userInterface),
             [context.Application.Id]));
 
-        return [.. diagnostics, .. UnpopulatedItemForms.In(runtimeScene.RootElement, context.ReadModels.Values, context.Queries.Values, context.MemberNames.WireProperty)
-            .Select(message => new ArtifactRenderDiagnostic(UnpopulatedItemForms.DiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, message, context.Application.Id))];
+        return
+        [
+            .. diagnostics,
+            .. UnpopulatedItemForms.In(runtimeScene.RootElement, context.ReadModels.Values, context.Queries.Values, context.MemberNames.WireProperty)
+                .Select(message => new ArtifactRenderDiagnostic(UnpopulatedItemForms.DiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, message, context.Application.Id)),
+            .. UnpopulatedItemForms.MissingInputsIn(runtimeScene.RootElement, context.Commands.Values, keys.Keys, context.MemberNames.WireProperty)
+                .Select(message => new ArtifactRenderDiagnostic(UnpopulatedItemForms.MissingInputDiagnosticCode, ArtifactRenderDiagnosticSeverity.Warning, message, context.Application.Id))
+        ];
     }
 
     // Application plans carry the UI of every slice. A scoped plan carries shared UI only when the caller names the
@@ -686,7 +705,12 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
     static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) FailedPass(ArtifactRenderRequest request, CratisRenderingOptions options, OwnerOmissionFailure failure, CratisEsmRangeVerdict range, OwnerOmissionAttempt? attempt)
     {
-        var refused = CreatePlan(request, [], failure.Diagnostics);
+        // No endpoints from this pass will ship. Preserve the original refusals alongside the blockers.
+        var refused = CreatePlan(request, [], [.. failure.Diagnostics.Where(diagnostic =>
+            diagnostic.Code != ArtifactRenderDegradationCodes.UnsupportedConstruct ||
+            (!failure.Context.UnimplementedQueries.ContainsKey(diagnostic.Artifact) &&
+                !failure.Context.UnimplementedReadModels.Values.Any(rejection => rejection.Artifact == diagnostic.Artifact))),
+            .. failure.Context.UnimplementedQueries.Values.Concat(failure.Context.UnimplementedReadModels.Values).Distinct()]);
 
         // Only an audited ESM pair may render around a failure; a newer in-range pair keeps the whole-plan refusal.
         if (attempt is not null || options.Strict || range.Standing.Version != EsmVersionStanding.Audited) return (refused, null);
@@ -709,8 +733,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (!HasCompleteCauses(omission)) return (refused, null);
         var attempt = new OwnerOmissionAttempt(omission, failure.Context, refused);
         var result = PlanAdmitted(request, options, [], attempt);
-        var retryErrors = result.Plan.Diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !failure.Diagnostics.Contains(diagnostic)).ToArray();
-        if (retryErrors.Length > 0) return (CreatePlan(request, [], [.. failure.Diagnostics, .. retryErrors]), null);
+        var retryErrors = result.Plan.Diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !refused.Diagnostics.Contains(diagnostic)).ToArray();
+        if (retryErrors.Length > 0) return (CreatePlan(request, [], [.. refused.Diagnostics, .. retryErrors]), null);
         return result.Plan.Diagnostics.Any(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error) ? (refused, null) : result;
     }
 
@@ -792,6 +816,13 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             .. SemanticEventContractsArtifactRenderer.Render(located, context).Select(Artifact),
             .. LocalizationCatalogs.RenderSlice(located, context)
         ];
+    }
+
+    static bool HasOmittableWrapperOwner(SemanticApplicationContext context, SemanticTypedContextDescriptor descriptor)
+    {
+        if (!context.AllowsSliceTypedContextOmission || descriptor.Role == SemanticImplementationRole.PolicyPredicate) return false;
+        return descriptor.OperationId is { } owner && owner != context.Application.Id &&
+            context.AllSlices.Count(located => located.Declares(owner)) == 1;
     }
 
     static ArtifactRenderDiagnostic[]? RenderFailure(Exception exception, SemanticId owner) => exception switch

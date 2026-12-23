@@ -37,6 +37,7 @@ internal sealed partial class SemanticApplicationContext
     public SemanticApplicationContext(ArtifactRenderRequest request, CratisRenderingOptions options)
     {
         Request = request;
+        AllowsSliceTypedContextOmission = !options.Strict && options.Refusals == ArtifactRefusalMode.RenderAround;
         var performed = SemanticPerformedQueries.Lift(request);
         Application = performed.Application;
         PerformedQueries = performed.Performed;
@@ -186,6 +187,11 @@ internal sealed partial class SemanticApplicationContext
     internal List<SemanticProjectionTransition> NamePreservingFlatTransitions { get; } = [];
 
     /// <summary>
+    /// Gets whether slice-owned typed-context failures may be rendered around.
+    /// </summary>
+    internal bool AllowsSliceTypedContextOmission { get; }
+
+    /// <summary>
     /// Gets the identities of the queries a performer answers, which the application lists beside the declared ones.
     /// </summary>
     internal IReadOnlySet<SemanticId> PerformedQueries { get; }
@@ -249,6 +255,13 @@ internal sealed partial class SemanticApplicationContext
     /// Gets the degradations admission recorded while it kept rendering, each paired with the warning it added to the plan diagnostics.
     /// </summary>
     internal List<ArtifactRenderDegradation> Degradations { get; } = [];
+
+    internal Dictionary<SemanticId, ArtifactRenderDiagnostic> UnimplementedReadModels { get; } = [];
+
+    internal Dictionary<SemanticId, SemanticId> SpecificationsUsingUnimplementedReadModels { get; } = [];
+
+    /// <summary>Gets the queries whose endpoints are retained but cannot execute.</summary>
+    internal Dictionary<SemanticId, ArtifactRenderDiagnostic> UnimplementedQueries { get; } = [];
 
     internal Dictionary<SemanticId, string> DeniedOperations { get; } = [];
 
@@ -525,6 +538,38 @@ internal sealed partial class SemanticApplicationContext
         Projections = IndexIdentities(_slices.Values.SelectMany(_ => _.Slice.Projections), _ => _.Id, "projection");
     }
 
+    internal void DegradeUnsupportedProjections(List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var degradation = new SemanticProjectionDegradation(this);
+        foreach (var located in SelectedSlices().Where(located => located.Slice.Kind == SemanticSliceKind.StateView))
+        {
+            var candidates = ProjectionCandidates(located.Slice);
+            var stripped = new HashSet<SemanticId>();
+            foreach (var (projection, rejection) in candidates)
+            {
+                if (!degradation.CanStrip(projection, out var specifications)) continue;
+                stripped.Add(projection.Id);
+                UnimplementedReadModels.Add(projection.ReadModel, rejection);
+                foreach (var specification in specifications)
+                {
+                    SpecificationsUsingUnimplementedReadModels.TryAdd(specification, projection.ReadModel);
+                }
+
+                var warning = SemanticProjectionDegradation.Warning(projection, rejection);
+                diagnostics.Add(warning.Diagnostic);
+                Degradations.Add(warning);
+            }
+
+            if (stripped.Count == 0) continue;
+            _slices[located.Slice.Id] = located with
+            {
+                Slice = located.Slice with { Projections = [.. located.Slice.Projections.Where(projection => !stripped.Contains(projection.Id))] }
+            };
+        }
+
+        Projections = IndexIdentities(_slices.Values.SelectMany(located => located.Slice.Projections), projection => projection.Id, "projection");
+    }
+
     static Dictionary<SemanticId, T> IndexIdentities<T>(IEnumerable<T> declarations, Func<T, SemanticId> identity, string kind)
     {
         var index = new Dictionary<SemanticId, T>();
@@ -556,6 +601,19 @@ internal sealed partial class SemanticApplicationContext
         }
 
         return [];
+    }
+
+    (SemanticProjection Projection, ArtifactRenderDiagnostic Rejection)[] ProjectionCandidates(SemanticSlice slice)
+    {
+        try
+        {
+            return [.. SemanticCratisAdmission.DegradableProjections(this, slice)];
+        }
+        catch (Exception exception) when (exception is UnsupportedSemanticRendering or InvalidTypedContext)
+        {
+            // Normal admission still reports the original refusal for this slice.
+            return [];
+        }
     }
 
     void IndexFeature(SemanticModule module, SemanticFeature feature, IReadOnlyList<string> parentPath)

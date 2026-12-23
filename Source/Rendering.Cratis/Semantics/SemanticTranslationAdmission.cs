@@ -67,7 +67,7 @@ internal static class SemanticTranslationAdmission
             }
         }
         ValidateReducerNames(slice, diagnostics);
-        foreach (var specification in slice.Specifications)
+        foreach (var specification in slice.Specifications.Where(specification => !context.SpecificationsUsingUnimplementedReadModels.ContainsKey(specification.Id)))
         {
             if (SemanticTranslationSpecificationAdmission.CannotRender(context, slice, specification) is { } reason)
             {

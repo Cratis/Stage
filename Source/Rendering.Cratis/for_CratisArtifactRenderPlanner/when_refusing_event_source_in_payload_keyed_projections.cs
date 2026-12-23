@@ -55,9 +55,9 @@ public class when_refusing_event_source_in_payload_keyed_projections
         """;
 
     [Theory]
-    [InlineData("a second producer addresses the event by another type", "Sku", true)]
-    [InlineData("a target of another type than the producers address", "PurchaseOrderId", false)]
-    public async Task should_refuse_the_identity_that_is_not_of_the_target_type(string name, string targetType, bool secondProducer)
+    [InlineData("Sku", true)]
+    [InlineData("PurchaseOrderId", false)]
+    public async Task should_refuse_the_identity_that_is_not_of_the_target_type(string targetType, bool secondProducer)
     {
         var source = Template.Replace("TARGETTYPE", targetType, StringComparison.Ordinal);
         if (!secondProducer)
@@ -70,8 +70,7 @@ public class when_refusing_event_source_in_payload_keyed_projections
 
         var plan = when_rendering_a_pure_reducer.Plan(await when_rendering_a_pure_reducer.Load(source));
 
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017" && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error);
-        Assert.False(plan.Success, name);
+        when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan);
     }
 
     const string WithReaction = """
@@ -130,7 +129,7 @@ public class when_refusing_event_source_in_payload_keyed_projections
     {
         var plan = when_rendering_a_pure_reducer.Plan(await when_rendering_a_pure_reducer.Load(WithReaction.Replace("DESTINATION", "id", StringComparison.Ordinal)));
 
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017" && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error);
+        when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan);
     }
 
     [Fact]

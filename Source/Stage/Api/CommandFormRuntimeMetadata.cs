@@ -89,9 +89,7 @@ static class CommandFormRuntimeMetadata
     static SceneScreens.Screen Apply(SceneScreens.Screen screen, ScreenCommands commands)
     {
         var forms = screen.Forms.Select(form => Enrich(form, commands)).ToArray();
-        var formsByCommand = forms
-            .GroupBy(form => form.ForCommand, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        var formsByCommand = FirstFormByCommand.In(forms, form => form.ForCommand);
         var placed = new PlacedForms(formsByCommand);
         var slotContent = screen.SlotContent.ToDictionary(
             slot => slot.Key,

@@ -74,10 +74,10 @@ claims remain unknown. Invoked generated commands require unavailable determinis
 Command, direct-append and named-redelivery specifications accept a millisecond-aligned `given clock` no earlier
 than the Unix epoch. Offset-bearing source clocks normalize to canonical UTC. That authored instant supplies
 `$context.occurred` throughout reaction productions, cascades, invocation arguments, invoked commands and
-refusal productions, formatted as UTC round-trip text such as `2027-03-04T08:00:00.1230000Z`. In a view
-specification with given events and no action, that clock sets every given event's occurrence time,
-including when a projection reads `$eventContext.occurred` in a supported mapping. The runner
-does not support that member in joins or in `every` mappings on a scope with joins.
+refusal productions, formatted as UTC round-trip text such as `2027-03-04T08:00:00.1230000Z`. It is also
+the occurrence time of every event the specification gives or adds, including when a projection reads
+`$eventContext.occurred` in a supported mapping. In a view specification with given events and no action,
+that clock sets every given event's occurrence time in the same way. The runner does not support that member in joins or in `every` mappings on a scope with joins.
 Without `given clock`, a reached reaction production using `$context.occurred` rejects with
 `Reaction '<name>' uses $context, which needs the scenario's 'given clock'.` An invocation argument using it
 rejects with `An execution expression is unresolved in its declared root scope.` A false `where` skips these
@@ -481,6 +481,13 @@ and query key as the subject. An allowed query compares its result; a denied que
 not an empty result or `then error`. A reached opaque policy returns `Unsupported(Authorization)`. Flat scalar projections and scoped projections using
 event-source keys (text or UUID) support scalar `set` mappings from event properties, event-source identities or typed literals, plus event-property `add`/`subtract` and numeric `increment`/`decrement`. Literal `add`/`subtract` by `1` or `-1` uses the corresponding counter operation. Primitive numeric zero initialization with `add`/`subtract` is also supported; other arithmetic literals, factors and expression-valued arithmetic remain refused. These mappings and property-keyed root removals run with per-specification artifacts. Event-source key types compare their underlying text or UUID primitive, so compatible concept and primitive types can share a projection. Keys must still satisfy the read-model identifier's enumeration values and canonical UUID form. Pinned generated command identifiers participate in this check; root `from` blocks can also use a required scalar event-property key of the identifier's value type or a non-empty text literal key for a text identifier. Optional numeric increment/decrement targets start from zero when unset. Given read-model seeds replace history at the resolved projection key, not the event-source key. The
 semantic trace includes keyed read-model and query results; a mismatched result fails the specification. A named projection-lowering refusal is reported as `Unsupported(Projection)`; unexpected projection runtime failures fail the specification with the exception message. Neither is treated as a command rejection. For specifications expecting an error or denial, projections never run: actual rejections are compared, while accepted commands report the outcome mismatch before projection execution. Their produced-event projections are therefore not admission-relevant. Admission and runtime share the same projection-observation predicate: explicit root event blocks, removals, flat transitions and all-event subscriptions. Unrelated projections are not admitted merely because a specification reaches some other event; explicitly seeded or asserted read models and queried results still require admission.
+
+A root `from` block can `clear` an optional top-level property, including on a read model with a composite key.
+Clearing leaves the row in place with no value for that property (`null` in an assertion), even if it was never set.
+A later event can set it again. `clear` in `children`, `join` or `every` blocks remains unsupported by the runner.
+When the runner cannot lower a projection construct, the refusal names the projection and construct and explains
+why the projection is needed: its reachable events, or the specification's seed, assertion or query.
+
 DateTime read-model properties, including payload mappings and clock-produced values, run with Screenplay's
 canonical ordinal assertion equality: both sides use round-trip text, zero offsets become UTC `Z`, and
 non-zero offsets remain distinct. Fractional seconds retain seven-digit round-trip precision.

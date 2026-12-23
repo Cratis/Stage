@@ -62,7 +62,7 @@ public class and_the_context_path_is_unsupported : Specification
         when_degrading_an_unsupported_projection.AssertProjectionOmitted(plan, projection);
         Assert.False(strict.Success);
         Assert.Contains(strict.Diagnostics, diagnostic => diagnostic.Artifact == projection && diagnostic is
-            { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Error });
+        { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Error });
     }
 
     static string Unsupported(string source) => source

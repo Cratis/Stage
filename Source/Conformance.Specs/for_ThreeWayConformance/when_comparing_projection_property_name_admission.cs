@@ -157,12 +157,12 @@ public class when_comparing_projection_property_name_admission
             var projection = Assert.Single(view.Projections);
             Assert.Equal(ArtifactRenderOutcome.Degraded, rendered.Outcome);
             var warning = Assert.Single(rendered.Diagnostics, diagnostic => diagnostic.Artifact == projection.Id && diagnostic is
-                { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Warning } &&
+            { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Warning } &&
                 diagnostic.Message.Contains("STAGE-ESM-017", StringComparison.Ordinal));
             Assert.Contains(rendered.Degradations, gap => gap.Diagnostic == warning);
             Assert.DoesNotContain(rendered.Artifacts.SelectMany(artifact => artifact.Sources), sourceId => sourceId == projection.Id);
             Assert.Contains(strict.Diagnostics, diagnostic => diagnostic.Artifact == projection.Id && diagnostic is
-                { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Error });
+            { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Error });
         }
         else
         {

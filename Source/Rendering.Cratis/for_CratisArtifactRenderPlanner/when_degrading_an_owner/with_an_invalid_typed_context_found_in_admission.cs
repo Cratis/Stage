@@ -45,7 +45,7 @@ public class with_an_invalid_typed_context_found_in_admission
         Assert.Contains(plan.Artifacts, artifact => artifact.Sources.Contains(command.Id));
         Assert.DoesNotContain(plan.Artifacts, artifact => artifact.Sources.Contains(model.Id));
         Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Artifact == model.Id && diagnostic is
-            { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Warning });
+        { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Warning });
         Assert.Contains(plan.Degradations, gap => gap.Diagnostic.Artifact == model.Id);
     }
 }

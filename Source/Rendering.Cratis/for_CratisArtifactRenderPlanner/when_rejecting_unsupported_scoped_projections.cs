@@ -268,7 +268,6 @@ public class when_rejecting_unsupported_scoped_projections : Specification
             Assert.Contains("An every literal collides", diagnostic.Message, StringComparison.Ordinal);
         }
 
-
         if (variant == "every-unsafe-literal")
         {
             Assert.Contains("Every mappings need a Chronicle fluent equivalent", diagnostic.Message, StringComparison.Ordinal);
@@ -299,9 +298,9 @@ public class when_rejecting_unsupported_scoped_projections : Specification
         {
             var changedExecution = SemanticExecutionPlan.Compile(model);
             Assert.True(changedExecution.Success, string.Join(Environment.NewLine, changedExecution.Issues));
-            var scope = new ArtifactRenderScope(ArtifactRenderScopeKind.Application, model.Application.Id);
-            var rendered = CratisRendering.Plan(model, changedExecution.Plan, scope, options);
-            var strict = CratisRendering.Plan(model, changedExecution.Plan, scope, options with { Strict = true });
+            var renderScope = new ArtifactRenderScope(ArtifactRenderScopeKind.Application, model.Application.Id);
+            var rendered = CratisRendering.Plan(model, changedExecution.Plan, renderScope, options);
+            var strict = CratisRendering.Plan(model, changedExecution.Plan, renderScope, options with { Strict = true });
             Assert.False(strict.Success);
             Assert.Contains(strict.Diagnostics, item => item.Artifact == projection.Id && item.Severity == ArtifactRenderDiagnosticSeverity.Error &&
                 (item.Code == "STAGE-ESM-017" || item.Code == ArtifactRenderDegradationCodes.UnsupportedConstruct));
@@ -433,7 +432,7 @@ public class when_rejecting_unsupported_scoped_projections : Specification
         var strict = CratisRendering.Plan(model, execution.Plan, scope, options with { Strict = true });
         Assert.False(strict.Success);
         Assert.Contains(strict.Diagnostics, diagnostic => diagnostic.Artifact == projection.Id && diagnostic is
-            { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Error });
+        { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Error });
     }
 #endif
 

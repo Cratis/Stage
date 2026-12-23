@@ -129,8 +129,10 @@ public class when_executing_caller_identity_mappings
         var result = await Run("RecordConcepts", Principal(("sub", Requester), (ClaimTypes.Name, "Display Name")));
 
         Assert.Equal(2, result.Events.Length);
-        Assert.Contains(result.Events, payload => payload.TryGetProperty("name", out var name) && name.ToString() == "Display Name");
-        Assert.Contains(result.Events, payload => payload.TryGetProperty("requester", out var requester) && requester.ToString() == Requester);
+        var name = Assert.Single(result.Events, payload => payload.TryGetProperty("name", out _));
+        var requester = Assert.Single(result.Events, payload => payload.TryGetProperty("requester", out _));
+        Assert.Equal("Display Name", name.GetProperty("name").GetProperty("value").GetString());
+        Assert.Equal(Requester, requester.GetProperty("requester").GetProperty("value").GetString());
     }
 
     [Theory]

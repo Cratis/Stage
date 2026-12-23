@@ -207,7 +207,7 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
             ["carriers"] = SemanticValue.Array([carrier, SemanticValue.Text("rail")]),
             ["labels"] = SemanticValue.Array([_orderId])
         };
-        _model = Transform(_model, slice =>
+        var application = TransformSlices(_model.Application, slice =>
         {
             if (slice.Name != "TrackShipments") return slice;
             var capture = slice.Captures.Single();
@@ -233,10 +233,10 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
                 })]
             };
         });
-        _model = ExecutableSemanticModel.Create(origin.LanguageVersion, origin.SemanticVersion, _model.Application with
+        _model = ExecutableSemanticModel.Create(origin.LanguageVersion, origin.SemanticVersion, application with
         {
-            Concepts = [.. _model.Application.Concepts, carrierType, localLabel],
-            Types = [.. _model.Application.Types, .. types]
+            Concepts = [.. application.Concepts, carrierType, localLabel],
+            Types = [.. application.Types, .. types]
         });
     }
 

@@ -151,8 +151,8 @@ public class when_importing_origin_contracts : given.a_translation_specification
         var other = foreign with
         {
             Id = SemanticId.Create(SemanticKind.EventContract, "shipment-received"),
+            ContractId = EventContractId.Create(ApplicationIdentity.Create("warehouse"), "shipment-received"),
             Name = "ShipmentReceived",
-            StoredName = "ShipmentReceived",
             Origin = "warehouse",
             Properties = [.. foreign.Properties.Select(property => property with { Id = SemanticId.Create(SemanticKind.Property, $"received-{property.Name}") })]
         };
@@ -328,7 +328,7 @@ public class when_importing_origin_contracts : given.a_translation_specification
             .Single(contract => contract.Name == "ShipmentDispatched");
         var properties = source.Properties.Where(property => property.Name != "orderId").ToArray();
         var foreign = ForeignEvent();
-        _model = Transform(_model, slice => slice with
+        var application = TransformSlices(_model.Application, slice => slice with
         {
             Events = [.. slice.Events.Select(contract => contract.Id == foreign.Id ? contract with { Properties = contract.Properties.AddRange(properties) } : contract)],
             Specifications = []
@@ -340,10 +340,10 @@ public class when_importing_origin_contracts : given.a_translation_specification
             Type = source.Properties.Single(property => property.Name == "delivery").Type with { IsOptional = true }
         };
         if (recursive) delivery = delivery with { Properties = delivery.Properties.Add(recursiveProperty) };
-        _model = ExecutableSemanticModel.Create(origin.LanguageVersion, origin.SemanticVersion, _model.Application with
+        _model = ExecutableSemanticModel.Create(origin.LanguageVersion, origin.SemanticVersion, application with
         {
-            Concepts = [.. _model.Application.Concepts, .. origin.Application.Concepts],
-            Types = [.. _model.Application.Types, delivery]
+            Concepts = [.. application.Concepts, .. origin.Application.Concepts],
+            Types = [.. application.Types, delivery]
         });
         var options = new CratisRenderingOptions("Shipping", "Shipping");
         var originContext = new SemanticApplicationContext(new(origin, SemanticExecutionPlan.Compile(origin).Plan,
@@ -364,7 +364,7 @@ public class when_importing_origin_contracts : given.a_translation_specification
     void AddModule(ExecutableSemanticModel model, Func<SemanticSlice, SemanticSlice> change) =>
         _model = ExecutableSemanticModel.Create(_model.LanguageVersion, _model.SemanticVersion, _model.Application with
         {
-            Modules = [.. _model.Application.Modules, .. Transform(model, change).Application.Modules]
+            Modules = [.. _model.Application.Modules, .. TransformSlices(model.Application, change).Modules]
         });
 
     ArtifactRenderPlan PlanSelected(OriginContractsManifest manifest, LoadedSemanticModel bodies, bool application = false)

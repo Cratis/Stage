@@ -404,11 +404,14 @@ internal static partial class SemanticRunProjectionAdmission
         return $"Projection '{projection.Name}' cannot run {construct}. It is needed because {reason}.";
     }
 
-    static string ReadModelUse(SemanticSpecification specification, SemanticReadModel readModel) =>
-        specification.GivenReadModels.Any(state => state.ReadModel == readModel.Id) ? $"the specification seeds read model '{readModel.Name}'" :
-        specification.ThenReadModels.Any(state => state.ReadModel == readModel.Id) || specification.ThenAbsentReadModels.Any(state => state.ReadModel == readModel.Id)
+    static string ReadModelUse(SemanticSpecification specification, SemanticReadModel readModel)
+    {
+        if (specification.GivenReadModels.Any(state => state.ReadModel == readModel.Id)) return $"the specification seeds read model '{readModel.Name}'";
+
+        return specification.ThenReadModels.Any(state => state.ReadModel == readModel.Id) || specification.ThenAbsentReadModels.Any(state => state.ReadModel == readModel.Id)
             ? $"the specification asserts read model '{readModel.Name}'"
             : $"the specification queries read model '{readModel.Name}'";
+    }
 
     // The reference evaluator does not define occurrence mapping semantics for these join scopes.
     static bool HasUnsupportedOccurrenceScope(SemanticProjectionScope scope) =>
@@ -494,6 +497,7 @@ internal static partial class SemanticRunProjectionAdmission
             var name = plan.Events[from.EventContract].Name;
             if (!FromKeySupported(plan, specification, from, identifier.Type)) return $"the key in the 'from {name}' block";
             if (!ParentKeyMatches(plan, specification, from.ParentKey, from.EventContract, parentIdentity)) return $"the parent key in the 'from {name}' block";
+
             // Typed child instances cannot tell an explicitly cleared member from a missing member.
             return FromMappingRejection(plan, properties, from, child: true);
         }

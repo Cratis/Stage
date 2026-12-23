@@ -24,15 +24,25 @@ public class with_an_invalid_typed_context_found_in_admission
         var definition = Assert.Single(descriptor.Types);
         var changed = descriptor with { Types = [definition with { Name = "WrongAmount" }] };
 
-        var plan = CratisRendering.Plan(
+        var profile = CratisRendering.CreateProfile(application.Name, new("Orders", "Orders"));
+        var request = new ArtifactRenderRequest(
             loaded.Model,
             loaded.Plan,
-            new(ArtifactRenderScopeKind.Application, application.Id),
-            new("Orders", "Orders") { Refusals = mode },
-            loaded.ImplementationRequirements,
-            loaded.ImplementationContents,
-            loaded.AttachmentDiagnostics,
-            [changed]);
+            ArtifactRenderProfile.Create(
+                profile.Target,
+                profile.TargetVersion,
+                profile.Renderer,
+                profile.RendererVersion,
+                [.. profile.Inputs, RefusalModeInput.Create(mode)]),
+            new(ArtifactRenderScopeKind.Application, application.Id))
+        {
+            ImplementationRequirements = loaded.ImplementationRequirements,
+            ImplementationContents = loaded.ImplementationContents,
+            AttachmentDiagnostics = loaded.AttachmentDiagnostics,
+            TypedContextDescriptors = [changed]
+        };
+
+        var plan = new CratisArtifactRenderPlanner().Plan(request);
 
         Assert.True(plan.Outcome == outcome, $"Expected {outcome} but got {plan.Outcome}: {string.Join("; ", plan.Diagnostics)}");
         if (outcome == ArtifactRenderOutcome.Refused)

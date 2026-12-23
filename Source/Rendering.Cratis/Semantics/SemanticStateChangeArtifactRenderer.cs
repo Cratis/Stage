@@ -145,7 +145,7 @@ internal static class SemanticStateChangeArtifactRenderer
             .Concat(context.DeniedOperations.ContainsKey(command.Id) ? [SemanticValidationSeverity.Error] : [])
             .Concat(command.CodeValidations.Select(_ => SemanticValidationSeverity.Error))
             .Concat(SemanticCommandClockSupport.ContextMember(command) is not null ? [SemanticValidationSeverity.Error] : [])
-            .Concat(SemanticIdentityDetailSupport.Uses(command) ? [SemanticValidationSeverity.Error] : [])
+            .Concat(SemanticIdentityDetailSupport.ReadsCaller(command) ? [SemanticValidationSeverity.Error] : [])
             .Concat(command.Requirements.Select(requirement => requirement.Severity))
             .Concat(command.Properties.SelectMany(property => ReferencedValidations(property.Type, context, []).Select(rule => rule.Severity)))
             .ToArray();
@@ -181,7 +181,12 @@ internal static class SemanticStateChangeArtifactRenderer
             var arguments = @event.Properties.Select(property =>
             {
                 var mapping = produced.Mappings.Single(_ => _.TargetProperty == property.Id);
-                if (mapping.Source is SemanticEventContextExpression) return locals.Name("occurred");
+                if (mapping.Source is SemanticEventContextExpression eventContext)
+                {
+                    if (eventContext.Value == SemanticEventContextValueKind.Occurred) return locals.Name("occurred");
+                    return results.IdentityDetails.MapCausedBy(eventContext.Value, property.Type, types);
+                }
+
                 if (mapping.Source is SemanticClockExpression clock)
                 {
                     var clockValue = SemanticCommandClockRendering.Operand(clock.Operand, locals.Name("occurred"), SemanticCommandClockRendering.Zone(context, command, locals.Name("stageCalendar")));

@@ -20,21 +20,9 @@ internal static class SemanticIdentityDetailSpecification
             return "only non-role claim sources are supported.";
         }
 
-        // Selecting the productions that fire evaluates their conditions, so every value they read must be known first.
-        if (ReadsUnknownValue(specification, command))
+        if (ScenarioRejection(context, specification, command) is { } scenario)
         {
-            return "a condition reads a command value the specification does not supply.";
-        }
-
-        if (SemanticSpecificationAdmission.CommandTriggersReaction(context, specification))
-        {
-            return "a reaction has no caller, so cascades from its events are not supported.";
-        }
-
-        if (specification.ThenReturns is not null || !specification.ThenReadModels.IsEmpty || !specification.ThenAbsentReadModels.IsEmpty ||
-            !specification.ThenQueries.IsEmpty || !specification.ThenInvocations.IsDefaultOrEmpty)
-        {
-            return "only event, error and denial expectations are supported.";
+            return scenario;
         }
 
         if (specification.GivenCaller is { Id: not null } &&
@@ -77,6 +65,29 @@ internal static class SemanticIdentityDetailSpecification
             {
                 return "the generated application and the reference evaluator would compare an expected identity value differently.";
             }
+        }
+
+        return null;
+    }
+
+    // What a directly run command that reads its caller cannot express, whichever part of the identity it reads.
+    internal static string? ScenarioRejection(SemanticApplicationContext context, SemanticSpecification specification, SemanticCommand command)
+    {
+        // Selecting the productions that fire evaluates their conditions, so every value they read must be known first.
+        if (ReadsUnknownValue(specification, command))
+        {
+            return "a condition reads a command value the specification does not supply.";
+        }
+
+        if (SemanticSpecificationAdmission.CommandTriggersReaction(context, specification))
+        {
+            return "a reaction has no caller, so cascades from its events are not supported.";
+        }
+
+        if (specification.ThenReturns is not null || !specification.ThenReadModels.IsEmpty || !specification.ThenAbsentReadModels.IsEmpty ||
+            !specification.ThenQueries.IsEmpty || !specification.ThenInvocations.IsDefaultOrEmpty)
+        {
+            return "only event, error and denial expectations are supported.";
         }
 
         return null;

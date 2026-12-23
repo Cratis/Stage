@@ -17,6 +17,7 @@ internal static partial class SemanticCratisAdmission
     static bool SupportsPayloadSource(SemanticExpression source, SemanticTypeReference type, SemanticCommand command, SemanticApplication application) =>
         IsProperty(source, SemanticExpressionRootKind.Command, command.Properties.Select(property => property.Id)) ||
         (source is SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred } occurrence && occurrence.Type == type) ||
+        (source is SemanticEventContextExpression causedBy && SemanticIdentityDetailSupport.IsCausedBy(causedBy) && causedBy.Type == type) ||
         (source is SemanticClockExpression clock && SemanticCommandClockSupport.Mapping(clock, type, application) && SemanticCommandClockSupport.Supports(application, command)) ||
         (source is SemanticIdentityDetailExpression detail && !type.IsCollection && SemanticIdentityDetailAdmission.ClaimSource(application, detail) is not null) ||
         source is SemanticValueExpression || source is SemanticReadPathExpression;

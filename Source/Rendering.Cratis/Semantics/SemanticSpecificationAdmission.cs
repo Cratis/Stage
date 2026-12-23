@@ -69,12 +69,21 @@ internal static partial class SemanticSpecificationAdmission
     {
         foreach (var specification in specifications.Select(specification => specification.WithPinnedActionValues()))
         {
-            if (specification.When is { } action && context.Commands.TryGetValue(action.Command, out var command) && SemanticIdentityDetailSupport.Uses(command) &&
-                SemanticIdentityDetailSpecification.Rejection(context, specification, command) is { } reason)
+            if (specification.When is { } action && context.Commands.TryGetValue(action.Command, out var command))
             {
-                diagnostics.Add(new("STAGE-ESM-016", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' calls a command that reads identity details and cannot render: {reason}", specification.Id));
-                continue;
+                if (SemanticIdentityDetailSupport.Uses(command) && SemanticIdentityDetailSpecification.Rejection(context, specification, command) is { } reason)
+                {
+                    diagnostics.Add(new("STAGE-ESM-016", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' calls a command that reads identity details and cannot render: {reason}", specification.Id));
+                    continue;
+                }
+
+                if (SemanticIdentityDetailSupport.UsesCausedBy(command) && SemanticCallerIdentitySpecification.Rejection(context, specification, command) is { } callerReason)
+                {
+                    diagnostics.Add(new("STAGE-ESM-011", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' calls a command that records the caller's identity and cannot render: {callerReason}", specification.Id));
+                    continue;
+                }
             }
+
             yield return SemanticIdentityDetailSpecification.Complete(context, specification);
         }
     }

@@ -28,14 +28,45 @@ internal static partial class SemanticCratisAdmission
             }
         }
 
-        if (command.Produces.Any(produced => produced.Mappings.Any(mapping =>
-            mapping.Source is SemanticEventContextExpression { Value: not SemanticEventContextValueKind.Occurred })))
+        if (CallerIdentityError(context, command) is { } callerError)
         {
-            return Error("STAGE-ESM-013", $"Produced event of command '{command.Name}' maps an unsupported command occurrence value ($context); only $context.occurred can be captured at the command boundary.", command.Id);
+            return callerError;
         }
 
         return null;
     }
+
+    static ArtifactRenderDiagnostic? CallerIdentityError(SemanticApplicationContext context, SemanticCommand command)
+    {
+        foreach (var produced in SemanticCommandEventEntries.For(command))
+        {
+            foreach (var mapping in produced.Mappings)
+            {
+                if (mapping.Source is not SemanticEventContextExpression { Value: not SemanticEventContextValueKind.Occurred } source) continue;
+                var target = context.Events.TryGetValue(produced.EventContract, out var @event)
+                    ? @event.Properties.FirstOrDefault(property => property.Id == mapping.TargetProperty)
+                    : null;
+                if (SemanticIdentityDetailSupport.IsCausedBy(source) && command.Handler is null &&
+                    target is not null && SupportsCallerTarget(context, target.Type))
+                {
+                    continue;
+                }
+
+                return Error(
+                    "STAGE-ESM-013",
+                    SemanticIdentityDetailSupport.IsCausedBy(source)
+                        ? $"Command '{command.Name}' cannot render {SemanticIdentityDetailSupport.MemberName(source.Value)} in event property '{target?.Name}'. The caller's identity needs a command without a handler and a required text or uuid property, or an open concept over one."
+                        : $"Produced event of command '{command.Name}' maps an unsupported command occurrence value ($context, {source.Value}) in event property '{target?.Name}'; only $context.occurred and the caller's identity can be captured at the command boundary.",
+                    command.Id);
+            }
+        }
+
+        return null;
+    }
+
+    static bool SupportsCallerTarget(SemanticApplicationContext context, SemanticTypeReference type) =>
+        !type.IsOptional && SupportsClaimTarget(context, type) &&
+        (type.Kind == SemanticTypeReferenceKind.Concept ? context.Concepts[type.Target].Primitive : type.Primitive) is SemanticPrimitiveType.Text or SemanticPrimitiveType.Uuid;
 
     static bool SupportsClaimTarget(SemanticApplicationContext context, SemanticTypeReference type)
     {

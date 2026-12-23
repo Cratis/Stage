@@ -41,9 +41,9 @@ internal static partial class SemanticCratisAdmission
         }
         foreach (var invocation in reaction.Triggers.SelectMany(trigger => trigger.Invokes))
         {
-            if (context.Commands.TryGetValue(invocation.Command, out var command) && SemanticIdentityDetailSupport.Uses(command))
+            if (context.Commands.TryGetValue(invocation.Command, out var command) && SemanticIdentityDetailSupport.ReadsCaller(command))
             {
-                diagnostics.Add(Error("STAGE-ESM-016", $"Reaction '{reaction.Name}' cannot invoke command '{command.Name}' because it reads caller identity details.", reaction.Id));
+                diagnostics.Add(Error("STAGE-ESM-016", $"Reaction '{reaction.Name}' cannot invoke command '{command.Name}' because it reads the caller's identity.", reaction.Id));
                 return;
             }
         }

@@ -194,8 +194,8 @@ internal static partial class SemanticCommandSpecificationRenderer
         }
         var execute = $"_result = await _scenario.Execute(new {commandName}({string.Join(", ", scope.Arguments)}));";
 
-        // A command reading identity details runs as an explicit anonymous caller, never as an ambient principal.
-        var anonymous = scope.Specification.GivenCaller is null && SemanticIdentityDetailSupport.Uses(scope.Command);
+        // A command reading its caller's identity runs as an explicit anonymous caller, never as an ambient principal.
+        var anonymous = scope.Specification.GivenCaller is null && SemanticIdentityDetailSupport.ReadsCaller(scope.Command);
         if (!anonymous && scope.Specification is { GivenCaller: null, GivenIdentity: null })
         {
             builder.Line($"async global::System.Threading.Tasks.Task Because() => {execute}").BlankLine();
@@ -206,8 +206,18 @@ internal static partial class SemanticCommandSpecificationRenderer
         if (scope.Specification.GivenCaller is { } caller)
         {
             var claims = Policies.SemanticStatePolicyRendering.CallerClaims(caller);
+            var claimTypes = string.Empty;
+            if (SemanticCallerIdentitySpecification.Supplied(scope.Specification, scope.Command) is { } identity)
+            {
+                claims = claims.Concat(SemanticCallerIdentitySpecification.Claims(identity).Select(claim =>
+                    $"new global::System.Security.Claims.Claim({CSharpCodeBuilder.StringLiteral(claim.Type)}, {CSharpCodeBuilder.StringLiteral(claim.Value)})"));
+
+                // The user name is read from the identity's name claim, which must stay separate from the display name.
+                claimTypes = $", {CSharpCodeBuilder.StringLiteral(SemanticCallerIdentitySpecification.UserNameClaim)}, global::System.Security.Claims.ClaimTypes.Role";
+            }
+
             var authentication = caller.Authenticated ? "\"Screenplay\"" : "null";
-            builder.Line($"var principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}));")
+            builder.Line($"var principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}{claimTypes}));")
                 .Line("var principalOverride = new global::Cratis.Arc.Authorization.CurrentPrincipalAccessor(new global::Cratis.Arc.Http.HttpRequestContextAccessor());")
                 .Line("using var scope = principalOverride.BeginScope(principal);");
         }

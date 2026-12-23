@@ -49,7 +49,7 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
 
     bool HasContextCalendar => SemanticCommandClockSupport.ContextMember(command) is not null;
 
-    bool HasIdentityDetails => SemanticIdentityDetailSupport.Uses(command);
+    bool HasIdentityDetails => SemanticIdentityDetailSupport.ReadsCaller(command);
 
     bool HasHandlerChecks => Reads.HasReads || HasContextCalendar || HasIdentityDetails;
 

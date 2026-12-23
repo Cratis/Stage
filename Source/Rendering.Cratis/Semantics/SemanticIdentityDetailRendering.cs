@@ -6,7 +6,7 @@ using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
-/// <summary>Renders lazy, request-local claim reads for declarative event mappings.</summary>
+/// <summary>Renders lazy, request-local caller identity reads for declarative event mappings.</summary>
 /// <param name="context">The rendered application.</param>
 /// <param name="locals">The command handler name allocator.</param>
 internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext context, SemanticHandleLocals locals)
@@ -66,6 +66,43 @@ internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext
                 }
                 return new(detail, value);
             }
+
+            internal string CallerId() =>
+                Claim("{{SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedBySubject)}}", "sub") ??
+                Claim("{{SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedBySubject)}}", ClaimTypes.NameIdentifier) ??
+                string.Empty;
+
+            internal string CallerName() =>
+                Claim("{{SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedByName)}}", ClaimTypes.Name) ?? string.Empty;
+
+            internal string CallerUserName()
+            {
+                if (principal?.Identity is not { IsAuthenticated: true } identity) return string.Empty;
+                if (identity is ClaimsIdentity claims &&
+                    claims.FindAll(claims.NameClaimType).Select(claim => claim.Value).Distinct(StringComparer.Ordinal).Skip(1).Any())
+                {
+                    throw Ambiguous("{{SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedByUserName)}}");
+                }
+                return identity.Name ?? string.Empty;
+            }
+
+            internal static Guid CallerUuid(string member, string value) => Guid.TryParseExact(value, "D", out var parsed) &&
+                parsed.ToString("D", CultureInfo.InvariantCulture) == value
+                    ? parsed
+                    : throw new {{SemanticIdentityDetailSupport.ErrorType}}($"Caller identity member '{member}' is incompatible with the event property.");
+
+            string? Claim(string member, string type)
+            {
+                if (principal?.Identity?.IsAuthenticated != true) return null;
+                var values = principal.Identities.Where(identity => identity.IsAuthenticated).SelectMany(identity => identity.Claims)
+                    .Where(claim => StringComparer.OrdinalIgnoreCase.Equals(claim.Type, type))
+                    .Select(claim => claim.Value).Distinct(StringComparer.Ordinal).Take(2).ToArray();
+                if (values.Length > 1) throw Ambiguous(member);
+                return values.Length == 0 ? null : values[0];
+            }
+
+            static {{SemanticIdentityDetailSupport.ErrorType}} Ambiguous(string member) =>
+                new($"Caller identity member '{member}' requires one claim value.", malformed: true);
         }
 
         /// <summary>Validates one claim against the mapped event property without disclosing the claim.</summary>
@@ -141,6 +178,25 @@ internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext
             conversion = $"({conversion} is {{ }} {value} ? new {types.Type(target with { IsOptional = false })}({value}) : null)";
         }
         return target.IsOptional ? conversion : $"({conversion} ?? throw {read}.Absent())";
+    }
+
+    internal string MapCausedBy(SemanticEventContextValueKind kind, SemanticTypeReference target, SemanticTypeSystem types)
+    {
+        var member = kind switch
+        {
+            SemanticEventContextValueKind.CausedBySubject => "CallerId",
+            SemanticEventContextValueKind.CausedByName => "CallerName",
+            SemanticEventContextValueKind.CausedByUserName => "CallerUserName",
+            _ => throw UnsupportedSemanticRendering.For(nameof(SemanticEventContextExpression), kind)
+        };
+        var concept = target.Kind == SemanticTypeReferenceKind.Concept ? context.Concepts[target.Target] : null;
+        var value = $"{Reader}.{member}()";
+        if ((concept?.Primitive ?? target.Primitive) == SemanticPrimitiveType.Uuid)
+        {
+            value = $"global::{context.RootNamespace}.GeneratedCommands.CommandIdentityDetails.CallerUuid({CSharpCodeBuilder.StringLiteral(SemanticIdentityDetailSupport.MemberName(kind))}, {value})";
+        }
+
+        return concept is null ? value : $"new {types.Type(target)}({value})";
     }
 
     static string PrimitiveParser(SemanticPrimitiveType primitive) => primitive switch

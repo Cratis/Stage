@@ -26,7 +26,7 @@ internal static partial class SemanticSpecificationAdmission
     // Identity detail admission refuses these with its own reason, before it selects productions from values that may be unknown.
     static bool HasIdentityDetailAdmission(SemanticApplicationContext context, SemanticSlice slice, SemanticSpecification specification) =>
         slice.Kind != SemanticSliceKind.Translate && specification.When is { } action &&
-        context.Commands.TryGetValue(action.Command, out var command) && SemanticIdentityDetailSupport.Uses(command);
+        context.Commands.TryGetValue(action.Command, out var command) && SemanticIdentityDetailSupport.ReadsCaller(command);
 
     static bool RefusesAfterCommand(SemanticSpecification original, SemanticSpecification lowered, SemanticReactionSpecification selected) =>
         original.When is not null && UsesRefusalScenario(lowered, selected);

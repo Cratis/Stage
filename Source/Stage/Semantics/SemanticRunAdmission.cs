@@ -173,9 +173,19 @@ public static partial class SemanticRunAdmission
     /// <param name="bodies">The compiled bodies.</param>
     /// <returns>The first projection refusal, or null.</returns>
     public static SemanticUnsupportedCapability? CheckProjectionFact(SemanticExecutionPlan plan, SemanticSpecificationEvent fact, SemanticEventRoute? route, SemanticBodyExecution? bodies) =>
+        CheckProjectionFact(plan, fact, route, bodies, null);
+
+    /// <summary>Checks a projected fact with the occurrence it is appended at.</summary>
+    /// <param name="plan">The executable plan.</param>
+    /// <param name="fact">The candidate fact.</param>
+    /// <param name="route">The formatted route.</param>
+    /// <param name="bodies">The compiled bodies.</param>
+    /// <param name="occurrence">The authored occurrence of the fact, or null when the scenario has no clock.</param>
+    /// <returns>The first projection refusal, or null.</returns>
+    public static SemanticUnsupportedCapability? CheckProjectionFact(SemanticExecutionPlan plan, SemanticSpecificationEvent fact, SemanticEventRoute? route, SemanticBodyExecution? bodies, DateTimeOffset? occurrence) =>
         SemanticImplementationReach.ForFact(plan, fact.EventContract, route, bodies) ??
         SemanticRunTranslationAdmission.Check(plan, new SemanticSpecification(fact.EventContract, "Reaction production", [], [], null, [], [], [], [])
-        { WhenAppended = new(fact.EventContract, fact.Values) { EventSource = fact.EventSource, Route = fact.Route } }) ?? SemanticRunProjectionAdmission.CheckFact(plan, fact);
+        { WhenAppended = new(fact.EventContract, fact.Values) { EventSource = fact.EventSource, Route = fact.Route } }) ?? SemanticRunProjectionAdmission.CheckFact(plan, fact, occurrence);
 
     /// <summary>
     /// Checks completed world rows for reducer-backed state, even when no query was requested.

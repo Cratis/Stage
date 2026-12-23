@@ -134,11 +134,24 @@ internal sealed partial class SemanticRuntime
 
     SemanticConflict TailConflict() => new(_world, SemanticConflictCategory.DecisionStateChanged, "The event-log tail changed before the settled batch could be persisted.");
 
+    // Returns false when the operation cannot continue. A diverged log faults the session; a read that merely failed
+    // changed nothing, so it refuses this operation only and the next one reads again.
     async Task<bool> Refresh(ISemanticFactTail tail)
     {
+        _readFailure = null;
+        ulong through;
         try
         {
-            var through = await AppendDeadline.WaitFor(tail.Tail());
+            through = await AppendDeadline.WaitFor(tail.Tail());
+        }
+        catch (Exception exception)
+        {
+            _readFailure = $"Cannot read the event-log tail: {exception.Message}";
+            return false;
+        }
+
+        try
+        {
             if (through == _knownTail)
             {
                 return true;
@@ -178,9 +191,14 @@ internal sealed partial class SemanticRuntime
 
             return true;
         }
+        catch (Exception exception) when (exception is SemanticFactReadFailed or TimeoutException)
+        {
+            _readFailure = $"Cannot read the outside facts: {exception.Message}";
+            return false;
+        }
         catch (Exception exception)
         {
-            Fault($"Cannot read the event-log tail or outside facts: {exception.Message}");
+            Fault($"Cannot read the outside facts: {exception.Message}");
             return false;
         }
     }

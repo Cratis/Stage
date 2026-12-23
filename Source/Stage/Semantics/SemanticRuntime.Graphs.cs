@@ -20,6 +20,7 @@ internal sealed partial class SemanticRuntime
 
             if (_appender is ISemanticFactTail tail && !await Refresh(tail))
             {
+                ThrowIfUnread();
                 return null;
             }
 
@@ -44,6 +45,7 @@ internal sealed partial class SemanticRuntime
 
             if (_appender is ISemanticFactTail tail && !await Refresh(tail))
             {
+                ThrowIfUnread();
                 return null;
             }
 

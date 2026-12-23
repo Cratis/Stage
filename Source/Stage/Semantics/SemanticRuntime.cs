@@ -27,6 +27,7 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
     SemanticWorld _world = SemanticWorld.Empty;
     Func<SemanticRebuiltWorld>? _worldProvider;
     ulong _knownTail;
+    string? _readFailure;
 
     internal SemanticRuntime(SemanticExecutionPlan plan, IAppendSemanticFacts appender, SemanticWorld? world = null, SemanticBodyExecution? bodies = null)
     {
@@ -184,6 +185,7 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
 
             if (_appender is ISemanticFactTail tail && !await Refresh(tail))
             {
+                ThrowIfUnread();
                 return [];
             }
 
@@ -230,7 +232,16 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
         return SemanticCommandClockSupport.OffsetOverflows(command, occurrence.Occurred, zone);
     }
 
-    SemanticUnsupported Faulted() => new(_world, SemanticExecutionCapability.Unknown, FaultReason!);
+    SemanticUnsupported Faulted() => new(_world, SemanticExecutionCapability.Unknown, (FaultReason ?? _readFailure)!);
+
+    // An empty answer would read as an empty world, so a read that failed without faulting the session must be refused.
+    void ThrowIfUnread()
+    {
+        if (FaultReason is null && _readFailure is { } reason)
+        {
+            throw new SemanticQueryUnsupported(reason);
+        }
+    }
 
     SemanticUnsupported? UnsupportedImplementation(SemanticCommand? command = null, SemanticKeyedQuery? query = null)
     {

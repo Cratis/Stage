@@ -173,7 +173,8 @@ internal sealed class SemanticLiveQuery<T>(
             _refreshing = true;
         }
 
-        _ = Task.Run(Refresh);
+        // The change may be raised by, and the subscription may belong to, a request that ends before the read does.
+        DetachedWork.Run(Refresh);
     }
 
     async Task Refresh()

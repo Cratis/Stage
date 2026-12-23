@@ -218,7 +218,16 @@ internal sealed class SemanticRuntimeQueryPerformer : IQueryPerformer
             throw UnsupportedResponse(refusal.Capability.ToString(), refusal.Details, http);
         }
 
-        var snapshot = await _runtime.ReadModels(_model.Id);
+        ImmutableArray<SemanticReadModelInstance> snapshot;
+        try
+        {
+            snapshot = await _runtime.ReadModels(_model.Id);
+        }
+        catch (SemanticQueryUnsupported unread)
+        {
+            throw UnsupportedWorld(unread.Message, http);
+        }
+
         if (_runtime is ISemanticRuntimeStatus { FaultReason: { } fault })
         {
             throw UnsupportedWorld(fault, http);

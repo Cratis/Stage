@@ -306,7 +306,9 @@ internal sealed class SemanticTypeSystem(SemanticApplicationContext context, CSh
     {
         if (UseOriginTypes && context.ImportedSharedTypes.TryGetValue(type.Id, out var imported))
         {
-            return SemanticImportedEventRendering.Composite(imported, type, composite, this, context);
+            // The outer value can be hoisted into a fixture field; keep its constructor arguments free of nested fixture tokens.
+            var inlineTypes = SpecificationValues is null ? this : new SemanticTypeSystem(context, builder) { UseOriginTypes = true };
+            return SemanticImportedEventRendering.Composite(imported, type, composite, inlineTypes, context);
         }
 
         var values = type.Properties.Select(property =>

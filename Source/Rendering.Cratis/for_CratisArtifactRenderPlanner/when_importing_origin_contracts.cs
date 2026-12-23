@@ -272,6 +272,7 @@ public class when_importing_origin_contracts : given.a_translation_specification
             """;
         var origin = DeliveryManifest().Manifest;
         var reducer = when_rendering_a_pure_reducer.Source.Replace("return new Total", $"{line}\n          return new Total", StringComparison.Ordinal);
+
         // Load both modules in one compilation so the reducer descriptors identify the rendered model revision.
         var loaded = await when_rendering_a_pure_reducer.Load($"{consumer}\n{reducer}");
         var plan = PlanSelected(origin, loaded, application: true);

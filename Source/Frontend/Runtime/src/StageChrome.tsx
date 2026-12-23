@@ -200,6 +200,9 @@ export function ColorSchemeMirror() {
     useEffect(() => {
         const scheme = dark ? 'dark' : 'light';
         document.documentElement.setAttribute('data-scene-color-scheme', scheme);
+        // The classes Cratis Components reads its scheme from. Both are set, because without either it follows the operating system.
+        document.documentElement.classList.toggle('cratis-dark', dark);
+        document.documentElement.classList.toggle('cratis-light', !dark);
         document.body.setAttribute('data-scene-color-scheme', scheme);
         document.body.style.backgroundColor = background ?? '';
         document.body.style.color = color ?? '';

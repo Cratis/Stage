@@ -127,7 +127,7 @@ public class when_a_graph_query_policy_reads_recorded_state
         var (_, _, plan) = Performer("IsOwner", false);
         var admission = new SemanticRuntimeAdmission(plan);
 
-        Assert.Contains(admission.Entries, entry => entry is { Kind: "query", Status: "unsupported", Capability: "Authorization" });
+        Assert.Contains(admission.Entries, entry => (entry.Kind, entry.Status, entry.Capability) == ("query", "unsupported", "Authorization"));
         Assert.Empty(admission.Blocking);
     }
 

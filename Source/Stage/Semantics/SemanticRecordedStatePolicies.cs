@@ -31,14 +31,19 @@ internal static class SemanticRecordedStatePolicies
     /// <param name="query">The graph query.</param>
     /// <param name="plan">The execution plan.</param>
     /// <param name="caller">The caller that was not allowed to run the query.</param>
+    /// <param name="arguments">The argument values the query is run with.</param>
     /// <returns>Why the authorization cannot be decided, or null when the caller is denied whatever the recorded state says.</returns>
-    internal static string? UndecidedReason(SemanticGraphQuery query, SemanticExecutionPlan plan, SemanticCaller caller)
+    internal static string? UndecidedReason(
+        SemanticGraphQuery query,
+        SemanticExecutionPlan plan,
+        SemanticCaller caller,
+        IReadOnlyDictionary<string, SemanticValue> arguments)
     {
         var application = plan.Model.Application;
         if (!AreUsedBy(query.Authorization, application)) return null;
         var rest = WithoutRecordedState(query.Authorization!, application);
 
-        return rest is null || SemanticGraphQueryAuthorization.Refusal(query with { Authorization = rest }, plan, caller) is null ? GraphQueryDetails(query) : null;
+        return rest is null || SemanticGraphQueryAuthorization.Refusal(query with { Authorization = rest }, plan, caller, arguments) is null ? GraphQueryDetails(query) : null;
     }
 
     /// <summary>

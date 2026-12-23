@@ -24,6 +24,8 @@ public class when_a_graph_query_policy_reads_recorded_state
           require group.owner == $identity.id
         policy IsReader
           require claim "access" matches "reader"
+        policy IsGroupMember
+          require claim "group" matches groupId
         module Organization
           feature Chart
             slice StateView Owners
@@ -65,6 +67,7 @@ public class when_a_graph_query_policy_reads_recorded_state
     [InlineData("IsReader and IsOwner", true, true)]
     [InlineData("IsReader and IsOwner", false, false)]
     [InlineData("IsReader or IsOwner", false, true)]
+    [InlineData("IsGroupMember and IsOwner", false, true)]
     public async Task should_refuse_only_what_recorded_state_would_decide(string authorization, bool reader, bool undecided)
     {
         var (performer, http, _) = Performer(authorization, reader);
@@ -90,6 +93,34 @@ public class when_a_graph_query_policy_reads_recorded_state
         Assert.NotNull(await performer.Perform(Context(performer)));
     }
 
+    [Theory]
+    [InlineData("engineering", true)]
+    [InlineData("sales", false)]
+    [InlineData(null, false)]
+    public async Task should_compare_a_claim_with_the_argument_of_the_query(string? group, bool allowed)
+    {
+        var (performer, _, _) = Performer("IsGroupMember", false);
+        var context = Context(performer, group);
+
+        Assert.Equal(allowed, performer.IsAuthorized(context));
+        if (allowed)
+        {
+            Assert.NotNull(await performer.Perform(context));
+        }
+        else
+        {
+            await Assert.ThrowsAsync<SemanticQueryRejected>(async () => await performer.Perform(context));
+        }
+    }
+
+    [Fact]
+    public void should_deny_a_member_of_another_group_whatever_the_state_says()
+    {
+        var (performer, _, _) = Performer("IsGroupMember and IsOwner", false);
+
+        Assert.False(performer.IsAuthorized(Context(performer, "sales")));
+    }
+
     [Fact]
     public void should_report_the_query_without_blocking_the_model()
     {
@@ -100,8 +131,8 @@ public class when_a_graph_query_policy_reads_recorded_state
         Assert.Empty(admission.Blocking);
     }
 
-    static QueryContext Context(IQueryPerformer performer) =>
-        new(performer.FullyQualifiedName, CorrelationId.NotSet, Paging.NotPaged, Sorting.None, new QueryArguments { ["groupId"] = "engineering" });
+    static QueryContext Context(IQueryPerformer performer, string? group = "engineering") =>
+        new(performer.FullyQualifiedName, CorrelationId.NotSet, Paging.NotPaged, Sorting.None, group is null ? [] : new QueryArguments { ["groupId"] = group });
 
     static (IQueryPerformer Performer, HttpContext Http, SemanticExecutionPlan Plan) Performer(string authorization, bool reader)
     {
@@ -111,7 +142,7 @@ public class when_a_graph_query_policy_reads_recorded_state
         Assert.True(compilation.Success, string.Join("; ", compilation.Diagnostics));
         var plan = SemanticExecutionPlan.Compile(compilation.Value.Model).Plan;
         var http = new DefaultHttpContext();
-        Claim[] claims = reader ? [new Claim("sub", "alice"), new Claim("access", "reader")] : [new Claim("sub", "alice")];
+        Claim[] claims = [new Claim("sub", "alice"), new Claim("group", "engineering"), .. reader ? [new Claim("access", "reader")] : Array.Empty<Claim>()];
         http.User = new ClaimsPrincipal(new ClaimsIdentity(claims, "fixture"));
         var runtime = new SemanticRuntime(plan, Substitute.For<IAppendSemanticFacts>(), SemanticWorld.Empty);
         var provider = new SemanticRuntimeQueryPerformerProvider([runtime], [new DynamicTypeFactory()], [new HttpContextAccessor { HttpContext = http }]);

@@ -24,6 +24,9 @@ public class with_a_policy_on_the_callers_identifier : Specification
         ["owner"] = Authenticated(new Claim(ClaimTypes.NameIdentifier, "alice"), new Claim("sub", "alice")),
         ["other"] = Authenticated(new Claim(ClaimTypes.NameIdentifier, "bob"), new Claim("sub", "bob")),
         ["ambiguous"] = Authenticated(new Claim(ClaimTypes.NameIdentifier, "alice"), new Claim(ClaimTypes.NameIdentifier, "bob"), new Claim("sub", "alice")),
+        ["differently cased"] = Authenticated(new Claim("sub", "alice"), new Claim("SUB", "bob")),
+        ["disagreeing identities"] = new([new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "alice")], "fixture"), new ClaimsIdentity([new Claim("sub", "bob")], "fixture")]),
+        ["agreeing identities"] = new([new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "bob")], "fixture"), new ClaimsIdentity([new Claim("sub", "bob")], "fixture")]),
         ["another deciding claim"] = Authenticated(new Claim(Subject, "bob"), new Claim("sub", "alice")),
         ["borrowing"] = new([new ClaimsIdentity([new Claim("name", "carol")], "fixture"), new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "alice")])]),
         ["blank"] = Authenticated(new Claim(Subject, " "), new Claim("sub", "alice")),
@@ -99,6 +102,9 @@ public class with_a_policy_on_the_callers_identifier : Specification
     [Fact] void should_return_only_their_own_records_to_another_caller() => _rows["other"].ShouldContainOnly("second");
     [Fact] void should_let_the_strongest_identifier_claim_decide() => _rows["another deciding claim"].ShouldContainOnly("second");
     [Fact] void should_return_nothing_for_an_ambiguous_identifier() => _rows["ambiguous"].ShouldBeEmpty();
+    [Fact] void should_return_nothing_when_differently_cased_identifiers_disagree() => _rows["differently cased"].ShouldBeEmpty();
+    [Fact] void should_return_nothing_when_authenticated_identities_disagree() => _rows["disagreeing identities"].ShouldBeEmpty();
+    [Fact] void should_identify_a_caller_whose_identities_agree() => _rows["agreeing identities"].ShouldContainOnly("second");
     [Fact] void should_return_nothing_for_an_identifier_only_an_unauthenticated_identity_carries() => _rows["borrowing"].ShouldBeEmpty();
     [Fact] void should_return_nothing_for_a_blank_identifier() => _rows["blank"].ShouldBeEmpty();
     [Fact] void should_not_fall_back_from_an_empty_identifier() => _rows["empty"].ShouldBeEmpty();
@@ -109,7 +115,7 @@ public class with_a_policy_on_the_callers_identifier : Specification
     [Fact]
     void should_refuse_the_command_to_everyone_else() =>
         _withdrawals.Where(withdrawal => withdrawal.Value is SemanticRejected { Category: SemanticRejectionCategory.Unauthorized })
-            .Select(withdrawal => withdrawal.Key).ShouldContainOnly("other", "ambiguous", "another deciding claim", "borrowing", "blank", "empty", "unidentified", "unauthenticated");
+            .Select(withdrawal => withdrawal.Key).ShouldContainOnly("other", "ambiguous", "differently cased", "disagreeing identities", "agreeing identities", "another deciding claim", "borrowing", "blank", "empty", "unidentified", "unauthenticated");
 
     static ClaimsPrincipal Authenticated(params Claim[] claims) => new(new ClaimsIdentity(claims, "fixture"));
 

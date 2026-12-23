@@ -28,22 +28,23 @@ internal static class SemanticCallers
         UserName = principal.Identity?.IsAuthenticated == true ? UserName(principal) : null
     };
 
-    // An identity finds its name claim without regard to casing, so every spelling takes part in the decision.
-    static string? UserName(ClaimsPrincipal principal)
-    {
-        string[] names = [.. AuthenticatedIdentities(principal).SelectMany(identity => identity.FindAll(identity.NameClaimType)).Select(claim => claim.Value).Distinct(StringComparer.Ordinal)];
-        return Single(names.Length != 0 ? names : Values(principal, "preferred_username"));
-    }
+    static string? UserName(ClaimsPrincipal principal) => Agreed(
+        principal,
+        identity => Values(identity, identity.FindFirst(identity.NameClaimType) is null ? "preferred_username" : identity.NameClaimType));
 
     // The first claim type present decides, in the order a rendered application uses; a disagreement or a blank value never falls through to the next one.
-    static string? CallerId(ClaimsPrincipal principal) =>
-        Single(_identifierClaims.Select(type => Values(principal, type)).FirstOrDefault(candidates => candidates.Length != 0) ?? []);
+    static string? CallerId(ClaimsPrincipal principal) => Agreed(
+        principal,
+        identity => _identifierClaims.FirstOrDefault(type => identity.HasClaim(claim => claim.Type == type)) is { } deciding ? Values(identity, deciding) : []);
 
-    static string? Single(string[] values) => values is [var value] && !string.IsNullOrWhiteSpace(value) ? value : null;
+    // Every authenticated identity takes part, so two that name different callers name none. Nothing has vouched for the claims of an
+    // identity that is not authenticated, even next to one that is.
+    static string? Agreed(ClaimsPrincipal principal, Func<ClaimsIdentity, IEnumerable<string>> values)
+    {
+        string[] candidates = [.. principal.Identities.Where(identity => identity.IsAuthenticated).SelectMany(values).Distinct(StringComparer.Ordinal)];
+        return candidates is [var value] && !string.IsNullOrWhiteSpace(value) ? value : null;
+    }
 
-    // Nothing has vouched for the claims of an identity that is not authenticated, even next to one that is.
-    static IEnumerable<ClaimsIdentity> AuthenticatedIdentities(ClaimsPrincipal principal) => principal.Identities.Where(identity => identity.IsAuthenticated);
-
-    static string[] Values(ClaimsPrincipal principal, string type) =>
-        [.. AuthenticatedIdentities(principal).SelectMany(identity => identity.FindAll(type)).Where(claim => claim.Type == type).Select(claim => claim.Value).Distinct(StringComparer.Ordinal)];
+    // An identity finds its claims without regard to casing, so every spelling takes part in the decision.
+    static IEnumerable<string> Values(ClaimsIdentity identity, string type) => identity.FindAll(type).Select(claim => claim.Value);
 }

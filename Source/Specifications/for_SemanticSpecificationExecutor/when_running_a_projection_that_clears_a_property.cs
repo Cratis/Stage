@@ -38,7 +38,7 @@ public class when_running_a_projection_that_clears_a_property : Specification
         var reference = new SemanticSpecificationRunner().Run(_plan, specification.Id);
         var result = Result(name);
         reference.Passed.ShouldEqual(expected == SemanticSpecificationOutcome.Passed);
-        result.Outcome.ShouldEqual(expected);
+        Assert.True(result.Outcome == expected, $"{result.Outcome}: {result.Unsupported?.Details} {string.Join(';', result.Failures)}");
         result.Failures.Count.ShouldEqual(reference.Failures.Length);
     }
 
@@ -248,7 +248,7 @@ public class when_running_a_projection_that_clears_a_property : Specification
                 given ClockedAssigned
                   for "one"
                   note = "in use"
-                when append ClockedCleared
+                given ClockedCleared
                   for "one"
                 then readmodel ClockedItem
                   id = "one"

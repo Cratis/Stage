@@ -8,7 +8,7 @@ on:
 
 jobs:
   update:
-    uses: Cratis/Workflows/.github/workflows/update-packages.yml@ca872946368c16f7f6f8ad4cffb0d312bac0ad3f
+    uses: Cratis/Workflows/.github/workflows/update-packages.yml@7de8c886fc1f8ffaa4889272cc2d7759f213f20d
     with:
       # StyleCop.Analyzers stays on 1.2.0-beta.556 like the other Cratis repositories: 1.3.x reports SA1137
       # on correctly indented multi-line collection expressions. Microsoft.NETCore.App.Ref is the reference pack

@@ -35,6 +35,7 @@ public sealed class TimeSyntaxAdmission : ScreenplaySyntaxWalker
         {
             TypeRefSyntax type => IsTime(type.Name),
             ConceptSyntax concept => IsTime(concept.Type),
+            PolicyInputSyntax input => IsTime(input.Type),
             _ => false
         };
         if (usesTime)

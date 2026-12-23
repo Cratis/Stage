@@ -17,6 +17,9 @@ public class when_time_is_declared : Specification
     {
         var compilation = new ScreenplayCompiler().Compile($$"""
             {{declaration}}
+            policy OpeningHours
+              opensAt Time
+              require authenticated
             module Booking
               feature Rooms
                 slice StateChange Opening

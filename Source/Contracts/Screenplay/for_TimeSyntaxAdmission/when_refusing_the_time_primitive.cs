@@ -21,6 +21,7 @@ public class when_refusing_the_time_primitive : Specification
     [InlineData(Event + "\n        opensAt Time optional")]
     [InlineData(Event + "\n        opensAt Time[]")]
     [InlineData("concept OpeningHour : Time\n" + Event)]
+    [InlineData("policy OpeningHours\n  opensAt Time\n  require authenticated\n" + Event)]
     public void should_refuse_the_model_before_legacy_translation(string source)
     {
         var compilation = new ScreenplayCompiler().Compile(source);

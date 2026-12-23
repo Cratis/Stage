@@ -27,6 +27,7 @@ public class with_a_policy_on_the_callers_identifier : Specification
         ["another deciding claim"] = Authenticated(new Claim(Subject, "bob"), new Claim("sub", "alice")),
         ["borrowing"] = new([new ClaimsIdentity([new Claim("name", "carol")], "fixture"), new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "alice")])]),
         ["blank"] = Authenticated(new Claim(Subject, " "), new Claim("sub", "alice")),
+        ["empty"] = Authenticated(new Claim(Subject, string.Empty), new Claim("sub", "alice")),
         ["unidentified"] = Authenticated(new Claim("name", "alice")),
         ["unauthenticated"] = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "alice")]))
     };
@@ -75,7 +76,7 @@ public class with_a_policy_on_the_callers_identifier : Specification
                       requestedBy = requestedBy
             """);
         _runtime = new a_semantic_fact_log().Runtime(_plan, SemanticWorld.Empty);
-        foreach (var (request, requestedBy) in new[] { ("first", "alice"), ("second", "bob") })
+        foreach (var (request, requestedBy) in new[] { ("first", "alice"), ("second", "bob"), ("third", " ") })
         {
             var submitted = await Execute("SubmitRequest", new ClaimsPrincipal(), ("requestId", request), ("requestedBy", requestedBy));
             Assert.IsType<SemanticAccepted>(submitted);
@@ -89,7 +90,7 @@ public class with_a_policy_on_the_callers_identifier : Specification
         {
             var result = Assert.IsType<SemanticAccepted>(await _runtime.Query(query, SemanticValue.Null, caller));
             _rows[name] = [.. result.Queries.Single().Results.Select(row => ((SemanticTextValue)row.Key).Value)];
-            _withdrawals[name] = await Execute("WithdrawRequest", caller, ("requestId", "first"), ("reason", "Changed plans"));
+            _withdrawals[name] = await Execute("WithdrawRequest", caller, ("requestId", name == "blank" ? "third" : "first"), ("reason", "Changed plans"));
         }
     }
 
@@ -100,6 +101,7 @@ public class with_a_policy_on_the_callers_identifier : Specification
     [Fact] void should_return_nothing_for_an_ambiguous_identifier() => _rows["ambiguous"].ShouldBeEmpty();
     [Fact] void should_return_nothing_for_an_identifier_only_an_unauthenticated_identity_carries() => _rows["borrowing"].ShouldBeEmpty();
     [Fact] void should_return_nothing_for_a_blank_identifier() => _rows["blank"].ShouldBeEmpty();
+    [Fact] void should_not_fall_back_from_an_empty_identifier() => _rows["empty"].ShouldBeEmpty();
     [Fact] void should_return_nothing_without_an_identifier() => _rows["unidentified"].ShouldBeEmpty();
     [Fact] void should_return_nothing_to_an_unauthenticated_caller() => _rows["unauthenticated"].ShouldBeEmpty();
     [Fact] void should_let_the_owner_run_the_command() => (_withdrawals["owner"] is SemanticAccepted).ShouldBeTrue();
@@ -107,7 +109,7 @@ public class with_a_policy_on_the_callers_identifier : Specification
     [Fact]
     void should_refuse_the_command_to_everyone_else() =>
         _withdrawals.Where(withdrawal => withdrawal.Value is SemanticRejected { Category: SemanticRejectionCategory.Unauthorized })
-            .Select(withdrawal => withdrawal.Key).ShouldContainOnly("other", "ambiguous", "another deciding claim", "borrowing", "blank", "unidentified", "unauthenticated");
+            .Select(withdrawal => withdrawal.Key).ShouldContainOnly("other", "ambiguous", "another deciding claim", "borrowing", "blank", "empty", "unidentified", "unauthenticated");
 
     static ClaimsPrincipal Authenticated(params Claim[] claims) => new(new ClaimsIdentity(claims, "fixture"));
 

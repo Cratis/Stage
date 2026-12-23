@@ -38,6 +38,7 @@ public class when_calling_an_unimplemented_query
     async Task should_answer_501_on_the_original_routes_only_after_authorizing_the_caller()
     {
         var source = a_protected_collection_model.Source
+            .Replace("require authenticated", "require role \"clerk\"", StringComparison.Ordinal)
             .Replace("query AllInvoices => observable InvoiceSummary[]\n", "query AllInvoices => InvoiceSummary[]\n        authorize Clerks\n", StringComparison.Ordinal)
             .Replace("query FilteredById => observable InvoiceSummary[]\n", "query FilteredById => InvoiceSummary[]\n        authorize Clerks\n", StringComparison.Ordinal)
             .Replace("status String", "status DateTime", StringComparison.Ordinal);

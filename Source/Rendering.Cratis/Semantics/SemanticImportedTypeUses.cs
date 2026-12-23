@@ -104,8 +104,10 @@ internal static class SemanticImportedTypeUses
         if (request.ImplementationRequirements.IsDefaultOrEmpty || request.ImplementationContents is not { } contents) yield break;
         foreach (var requirement in request.ImplementationRequirements)
         {
-            if (requirement is null || !SemanticImplementationBodySelector.IsTarget(requirement) ||
-                !contents.TryGetValue(requirement.RequirementId, out var body))
+            // Admission owns the diagnostics for malformed attachment fields.
+            if (requirement is not { RequirementId: { Length: > 0 } id } ||
+                !SemanticImplementationBodySelector.IsTarget(requirement) ||
+                contents.GetValueOrDefault(id) is not { } body)
             {
                 continue;
             }

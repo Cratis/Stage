@@ -51,6 +51,21 @@ internal static class SemanticSpecificationClock
     }
 
     /// <summary>
+    /// Reads the authored occurrence for events given to an action-less projection or query specification.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="instant">The admitted occurrence time shared by the given events.</param>
+    /// <returns>Whether the view specification supplies an admitted clock.</returns>
+    internal static bool TryGetViewOccurrence(SemanticSpecification specification, out DateTimeOffset instant)
+    {
+        instant = default;
+        return Actions(specification) == 0 && specification.GivenCaptures.IsDefaultOrEmpty &&
+            !specification.GivenEvents.IsDefaultOrEmpty && specification.ThenEvents.IsEmpty &&
+            (!specification.ThenReadModels.IsEmpty || !specification.ThenAbsentReadModels.IsEmpty || !specification.ThenQueries.IsEmpty) &&
+            TryParse(specification.GivenClock, out instant);
+    }
+
+    /// <summary>
     /// Validates a single trigger action or a canonical clock advance, without admitting captures.
     /// </summary>
     /// <param name="specification">The automatic action fixture.</param>

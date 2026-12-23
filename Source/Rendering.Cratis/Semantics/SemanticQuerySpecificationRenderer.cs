@@ -79,12 +79,9 @@ internal static class SemanticQuerySpecificationRenderer
             .OpenBlock($"public class {behavior} : global::Cratis.Specifications.Specification, global::System.IDisposable");
         RenderScenario(builder, query, readModelName);
         builder.Line(SemanticSpecificationValuesRenderer.Declarations).BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Establish()");
-        foreach (var given in specification.GivenEvents)
+        foreach (var given in GivenStatements(specification, query, context, types))
         {
-            var givenEvent = context.Events[given.EventContract];
-            var givenArguments = givenEvent.Properties.Select(property =>
-                types.Value(given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
-            builder.Line(SeedEvent(query, SemanticSpecificationEventSources.Expression(context, types, given, specification), $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})", given.Route, context, types));
+            builder.Line(given);
         }
 
         // Live queries read the real scenario log; apply the identity only while appending action facts.
@@ -261,6 +258,22 @@ internal static class SemanticQuerySpecificationRenderer
             yield return !IsLive(query) && specification.GivenIdentity is { } identity
                 ? SemanticSpecificationIdentityRendering.Replay(context, types, "_scenario", identity, new(eventSource, route, @event, payload, sequence++))
                 : SeedEvent(query, eventSource, payload, route, context, types);
+        }
+    }
+
+    static IEnumerable<string> GivenStatements(SemanticSpecification specification, SemanticKeyedQuery query, SemanticApplicationContext context, SemanticTypeSystem types)
+    {
+        var hasViewClock = SemanticSpecificationClock.TryGetViewOccurrence(specification, out var instant) && !IsLive(query);
+        foreach (var (given, index) in specification.GivenEvents.Select((given, index) => (given, index)))
+        {
+            var givenEvent = context.Events[given.EventContract];
+            var givenArguments = givenEvent.Properties.Select(property =>
+                types.Value(given.Values.Single(_ => _.TargetProperty == property.Id).Value, property.Type));
+            var source = SemanticSpecificationEventSources.Expression(context, types, given, specification);
+            var payload = $"new {types.EventType(givenEvent)}({string.Join(", ", givenArguments)})";
+            yield return hasViewClock
+                ? SemanticSpecificationIdentityRendering.ClockedGiven(context, types, new(source, given.Route, givenEvent, payload, index, instant))
+                : SeedEvent(query, source, payload, given.Route, context, types);
         }
     }
 

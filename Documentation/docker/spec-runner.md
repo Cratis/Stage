@@ -74,7 +74,10 @@ claims remain unknown. Invoked generated commands require unavailable determinis
 Command, direct-append and named-redelivery specifications accept a millisecond-aligned `given clock` no earlier
 than the Unix epoch. Offset-bearing source clocks normalize to canonical UTC. That authored instant supplies
 `$context.occurred` throughout reaction productions, cascades, invocation arguments, invoked commands and
-refusal productions, formatted as UTC round-trip text such as `2027-03-04T08:00:00.1230000Z`.
+refusal productions, formatted as UTC round-trip text such as `2027-03-04T08:00:00.1230000Z`. In a view
+specification with given events and no action, that clock sets every given event's occurrence time,
+including when a projection reads `$eventContext.occurred` in a supported mapping. The runner
+does not support that member in joins or in `every` mappings on a scope with joins.
 Without `given clock`, a reached reaction production using `$context.occurred` rejects with
 `Reaction '<name>' uses $context, which needs the scenario's 'given clock'.` An invocation argument using it
 rejects with `An execution expression is unresolved in its declared root scope.` A false `where` skips these
@@ -94,7 +97,7 @@ occurrences in one advance returns `Unsupported`. Opaque trigger bodies and capt
 with `STAGE-ESM-024`, and the live semantic Host and rendered applications still refuse clock, application,
 startup and shutdown triggers. Generated backend occurrence mappings remain supported, but
 context-dependent generated reaction specifications retain `STAGE-ESM-011`, and clocks on generated
-append/redelivery specifications retain `STAGE-ESM-024`; renderer clock fixtures remain command-only.
+append/redelivery specifications retain `STAGE-ESM-024`; the renderer supports clock fixtures in command and view specifications.
 The executor uses its own reaction loop. Unlike the [semantic Stage Host](index.md#opt-in-to-semantic-execution),
 which refuses the whole live batch if settlement fails, a specification ends at its first rejection or
 unsupported capability. Rendered Chronicle reactors run eventually and retry failed partitions.

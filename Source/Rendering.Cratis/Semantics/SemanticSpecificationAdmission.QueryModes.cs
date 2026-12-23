@@ -32,6 +32,19 @@ internal static partial class SemanticSpecificationAdmission
             HasLiveQueryExpectation(context, specification, expected);
     }
 
+    /// <summary>
+    /// Checks that a clocked view query uses the read-model fold and needs no clock of its own.
+    /// </summary>
+    /// <param name="specification">The specification.</param>
+    /// <param name="context">The indexed semantic application.</param>
+    /// <returns>Whether the query can be rendered with timestamped givens.</returns>
+    internal static bool CanRenderClockedViewQuery(SemanticSpecification specification, SemanticApplicationContext context) =>
+        SemanticSpecificationClock.TryGetViewOccurrence(specification, out _) &&
+        specification.ThenQueries is [var expected] &&
+        context.Queries.TryGetValue(expected.Query, out var query) &&
+        query is { Delivery: SemanticQueryDelivery.Snapshot, Calendar: null } && !IsProtected(context, query) &&
+        !SemanticQueryCalendarSupport.UsesClock(query) && CanProjectQueryOnly(specification, context);
+
     static SemanticKeyedQuery? UnimplementedQuery(SemanticApplicationContext context, SemanticSpecification specification) =>
         specification.ThenQueries.Select(expected => expected.Query).Where(context.UnimplementedQueries.ContainsKey)
             .Select(id => context.Queries[id]).FirstOrDefault();

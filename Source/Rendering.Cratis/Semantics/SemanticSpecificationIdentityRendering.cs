@@ -22,7 +22,10 @@ internal static class SemanticSpecificationIdentityRendering
         var routeMetadata = occurrence.Route is { } route ? SemanticSpecificationRouteRendering.ContextMembers(route, application, types) : string.Empty;
         var eventType = CSharpCodeBuilder.StringLiteral(occurrence.Contract.ContractId.ToString());
         var context = $"global::Cratis.Chronicle.Events.EventContext.EmptyWithEventSourceId({occurrence.Source})";
-        var metadata = $"EventType = {eventType}, SequenceNumber = new({occurrence.Sequence}), CausedBy = {Identity(identity)}{routeMetadata}";
+        var occurred = occurrence.Occurred is { } instant
+            ? $", Occurred = new global::System.DateTimeOffset({instant.Ticks}L, global::System.TimeSpan.Zero)"
+            : string.Empty;
+        var metadata = $"EventType = {eventType}, SequenceNumber = new({occurrence.Sequence}), CausedBy = {Identity(identity)}{routeMetadata}{occurred}";
         return $"await {scenario}.ProcessAppendedEvents([new({context} with {{ {metadata} }}, {occurrence.Payload})]);";
     }
 
@@ -50,5 +53,15 @@ internal static class SemanticSpecificationIdentityRendering
         }
     }
 
-    internal sealed record ReplayOccurrence(string Source, SemanticFixtureRoute? Route, SemanticEventContract Contract, string Payload, int Sequence);
+    /// <summary>
+    /// Renders a given event with the authored view clock and the specification's synthetic audit identity.
+    /// </summary>
+    /// <param name="application">The indexed semantic application.</param>
+    /// <param name="types">The type and value renderer.</param>
+    /// <param name="occurrence">The given event's metadata and payload.</param>
+    /// <returns>The statement that seeds the read-model scenario.</returns>
+    internal static string ClockedGiven(SemanticApplicationContext application, SemanticTypeSystem types, ReplayOccurrence occurrence) =>
+        Replay(application, types, "_scenario", new("specification", "specification", "specification"), occurrence);
+
+    internal sealed record ReplayOccurrence(string Source, SemanticFixtureRoute? Route, SemanticEventContract Contract, string Payload, int Sequence, DateTimeOffset? Occurred = null);
 }

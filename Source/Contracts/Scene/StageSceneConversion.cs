@@ -37,8 +37,12 @@ public static class StageSceneConversion
     /// <param name="application">The compiled Screenplay application.</param>
     /// <returns>The converted <see cref="SceneApplication"/>, its profiles carrying the design system.</returns>
     /// <exception cref="UnsupportedUiSyntax">A construct the application uses cannot be converted faithfully.</exception>
-    public static SceneApplication Visit(ApplicationSyntax application) =>
-        CommandFieldChoices.Attach(TableSearches.Attach(WithDesignSystem(new ScreenplaySceneVisitor().Visit(ItemFormActionInputs.Apply(application)), application, null), application), application);
+    public static SceneApplication Visit(ApplicationSyntax application)
+    {
+        new ScreenTemplateAdmission().VisitApplication(application);
+
+        return CommandFieldChoices.Attach(TableSearches.Attach(WithDesignSystem(new ScreenplaySceneVisitor().Visit(ItemFormActionInputs.Apply(application)), application, null), application), application);
+    }
 
     /// <summary>
     /// Converts a compiled application into the Scene application Stage renders, reporting what Scene cannot say rather than refusing it.

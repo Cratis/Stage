@@ -970,7 +970,9 @@ Non-colliding members retain their existing output.
 named `Handle` or `GetEventSourceId`, unsafe event/composite/response/concept members,
 unsafe read-model properties, identical query overloads, and colliding query parameters
 (including the injected `readModels` argument). Chronicle property-path collisions remain
-`STAGE-ESM-017`. These refusals identify the declaration rather than renaming stored data.
+`STAGE-ESM-017`; the projection is omitted with a `STAGE-DEGRADE-002` warning when only queries
+and specifications of the same read model depend on it, and refused otherwise. The diagnostics
+identify the declaration rather than renaming stored data.
 
 ## Generated C# observable list queries
 
@@ -1011,7 +1013,8 @@ The adapter subscribes only when its consumer subscribes; disposing the consumer
 subscription releases the underlying observation. Key arguments retain their concept types.
 
 Non-identifier keys, filtered optional lookups, and required single-result observable
-queries remain refused with `STAGE-ESM-010`. Screenplay rejects an unkeyed optional
+queries are not rendered: they return HTTP 501, and the `STAGE-DEGRADE-002` warning cites
+`STAGE-ESM-010`. Strict planning rejects them. Screenplay rejects an unkeyed optional
 lookup before Stage sees it, because an unkeyed query must return a collection.
 
 This support does not admit observable performer bodies. An observable collection

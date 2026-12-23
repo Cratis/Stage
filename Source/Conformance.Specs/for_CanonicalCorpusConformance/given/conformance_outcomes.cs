@@ -212,7 +212,17 @@ public static partial class conformance_outcomes
                 problems.Add("rendered-nothing");
             }
 
-            return Classify(codes, problems);
+            // Other kinds of publishable degradation keep their established matrix classification.
+            var queries = rendered.Degradations.Select(degradation => degradation.Diagnostic)
+                .Where(diagnostic => diagnostic.Code == ArtifactRenderDegradationCodes.UnsupportedConstruct)
+                .Select(diagnostic => (Diagnostic: diagnostic, Cause: UnimplementedQueryCause.Match(diagnostic.Message)))
+                .Where(item => item.Cause.Success).ToArray();
+            foreach (var (diagnostic, cause) in queries)
+            {
+                codes[new(diagnostic.Code, cause.Groups["code"].Value, diagnostic.Artifact.ToString())] = diagnostic.Message;
+            }
+
+            return Classify(codes, problems, queries.Length > 0 ? "degraded" : null);
         }
 
         if (rendered.Artifacts.Length > 0)
@@ -267,9 +277,12 @@ public static partial class conformance_outcomes
     [GeneratedRegex(@"[^A-Za-z0-9]+", RegexOptions.None, 1000)]
     private static partial Regex NonWord { get; }
 
-    static conformance_observation Classify(Dictionary<refusal_fingerprint, string> codes, SortedSet<string> problems)
+    [GeneratedRegex(@"^Query '.+' is not implemented \(501\) \((?<code>STAGE-ESM-[0-9]+)\): ", RegexOptions.ExplicitCapture, 1000)]
+    private static partial Regex UnimplementedQueryCause { get; }
+
+    static conformance_observation Classify(Dictionary<refusal_fingerprint, string> codes, SortedSet<string> problems, string? publishableOutcome = null)
     {
-        var outcome = codes.Count == 0 ? Supported : "refused";
+        var outcome = publishableOutcome ?? (codes.Count == 0 ? Supported : "refused");
         if (problems.Count > 0)
         {
             outcome = $"gap:{string.Join('+', problems)}";

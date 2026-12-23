@@ -56,9 +56,7 @@ public class when_rejecting_nested_joins_chronicle_cannot_wire : Specification
         }
 
         var plan = CratisRendering.Plan(model, execution.Plan, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("Projects", "Projects"));
-        Assert.False(plan.Success);
-        Assert.Empty(plan.Artifacts);
-        return Assert.Single(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017").Message;
+        return when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan).Message;
     }
 }
 #endif

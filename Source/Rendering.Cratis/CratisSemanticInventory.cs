@@ -134,7 +134,7 @@ static class CratisSemanticInventory
         var omission = plan.Refusals.SingleOrDefault(refusal => refusal.Artifact == identity);
         var evidence = plan.Degradations.Where(gap => gap.Diagnostic.Artifact == identity).ToArray();
         if (omission is not null && !IsGraphProvenOmission(omission, evidence, omissionCauses)) return Omitted(plan, kind, address, omission);
-        var placeholder = kind == ArtifactRenderConstructKind.ReadModel ? ArtifactRenderPlaceholderKind.RetainedSignatureOrType : ArtifactRenderPlaceholderKind.ThrowingOperationBody;
+        var placeholder = kind is ArtifactRenderConstructKind.ReadModel or ArtifactRenderConstructKind.Projection ? ArtifactRenderPlaceholderKind.RetainedSignatureOrType : ArtifactRenderPlaceholderKind.ThrowingOperationBody;
         if (kind == ArtifactRenderConstructKind.Command && deniedCommands.Contains(identity))
         {
             placeholder = ArtifactRenderPlaceholderKind.DenyEnclosingOperation;

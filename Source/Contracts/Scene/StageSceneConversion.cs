@@ -37,8 +37,14 @@ public static class StageSceneConversion
     /// <param name="application">The compiled Screenplay application.</param>
     /// <returns>The converted <see cref="SceneApplication"/>, its profiles carrying the design system.</returns>
     /// <exception cref="UnsupportedUiSyntax">A construct the application uses cannot be converted faithfully.</exception>
-    public static SceneApplication Visit(ApplicationSyntax application) =>
-        CommandFieldChoices.Attach(TableSearches.Attach(WithDesignSystem(new ScreenplaySceneVisitor().Visit(application), application, null), application), application);
+    public static SceneApplication Visit(ApplicationSyntax application)
+    {
+        new ScreenTemplateAdmission().VisitApplication(application);
+
+        var scene = WithDesignSystem(new ScreenplaySceneVisitor().Visit(ItemFormActionInputs.Apply(application)), application, null);
+
+        return CommandFieldChoices.Attach(OutletFilterChoices.Attach(TableSearches.Attach(scene, application), application), application);
+    }
 
     /// <summary>
     /// Converts a compiled application into the Scene application Stage renders, reporting what Scene cannot say rather than refusing it.
@@ -47,7 +53,7 @@ public static class StageSceneConversion
     /// <returns>The converted <see cref="SceneApplication"/>, its profiles carrying the design system and its <see cref="SceneApplication.ConversionDiagnostics"/> everything left out.</returns>
     public static SceneApplication Convert(ApplicationSyntax application)
     {
-        var scene = new ScreenplaySceneVisitor().Convert(application);
+        var scene = new ScreenplaySceneVisitor().Convert(ItemFormActionInputs.Apply(application));
         var diagnostics = new global::Cratis.Scene.Screenplay.ConversionDiagnostics();
         var converted = WithDesignSystem(scene, application, diagnostics);
 
@@ -55,7 +61,7 @@ public static class StageSceneConversion
         {
             ConversionDiagnostics = [.. converted.ConversionDiagnostics.Where(diagnostic => diagnostic.Code != UiSyntaxAdmission.PickerDiagnosticCode), .. diagnostics.All]
         };
-        return CommandFieldChoices.Attach(TableSearches.Attach(supported, application), application);
+        return CommandFieldChoices.Attach(OutletFilterChoices.Attach(TableSearches.Attach(supported, application), application), application);
     }
 
     static SceneApplication WithDesignSystem(SceneApplication scene, ApplicationSyntax application, global::Cratis.Scene.Screenplay.ConversionDiagnostics? diagnostics)

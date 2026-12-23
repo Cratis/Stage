@@ -178,6 +178,13 @@ If the query cannot supply choices, for example because it requires an argument,
 and reports the warning `STAGE-SCENE-REFERENCE-002`. The legacy `eventmodel` sandbox keeps the plain input
 and reports `STAGE-SCENE-FORM-004`.
 
+## Clearing projection properties in specifications
+
+The semantic runner (`cratis run --verify`) runs `clear` on an optional top-level property in a root `from`
+block, for both single and composite read-model keys. Assert `null` to check that the property has no value.
+Clear mappings in children, joins and `every` blocks remain unsupported. See the
+[specification runner](../docker/spec-runner.md) for projection admission and refusals.
+
 ## Set-once mappings and ordered children (ESM 43)
 
 A `set once` projection mapping renders as Chronicle's `SetOnce`: the property keeps the first value it receives and later events leave it alone. A children collection renders its ordering: `insert last` is Chronicle's default, `insert first` renders `Prepend()`, and `sort by` renders `OrderBy` or `OrderByDescending` on the child property. The specification runner runs both and agrees with Screenplay's reference runner. A set-once mapping from the event source identity, or into a collection, is refused as an unsupported mapping.

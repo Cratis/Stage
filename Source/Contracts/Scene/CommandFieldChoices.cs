@@ -37,18 +37,19 @@ internal static class CommandFieldChoices
             if (fields.Count > 0) commands.Add(key, fields);
         }
 
-        return commands.Count == 0 ? scene : new SceneWithFieldChoices(scene, commands);
+        return commands.Count == 0 ? scene : SceneWithSidecars.Of(scene) with { FieldChoices = commands };
     }
 
     internal static IReadOnlyDictionary<string, IReadOnlyDictionary<string, (string Query, string Show)>> Read(SceneApplication scene) =>
-        scene is SceneWithFieldChoices withChoices ? withChoices.Choices : _empty;
+        (scene as SceneWithSidecars)?.FieldChoices ?? _empty;
 
     internal static void Write(SceneApplication scene, JsonObject document)
     {
-        if (scene is not SceneWithFieldChoices withChoices) return;
+        var declared = Read(scene);
+        if (declared.Count == 0) return;
 
         var commands = new JsonObject();
-        foreach (var (command, fields) in withChoices.Choices)
+        foreach (var (command, fields) in declared)
         {
             var choices = new JsonObject();
             foreach (var (property, (query, show)) in fields)
@@ -114,14 +115,4 @@ internal static class CommandFieldChoices
 
     static string? StringMember(JsonObject value, string member) =>
         value[member] is JsonValue property && property.TryGetValue<string>(out var text) ? text : null;
-
-    // Scene has no application-level extension slot. A derived record keeps the sidecar on Scene's `with`
-    // copies; Stage's canonical serializer is the only writer of the additional JSON member.
-    sealed record SceneWithFieldChoices : SceneApplication
-    {
-        internal SceneWithFieldChoices(SceneApplication scene, IReadOnlyDictionary<string, IReadOnlyDictionary<string, (string Query, string Show)>> choices)
-            : base(scene) => Choices = choices;
-
-        internal IReadOnlyDictionary<string, IReadOnlyDictionary<string, (string Query, string Show)>> Choices { get; }
-    }
 }

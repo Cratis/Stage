@@ -38,8 +38,8 @@ public class when_rejecting_a_join_in_a_nested_object_inside_a_nested_object : S
         _plan = CratisRendering.Plan(model, execution.Plan, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("Projects", "Projects"));
     }
 
-    [Fact] void should_not_render() => _plan.Success.ShouldBeFalse();
-    [Fact] void should_emit_no_artifacts() => _plan.Artifacts.ShouldBeEmpty();
-    [Fact] void should_name_the_shape() => _plan.Diagnostics.Single(diagnostic => diagnostic.Code == "STAGE-ESM-017").Message.ShouldContain("directly at the read-model root");
+    [Fact]
+    void should_not_publish_the_unsupported_join() =>
+        when_degrading_an_unsupported_projection.AssertProjectionUnavailable(_plan).Message.ShouldContain("directly at the read-model root");
 }
 #endif

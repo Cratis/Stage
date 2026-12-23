@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
@@ -20,10 +21,15 @@ internal static partial class SemanticRunProjectionAdmission
     internal static SemanticUnsupportedCapability? Check(SemanticExecutionPlan plan, SemanticSpecification specification, IEnumerable<SemanticId> reachableEvents) =>
         RequiredLookupRefusal(plan, specification) ?? CheckProjections(plan, specification, reachableEvents);
 
-    internal static SemanticUnsupportedCapability? CheckFact(SemanticExecutionPlan plan, SemanticSpecificationEvent fact)
+    internal static SemanticUnsupportedCapability? CheckFact(SemanticExecutionPlan plan, SemanticSpecificationEvent fact, DateTimeOffset? occurrence)
     {
         // Reuse the same concrete source/key checks as fixture admission before a reaction fact is appended.
-        var fixture = new SemanticSpecification(fact.EventContract, "Reaction production", [fact], [], null, [], [], [], []);
+        // The append is the fixture's one action, so an authored occurrence admits projections that map it.
+        var fixture = new SemanticSpecification(fact.EventContract, "Reaction production", [], [], null, [], [], [], [])
+        {
+            WhenAppended = new(fact.EventContract, fact.Values) { EventSource = fact.EventSource, Route = fact.Route },
+            GivenClock = occurrence?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture)
+        };
 
         return Check(plan, fixture, [fact.EventContract]);
     }
@@ -242,7 +248,7 @@ internal static partial class SemanticRunProjectionAdmission
     {
         return ScopeFeatureRejection(plan, scope, readModel, specification, reachable) ??
             ScopeKeyRejection(plan, scope, readModel, specification, reachable) ??
-            ScopeLoweringRejection(plan, projection, scope, readModel, specification);
+            ScopeLoweringRejection(plan, projection, scope, readModel, specification, reachable);
     }
 
     static string? ScopeFeatureRejection(SemanticExecutionPlan plan, SemanticProjectionScope scope, SemanticReadModel readModel, SemanticSpecification specification, HashSet<SemanticId> reachable)
@@ -300,7 +306,7 @@ internal static partial class SemanticRunProjectionAdmission
             .Any(eventContract => reachable.Contains(eventContract) && !ScopedKeysMatch(plan, specification, eventContract, identifier));
     }
 
-    static string? ScopeLoweringRejection(SemanticExecutionPlan plan, SemanticProjection projection, SemanticProjectionScope scope, SemanticReadModel readModel, SemanticSpecification specification)
+    static string? ScopeLoweringRejection(SemanticExecutionPlan plan, SemanticProjection projection, SemanticProjectionScope scope, SemanticReadModel readModel, SemanticSpecification specification, HashSet<SemanticId> reachable)
     {
         if (HasUnsupportedOccurrenceScope(scope))
         {
@@ -308,15 +314,9 @@ internal static partial class SemanticRunProjectionAdmission
         }
 
         var identifier = readModel.Properties.Single(property => property.IsIdentifier).Type;
-        if (projection.Transitions.Length > 0 ||
-            HasUnloweredShape(scope) ||
-            scope.Joins.Any(join => join.Mappings.Any(mapping => !MappingSupported(mapping))) ||
-            scope.Children.Any(child => !ChildrenSupported(plan, specification, child, readModel.Properties, identifier)) ||
-            (scope.Every is { } every && every.Mappings.Any(mapping => !EveryMappingSupported(mapping))) ||
-            scope.From.Any(from => from.ParentKey is not null || !FromKeySupported(plan, specification, from, identifier) ||
-                from.Mappings.Any(mapping => !MappingSupported(mapping))))
+        if (UnloweredConstruct(plan, projection, scope, readModel, specification, identifier) is { } construct)
         {
-            return "This admitted ESM scope needs a per-run lowering beyond scalar from/set mappings.";
+            return LoweringRefusal(plan, projection, readModel, specification, reachable, construct);
         }
 
         if (SemanticScopedProjectionSupport.ReadsOccurrence(scope) &&
@@ -331,15 +331,99 @@ internal static partial class SemanticRunProjectionAdmission
             : null;
     }
 
+    static string? UnloweredConstruct(SemanticExecutionPlan plan, SemanticProjection projection, SemanticProjectionScope scope, SemanticReadModel readModel, SemanticSpecification specification, SemanticTypeReference identifier)
+    {
+        var properties = readModel.Properties;
+        if (!projection.Transitions.IsEmpty) return $"the transition for event '{plan.Events[projection.Transitions[0].EventContract].Name}' in a scoped projection";
+        if (scope.Removals.FirstOrDefault(removal => removal.ParentKey is not null) is { } parentRemoval)
+            return $"the removal with a parent key for event '{plan.Events[parentRemoval.EventContract].Name}'";
+        if (!scope.JoinRemovals.IsEmpty) return $"the join removal for event '{plan.Events[scope.JoinRemovals[0].EventContract].Name}'";
+        if (!scope.Nested.IsEmpty) return $"the nested block for '{PropertyPath(plan, properties, [scope.Nested[0].Property])}'";
+
+        return JoinMappingRejection(plan, scope, properties) ??
+            scope.Children.Select(child => ChildRejection(plan, specification, child, properties, identifier)).FirstOrDefault(reason => reason is not null) ??
+            EveryRejection(plan, scope, properties) ??
+            scope.From.Select(RootFromRejection).FirstOrDefault(reason => reason is not null);
+
+        string? RootFromRejection(SemanticProjectionFrom from)
+        {
+            var name = plan.Events[from.EventContract].Name;
+            if (from.ParentKey is not null) return $"the parent key in the 'from {name}' block";
+            if (!FromKeySupported(plan, specification, from, identifier)) return $"the key in the 'from {name}' block";
+            return FromMappingRejection(plan, properties, from);
+        }
+    }
+
+    static string? EveryRejection(SemanticExecutionPlan plan, SemanticProjectionScope scope, IReadOnlyList<SemanticProperty> properties) =>
+        scope.Every is { } every && every.Mappings.FirstOrDefault(mapping => !EveryMappingSupported(mapping)) is { } mapping
+            ? $"{MappingDescription(plan, properties, mapping)} in the '{(every.SubscribesToAllEvents ? "all" : "every")}' block"
+            : null;
+
+    static string? FromMappingRejection(SemanticExecutionPlan plan, IReadOnlyList<SemanticProperty> properties, SemanticProjectionFrom from, bool child = false) =>
+        from.Mappings.FirstOrDefault(mapping => !MappingSupported(mapping) || (child && mapping.Operation == SemanticProjectionOperation.Clear)) is { } mapping
+            ? $"{MappingDescription(plan, properties, mapping)} in the 'from {plan.Events[from.EventContract].Name}' block"
+            : null;
+
+    static string? JoinMappingRejection(SemanticExecutionPlan plan, SemanticProjectionScope scope, IReadOnlyList<SemanticProperty> properties)
+    {
+        foreach (var join in scope.Joins)
+        {
+            if (join.Mappings.FirstOrDefault(mapping => !MappingSupported(mapping) || mapping.Operation == SemanticProjectionOperation.Clear) is { } mapping)
+                return $"{MappingDescription(plan, properties, mapping)} in the join for event '{plan.Events[join.EventContract].Name}'";
+        }
+
+        return null;
+    }
+
+    static string MappingDescription(SemanticExecutionPlan plan, IReadOnlyList<SemanticProperty> properties, SemanticProjectionMapping mapping)
+    {
+        var operation = mapping.Operation == SemanticProjectionOperation.SetOnce ? "set once" : mapping.Operation.ToString().ToLowerInvariant();
+        return $"'{operation} {PropertyPath(plan, properties, mapping.Target)}'";
+    }
+
+    static string PropertyPath(SemanticExecutionPlan plan, IReadOnlyList<SemanticProperty> properties, IEnumerable<SemanticId> path)
+    {
+        var names = new List<string>();
+        foreach (var id in path)
+        {
+            var property = properties.FirstOrDefault(candidate => candidate.Id == id);
+            if (property is null)
+            {
+                names.Add("unknown property");
+                break;
+            }
+
+            names.Add(property.Name);
+            properties = plan.Model.Application.Types.SingleOrDefault(type => type.Id == property.Type.Target)?.Properties ?? [];
+        }
+
+        return string.Join('.', names);
+    }
+
+    static string LoweringRefusal(SemanticExecutionPlan plan, SemanticProjection projection, SemanticReadModel readModel, SemanticSpecification specification, HashSet<SemanticId> reachable, string construct)
+    {
+        var events = reachable.Where(id => SemanticProjectionObservation.Observes(projection, id))
+            .Select(id => plan.Events[id].Name).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var reason = events.Length > 0
+            ? $"it observes reachable {(events.Length == 1 ? "event" : "events")} {string.Join(", ", events.Select(name => $"'{name}'"))}"
+            : ReadModelUse(specification, readModel);
+        return $"Projection '{projection.Name}' cannot run {construct}. It is needed because {reason}.";
+    }
+
+    static string ReadModelUse(SemanticSpecification specification, SemanticReadModel readModel)
+    {
+        if (specification.GivenReadModels.Any(state => state.ReadModel == readModel.Id)) return $"the specification seeds read model '{readModel.Name}'";
+
+        return specification.ThenReadModels.Any(state => state.ReadModel == readModel.Id) || specification.ThenAbsentReadModels.Any(state => state.ReadModel == readModel.Id)
+            ? $"the specification asserts read model '{readModel.Name}'"
+            : $"the specification queries read model '{readModel.Name}'";
+    }
+
     // The reference evaluator does not define occurrence mapping semantics for these join scopes.
     static bool HasUnsupportedOccurrenceScope(SemanticProjectionScope scope) =>
         scope.Joins.Any(join => join.Mappings.Any(SemanticScopedProjectionSupport.IsOccurrence)) ||
         (!scope.Joins.IsEmpty && scope.Every?.Mappings.Any(SemanticScopedProjectionSupport.IsOccurrence) == true) ||
         scope.Children.Any(child => HasUnsupportedOccurrenceScope(child.Scope));
-
-    static bool HasUnloweredShape(SemanticProjectionScope scope) =>
-        scope.Removals.Any(removal => removal.ParentKey is not null) ||
-        scope.JoinRemovals.Length > 0 || scope.Nested.Length > 0;
 
     static bool EveryMappingSupported(SemanticProjectionMapping mapping) =>
         mapping.Operation == SemanticProjectionOperation.Set && mapping.Target.Length == 1 &&
@@ -392,28 +476,51 @@ internal static partial class SemanticRunProjectionAdmission
         return scope.From.Any(from => HasNull(from.EventContract, from.Mappings)) || scope.Joins.Any(join => HasNull(join.EventContract, join.Mappings)) || scope.Children.Any(child => ChildNullMappings(plan, child.Scope));
     }
 
-    static bool ChildrenSupported(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticProjectionChildren child, System.Collections.Immutable.ImmutableArray<SemanticProperty> parentProperties, SemanticTypeReference parentIdentity)
+    static string? ChildRejection(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticProjectionChildren child, IReadOnlyList<SemanticProperty> parentProperties, SemanticTypeReference parentIdentity)
     {
         var collection = parentProperties.Single(property => property.Id == child.Property);
         var properties = plan.Model.Application.Types.Single(type => type.Id == collection.Type.Target).Properties;
-        var identity = properties.Single(property => property.Id == child.IdentifiedBy).Type;
+        var identifier = properties.Single(property => property.Id == child.IdentifiedBy);
         var scope = child.Scope;
-        return ChildIdentitySupported(plan, identity) &&
-            ChildPropertiesSupported(properties, scope) &&
-            scope.Nested.IsEmpty && scope.Children.IsEmpty && scope.JoinRemovals.IsEmpty && scope.Every is null &&
-            scope.From.All(from => FromKeySupported(plan, specification, from, identity) && ParentKeyMatches(plan, specification, from.ParentKey, from.EventContract, parentIdentity) && from.Mappings.All(MappingSupported)) &&
-            scope.Removals.All(removal => RemovalKeySupported(plan, removal, identity) && ParentKeyMatches(plan, specification, removal.ParentKey, removal.EventContract, parentIdentity)) &&
-            scope.Joins.All(join => join.Mappings.All(MappingSupported)) &&
-            scope.Children.All(nested => ChildrenSupported(plan, specification, nested, properties, identity));
+        var block = $"in child collection '{collection.Name}'";
+        if (!ChildIdentitySupported(plan, identifier.Type)) return $"the '{identifier.Name}' element identifier {block}";
+        if (!ChronicleReadModelPropertyNamesAreSafe.Check(properties, rootLevel: false) || !SemanticRunAdmission.RuntimePropertyNamesAreUnique(properties))
+            return $"the element property names {block} (they conflict with one another or with Chronicle's property paths)";
+        if (properties.FirstOrDefault(property => (!IsScalar(property.Type) || property.Type.IsCollection) && !scope.Children.Any(nested => nested.Property == property.Id)) is { } unsupported)
+            return $"the non-scalar element property '{unsupported.Name}' {block}";
+        if (!scope.Nested.IsEmpty) return $"the nested block for '{PropertyPath(plan, properties, [scope.Nested[0].Property])}' {block}";
+        if (!scope.Children.IsEmpty) return $"child collection '{PropertyPath(plan, properties, [scope.Children[0].Property])}' {block}";
+        if (!scope.JoinRemovals.IsEmpty) return $"the join removal for event '{plan.Events[scope.JoinRemovals[0].EventContract].Name}' {block}";
+        if (scope.Every is not null) return $"the every block {block}";
+
+        var handler = scope.From.Select(ChildFromRejection).FirstOrDefault(reason => reason is not null) ??
+            scope.Removals.Select(ChildRemovalRejection).FirstOrDefault(reason => reason is not null) ??
+            JoinMappingRejection(plan, scope, properties);
+        return handler is null ? null : $"{handler} {block}";
+
+        string? ChildFromRejection(SemanticProjectionFrom from)
+        {
+            var name = plan.Events[from.EventContract].Name;
+            if (!FromKeySupported(plan, specification, from, identifier.Type)) return $"the key in the 'from {name}' block";
+            if (!ParentKeyMatches(plan, specification, from.ParentKey, from.EventContract, parentIdentity)) return $"the parent key in the 'from {name}' block";
+
+            // Typed child instances cannot tell an explicitly cleared member from a missing member.
+            return FromMappingRejection(plan, properties, from, child: true);
+        }
+
+        string? ChildRemovalRejection(SemanticProjectionRemoval removal)
+        {
+            var name = plan.Events[removal.EventContract].Name;
+            if (!RemovalKeySupported(plan, removal, identifier.Type)) return $"the removal key for event '{name}'";
+            return !ParentKeyMatches(plan, specification, removal.ParentKey, removal.EventContract, parentIdentity)
+                ? $"the removal's parent key for event '{name}'"
+                : null;
+        }
     }
 
     static bool ChildIdentitySupported(SemanticExecutionPlan plan, SemanticTypeReference identity) =>
         IsScalar(identity) && !identity.IsOptional && !identity.IsCollection &&
         Primitive(plan, identity) is SemanticPrimitiveType.Text or SemanticPrimitiveType.Uuid;
-
-    static bool ChildPropertiesSupported(System.Collections.Immutable.ImmutableArray<SemanticProperty> properties, SemanticProjectionScope scope) =>
-        ChronicleReadModelPropertyNamesAreSafe.Check(properties, rootLevel: false) && SemanticRunAdmission.RuntimePropertyNamesAreUnique(properties) &&
-        properties.All(property => (IsScalar(property.Type) && !property.Type.IsCollection) || scope.Children.Any(child => child.Property == property.Id));
 
     static bool ParentKeyMatches(SemanticExecutionPlan plan, SemanticSpecification specification, SemanticProjectionKey? key, SemanticId eventContract, SemanticTypeReference parentIdentity) => key switch
     {
@@ -460,7 +567,7 @@ internal static partial class SemanticRunProjectionAdmission
             SemanticProjectionOperation.SetOnce => mapping.Source is SemanticProjectionEventProperty or SemanticProjectionLiteral or SemanticProjectionTemplate ||
                 SemanticScopedProjectionSupport.IsOccurrence(mapping),
             SemanticProjectionOperation.Add or SemanticProjectionOperation.Subtract => mapping.Source is SemanticProjectionEventProperty { Path.Length: 1 } or SemanticProjectionLiteral,
-            SemanticProjectionOperation.Increment or SemanticProjectionOperation.Decrement => mapping.Source is null,
+            SemanticProjectionOperation.Clear or SemanticProjectionOperation.Increment or SemanticProjectionOperation.Decrement => mapping.Source is null,
             _ => false
         };
     }

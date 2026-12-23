@@ -43,7 +43,7 @@ public class when_rendering_keyed_root_joins : Specification
         var source = Source[..Source.IndexOf("      specification", StringComparison.Ordinal)]
             .Replace("from IssueRetitled key issueId", "from IssueRetitled key literal \"constant\"", StringComparison.Ordinal);
         var plan = when_rendering_a_pure_reducer.Plan(await when_rendering_a_pure_reducer.Load(source));
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-017");
+        when_degrading_an_unsupported_projection.AssertProjectionUnavailable(plan);
     }
 
     [Fact]

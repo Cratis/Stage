@@ -27,6 +27,6 @@ public class a_required_argument_after_an_optional_argument : Specification
     void should_refuse_rather_than_change_the_caller_signature()
     {
         Assert.Equal(ArtifactRenderOutcome.Refused, _plan.Outcome);
-        Assert.Contains(_plan.Diagnostics, diagnostic => diagnostic is { Code: "STAGE-ESM-007", Severity: ArtifactRenderDiagnosticSeverity.Error });
+        Assert.Contains(_plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-007" && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error);
     }
 }

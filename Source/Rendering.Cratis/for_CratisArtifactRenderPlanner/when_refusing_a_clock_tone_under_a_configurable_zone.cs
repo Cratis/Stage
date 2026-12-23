@@ -24,7 +24,6 @@ public class when_refusing_a_clock_tone_under_a_configurable_zone
 
         Assert.Equal(ArtifactRenderOutcome.Refused, plan.Outcome);
         Assert.Empty(plan.Artifacts);
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Artifact == model.Application.Id && diagnostic is
-        { Code: "STAGE-ESM-016", Severity: ArtifactRenderDiagnosticSeverity.Error });
+        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Artifact == model.Application.Id && diagnostic.Code == "STAGE-ESM-016" && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error);
     }
 }

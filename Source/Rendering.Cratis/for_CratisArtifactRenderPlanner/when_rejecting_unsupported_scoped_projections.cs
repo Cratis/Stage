@@ -431,8 +431,7 @@ public class when_rejecting_unsupported_scoped_projections : Specification
         when_degrading_an_unsupported_projection.AssertProjectionOmitted(plan, projection.Id);
         var strict = CratisRendering.Plan(model, execution.Plan, scope, options with { Strict = true });
         Assert.False(strict.Success);
-        Assert.Contains(strict.Diagnostics, diagnostic => diagnostic.Artifact == projection.Id && diagnostic is
-        { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Error });
+        Assert.Contains(strict.Diagnostics, diagnostic => diagnostic.Artifact == projection.Id && diagnostic.Code == ArtifactRenderDegradationCodes.UnsupportedConstruct && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error);
     }
 #endif
 

@@ -38,14 +38,13 @@ public class with_an_invalid_typed_context_found_in_admission
         if (outcome == ArtifactRenderOutcome.Refused)
         {
             Assert.Empty(plan.Artifacts);
-            Assert.Contains(plan.Diagnostics, diagnostic => diagnostic is { Code: "STAGE-ESM-021", Severity: ArtifactRenderDiagnosticSeverity.Error });
+            Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Code == "STAGE-ESM-021" && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error);
             return;
         }
 
         Assert.Contains(plan.Artifacts, artifact => artifact.Sources.Contains(command.Id));
         Assert.DoesNotContain(plan.Artifacts, artifact => artifact.Sources.Contains(model.Id));
-        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Artifact == model.Id && diagnostic is
-        { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Warning });
+        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Artifact == model.Id && diagnostic.Code == ArtifactRenderDegradationCodes.UnsupportedConstruct && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Warning);
         Assert.Contains(plan.Degradations, gap => gap.Diagnostic.Artifact == model.Id);
     }
 }

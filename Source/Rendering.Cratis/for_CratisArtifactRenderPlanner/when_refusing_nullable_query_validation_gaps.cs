@@ -27,7 +27,7 @@ public class when_refusing_nullable_query_validation_gaps : Specification
         var located = context.SelectedSlices().Single(value => value.Slice.Queries.Length > 0);
         var slice = key ? located.Slice with
         {
-            Queries = [.. located.Slice.Queries.Select(query => query is { Name: "InvoicesById", Argument: { } argument }
+            Queries = [.. located.Slice.Queries.Select(query => query.Name == "InvoicesById" && query.Argument is { } argument
                 ? query with { Argument = argument with { Type = argument.Type with { IsOptional = true } } }
                 : query)]
         } : located.Slice;

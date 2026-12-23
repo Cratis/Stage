@@ -102,8 +102,7 @@ public class when_degrading_an_unsupported_projection : Specification
     internal static void AssertProjectionOmitted(ArtifactRenderPlan plan, SemanticId projection)
     {
         Assert.Equal(ArtifactRenderOutcome.Degraded, plan.Outcome);
-        var warning = Assert.Single(plan.Diagnostics, diagnostic => diagnostic.Artifact == projection && diagnostic is
-        { Code: ArtifactRenderDegradationCodes.UnsupportedConstruct, Severity: ArtifactRenderDiagnosticSeverity.Warning } &&
+        var warning = Assert.Single(plan.Diagnostics, diagnostic => diagnostic.Artifact == projection && diagnostic.Code == ArtifactRenderDegradationCodes.UnsupportedConstruct && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Warning &&
             diagnostic.Message.Contains("STAGE-ESM-017", StringComparison.Ordinal));
         Assert.Contains(plan.Degradations, gap => gap.Diagnostic == warning);
         Assert.DoesNotContain(plan.Artifacts.SelectMany(artifact => artifact.Sources), source => source == projection);

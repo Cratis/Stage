@@ -90,7 +90,7 @@ internal static class SemanticImportedTypeUses
     static bool IsTranslationSpecification(SemanticApplicationContext context, SemanticId owner) =>
         context.Specifications.TryGetValue(owner, out var specification) &&
         context.DeclaringSlice(owner).Slice is { Kind: SemanticSliceKind.Translate } slice &&
-        specification.WhenAppended is { } append &&
+        specification is { When: null, WhenRedelivered: null, WhenAppended: { } append } &&
         (slice.Captures.Any(capture => capture.EventsSource?.Events.Contains(append.EventContract) == true) ||
             slice.Projections.Any(projection => projection.Scope?.From.Any(from => from.EventContract == append.EventContract) == true));
 
@@ -103,7 +103,8 @@ internal static class SemanticImportedTypeUses
         {
             if (requirement is null || !SemanticImplementationBodySelector.IsTarget(requirement) ||
                 !contents.TryGetValue(requirement.RequirementId, out var body)) continue;
-            var mentions = CSharpSyntaxTree.ParseText(body).GetRoot().DescendantTokens(descendIntoTrivia: true)
+            var mentions = CSharpSyntaxTree.ParseText(body, CSharpParseOptions.Default.WithDocumentationMode(DocumentationMode.None))
+                .GetRoot().DescendantTokens(descendIntoTrivia: true)
                 .Where(token => token.IsKind(SyntaxKind.IdentifierToken) && names.Contains(token.ValueText))
                 .Select(token => token.ValueText).Distinct(StringComparer.Ordinal);
             foreach (var name in mentions)

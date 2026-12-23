@@ -94,7 +94,7 @@ internal static class OutletFilterChoices
 
         QueryParameterSyntax?[] parameters = [match.Query.By, .. match.Query.ByParts, .. match.Query.Filters];
         var type = parameters.FirstOrDefault(parameter => parameter?.Name == sets.Parameter)?.Type;
-        if (type is null || type.IsCollection) return null;
+        if (type is not { IsCollection: false }) return null;
 
         var concept = application.Concepts.FirstOrDefault(candidate => candidate.IsEnum && candidate.Name == type.Name);
         return concept?.Values.Any() == true ? [.. concept.Values] : null;

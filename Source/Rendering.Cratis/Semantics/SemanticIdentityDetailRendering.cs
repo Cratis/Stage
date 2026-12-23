@@ -11,6 +11,10 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <param name="locals">The command handler name allocator.</param>
 internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext context, SemanticHandleLocals locals)
 {
+    static readonly string _subjectMember = SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedBySubject);
+    static readonly string _nameMember = SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedByName);
+    static readonly string _userNameMember = SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedByUserName);
+
     int _conversion;
 
     internal string Parameter => $"global::Cratis.Arc.Authorization.ICurrentPrincipalAccessor {locals.Name("currentPrincipal")}";
@@ -68,12 +72,11 @@ internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext
             }
 
             internal string CallerId() =>
-                Claim("{{SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedBySubject)}}", "sub") ??
-                Claim("{{SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedBySubject)}}", ClaimTypes.NameIdentifier) ??
+                Claim("{{_subjectMember}}", "sub") ??
+                Claim("{{_subjectMember}}", ClaimTypes.NameIdentifier) ??
                 string.Empty;
 
-            internal string CallerName() =>
-                Claim("{{SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedByName)}}", ClaimTypes.Name) ?? string.Empty;
+            internal string CallerName() => Claim("{{_nameMember}}", ClaimTypes.Name) ?? string.Empty;
 
             internal string CallerUserName()
             {
@@ -81,9 +84,9 @@ internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext
                 if (identity is ClaimsIdentity claims &&
                     claims.FindAll(claims.NameClaimType).Select(claim => claim.Value).Distinct(StringComparer.Ordinal).Skip(1).Any())
                 {
-                    throw Ambiguous("{{SemanticIdentityDetailSupport.MemberName(SemanticEventContextValueKind.CausedByUserName)}}");
+                    throw Ambiguous("{{_userNameMember}}");
                 }
-                return identity.Name ?? string.Empty;
+                return SemanticText("{{_userNameMember}}", identity.Name ?? string.Empty);
             }
 
             internal static Guid CallerUuid(string member, string value) => Guid.TryParseExact(value, "D", out var parsed) &&
@@ -98,7 +101,20 @@ internal sealed class SemanticIdentityDetailRendering(SemanticApplicationContext
                     .Where(claim => StringComparer.OrdinalIgnoreCase.Equals(claim.Type, type))
                     .Select(claim => claim.Value).Distinct(StringComparer.Ordinal).Take(2).ToArray();
                 if (values.Length > 1) throw Ambiguous(member);
-                return values.Length == 0 ? null : values[0];
+                return values.Length == 0 ? null : SemanticText(member, values[0]);
+            }
+
+            static string SemanticText(string member, string value)
+            {
+                try
+                {
+                    if (value.IsNormalized()) return value;
+                }
+                catch (ArgumentException)
+                {
+                    // Ill-formed Unicode is not a semantic text value.
+                }
+                throw new {{SemanticIdentityDetailSupport.ErrorType}}($"Caller identity member '{member}' is incompatible with the event property.");
             }
 
             static {{SemanticIdentityDetailSupport.ErrorType}} Ambiguous(string member) =>

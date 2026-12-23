@@ -2,6 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Arc.Commands;
+using Cratis.Arc.Validation;
+using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Api;
 using Microsoft.AspNetCore.Http;
 
@@ -35,6 +37,21 @@ public sealed class SemanticRuntimeCommandFilter(IEnumerable<ISemanticRuntime> r
         var principal = SemanticCommandAccess.Principal(accessor);
         var occurrence = SemanticCommandAccess.Occurrence(context, principal);
         var outcome = await runtime.Execute(command, SemanticCommandAccess.Payload(context), principal, occurrence, true);
+        if (outcome is SemanticAccepted && SemanticCommandAccess.AmbiguousMember(command, principal) is { } member)
+        {
+            return new CommandResult
+            {
+                CorrelationId = context.CorrelationId,
+                ValidationResults =
+                [
+                    ValidationResult.Error(
+                        $"Caller identity member '{member}' requires one claim value.",
+                        reason: ValidationResultReason.MalformedRequest,
+                        reasonDetail: "Stage.IdentityDetail")
+                ]
+            };
+        }
+
         return SemanticCommandOutcome.Map(outcome, context.CorrelationId, accessor.HttpContext, command.Id.ToString(), command, runtime.Plan.Model.Application);
     }
 }

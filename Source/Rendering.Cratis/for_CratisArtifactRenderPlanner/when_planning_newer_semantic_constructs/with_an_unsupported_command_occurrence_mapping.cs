@@ -16,9 +16,8 @@ public class with_an_unsupported_command_occurrence_mapping : Specification
     ArtifactRenderPlan _plan = null!;
 
     void Because() => _plan = invoice_model.Plan(invoice_model.Compile("""
-        concept ActorKind : String
-          values
-            staff
+        concept ActorKind : Enum
+          staff
 
         module Directory
           feature Registration

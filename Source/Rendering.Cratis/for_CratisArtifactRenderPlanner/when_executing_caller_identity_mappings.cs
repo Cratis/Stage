@@ -185,6 +185,42 @@ public class when_executing_caller_identity_mappings
         Assert.DoesNotContain(result.Messages, message => message.Contains("-value", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task should_refuse_identities_that_disagree()
+    {
+        var result = await Run("RecordCaller", Principals(true), "forged");
+
+        Assert.Empty(result.Events);
+        Assert.Contains(result.Messages, message => message.Contains("$identity.id", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task should_not_read_an_unauthenticated_identity_next_to_an_authenticated_one()
+    {
+        var result = await Run("RecordCaller", Principals(false), "forged");
+
+        Assert.Equal("identifier-1", result.Events.Single().GetProperty("identityId").GetString());
+    }
+
+    [Theory]
+    [InlineData("sub", "$identity.id")]
+    [InlineData(ClaimTypes.Name, "$identity.name")]
+    [InlineData("preferred_username", "$identity.userName")]
+    public async Task should_refuse_text_that_is_not_normalized(string claim, string member)
+    {
+        var result = await Run("RecordCaller", Principal((claim, "Jose\u0301")), "forged");
+
+        Assert.Empty(result.Events);
+        Assert.Contains(result.Messages, message => message.Contains(member, StringComparison.Ordinal));
+    }
+
+    // The runtime counterpart is Host's when_resolving_the_caller_of_a_command.
+    static ClaimsPrincipal Principals(bool bothAuthenticated) => new(
+    [
+        new ClaimsIdentity([new Claim(bothAuthenticated ? "sub" : ClaimTypes.NameIdentifier, "identifier-1")], "spec"),
+        new ClaimsIdentity([new Claim("sub", "identifier-2")], bothAuthenticated ? "spec" : null)
+    ]);
+
     static ClaimsPrincipal Principal(params (string Type, string Value)[] claims) =>
         new(new ClaimsIdentity(claims.Select(claim => new Claim(claim.Type, claim.Value)), "spec", "preferred_username", ClaimTypes.Role));
 

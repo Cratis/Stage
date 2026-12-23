@@ -697,13 +697,17 @@ authorized, never from command input. The names in each row mean the same:
 
 The target must be a required text or UUID property, or an open concept over one. A text property records an empty
 text when the caller is anonymous or has no such value; require an authenticated caller with a policy when the event
-must name someone. A UUID property refuses the command instead. Distinct values for the same claim make the request
-malformed. A refused command appends nothing and the refusal does not include the value.
+must name someone. A UUID property refuses the command instead. Only authenticated identities count. Distinct values for
+the same claim make the request malformed, and text that is not in Unicode normalization form C is refused.
+A refused command appends nothing and the refusal does not include the value.
 
 `STAGE-ESM-013` refuses other targets and commands with a `handler`, and names the member. Commands sent by a reaction,
 a state machine or a workflow have no caller, so they are refused when they record one.
 
-The recorded values follow the Stage sandbox. They can differ from two other values:
+The Stage sandbox and the generated application read the same claims and refuse the same callers, with one difference: when
+the claims disagree, the sandbox refuses a command even if the production that records the caller would not fire.
+
+The recorded values can differ from two other values:
 
 - The event's own `CausedBy`, which Chronicle and Arc fill in. For a delegated call, Arc stamps the actor there, while
   the mapping records the represented caller.

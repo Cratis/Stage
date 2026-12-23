@@ -78,6 +78,7 @@ internal static class UnpopulatedItemForms
             var properties = Member(schema.RootElement, "properties");
             var required = Array(Member(schema.RootElement, "required")).Where(value => value.ValueKind == JsonValueKind.String)
                 .Select(value => value.GetString()).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
             // The runtime can generate fields for a form without its own. Diagnose only a known, non-empty field list.
             var fields = Array(Member(action, "fields")).Select(field => Text(field, "sourceProperty") ?? Text(field, "name")).ToArray();
             if (fields.Length == 0 || fields.Any(field => field is null)) yield break;
@@ -96,6 +97,7 @@ internal static class UnpopulatedItemForms
     static bool MaySupplyInput(JsonElement action, IEnumerable<string?> fields, string name, JsonElement definition) =>
         fields.Any(field => field == name || field?.StartsWith($"{name}.", StringComparison.Ordinal) == true) ||
         HasBinding(action, name) ||
+
         // A picker or the identifier fill may get its value from a row, route or session we cannot know at plan/load time.
         Member(definition, SchemaSynthesizer.ReferenceKeyword).ValueKind != JsonValueKind.Undefined ||
         (Text(definition, "format") == "uuid" && Text(definition, SchemaSynthesizer.ConceptKeyword) is not null);
@@ -111,7 +113,7 @@ internal static class UnpopulatedItemForms
         IsPopulateSource(Member(action, "populateSource")) || Array(Member(screen, "forms")).Any(candidate =>
             Text(candidate, "name") == form && IsPopulateSource(Member(candidate, "populateSource")));
 
-    static bool IsPopulateSource(JsonElement source) => HasPopulateSource(source) || Text(Member(source, "itemBinding"), "path") == string.Empty;
+    static bool IsPopulateSource(JsonElement source) => HasPopulateSource(source) || Text(Member(source, "itemBinding"), "path") is { Length: 0 };
 
     static JsonDocument? ParseSchema(string schema)
     {

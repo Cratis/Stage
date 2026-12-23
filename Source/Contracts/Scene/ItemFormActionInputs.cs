@@ -31,14 +31,55 @@ internal sealed class ItemFormActionInputs
         return ScreenActionSubjects.Resolve(application).Value is { } effective ? new ItemFormActionInputs(application).Project(effective) : application;
     }
 
+    static ScreenDirectiveSyntax[] Directives(
+        IEnumerable<ScreenDirectiveSyntax> original,
+        IEnumerable<ScreenDirectiveSyntax> resolved,
+        Func<ScreenActionSyntax, ScreenActionSyntax, ScreenActionSyntax> bind) =>
+        [.. original.Zip(resolved, (node, inferred) => Directive(node, inferred, bind))];
+
+    static ScreenDirectiveSyntax Directive(
+        ScreenDirectiveSyntax original,
+        ScreenDirectiveSyntax resolved,
+        Func<ScreenActionSyntax, ScreenActionSyntax, ScreenActionSyntax> bind) => (original, resolved) switch
+        {
+            (ScreenActionSyntax action, ScreenActionSyntax inferred) => bind(action, inferred),
+            (ScreenSectionSyntax section, ScreenSectionSyntax inferred) => section with { Directives = Directives(section.Directives, inferred.Directives, bind) },
+            (ScreenSlotSyntax slot, ScreenSlotSyntax inferred) => RewriteSlot(slot, inferred, bind),
+            (ScreenTemplateReferenceSyntax template, ScreenTemplateReferenceSyntax inferred) => template with { Slots = [.. template.Slots.Zip(inferred.Slots, (slot, inferredSlot) => RewriteSlot(slot, inferredSlot, bind))] },
+            (ScreenComponentSyntax component, ScreenComponentSyntax inferred) => component with { Slots = [.. component.Slots.Zip(inferred.Slots, (slot, inferredSlot) => slot with { Directives = Directives(slot.Directives, inferredSlot.Directives, bind) })] },
+            _ => original
+        };
+
+    static ScreenSlotSyntax RewriteSlot(
+        ScreenSlotSyntax slot,
+        ScreenSlotSyntax resolved,
+        Func<ScreenActionSyntax, ScreenActionSyntax, ScreenActionSyntax> bind) =>
+        slot with { Directives = Directives(slot.Directives, resolved.Directives, bind) };
+
+    static bool Shows(string? field, string input) =>
+        field == input || field?.StartsWith($"{input}.", StringComparison.Ordinal) == true;
+
+    static IEnumerable<(CommandSyntax Command, string[] Scope)> CommandsIn(IEnumerable<FeatureSyntax> features, string[] parent) =>
+        features.SelectMany(feature => feature.Slices.SelectMany(slice => slice.Commands.Select(command => (command, (string[])[.. parent, feature.Name, slice.Name])))
+            .Concat(CommandsIn(feature.Features, [.. parent, feature.Name])));
+
+    static IEnumerable<string> FormCommands(IEnumerable<ScreenDirectiveSyntax> directives) => directives.SelectMany(directive => directive switch
+    {
+        ScreenActionSyntax action => [action.Command],
+        ScreenSectionSyntax section => FormCommands(section.Directives),
+        ScreenSlotSyntax slot => FormCommands(slot.Directives),
+        ScreenTemplateReferenceSyntax template => template.Slots.SelectMany(slot => FormCommands(slot.Directives)),
+        _ => []
+    });
+
     // Resolve preserves order and structure within slice-owned screens. Pair the trees, copying the authored
     // nodes (and their locations) instead of copying the compiler's effective subjects or other action kinds.
     ApplicationSyntax Project(ApplicationSyntax effective) => _application with
     {
-        Modules = _application.Modules.Zip(effective.Modules, (module, resolved) => module with
+        Modules = [.. _application.Modules.Zip(effective.Modules, (module, resolved) => module with
         {
-            Features = Features(module.Features, resolved.Features, [module.Name], FirstFormByCommand.In(module.Forms ?? [], form => form.For)).ToArray()
-        }).ToArray()
+            Features = [.. Features(module.Features, resolved.Features, [module.Name], FirstFormByCommand.In(module.Forms ?? [], form => form.For))]
+        })]
     };
 
     IEnumerable<FeatureSyntax> Features(
@@ -50,11 +91,11 @@ internal sealed class ItemFormActionInputs
         string[] path = [.. parent, feature.Name];
         return feature with
         {
-            Slices = feature.Slices.Zip(resolved.Slices, (slice, resolvedSlice) => slice with
+            Slices = [.. feature.Slices.Zip(resolved.Slices, (slice, resolvedSlice) => slice with
             {
-                Screens = slice.Screens.Zip(resolvedSlice.Screens, (screen, resolvedScreen) => Screen(screen, resolvedScreen, [.. path, slice.Name], forms)).ToArray()
-            }).ToArray(),
-            Features = Features(feature.Features, resolved.Features, path, forms).ToArray()
+                Screens = [.. slice.Screens.Zip(resolvedSlice.Screens, (screen, resolvedScreen) => Screen(screen, resolvedScreen, [.. path, slice.Name], forms))]
+            })],
+            Features = [.. Features(feature.Features, resolved.Features, path, forms)]
         };
     });
 
@@ -69,10 +110,10 @@ internal sealed class ItemFormActionInputs
         return authored with
         {
             Directives = Directives(authored.Directives, effective.Directives, Bind),
-            Contributions = authored.Contributions.Zip(effective.Contributions, (contribution, resolved) => contribution with
+            Contributions = [.. authored.Contributions.Zip(effective.Contributions, (contribution, resolved) => contribution with
             {
                 Directives = Directives(contribution.Directives, resolved.Directives, Bind)
-            }).ToArray()
+            })]
         };
 
         ScreenActionSyntax Bind(ScreenActionSyntax action, ScreenActionSyntax inferred) =>
@@ -84,6 +125,7 @@ internal sealed class ItemFormActionInputs
     ScreenActionSyntax Action(ScreenActionSyntax authored, ScreenActionSyntax effective, FormSyntax form, string[] scope)
     {
         var fields = form.Fields.ToArray();
+
         // An empty authored field list falls back to the command's fields in both Stage paths.
         if (fields.Length == 0 || Command(authored.Command, scope) is not { } command) return authored;
 
@@ -126,45 +168,4 @@ internal sealed class ItemFormActionInputs
 
         return [];
     }
-
-    static ScreenDirectiveSyntax[] Directives(
-        IEnumerable<ScreenDirectiveSyntax> original,
-        IEnumerable<ScreenDirectiveSyntax> resolved,
-        Func<ScreenActionSyntax, ScreenActionSyntax, ScreenActionSyntax> bind) =>
-        [.. original.Zip(resolved, (node, inferred) => Directive(node, inferred, bind))];
-
-    static ScreenDirectiveSyntax Directive(
-        ScreenDirectiveSyntax original,
-        ScreenDirectiveSyntax resolved,
-        Func<ScreenActionSyntax, ScreenActionSyntax, ScreenActionSyntax> bind) => (original, resolved) switch
-    {
-        (ScreenActionSyntax action, ScreenActionSyntax inferred) => bind(action, inferred),
-        (ScreenSectionSyntax section, ScreenSectionSyntax inferred) => section with { Directives = Directives(section.Directives, inferred.Directives, bind) },
-        (ScreenSlotSyntax slot, ScreenSlotSyntax inferred) => RewriteSlot(slot, inferred, bind),
-        (ScreenTemplateReferenceSyntax template, ScreenTemplateReferenceSyntax inferred) => template with { Slots = template.Slots.Zip(inferred.Slots, (slot, inferredSlot) => RewriteSlot(slot, inferredSlot, bind)).ToArray() },
-        (ScreenComponentSyntax component, ScreenComponentSyntax inferred) => component with { Slots = component.Slots.Zip(inferred.Slots, (slot, inferredSlot) => slot with { Directives = Directives(slot.Directives, inferredSlot.Directives, bind) }).ToArray() },
-        _ => original
-    };
-
-    static ScreenSlotSyntax RewriteSlot(
-        ScreenSlotSyntax slot,
-        ScreenSlotSyntax resolved,
-        Func<ScreenActionSyntax, ScreenActionSyntax, ScreenActionSyntax> bind) =>
-        slot with { Directives = Directives(slot.Directives, resolved.Directives, bind) };
-
-    static bool Shows(string? field, string input) =>
-        field == input || field?.StartsWith($"{input}.", StringComparison.Ordinal) == true;
-
-    static IEnumerable<(CommandSyntax Command, string[] Scope)> CommandsIn(IEnumerable<FeatureSyntax> features, string[] parent) =>
-        features.SelectMany(feature => feature.Slices.SelectMany(slice => slice.Commands.Select(command => (command, (string[])[.. parent, feature.Name, slice.Name])))
-            .Concat(CommandsIn(feature.Features, [.. parent, feature.Name])));
-
-    static IEnumerable<string> FormCommands(IEnumerable<ScreenDirectiveSyntax> directives) => directives.SelectMany(directive => directive switch
-    {
-        ScreenActionSyntax action => [action.Command],
-        ScreenSectionSyntax section => FormCommands(section.Directives),
-        ScreenSlotSyntax slot => FormCommands(slot.Directives),
-        ScreenTemplateReferenceSyntax template => template.Slots.SelectMany(slot => FormCommands(slot.Directives)),
-        _ => []
-    });
 }

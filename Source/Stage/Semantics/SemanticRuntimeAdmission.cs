@@ -100,6 +100,10 @@ internal sealed class SemanticRuntimeAdmission
             entries.Add(new(query.Id.ToString(), "query", refusal is null ? "supported" : "unsupported", refusal?.Capability.ToString(), refusal?.Details));
         }
 
+        entries.AddRange(plan.Model.Application.GraphQueries
+            .Where(query => SemanticRecordedStatePolicies.AreUsedBy(query.Authorization, plan.Model.Application))
+            .Select(query => new SemanticAdmissionEntry(query.Id?.ToString() ?? query.Name, "query", "unsupported", nameof(SemanticExecutionCapability.Authorization), SemanticRecordedStatePolicies.GraphQueryDetails(query))));
+
         foreach (var specification in plan.Specifications.Values)
         {
             // A refused specification does not block the live model; runs report the same typed refusal.

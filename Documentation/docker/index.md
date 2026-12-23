@@ -619,6 +619,12 @@ a `narrow` policy such as `request.requestedBy == $identity.id` returns the reco
 caller that is not authenticated, has none of these claims, or has two different values of the deciding claim has no
 identifier, and a policy that compares with it denies.
 
+A policy that reads recorded state is decided against the state of the session, for commands and for queries by key.
+A query first reads what has been recorded since; a command check does not. A record that does not exist denies.
+Graph queries cannot be authorized this way: when such a policy decides whether the caller gets in, the query responds
+with HTTP 501 and `Stage-Unsupported-Capability: Authorization`, and `/stage/semantic/admission` lists the query as
+unsupported.
+
 Arc's forwarded-header trust remains off. In sandbox mode, Stage removes every incoming header whose name
 starts with `x-ms-client-principal` (any letter case) from every request, before authentication, static files
 and routing run. It also replaces any

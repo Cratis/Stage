@@ -37,6 +37,15 @@ internal static partial class SemanticCratisAdmission
         }
     }
 
+    /// <summary>
+    /// Checks whether a query renders with a real body, before query admission records the queries that do not.
+    /// </summary>
+    /// <param name="context">The indexed semantic application.</param>
+    /// <param name="query">The query.</param>
+    /// <returns>Whether the generated query answers instead of refusing or throwing.</returns>
+    internal static bool IsImplementedQuery(SemanticApplicationContext context, SemanticKeyedQuery query) =>
+        QueryShapeRejection(context, query, context.ReadModels.GetValueOrDefault(query.ReadModel)).Rejection is null;
+
     static void ValidateStateView(
         SemanticApplicationContext context,
         SemanticSlice slice,

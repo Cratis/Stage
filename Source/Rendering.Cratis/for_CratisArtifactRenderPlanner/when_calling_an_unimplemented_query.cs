@@ -70,6 +70,14 @@ public class when_calling_an_unimplemented_query
         Assert.True(supported.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden);
         Assert.Equal(supported.StatusCode, denied.StatusCode);
 
+        client.DefaultRequestHeaders.Add("X-Test-Caller", "visitor");
+        foreach (var route in new[] { snapshot, live })
+        {
+            using var wrongRole = await client.GetAsync(route);
+            Assert.True(wrongRole.StatusCode == HttpStatusCode.Forbidden, $"Expected 403 but got {wrongRole.StatusCode}: {await wrongRole.Content.ReadAsStringAsync()}");
+        }
+
+        client.DefaultRequestHeaders.Remove("X-Test-Caller");
         client.DefaultRequestHeaders.Add("X-Test-Caller", "clerk");
         foreach (var route in new[] { snapshot, live })
         {

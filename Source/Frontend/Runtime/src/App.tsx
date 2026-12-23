@@ -103,6 +103,10 @@ export interface StageSceneApplication {
 
     /** The outlets the modules, features and slices refine or contribute to, from the top down. */
     outletLevels?: OutletLevel[];
+
+    /** The values of each enumeration query parameter an outlet filter sets, by `Query.parameter`. */
+    filterValues?: Record<string, string[]>;
+
     responseContracts?: StageResponseContracts;
 }
 

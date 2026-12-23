@@ -26,7 +26,10 @@ public class when_running_a_view_with_an_authored_clock : Specification
     [InlineData("EveryMapping", SemanticSpecificationOutcome.Passed)]
     [InlineData("ChildMapping", SemanticSpecificationOutcome.Passed)]
     [InlineData("ById", SemanticSpecificationOutcome.Passed)]
+    [InlineData("AppendedMapping", SemanticSpecificationOutcome.Passed)]
+    [InlineData("CommandMapping", SemanticSpecificationOutcome.Passed)]
     [InlineData("WrongTime", SemanticSpecificationOutcome.Failed)]
+    [InlineData("WrongTimeAfterAppend", SemanticSpecificationOutcome.Failed)]
     public void should_match_the_reference_using_the_authored_clock(string name, SemanticSpecificationOutcome expected)
     {
         var result = _report.Results.Single(result => result.Name == name);
@@ -36,10 +39,12 @@ public class when_running_a_view_with_an_authored_clock : Specification
         Assert.True(result.Outcome == expected, $"{result.Outcome}: {result.Unsupported?.Details} {string.Join(';', result.Failures)}");
     }
 
-    [Fact]
-    void should_refuse_a_missing_clock_instead_of_using_the_options_clock()
+    [Theory]
+    [InlineData("Unclocked")]
+    [InlineData("UnclockedAppend")]
+    public void should_refuse_a_missing_clock_instead_of_using_the_options_clock(string name)
     {
-        var result = _report.Results.Single(result => result.Name == "Unclocked");
+        var result = _report.Results.Single(result => result.Name == name);
         result.Outcome.ShouldEqual(SemanticSpecificationOutcome.Unsupported);
         result.Unsupported!.Capability.ShouldEqual(StageExecutionCapability.Projection);
     }
@@ -56,6 +61,20 @@ public class when_running_a_view_with_an_authored_clock : Specification
                 produces Added
                   for id
               event Added
+              specification CommandMapping
+                given clock "2026-07-01T00:00:00Z"
+                given Added
+                  for "one"
+                when Add
+                  id = "two"
+                then Added
+                  for "two"
+                then readmodel Item
+                  id = "one"
+                  addedAt = "2026-07-01T00:00:00Z"
+                then readmodel Item
+                  id = "two"
+                  addedAt = "2026-07-01T00:00:00Z"
               command RecordDetails
                 id String identifier
                 code String
@@ -103,6 +122,31 @@ public class when_running_a_view_with_an_authored_clock : Specification
                 then readmodel Item
                   id = "one"
                   addedAt = "2026-07-02T00:00:00Z"
+              specification AppendedMapping
+                given clock "2026-07-01T00:00:00Z"
+                given Added
+                  for "one"
+                when append Added
+                  for "two"
+                then readmodel Item
+                  id = "one"
+                  addedAt = "2026-07-01T00:00:00Z"
+                then readmodel Item
+                  id = "two"
+                  addedAt = "2026-07-01T00:00:00Z"
+              specification WrongTimeAfterAppend
+                given clock "2026-07-01T00:00:00Z"
+                when append Added
+                  for "one"
+                then readmodel Item
+                  id = "one"
+                  addedAt = "2026-07-02T00:00:00Z"
+              specification UnclockedAppend
+                when append Added
+                  for "one"
+                then readmodel Item
+                  id = "one"
+                  addedAt = "2028-01-01T00:00:00Z"
               specification Unclocked
                 given Added
                   for "one"

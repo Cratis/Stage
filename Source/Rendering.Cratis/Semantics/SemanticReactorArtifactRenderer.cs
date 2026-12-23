@@ -35,7 +35,8 @@ internal static class SemanticReactorArtifactRenderer
             {
                 if (trigger.Where is { } condition)
                 {
-                    builder.OpenBlock($"if ({SemanticConditionRendering.Render(condition, new(source.Properties, "@event", context))})");
+                    Func<SemanticProperty, string>? access = context.ImportedEvents.ContainsKey(source.Id) ? property => types.ReadEventProperty(source, property, "@event") : null;
+                    builder.OpenBlock($"if ({SemanticConditionRendering.Render(condition, new(source.Properties, "@event", context, access))})");
                 }
                 foreach (var produced in trigger.Produces)
                 {
@@ -199,7 +200,7 @@ internal static class SemanticReactorArtifactRenderer
     static string Expression(SemanticExpression expression, SemanticTypeReference target, SemanticEventContract source, SemanticTypeSystem types, string? refusalException = null) => expression switch
     {
         SemanticRefusalExpression refusal when refusalException is not null => RefusalMember(refusal.Member, refusalException),
-        SemanticResolvedExpression resolved => $"@event.{Identifiers.ToPascalCase(source.Properties.Single(property => property.Id == resolved.Target).Name)}",
+        SemanticResolvedExpression resolved => types.ReadEventProperty(source, source.Properties.Single(property => property.Id == resolved.Target), "@event"),
         SemanticValueExpression value => types.Value(value.Value, target),
         SemanticEventContextExpression { Value: SemanticEventContextValueKind.Occurred } => "context.Occurred",
         SemanticEventContextExpression { Value: SemanticEventContextValueKind.EventSourceIdentity } => types.EventSourceIdentityValue(target),

@@ -162,10 +162,9 @@ internal static class SemanticLifecycleSpecificationRenderer
         {
             var contract = context.Events[fact.EventContract];
             var eventType = types.EventType(contract);
-            var arguments = contract.Properties.Select(property => types.Value(fact.Values.Single(value => value.TargetProperty == property.Id).Value, property.Type));
             var source = string.Create(CultureInfo.InvariantCulture, $"source{sequence}");
             builder.Line($"global::Cratis.Chronicle.Events.EventSourceId {source} = {Source(types, fact)};")
-                .Line($"await projection.Given.ForEventSourceId({source}).Events(new {eventType}({string.Join(", ", arguments)}));");
+                .Line($"await projection.Given.ForEventSourceId({source}).Events({types.EventFact(contract, fact.Values)});");
             if (!delivered.Contains(null) && !delivered.Contains(fact.EventContract))
             {
                 sequence++;

@@ -62,6 +62,12 @@ internal static class SemanticPolicyEvaluator
             throw new OpaquePolicyReached(reference.Name);
         }
 
+        if (UsesCallerUserName(policy.Condition))
+        {
+            // Admission refuses the caller's user name (Cratis/Stage#1547). A policy that still reaches this point denies, also under 'not' and 'or'.
+            return false;
+        }
+
         IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? state = null;
         if (!policy.Reads.IsDefaultOrEmpty)
         {
@@ -116,6 +122,21 @@ internal static class SemanticPolicyEvaluator
     {
         SemanticComparison comparison => comparison.Left.CallerId || comparison.Right.CallerId,
         SemanticLogicalCondition logical => UsesCallerId(logical.Left) || UsesCallerId(logical.Right),
+        _ => false
+    };
+
+    static bool UsesCallerUserName(SemanticPolicyCondition condition) => condition switch
+    {
+        SemanticStatePolicyCondition state => UsesCallerUserName(state.Condition),
+        SemanticNotPolicyCondition not => UsesCallerUserName(not.Operand),
+        SemanticLogicalPolicyCondition logical => UsesCallerUserName(logical.Left) || UsesCallerUserName(logical.Right),
+        _ => false
+    };
+
+    static bool UsesCallerUserName(SemanticCondition condition) => condition switch
+    {
+        SemanticComparison comparison => comparison.Left.CallerUserName || comparison.Right.CallerUserName,
+        SemanticLogicalCondition logical => UsesCallerUserName(logical.Left) || UsesCallerUserName(logical.Right),
         _ => false
     };
 

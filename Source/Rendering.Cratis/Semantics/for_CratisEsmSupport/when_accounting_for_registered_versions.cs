@@ -16,7 +16,13 @@ public class when_accounting_for_registered_versions : Specification
         new(37, 1), new(42, 0), new(50, 0), new(51, 0), new(52, 0),
 
         // Time is refused until storage preserves all seven fractional digits.
-        new(86, 0)
+        new(86, 0),
+
+        // $identity.userName in a policy is refused until Stage resolves the caller's user name (Cratis/Stage#1547).
+        new(87, 0),
+
+        // Presence tests in a production condition are refused until Stage evaluates and renders them (Cratis/Stage#1552).
+        new(88, 0)
     ];
 
     SemanticVersion[] _registered = [];

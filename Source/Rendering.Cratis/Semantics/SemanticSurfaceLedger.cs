@@ -403,7 +403,7 @@ internal static class SemanticSurfaceLedger
 
         // ESM v82 update-only root From renders natively. The feature gate (STAGE-ESM-093) refuses child/nested From,
         // parent keys and events shared with Join or RemovedWithJoin. UpdateOnly on FromDerivatives, FromEventProperty
-        // or a graph projection has no representation in Screenplay 7.50.0.
+        // or a graph projection has no representation in Screenplay 7.55.0.
         Add(entries, "SemanticProjectionFrom", rendered, "UpdateOnly");
         Add(entries, "SemanticProjectionJoin", rendered, "EventContract Key Mappings On");
         Add(entries, "SemanticProjectionJoinRemoval", rendered, "EventContract Key");
@@ -535,6 +535,10 @@ internal static class SemanticSurfaceLedger
         // the generated MemberIdentity does (the provider's subject, then the name identifier, then sub), unless the application declares its own
         // resolution through the ResolveCallerId hook; a principal with none makes the policy unavailable, and an unavailable policy denies.
         Add(entries, "SemanticConditionOperand", rendered, "CallerId");
+
+        // ESM v87 compares a recorded property with the caller's user name, which Stage does not resolve yet (Cratis/Stage#1547). Later pairs carry
+        // the member too, so it is refused here rather than by version: an operand read without it looks empty and must never become a comparison.
+        Add(entries, "SemanticConditionOperand", rejected("STAGE-ESM-016"), "CallerUserName");
         Add(entries, "SemanticCaller", rendered, "Id");
 
         // ESM v42 screens are a stack-neutral UI contract; the backend target renders none of them and no screen changes a command, query or event.

@@ -35,6 +35,8 @@ internal static class SemanticConditionRendering
     internal static string Render(SemanticCondition condition, SemanticConditionRenderingContext context) => condition switch
     {
         SemanticLogicalCondition logical => $"({Render(logical.Left, context)} {(logical.Operator == SemanticLogicalOperator.And ? "&&" : "||")} {Render(logical.Right, context)})",
+        SemanticComparison comparison when comparison.Left.CallerUserName || comparison.Right.CallerUserName =>
+            throw UnsupportedSemanticRendering.For(nameof(SemanticConditionOperand), nameof(SemanticConditionOperand.CallerUserName)),
         SemanticComparison comparison => Comparison(comparison, context),
         _ => throw UnsupportedSemanticRendering.For(nameof(SemanticCondition), condition.GetType().Name)
     };
@@ -42,7 +44,7 @@ internal static class SemanticConditionRendering
     static bool CanRenderArithmetic(SemanticComparison comparison, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, SemanticReadScope? reads)
     {
         var left = comparison.Left;
-        return left is { Property.IsSet: false, Value: null, Read: null, Clock: null, CallerId: false, DateOf: false, Member: null, Arithmetic.IsDefault: false } &&
+        return left is { Property.IsSet: false, Value: null, Read: null, Clock: null, CallerId: false, CallerUserName: false, DateOf: false, Member: null, Arithmetic.IsDefault: false } &&
             left.Arithmetic.Length is >= 2 and <= 128 && left.Arithmetic[0]?.Sign == 1 &&
             left.Arithmetic.All(term => term?.Sign is 1 or -1 && IsArithmeticNumber(term.Operand, properties, context, reads)) &&
             IsArithmeticNumber(comparison.Right, properties, context, reads) &&
@@ -50,7 +52,7 @@ internal static class SemanticConditionRendering
     }
 
     static bool IsArithmeticNumber(SemanticConditionOperand operand, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, SemanticReadScope? reads) =>
-        operand is { Arithmetic.IsDefault: true, Clock: null, CallerId: false, DateOf: false, Member: null } &&
+        operand is { Arithmetic.IsDefault: true, Clock: null, CallerId: false, CallerUserName: false, DateOf: false, Member: null } &&
         (operand.Property.IsSet
             ? operand.Value is null && CanRender(operand, properties, context, reads) && IsNumeric(operand, properties, context, reads) && NamedConcept(operand, properties, context, reads) is null
             : operand is { Read: null, Value: SemanticNumberValue });
@@ -60,6 +62,8 @@ internal static class SemanticConditionRendering
 
     static bool CanRender(SemanticConditionOperand operand, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, SemanticReadScope? reads)
     {
+        if (operand.CallerUserName) return false;
+
         // The caller's identifier is a text value read from the authorized principal; the binder only admits it beside a required text property.
         if (operand.CallerId) return reads is not null;
 

@@ -382,7 +382,7 @@ internal static partial class SemanticCratisAdmission
     };
 
     static bool IsPlainPropertyOperand(SemanticConditionOperand operand) =>
-        operand is { Value: null, Read: null, Clock: null, DateOf: false, CallerId: false };
+        operand is { Value: null, Read: null, Clock: null, DateOf: false, CallerId: false, CallerUserName: false };
 
     static bool FilterTypeIsRenderable(SemanticApplicationContext context, SemanticTypeReference type) =>
         TypeExists(context, type) && !IsNested(type) && SemanticValidationRendering.UnderlyingPrimitive(type, context) != SemanticPrimitiveType.DateTime;

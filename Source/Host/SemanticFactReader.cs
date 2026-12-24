@@ -1,20 +1,24 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using Cratis.Chronicle;
 using Cratis.Chronicle.Contracts;
 using Cratis.Chronicle.Contracts.Queries;
 using Cratis.Chronicle.Contracts.Sequences;
 using Cratis.Chronicle.EventSequences;
 using Cratis.DependencyInjection;
+using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Runtime;
 using Cratis.Stage.Semantics;
+using Grpc.Core;
+using ProtoBuf.Grpc;
 
 namespace Cratis.Stage.Host;
 
 [IgnoreConvention]
-internal sealed class SemanticFactReader(IChronicleClient client, StageEventStoreName eventStore, SemanticExecutionPlan plan) : ISemanticFactReader
+internal sealed class SemanticFactReader(IChronicleClient client, StageEventStoreName eventStore, SemanticExecutionPlan plan) : ISemanticFactReader, ISemanticPersonalFactReader
 {
     public async Task<SemanticLogSuffix> Read(ulong from, ulong through)
     {
@@ -27,6 +31,20 @@ internal sealed class SemanticFactReader(IChronicleClient client, StageEventStor
         // A suffix read lacks the full history needed to match outside seed events to model seeds by ordinal.
         var evidence = SemanticStorageEvidence.FromStoredSchemas(await SemanticStoredSchemas.Read(accessor, eventStore.Value, plan));
         return Decode(plan, events, from, through, evidence);
+    }
+
+    public async Task<ImmutableArray<SemanticFact>> Read(IReadOnlyCollection<SemanticId> events, ulong through, CancellationToken cancellationToken = default)
+    {
+        var (_, stored) = await Fetch(0, string.Join(',', events.Select(@event => SemanticStoredEventNames.Of(plan.Events[@event]))), cancellationToken);
+
+        // The selected events leave gaps, so completeness cannot be checked here. A restart checks storage and productions; this read only needs the values.
+        return
+        [
+            .. stored
+                .Where(@event => @event.Context.SequenceNumber <= through)
+                .OrderBy(@event => @event.Context.SequenceNumber)
+                .Select(@event => SemanticWorldRebuilder.Fact(plan, @event, exact: false))
+        ];
     }
 
     /// <summary>
@@ -56,7 +74,7 @@ internal sealed class SemanticFactReader(IChronicleClient client, StageEventStor
         }
     }
 
-    async Task<(IChronicleServicesAccessor Accessor, IEnumerable<AppendedEventResponse> Events)> Fetch(ulong from)
+    async Task<(IChronicleServicesAccessor Accessor, IEnumerable<AppendedEventResponse> Events)> Fetch(ulong from, string? eventTypeIds = null, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -68,8 +86,9 @@ internal sealed class SemanticFactReader(IChronicleClient client, StageEventStor
                 EventStore = store.Name,
                 Namespace = EventStoreNamespaceName.Default,
                 EventSequenceId = EventSequenceId.Log,
-                FromEventSequenceNumber = from
-            });
+                FromEventSequenceNumber = from,
+                EventTypeIds = eventTypeIds
+            }, cancellationToken.CanBeCanceled ? new CallOptions(cancellationToken: cancellationToken) : default(CallContext));
 
             return (accessor, response.EnsureSuccess());
         }

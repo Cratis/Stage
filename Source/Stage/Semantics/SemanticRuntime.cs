@@ -34,6 +34,7 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
         _bodies = bodies;
         _evaluator = bodies is null ? new() : new(bodies, bodies.Bodies);
         Plan = plan;
+        _personalData = new(plan);
         _appender = appender;
         _world = world ?? SemanticWorld.Empty;
 
@@ -68,6 +69,7 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
     /// <inheritdoc/>
     public void Dispose()
     {
+        StopComparing();
         _bodies?.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _gate.Dispose();
     }
@@ -92,6 +94,11 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
             if (UnsupportedImplementation(command) is { } unsupported)
             {
                 return unsupported;
+            }
+
+            if (!await CompareBeforeDeciding())
+            {
+                return Faulted();
             }
 
             var decision = Prepare(command, payload, principal, occurrence);
@@ -121,7 +128,9 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
                 return;
             }
 
-            var result = await Commit(world => _evaluator.ExtendWorld(Plan, world, [fact]), occurrence, delivery);
+            var result = await CompareBeforeDeciding()
+                ? await Commit(world => _evaluator.ExtendWorld(Plan, world, [fact]), occurrence, delivery)
+                : Faulted();
             if (result is not SemanticAccepted)
             {
                 throw new InvalidOperationException($"A foreign event could not be settled: {result}");

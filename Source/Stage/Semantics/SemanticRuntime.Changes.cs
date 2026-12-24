@@ -16,6 +16,8 @@ internal sealed partial class SemanticRuntime : ISemanticWorldChanges
             _subscriptions.Add(changed);
         }
 
+        CompareWhileSubscribed();
+
         return new Subscription(this, changed);
     }
 

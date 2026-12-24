@@ -14,6 +14,7 @@ namespace Cratis.Stage.Host.for_SemanticGraphQueryPerformer;
 /// <summary>
 /// Rows from Neo4j are read after the decision and may belong to another namespace than the recorded state, so both are checked again.
 /// </summary>
+[PerFactSpecificationLifecycle]
 public class when_graph_rows_come_from_neo4j : owned_groups
 {
     SemanticRuntime _runtime = null!;

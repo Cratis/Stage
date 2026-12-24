@@ -28,7 +28,8 @@ internal sealed partial class SemanticRuntime
 
         for (var attempt = 0; attempt < 8; attempt++)
         {
-            if (!await Refresh(tail))
+            // Extends only: a decision cannot commit to a world whose earlier facts changed after it was made.
+            if (!await Extend(tail))
             {
                 return Faulted();
             }
@@ -136,7 +137,9 @@ internal sealed partial class SemanticRuntime
 
     // Returns false when the operation cannot continue. A diverged log faults the session; a read that merely failed
     // changed nothing, so it refuses this operation only and the next one reads again.
-    async Task<bool> Refresh(ISemanticFactTail tail)
+    async Task<bool> Refresh(ISemanticFactTail tail) => await Extend(tail) && await Compare();
+
+    async Task<bool> Extend(ISemanticFactTail tail)
     {
         _readFailure = null;
         ulong through;

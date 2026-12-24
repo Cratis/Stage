@@ -113,7 +113,9 @@ internal static class SemanticHost
             builder.Services.AddSingleton(SemanticCalendarOptions.FromConfiguration(builder.Configuration));
             SemanticRuntimeHosting.Add(builder.Services, loaded!.Plan, RebuiltWorldProvider(() => rebuilt), bodies);
             builder.Services.AddSingleton(bodySettings);
-            builder.Services.AddSingleton<ISemanticFactReader, SemanticFactReader>();
+            builder.Services.AddSingleton<SemanticFactReader>();
+            builder.Services.AddSingleton<ISemanticFactReader>(provider => provider.GetRequiredService<SemanticFactReader>());
+            builder.Services.AddSingleton<ISemanticPersonalFactReader>(provider => provider.GetRequiredService<SemanticFactReader>());
             builder.Services.AddSingleton<DynamicTypeFactory>();
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddControllers();

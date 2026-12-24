@@ -90,6 +90,14 @@ keyed by the event source; explicit subject lineage remains [Stage #28](https://
 Existing Play stores retain their earlier plaintext events; the new metadata does not retroactively
 encrypt them. Passing reference or Stage specifications proves modeled outcomes, not storage protection.
 
+A running Stage host compares the personal-data values it holds with its Chronicle event log. When a request needs an
+answer and the last comparison started 30 seconds ago or more, the host compares again and answers with the values
+Chronicle returns; if the event log cannot be read, it refuses the request. Events exchanged with other applications are
+not part of this comparison.
+
+Chronicle can return a personal value as empty text whatever its type. For a `Uuid`, `Date` or `DateTime`, the host then
+leaves an optional value absent and gives a required one the lowest value of its type.
+
 ## Personal-data classification
 
 Named classification arguments require a Chronicle client exposing `PIIAttribute.SpecialCategory`

@@ -90,6 +90,11 @@ internal static partial class SemanticWorldRebuilder
         var concept = type.Kind == SemanticTypeReferenceKind.Concept
             ? application.Concepts.Single(candidate => candidate.Id == type.Target)
             : null;
+        if (concept?.Compliance?.Personal is not null && json.ValueKind == JsonValueKind.String && json.GetString()!.Length == 0 && EmptyPersonalValue(type, concept.Primitive) is { } empty)
+        {
+            return empty;
+        }
+
         if (concept?.Values is { IsEmpty: false })
         {
             return EnumeratedValue(json, concept);
@@ -97,6 +102,17 @@ internal static partial class SemanticWorldRebuilder
 
         return PrimitiveValue(concept?.Primitive ?? type.Primitive, json);
     }
+
+    // Chronicle can return a personal value as empty text whatever its type. An optional one is absent; a required one takes the
+    // lowest value of its type, as a number is returned as zero. A model cannot declare an enumeration personal.
+    static SemanticValue? EmptyPersonalValue(SemanticTypeReference type, SemanticPrimitiveType primitive) => primitive switch
+    {
+        SemanticPrimitiveType.Uuid or SemanticPrimitiveType.Date or SemanticPrimitiveType.DateTime when type.IsOptional => SemanticValue.Null,
+        SemanticPrimitiveType.Uuid => SemanticValue.Text(Guid.Empty.ToString("D")),
+        SemanticPrimitiveType.Date => SemanticValue.Text(DateOnly.MinValue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+        SemanticPrimitiveType.DateTime => SemanticValue.Text(DateTimeOffset.MinValue.ToString("O", CultureInfo.InvariantCulture)),
+        _ => null
+    };
 
     static SemanticValue EnumeratedValue(JsonElement json, SemanticConcept concept)
     {

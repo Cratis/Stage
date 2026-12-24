@@ -58,6 +58,18 @@ internal sealed record WorkflowComputeSnapshot(
     internal static WorkflowComputeSnapshot Read(JsonElement payload) =>
         payload.GetProperty(Member).Deserialize<WorkflowComputeSnapshot>() ?? throw new JsonException();
 
+    // The run records the contract id, so the event is resolved against the workflow's current event triggers; the revision is the recorded one.
+    internal (SemanticId? Event, EventContractRevision? Revision) ReadTriggerEvent(SemanticExecutionPlan plan, SemanticWorkflow workflow)
+    {
+        if (EventContract is null) return (null, null);
+
+        var trigger = workflow.Nodes.First(node =>
+            node.Kind == SemanticWorkflowNodeKind.Trigger &&
+            node.TriggerKind == SemanticWorkflowTriggerKind.Event &&
+            plan.Events[node.Event].ContractId.ToString() == EventContract);
+        return (trigger.Event, new(checked((uint)EventRevision!.Value)));
+    }
+
     internal SemanticCompositeValue? ReadSubject() => ReadRow(Subject);
 
     internal SemanticCompositeValue? ReadTrigger() => ReadRow(Trigger);

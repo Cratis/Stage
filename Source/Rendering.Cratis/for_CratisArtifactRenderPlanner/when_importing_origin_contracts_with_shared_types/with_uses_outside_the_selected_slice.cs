@@ -30,7 +30,8 @@ public class with_uses_outside_the_selected_slice : given.origin_contract_import
     void Because() => _results = [.. _inputs.Select(item => (item.Construct, item.Affected, PlanSelected(_manifest, item.Loaded)))];
 
     [Fact] void should_emit_no_artifacts() => _results.Where(item => !item.Plan.Artifacts.IsEmpty).Select(item => item.Construct).ShouldBeEmpty();
-    [Fact] void should_report_one_import_refusal_for_each_affected_artifact() =>
+    [Fact]
+    void should_report_one_import_refusal_for_each_affected_artifact() =>
         _results.Where(item => !item.Plan.Diagnostics.Where(diagnostic => diagnostic.Code == "STAGE-IMPORT-001")
             .Select(diagnostic => diagnostic.Artifact).SequenceEqual([item.Affected])).Select(item => item.Construct).ShouldBeEmpty();
 

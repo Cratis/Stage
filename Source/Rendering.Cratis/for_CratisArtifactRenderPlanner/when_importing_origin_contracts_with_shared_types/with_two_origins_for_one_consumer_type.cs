@@ -53,7 +53,8 @@ public class with_two_origins_for_one_consumer_type : given.origin_contract_impo
     void Because() => _result = CratisRendering.PlanFrom(_loaded, _selection, _options);
 
     [Fact] void should_emit_no_artifacts() => _result.Artifacts.ShouldBeEmpty();
-    [Fact] void should_report_both_origin_types_in_the_conflict() =>
+    [Fact]
+    void should_report_both_origin_types_in_the_conflict() =>
         _result.Diagnostics.ShouldContain(diagnostic => diagnostic.Code == "STAGE-IMPORT-001" &&
             diagnostic.Message.Contains("Shipping.Common.CarrierKind", StringComparison.Ordinal) && diagnostic.Message.Contains("Warehouse.Common.CarrierKind", StringComparison.Ordinal));
 

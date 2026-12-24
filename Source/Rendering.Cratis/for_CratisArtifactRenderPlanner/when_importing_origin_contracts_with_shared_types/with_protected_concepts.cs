@@ -31,7 +31,8 @@ public class with_protected_concepts : given.origin_contract_imports
     void Because() => _results = [.. _cases.Select(item => (item.Path, item.Concept, ForeignEvent(item.Marked.Model).Id,
         PlanSelected(item.Manifest, item.Marked), PlanSelected(item.Manifest, item.Unmarked)))];
 
-    [Fact] void should_report_each_refusal_on_the_foreign_event_at_the_protected_property_path() =>
+    [Fact]
+    void should_report_each_refusal_on_the_foreign_event_at_the_protected_property_path() =>
         _results.Where(item => !item.Marked.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-IMPORT-001" && diagnostic.Artifact == item.Event &&
             diagnostic.Message.Contains($"'{item.Path}'", StringComparison.Ordinal) && diagnostic.Message.Contains($"'{item.Concept}'", StringComparison.Ordinal)))
             .Select(item => item.Path).ShouldBeEmpty();
@@ -79,7 +80,8 @@ public class with_protected_concepts : given.origin_contract_imports
             Events = [.. slice.Events.Select(contract => contract.Id == foreign.Id
                 ? contract with { Properties = [contract.Properties.Single(item => item.Name == "orderId"), property] }
                 : contract)]
-        }) with { Types = members };
+        }) with
+        { Types = members };
         var unmarked = ExecutableSemanticModel.Create(model.LanguageVersion, model.SemanticVersion, application);
         var concept = isEnum ? "CarrierKind" : "ShipmentOrderId";
         var markedApplication = Protect(application, concept);

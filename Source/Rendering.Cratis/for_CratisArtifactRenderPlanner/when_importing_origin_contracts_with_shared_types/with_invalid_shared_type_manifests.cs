@@ -33,7 +33,8 @@ public class with_invalid_shared_type_manifests : given.origin_contract_imports
 
     [Fact] void should_refuse_each_invalid_manifest() => _results.Where(item => item.Result.Success).Select(item => item.Case).ShouldBeEmpty();
     [Fact] void should_emit_no_artifacts() => _results.Where(item => !item.Result.Artifacts.IsEmpty).Select(item => item.Case).ShouldBeEmpty();
-    [Fact] void should_report_only_the_invalid_import_options_diagnostic() =>
+    [Fact]
+    void should_report_only_the_invalid_import_options_diagnostic() =>
         _results.Where(item => item.Result.Diagnostics is not [{ Code: "STAGE-PLAN-035" }]).Select(item => item.Case).ShouldBeEmpty();
 }
 #endif

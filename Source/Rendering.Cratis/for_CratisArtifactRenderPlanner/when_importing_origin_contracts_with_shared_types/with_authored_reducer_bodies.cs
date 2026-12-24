@@ -39,9 +39,11 @@ public class with_authored_reducer_bodies : given.origin_contract_imports
     }
 
     [Fact] void should_allow_a_body_without_type_identifiers() => _commentPlan.Success.ShouldBeTrue();
-    [Fact] void should_emit_no_artifacts_when_a_body_names_an_affected_type() =>
+    [Fact]
+    void should_emit_no_artifacts_when_a_body_names_an_affected_type() =>
         _identifierPlans.Where(item => !item.Plan.Artifacts.IsEmpty).Select(item => item.Type).ShouldBeEmpty();
-    [Fact] void should_locate_each_import_refusal_at_the_body_that_names_the_affected_type() =>
+    [Fact]
+    void should_locate_each_import_refusal_at_the_body_that_names_the_affected_type() =>
         _identifierPlans.Where(item => !item.Plan.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-IMPORT-001" &&
             diagnostic.Artifact == item.Model.ImplementationRequirements.Single().Source.SemanticId)).Select(item => item.Type).ShouldBeEmpty();
 }

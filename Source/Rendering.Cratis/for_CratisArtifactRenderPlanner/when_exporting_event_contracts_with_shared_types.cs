@@ -52,9 +52,11 @@ public class when_exporting_event_contracts_with_shared_types : Specification
     [Fact] void should_describe_carriers_as_a_collection() => Carriers.Kind.ShouldEqual("collection");
     [Fact] void should_describe_carrier_elements_as_enums() => Carriers.Element.ShouldEqual("enum");
     [Fact] void should_use_the_same_enum_type_for_scalar_carriers_and_collection_elements() => Carriers.Type.ShouldEqual(Carrier.Type);
-    [Fact] void should_describe_the_enum_member_names_and_assigned_values() =>
+    [Fact]
+    void should_describe_the_enum_member_names_and_assigned_values() =>
         EnumDefinition.Members.ShouldEqualInOrder(new OriginContractEnumMember("Rail", -1), new OriginContractEnumMember("Road", 90));
-    [Fact] void should_describe_composite_properties_in_constructor_order() =>
+    [Fact]
+    void should_describe_composite_properties_in_constructor_order() =>
         CompositeDefinition.Properties.Select(property => property.Name).ShouldEqualInOrder("label", "carrier", "note");
     [Fact] void should_reference_the_same_enum_type_from_the_composite() => CompositeDefinition.Properties[1].Type.ShouldEqual(Carrier.Type);
 }

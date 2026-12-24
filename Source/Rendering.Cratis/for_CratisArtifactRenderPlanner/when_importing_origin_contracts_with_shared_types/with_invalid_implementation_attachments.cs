@@ -34,7 +34,8 @@ public class with_invalid_implementation_attachments : given.origin_contract_imp
     void Because() => _results = [.. _inputs.Select(item => (item.Case, PlanSelected(_manifest, item.Loaded, application: true), item.Owner))];
 
     [Fact] void should_emit_no_artifacts() => _results.Where(item => !item.Plan.Artifacts.IsEmpty).Select(item => item.Case).ShouldBeEmpty();
-    [Fact] void should_report_the_existing_attachment_error_at_its_owner() =>
+    [Fact]
+    void should_report_the_existing_attachment_error_at_its_owner() =>
         _results.Where(item => !item.Plan.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-ESM-020" &&
             diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && diagnostic.Artifact == item.Owner)).Select(item => item.Case).ShouldBeEmpty();
 }

@@ -56,7 +56,8 @@ public class with_incompatible_shared_shapes : given.origin_contract_imports
 
     [Fact] void should_refuse_each_incompatible_shape() => _results.Where(item => item.Result.Success).Select(item => item.Case).ShouldBeEmpty();
     [Fact] void should_emit_no_artifacts() => _results.Where(item => !item.Result.Artifacts.IsEmpty).Select(item => item.Case).ShouldBeEmpty();
-    [Fact] void should_locate_each_import_refusal_at_the_event_and_property_path() =>
+    [Fact]
+    void should_locate_each_import_refusal_at_the_event_and_property_path() =>
         _results.Where(item => !item.Result.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-IMPORT-001" && diagnostic.Artifact == _foreign &&
             diagnostic.Message.Contains(item.Path, StringComparison.Ordinal))).Select(item => item.Case).ShouldBeEmpty();
 }

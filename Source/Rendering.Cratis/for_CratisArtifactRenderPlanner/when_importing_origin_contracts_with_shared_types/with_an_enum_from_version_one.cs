@@ -30,7 +30,8 @@ public class with_an_enum_from_version_one : given.origin_contract_imports
     void Because() => _result = PlanImport(ProjectPath, _manifest, _consumer);
 
     [Fact] void should_emit_no_artifacts() => _result.Artifacts.ShouldBeEmpty();
-    [Fact] void should_require_a_new_manifest_for_the_enum_property() =>
+    [Fact]
+    void should_require_a_new_manifest_for_the_enum_property() =>
         _result.Diagnostics.ShouldContain(diagnostic => diagnostic.Code == "STAGE-IMPORT-001" && diagnostic.Artifact == _foreign &&
             diagnostic.Message.Contains("carrier", StringComparison.Ordinal));
 }

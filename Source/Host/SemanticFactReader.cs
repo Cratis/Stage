@@ -81,14 +81,16 @@ internal sealed class SemanticFactReader(IChronicleClient client, StageEventStor
             var store = await client.GetEventStore(eventStore.Value);
             await store.Connection.Connect();
             var accessor = (IChronicleServicesAccessor)store.Connection;
-            var response = await accessor.Services.Sequences.FromSequenceNumber(new FromSequenceNumberRequest
+            var request = new FromSequenceNumberRequest
             {
                 EventStore = store.Name,
                 Namespace = EventStoreNamespaceName.Default,
                 EventSequenceId = EventSequenceId.Log,
                 FromEventSequenceNumber = from,
                 EventTypeIds = eventTypeIds
-            }, cancellationToken.CanBeCanceled ? new CallOptions(cancellationToken: cancellationToken) : default(CallContext));
+            };
+            var context = cancellationToken.CanBeCanceled ? new CallOptions(cancellationToken: cancellationToken) : default(CallContext);
+            var response = await accessor.Services.Sequences.FromSequenceNumber(request, context);
 
             return (accessor, response.EnsureSuccess());
         }

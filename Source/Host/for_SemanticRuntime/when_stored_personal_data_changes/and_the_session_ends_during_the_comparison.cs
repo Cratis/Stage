@@ -25,7 +25,7 @@ public class and_the_session_ends_during_the_comparison : a_runtime_with_persona
         _reader.Reading.Register(_finished.SetResult);
         _runtime.Dispose();
         _read.SetResult([.. _log.Facts]);
-        await _finished.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await _finished.Task.WaitAsync(TimeSpan.FromSeconds(10), TimeProvider.System);
         _clock.Advance(Interval);
     }
 

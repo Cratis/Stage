@@ -18,7 +18,7 @@ public class and_reading_the_event_log_takes_too_long : a_runtime_with_personal_
     {
         _reader.Answer = new TaskCompletionSource<ImmutableArray<SemanticFact>>().Task;
         _clock.Advance(Interval);
-        var answer = Catch.Exception(async () => await Summaries());
+        var answer = Catch.Exception(Summaries);
         await _clock.Armed();
         _clock.Advance(TimeSpan.FromMinutes(2));
         _refused = await answer;

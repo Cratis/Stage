@@ -46,13 +46,6 @@ internal sealed class SemanticPersonalData
     internal IReadOnlyCollection<SemanticId> Events => _properties.Keys;
 
     /// <summary>
-    /// Gets whether a fact can hold personal data.
-    /// </summary>
-    /// <param name="fact">The fact.</param>
-    /// <returns><see langword="true"/> when its event has a property that can.</returns>
-    internal bool IsIn(SemanticFact fact) => _properties.ContainsKey(fact.EventContract);
-
-    /// <summary>
     /// Gets whether two facts stand for the same stored event: the same event type on the same event source.
     /// </summary>
     /// <param name="held">The fact the world holds.</param>
@@ -60,6 +53,13 @@ internal sealed class SemanticPersonalData
     /// <returns><see langword="true"/> when they do.</returns>
     internal static bool AreSameEvent(SemanticFact held, SemanticFact stored) =>
         held.EventContract == stored.EventContract && EventSource(held) == EventSource(stored);
+
+    /// <summary>
+    /// Gets whether a fact can hold personal data.
+    /// </summary>
+    /// <param name="fact">The fact.</param>
+    /// <returns><see langword="true"/> when its event has a property that can.</returns>
+    internal bool IsIn(SemanticFact fact) => _properties.ContainsKey(fact.EventContract);
 
     /// <summary>
     /// Gets whether the personal properties of two facts of one event hold the same values.

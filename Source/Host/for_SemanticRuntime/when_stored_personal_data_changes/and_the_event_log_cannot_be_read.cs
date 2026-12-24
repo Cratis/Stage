@@ -22,7 +22,7 @@ public class and_the_event_log_cannot_be_read : a_runtime_with_personal_data
         Store(0, string.Empty);
         RefuseReads();
         _clock.Advance(Interval);
-        _refused = await Catch.Exception(async () => await Summaries());
+        _refused = await Catch.Exception(Summaries);
         _command = await Execute("Confirm", Caller("alice"), false, ("recordId", "first"), ("note", "agreed"));
         _validation = await Execute("Confirm", Caller("alice"), true, ("recordId", "first"), ("note", "agreed"));
         _fault = Fault;

@@ -39,7 +39,7 @@ internal sealed class a_comparison_clock : TimeProvider
     // Completes when a timer is waiting, so a specification does not move the clock before the work it drives has set one.
     internal Task Armed()
     {
-        lock (_lock) return _armed.Task.WaitAsync(_deadline);
+        lock (_lock) return _armed.Task.WaitAsync(_deadline, System);
     }
 
     internal void Advance(TimeSpan by)
@@ -75,7 +75,7 @@ internal sealed class a_comparison_clock : TimeProvider
 
         public ValueTask DisposeAsync()
         {
-            Dispose();
+            Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
             return ValueTask.CompletedTask;
         }
 

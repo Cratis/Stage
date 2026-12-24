@@ -48,8 +48,8 @@ public static class StageSceneConversion
         }
         catch (UnsupportedScreenContent exception) when (exception.Location is not null)
         {
-            // A title beside a template whose binding Scene cannot resolve passes the admission above.
-            throw new UnsupportedUiSyntax(exception.Message, exception.Location);
+            // The admission above leaves one refusal to Scene: a title whose binding matches none or several of the template's data.
+            throw new UnsupportedUiSyntax("title without a single data source beside a template", exception.Location);
         }
 
         return CommandFieldChoices.Attach(OutletFilterChoices.Attach(TableSearches.Attach(scene, application), application), application);

@@ -731,7 +731,18 @@ var request = new ArtifactRenderRequest(
 var plan = new CratisArtifactRenderPlanner().Plan(request);
 ```
 
-Check `plan.Success` and `plan.Diagnostics`, then run the
+With the Cratis CLI (3.193.0 or later), pass the contracts project and its manifest to
+`--origin-contracts` instead, joined by `=`. Repeat the option for each origin:
+
+```bash
+cratis render ./billing --name Billing --destination ./Billing \
+  --origin-contracts ./Shipping/Shipping.Events.Contracts/Shipping.Events.Contracts.csproj=./Shipping/Shipping.Events.Contracts/Shipping.Events.Contracts.json
+```
+
+Pass the option on every render of the consumer. A full render without it generates
+local copies of the origin's events again, without a warning.
+
+When you plan from C#, check `plan.Success` and `plan.Diagnostics`, then run the
 [publication check](#publication-check) before writing `plan.Artifacts`. If your renders
 add other inputs to the profile, such as realization or sinks, add them here as well.
 

@@ -38,6 +38,11 @@ internal static class SemanticPresenceTests
         _ => []
     };
 
+    // Only a value mapped directly from a proven command property of the same production is known to be supplied.
+    internal static bool Narrows(SemanticProducedEvent produced, SemanticExpression source) =>
+        source is SemanticResolvedExpression { Root: SemanticExpressionRootKind.Command, Source: SemanticExpressionSourceKind.Property } property &&
+        Proven(produced.When).Contains(property.Target);
+
     static bool IsAbsent(SemanticId property, IReadOnlyDictionary<SemanticId, SemanticValue> values) =>
         values.GetValueOrDefault(property) is null or SemanticNullValue;
 }

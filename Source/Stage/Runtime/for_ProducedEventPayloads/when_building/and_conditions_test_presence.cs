@@ -26,12 +26,24 @@ public class and_conditions_test_presence
                       NoteOmitted
             """).ShouldContainOnly(expected);
 
-    [Fact]
-    public void should_not_read_a_comparand_it_cannot_evaluate_as_null() =>
-        Build("{}", """
+    // Another property as comparand has no value here, which compares as empty text. Only a supplied non-empty value differs from it.
+    [Theory]
+    [InlineData("{}", false, false)]
+    [InlineData("""{ "note": null }""", false, true)]
+    [InlineData("""{ "note": "" }""", true, false)]
+    [InlineData("""{ "note": "text" }""", false, true)]
+    [InlineData("""{ "note": 0 }""", false, true)]
+    public void should_not_read_a_comparand_it_cannot_evaluate_as_null(string payload, bool equal, bool different)
+    {
+        Build(payload, """
                     produces when note == other
                       NoteRecorded
-            """).ShouldBeEmpty();
+            """).Length.ShouldEqual(equal ? 1 : 0);
+        Build(payload, """
+                    produces when note != other
+                      NoteRecorded
+            """).Length.ShouldEqual(different ? 1 : 0);
+    }
 
     static string[] Build(string payload, string produces)
     {

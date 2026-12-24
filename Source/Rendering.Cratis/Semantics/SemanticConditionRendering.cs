@@ -13,11 +13,15 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </summary>
 internal static class SemanticConditionRendering
 {
-    internal static bool CanRender(SemanticCondition condition, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, bool numericOrderingOnly = false, bool dates = false, SemanticReadScope? reads = null, bool arithmetic = false, bool namedValues = false) => condition switch
+    internal static bool CanRender(SemanticCondition condition, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, bool numericOrderingOnly = false, bool dates = false, SemanticReadScope? reads = null, bool arithmetic = false, bool namedValues = false, bool presence = false) => condition switch
     {
         SemanticLogicalCondition logical => Enum.IsDefined(logical.Operator) &&
-            CanRender(logical.Left, properties, context, numericOrderingOnly, dates, reads, arithmetic, namedValues) &&
-            CanRender(logical.Right, properties, context, numericOrderingOnly, dates, reads, arithmetic, namedValues),
+            CanRender(logical.Left, properties, context, numericOrderingOnly, dates, reads, arithmetic, namedValues, presence) &&
+            CanRender(logical.Right, properties, context, numericOrderingOnly, dates, reads, arithmetic, namedValues, presence),
+
+        // Only a command production tests presence; every other condition keeps refusing null.
+        SemanticComparison comparison when presence && SemanticPresenceTests.IsTest(comparison) =>
+            properties.Any(property => property.Id == comparison.Left.Property && property is { IsGenerated: false, Type.IsOptional: true }),
         SemanticComparison comparison when SemanticConditionArithmetic.Uses(comparison) => arithmetic && CanRenderArithmetic(comparison, properties, context, reads),
         SemanticComparison comparison when SemanticCommandClockSupport.Uses(comparison) =>
             (!numericOrderingOnly || dates) && SemanticCommandClockSupport.Comparison(comparison, properties, context.Application, reads is null ? null : reads.Property),
@@ -37,6 +41,8 @@ internal static class SemanticConditionRendering
         SemanticLogicalCondition logical => $"({Render(logical.Left, context)} {(logical.Operator == SemanticLogicalOperator.And ? "&&" : "||")} {Render(logical.Right, context)})",
         SemanticComparison comparison when comparison.Left.CallerUserName || comparison.Right.CallerUserName =>
             throw UnsupportedSemanticRendering.For(nameof(SemanticConditionOperand), nameof(SemanticConditionOperand.CallerUserName)),
+        SemanticComparison comparison when context.Presence && SemanticPresenceTests.IsTest(comparison) =>
+            $"({Operand(comparison.Left, context, unwrapConcept: false)} is {(comparison.Operator == SemanticComparisonOperator.NotEqual ? "not " : string.Empty)}null)",
         SemanticComparison comparison => Comparison(comparison, context),
         _ => throw UnsupportedSemanticRendering.For(nameof(SemanticCondition), condition.GetType().Name)
     };

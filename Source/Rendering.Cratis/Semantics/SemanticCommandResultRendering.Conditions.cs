@@ -10,6 +10,13 @@ internal sealed partial class SemanticCommandResultRendering
 {
     const string ConditionalEventsType = "global::System.Collections.Generic.IEnumerable<global::Cratis.Chronicle.EventSequences.EventForEventSourceId>";
 
+    internal string SuppliedValue(SemanticProducedEvent produced, SemanticProperty property)
+    {
+        // Productions have positional meaning even when their event type and mappings are equal.
+        var index = Enumerable.Range(0, command.Produces.Length).Single(index => ReferenceEquals(command.Produces[index], produced));
+        return locals.Name($"stageSupplied{index}{context.MemberNames.Property(property)}");
+    }
+
     void RenderConditionalHandle(CSharpCodeBuilder builder, Func<SemanticProducedEvent, string> wrappedEvent)
     {
         var events = ConditionalEvents(wrappedEvent);
@@ -22,15 +29,20 @@ internal sealed partial class SemanticCommandResultRendering
     {
         foreach (var (produced, index) in command.Produces.Select((produced, index) => (produced, index)))
         {
-            var condition = produced.When is null ? "true" : SemanticConditionRendering.Render(produced.When, new(command.Properties, string.Empty, context, Value, Clock: Clock(), Calendar: Calendar()));
+            var condition = produced.When is null ? "true" : SemanticConditionRendering.Render(produced.When, new(command.Properties, string.Empty, context, Value, Clock: Clock(), Calendar: Calendar(), Presence: true));
             builder.Line($"var {locals.Name($"stageProduces{index}")} = {condition};");
         }
         builder.Line($"var {locals.Name("stageEvents")} = new global::System.Collections.Generic.List<global::Cratis.Chronicle.EventSequences.EventForEventSourceId>();");
         foreach (var (produced, index) in command.Produces.Select((produced, index) => (produced, index)))
         {
-            builder.OpenBlock($"if ({locals.Name($"stageProduces{index}")})").Line($"{locals.Name("stageEvents")}.Add({wrappedEvent(produced)});").EndBlock();
+            builder.OpenBlock($"if ({locals.Name($"stageProduces{index}")}{SuppliedValues(produced)})").Line($"{locals.Name("stageEvents")}.Add({wrappedEvent(produced)});").EndBlock();
         }
     }
+
+    // The stored condition no longer proves to the compiler that an input is supplied, so the guard captures each proven value.
+    string SuppliedValues(SemanticProducedEvent produced) => string.Concat(command.Properties
+        .Where(property => produced.Mappings.Any(mapping => SemanticPresenceTests.Narrows(produced, mapping.Source) && ((SemanticResolvedExpression)mapping.Source).Target == property.Id))
+        .Select(property => $" && {Value(property)} is {{ }} {SuppliedValue(produced, property)}"));
 
     ResultExpression ConditionalEvents(Func<SemanticProducedEvent, string> wrappedEvent) =>
         SemanticGeneratedFreshness.Destinations(command, context).Any()

@@ -11,8 +11,12 @@ internal static partial class SemanticCratisAdmission
     {
         if (command.Handler is not null) return false;
         if (produced.Mappings.Length != @event.Properties.Length) return true;
-        return !@event.Properties.All(property => produced.Mappings.Any(mapping => mapping.TargetProperty == property.Id && SupportsPayloadSource(mapping.Source, property.Type, command, application)));
+        return !@event.Properties.All(property => produced.Mappings.Any(mapping => mapping.TargetProperty == property.Id && SupportsPayloadSource(mapping.Source, property.Type, command, application) &&
+            (property.Type.IsOptional || !IsOptionalInput(mapping.Source, command) || SemanticPresenceTests.Narrows(produced, mapping.Source))));
     }
+
+    static bool IsOptionalInput(SemanticExpression source, SemanticCommand command) =>
+        IsProperty(source, SemanticExpressionRootKind.Command, command.Properties.Where(property => property.Type.IsOptional).Select(property => property.Id));
 
     static bool SupportsPayloadSource(SemanticExpression source, SemanticTypeReference type, SemanticCommand command, SemanticApplication application) =>
         IsProperty(source, SemanticExpressionRootKind.Command, command.Properties.Select(property => property.Id)) ||

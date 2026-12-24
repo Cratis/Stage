@@ -65,9 +65,9 @@
     <PackageVersion Include="Cratis.Showrunner.GuestList" Version="2.27.0" />
     <PackageVersion Include="Cratis.Showrunner.GuestList.Availability" Version="2.27.0" />
     <PackageVersion Include="Cratis.Showrunner.Herald" Version="1.14.0" />
-    <PackageVersion Include="Cratis.Scene.Engine" Version="6.13.3" />
-    <PackageVersion Include="Cratis.Scene.Model" Version="6.13.3" />
-    <PackageVersion Include="Cratis.Scene.Screenplay" Version="6.13.3" />
+    <PackageVersion Include="Cratis.Scene.Engine" Version="6.14.0" />
+    <PackageVersion Include="Cratis.Scene.Model" Version="6.14.0" />
+    <PackageVersion Include="Cratis.Scene.Screenplay" Version="6.14.0" />
     <PackageVersion Include="Cratis.Screenplay" Version="7.46.0" />
     <PackageVersion Include="Cratis.Screenplay.Contexts" Version="7.46.0" />
     <PackageVersion Include="Cratis.Screenplay.Matching" Version="$(CratisScreenplayVersion)" />

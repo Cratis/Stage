@@ -348,13 +348,21 @@ Only files under `assets` are served; directories are not listed and a request t
 answers `404`. A model without an `assets` folder serves nothing at `/assets`. A [published](#published-mode-preview) host does not
 serve model files, so ship the asset with the application's own static web root.
 
+## One scope
+
+A Stage host runs one scope, `Default`, today. It stores the events of the model there, and builds and queries read models and
+graphs from there. This holds for the sandbox and for [published mode](../reference/published-applications.md#run-in-published-mode).
+
+A tenant named by a request does not separate data. To keep the data of several tenants apart, run one host for each, with its
+own event store.
+
 ## Configuration
 
 The host separates **hosting** defaults from **deployment** configuration:
 
 | Source | Carries |
 |---|---|
-| `appsettings.json` / `appsettings.Docker.json` | Hosting defaults only — the Kestrel endpoint (`http://0.0.0.0:9090`) and the correlation-id (`X-Correlation-Id`) and tenant (`X-Tenant-Id`) HTTP headers. |
+| `appsettings.json` / `appsettings.Docker.json` | Hosting defaults only, such as the Kestrel endpoint (`http://0.0.0.0:9090`). |
 | `cratis-stage.json` | Deployment configuration, loaded from the content root if present. Optional, and reloaded on change. |
 | `STAGE_CONFIG` | Overrides the path `cratis-stage.json` is read from — point it at a mounted file to configure a session without rebuilding the image. |
 | `CRATIS_CHRONICLE_CONNECTION_STRING_FILE` | The path of a mounted file holding the connection string of a Chronicle kernel that is already running. When it names a readable, non-empty file the session uses that kernel and starts none of its own, so the event log can live in a database and outlive the container. An unreadable or empty file exits with code 78. Warm handoff is not supported with this setting. See [Use an external Chronicle kernel](#use-an-external-chronicle-kernel). |

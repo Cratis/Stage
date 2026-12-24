@@ -67,7 +67,7 @@ A graph construct that cannot be expressed is refused with a named diagnostic. I
 
 ## Graph queries in the sandbox
 
-The sandbox serves each graph query as an ordinary query of the slice that declares its read model, through Arc's tenant-aware graph session. When the host is told where Neo4j is (`Cratis:Neo4j:Server`) the query runs there. Without it, the sandbox answers from its fold of the committed facts: an omitted argument leaves its condition out, and rows follow the fold's key order.
+The sandbox serves each graph query as an ordinary query of the slice that declares its read model, through Arc's graph session. When the host is told where Neo4j is (`Cratis:Neo4j:Server`) the query runs there, on the graphs of the [host's one scope](../docker/index.md#one-scope). Without it, the sandbox answers from its fold of the committed facts: an omitted argument leaves its condition out, and rows follow the fold's key order.
 
 A flat graph query (ESM v40) is lowered to one parameterized Cypher query from its `match`, `where` and `return`, and returns one row per path.
 
@@ -89,7 +89,7 @@ query PeopleInGroup => PersonWithGroups[] graph Organization
 
 The root view is named after the read model and anchored at the label of the `match`; the returns from the root are its properties. Each `collect` is a relation of the view: it follows the edge type, outgoing or incoming as the arrow says, with the cardinality of the read-model property (a list is `many`, an optional row is `one`), to a nested view named after the row type and rooted at the reached label. A row line that reads the reached node is a property of the nested view, and one that reads the followed edge is an edge property. A `where` condition on the root becomes a property clause, and the conditions on one collected node become one related clause, so they select roots without narrowing what is collected.
 
-Arc's `Cratis.Arc.Neo4j.Chronicle` translates the view to one read-only Cypher query on the database of the current tenant and, in single-database mode, the current namespace. Every value is a parameter. Each root comes back as the read model with its collected rows nested: a list collect with nothing reached is an empty list, an optional one is `null`, and a property a bare node does not have reads as `null`. Roots come back ordered by key, and collected rows by the reached key and then the identity of an identified edge.
+Arc's `Cratis.Arc.Neo4j.Chronicle` translates the view to one read-only Cypher query on the database of the session's namespace; in single-database mode it filters on that namespace. Every value is a parameter. Each root comes back as the read model with its collected rows nested: a list collect with nothing reached is an empty list, an optional one is `null`, and a property a bare node does not have reads as `null`. Roots come back ordered by key, and collected rows by the reached key and then the identity of an identified edge.
 
 A condition whose argument the caller leaves out is left out of the query, as it is for a flat graph query. A model whose collecting query is not shaped like a view is refused by the Screenplay compiler before it reaches Stage. The translated query uses `COLLECT` subqueries, so the server must be Neo4j 5.6 or later.
 

@@ -211,6 +211,8 @@ internal sealed partial class SemanticApplicationContext
     /// </summary>
     internal SemanticEventContracts EventContracts => field ??= SemanticEventContracts.From(this);
 
+    internal IReadOnlyDictionary<SemanticId, OriginContractDefinition> ImportedSharedTypes { get; set; } = ImmutableDictionary<SemanticId, OriginContractDefinition>.Empty;
+
     internal IReadOnlyDictionary<SemanticId, OriginContractEvent> ImportedEvents { get; set; } = ImmutableDictionary<SemanticId, OriginContractEvent>.Empty;
 
     /// <summary>

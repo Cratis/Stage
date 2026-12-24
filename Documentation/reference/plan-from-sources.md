@@ -670,7 +670,7 @@ An application-scope render of the origin writes two files in the same folder:
 | File | Content |
 | --- | --- |
 | `{ProjectName}.Events.Contracts/{ProjectName}.Events.Contracts.csproj` | The public event types and the types they use. |
-| `{ProjectName}.Events.Contracts/{ProjectName}.Events.Contracts.json` | The manifest: event store name, project file name, and each event's type id, generation, C# type name and properties. |
+| `{ProjectName}.Events.Contracts/{ProjectName}.Events.Contracts.json` | The manifest: event store name, project file name, each event's type id, generation, C# type name and properties, and the enum members and composite properties of the types those events use. |
 
 `PlanFrom` selects modules, features and slices, so it never writes these files. Use
 `CratisRendering.Plan` with `ArtifactRenderScopeKind.Application`, or a publisher that
@@ -853,19 +853,38 @@ that store, whether or not the selected slices use it:
 | Event store | The manifest's store is the origin name in the consumer model. At least one foreign event must use it. |
 | Event | Type id (the `id` pin, otherwise the name) and generation must both match. |
 | Declared property | Must exist at the origin under the same name, with the same primitive type. A concept matches through its underlying primitive. |
-| Optionality | An optional origin property cannot be declared required. |
-| Extra origin property | Allowed. Generated specifications give it `default!`. |
-| Property kind | Every property, on both sides, must be a primitive or a concept. Enums, composite types and collections are refused. |
+| Enum | Must have the same type name (excluding the namespace) and the same member names and numeric values. Declaration order does not matter if the names and values match. |
+| Composite type | Must have the same type name (excluding the namespace). Each declared property must match recursively. |
+| Collection | Both properties must be collections, with matching element types. |
+| Optionality | An optional origin property or composite member cannot be declared required. For collections this applies to the collection itself. |
+| Extra origin property | Allowed on events and composites. Generated specifications give it `default!`. |
 | Collisions | Origin event type ids and C# type names must not clash with the consumer's own or with another import. |
 
-Any mismatch is `STAGE-IMPORT-001` and produces no artifacts.
+Any mismatch is `STAGE-IMPORT-001` and produces no artifacts. A property mismatch
+identifies the event and the property path, including `[]` for a collection element.
+One consumer type declaration cannot bind to two different origins.
+
+Stage also refuses an import that would replace a consumer concept marked as personal
+or secret data. This includes concepts anywhere inside an imported composite and
+marked enum concepts used as event properties or collection elements. Versions 1 and 2
+of the manifest cannot confirm that the imported type preserves those protections.
+Leave out the import and render the local event types instead; keep the protection
+marking. A scalar concept used directly on an event, on its own or as a collection
+element, is still converted to the consumer's own marked type.
+
+Origins whose public contracts contain only primitives and concepts still write
+version 1 manifests. Enums, composites and collections require a version 2 manifest
+and consumers on this release or later. If you have a version 1 manifest that names
+those shapes, render the origin again before importing them.
 
 ### Supported uses
 
 Imported events work as the source of a capture and in the generated specifications
-for that capture.
+for that capture. The consumer's own non-public events and local composite types can
+carry the origin's enums and composites. Stage does not generate local copies of
+the imported types.
 
-These uses are refused with `STAGE-IMPORT-001`, naming the event and the construct:
+These uses of imported events are refused with `STAGE-IMPORT-001`, naming the event and the construct:
 
 - production by a command or a reaction;
 - capture `append`;
@@ -878,12 +897,28 @@ These uses are refused with `STAGE-IMPORT-001`, naming the event and the constru
 Graph projections, state machines and workflows are checked only at application scope;
 scoped plans do not render them.
 
+For imported enums and composites, Stage also refuses the following uses, even in
+slices outside the selected scope:
+
+- commands, read models, queries, event sources, routes and the consumer's public
+  events, including use inside another composite;
+- reducers, reactions and typed contexts that use an event carrying an imported type;
+- projections that read a property carrying an imported type (projections that read
+  only other properties of the event can still use it);
+- authored C# bodies that use an identifier with the same name as an imported shared
+  type or a local composite that contains one at any depth, even if it names an
+  unrelated member. Comments and strings do not count.
+
 ### Switch from generated copies
 
 1. Render the origin at application scope.
 2. Render the consumer at application scope with `WithOriginContracts`, run the
    [publication check](#publication-check), and publish. This rewrites the
-   capture output to use the origin's types.
+   capture output to use the origin's types. Stage no longer renders local enum and
+   composite files for the imported types. Check that the publisher removes those
+   obsolete files, and remove them if it leaves them behind. Update handwritten
+   code outside authored Screenplay bodies to use the origin's CLR types instead
+   of the removed local types.
 3. Remove any manual reference to the contracts project from
    `Customizations/Dependencies.props`.
 4. Build the consumer.
@@ -1009,7 +1044,7 @@ in the message: outside the root (`PLAY0430`), a link (`PLAY0431`) or missing (`
 | `STAGE-PLAN-033` | Error: the received ESM document was refused by Screenplay's reader, for example because it is outside the caller's range, exceeds a structural limit, or is not canonical. |
 | `STAGE-PLAN-034` | Warning: the received ESM document contains an unknown member. The diagnostic identifies its owner and path without including its value. |
 | `STAGE-PLAN-035` | Invalid origin contracts import option. Supply a supported manifest and a relative path matching its project name. Import each event store at most once, and only when planning from a source model. |
-| `STAGE-IMPORT-001` | An origin event contract is missing or incompatible, collides with a local contract, or is used by a construct that does not support imported events. The diagnostic identifies the affected event or invalid profile input. |
+| `STAGE-IMPORT-001` | An origin event contract or shared type is missing or incompatible, collides with a local declaration, or is used in an unsupported construct. The diagnostic identifies the affected event, type, construct or invalid profile input. |
 | `STAGE-AGENTS-001` | Information: with `SuggestAgents`, a model without an `agents` block gets a suggested read-only block. See [Agents allowlist suggestion](agents-allowlist-suggestion.md). |
 
 Existing renderer `STAGE-CRATIS`, `STAGE-ESM`, and authorization diagnostics pass through

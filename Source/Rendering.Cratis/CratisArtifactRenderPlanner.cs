@@ -132,14 +132,17 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (!origins.IsEmpty)
         {
             var imported = SemanticOriginContracts.Match(context, origins, diagnostics);
-            diagnostics.AddRange(SemanticImportedEventUses.Refused(context, slices, imported));
+            diagnostics.AddRange(SemanticImportedEventUses.Refused(context, slices, imported.Events));
+            diagnostics.AddRange(SemanticImportedTypeUses.Refused(context, imported.Types, imported.Events));
             if (diagnostics.Exists(LocalizationCatalogs.BlocksRender))
             {
                 return (ArtifactRenderPlan.Create(request, [], [.. diagnostics]), null);
             }
-            context.ImportedEvents = imported;
+            context.ImportedEvents = imported.Events;
+            context.ImportedSharedTypes = imported.Types;
         }
         var importedEvents = context.ImportedEvents;
+        var importedSharedTypes = context.ImportedSharedTypes;
         diagnostics.AddRange(SemanticVersionFeatureAdmission.Verify(context, slices));
         var degradablePendingHandlers = slices.SelectMany(located => located.Slice.Commands)
             .Select(command => SemanticCommandHandlerAdmission.DegradablePendingRequirement(command, context))
@@ -161,6 +164,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         context = new SemanticApplicationContext(admittedRequest, options)
         {
             ImportedEvents = importedEvents,
+            ImportedSharedTypes = importedSharedTypes,
             ImportedTypes = [.. origins.SelectMany(origin => origin.Manifest.TypeNames())]
         };
         context.ScopeFlatProjections();
@@ -315,8 +319,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         }
         else
         {
-            artifacts.AddRange(shared.Concepts.Select(_ => Artifact(SemanticCommonArtifactRenderer.Render(_, context))));
-            artifacts.AddRange(shared.Types.Select(_ => Artifact(SemanticCommonArtifactRenderer.Render(_, context))));
+            artifacts.AddRange(shared.Concepts.Where(concept => !context.ImportedSharedTypes.ContainsKey(concept.Id)).Select(_ => Artifact(SemanticCommonArtifactRenderer.Render(_, context))));
+            artifacts.AddRange(shared.Types.Where(type => !context.ImportedSharedTypes.ContainsKey(type.Id)).Select(_ => Artifact(SemanticCommonArtifactRenderer.Render(_, context, useOriginTypes: true))));
         }
 
         foreach (var source in SemanticEventSourceArtifactRenderer.Selected(context, slices))
@@ -398,7 +402,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
                 @event.Id));
         }
 
-        foreach (var concept in shared.Concepts)
+        foreach (var concept in shared.Concepts.Where(concept => !context.ImportedSharedTypes.ContainsKey(concept.Id)))
         {
             var inContracts = blockers.Length == 0 && contracts.ContainsConcept(concept.Id);
             artifacts.Add(Artifact(SemanticCommonArtifactRenderer.Render(concept, context, placement: inContracts ? ConceptPlacement.Contracts : ConceptPlacement.Application)));
@@ -408,8 +412,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
             }
         }
 
-        artifacts.AddRange(shared.Types.Select(type =>
-            Artifact(SemanticCommonArtifactRenderer.Render(type, context, placement: blockers.Length == 0 && contracts.ContainsType(type.Id) ? ConceptPlacement.Contracts : ConceptPlacement.Application))));
+        artifacts.AddRange(shared.Types.Where(type => !context.ImportedSharedTypes.ContainsKey(type.Id)).Select(type =>
+            Artifact(SemanticCommonArtifactRenderer.Render(type, context, placement: blockers.Length == 0 && contracts.ContainsType(type.Id) ? ConceptPlacement.Contracts : ConceptPlacement.Application, useOriginTypes: true))));
     }
 
     static (List<PlannedArtifact> Artifacts, ImmutableArray<ArtifactImplementationGap> Gaps) AddPerformerGaps(ArtifactRenderRequest request, IEnumerable<PlannedArtifact> artifacts, List<ArtifactRenderDiagnostic> diagnostics)

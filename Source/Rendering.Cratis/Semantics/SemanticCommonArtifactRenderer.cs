@@ -60,12 +60,13 @@ internal static class SemanticCommonArtifactRenderer
     /// <param name="context">The indexed semantic application.</param>
     /// <param name="qualified">Whether specifications request the pre-short-name spelling oracle.</param>
     /// <param name="placement">Which project the rendered source belongs to when the type is part of an event contract.</param>
+    /// <param name="useOriginTypes">Whether this is a written artifact that binds imported shared types.</param>
     /// <returns>The generated source artifact.</returns>
-    public static RenderedFile Render(SemanticCompositeType type, SemanticApplicationContext context, bool qualified = false, ConceptPlacement placement = ConceptPlacement.Application)
+    public static RenderedFile Render(SemanticCompositeType type, SemanticApplicationContext context, bool qualified = false, ConceptPlacement placement = ConceptPlacement.Application, bool useOriginTypes = false)
     {
         qualified |= QualifiedSpelling.IsActive;
         var builder = Builder(context, qualified || placement == ConceptPlacement.Contracts);
-        var types = new SemanticTypeSystem(context, builder);
+        var types = new SemanticTypeSystem(context, builder) { UseOriginTypes = useOriginTypes };
         var name = Identifiers.ToPascalCase(type.Name);
         builder.Pin(name);
         builder.Scope([], type.Properties.Select(property => Identifiers.ToPascalCase(property.Name)));

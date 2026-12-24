@@ -30,8 +30,10 @@ internal sealed record OriginContractsManifest(
     ImmutableArray<string> Types,
     ImmutableArray<OriginContractEvent> Events)
 {
-    /// <summary>The version supported by both the writer and the reader.</summary>
-    internal const int CurrentVersion = 1;
+    /// <summary>The version used for enum, composite and collection descriptions.</summary>
+    internal const int CurrentVersion = 2;
+
+    internal const int ScalarVersion = 1;
 
     /// <summary>The maximum UTF-8 size of an imported manifest.</summary>
     internal const int MaxBytes = 1024 * 1024;
@@ -49,9 +51,26 @@ internal sealed record OriginContractsManifest(
     const int MaxEvents = 4096;
     const int MaxTypes = 4096;
     const int MaxProperties = 256;
+    const int MaxEnumMembers = 4096;
 
     static readonly UTF8Encoding _utf8 = new(false, true);
     static readonly JsonSerializerOptions _indented = new(StrictJson) { WriteIndented = true, NewLine = "\n" };
+
+    ImmutableArray<OriginContractDefinition> _definitions;
+
+    /// <summary>Gets the type definitions, present only in version 2.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ImmutableArray<OriginContractDefinition> Definitions
+    {
+        get => _definitions;
+        init
+        {
+            _definitions = value;
+            HasDefinitions = true;
+        }
+    }
+
+    bool HasDefinitions { get; init; }
 
     /// <summary>Hashes the property list in constructor order.</summary>
     /// <param name="properties">The constructor properties.</param>
@@ -95,42 +114,45 @@ internal sealed record OriginContractsManifest(
     internal OriginContractsManifest Canonical() => this with
     {
         Types = [.. Types.Order(StringComparer.Ordinal)],
-        Events = [.. Events.OrderBy(@event => @event.Id, StringComparer.Ordinal).ThenBy(@event => @event.Generation)]
+        Events = [.. Events.OrderBy(@event => @event.Id, StringComparer.Ordinal).ThenBy(@event => @event.Generation)],
+        _definitions = Definitions.IsDefault ? default : [.. Definitions.OrderBy(definition => definition.Type, StringComparer.Ordinal)]
     };
 
     /// <summary>Checks the decoded manifest before it is used by the planner.</summary>
     /// <returns>Whether it is supported, well-formed and within the import limits.</returns>
     internal bool IsValid()
     {
-        if (Version != CurrentVersion || !IsText(EventStore) || !IsProjectName(Project) ||
-            Types.IsDefault || Types.Length > MaxTypes || Events.IsDefault || Events.Length > MaxEvents)
+        if (Version is not (ScalarVersion or CurrentVersion) || !IsText(EventStore) || !IsProjectName(Project) ||
+            Types.IsDefault || Types.Length > MaxTypes || Events.IsDefault || Events.Length > MaxEvents ||
+            (Version == ScalarVersion ? HasDefinitions : !HasDefinitions || Definitions.IsDefault || Definitions.Length > MaxTypes))
         {
             return false;
         }
 
         var types = new HashSet<string>(StringComparer.Ordinal);
         if (Types.Any(type => !IsClrName(type) || !types.Add(type))) return false;
+        var definitions = new Dictionary<string, OriginContractDefinition>(StringComparer.Ordinal);
+        if (Version == CurrentVersion)
+        {
+            foreach (var definition in Definitions)
+            {
+                if (definition is null || definition.Type is null || !types.Contains(definition.Type) || !definitions.TryAdd(definition.Type, definition)) return false;
+            }
+            if (Definitions.Any(definition => !ValidDefinition(definition, types, definitions))) return false;
+        }
+
         var names = new HashSet<string>(types, StringComparer.Ordinal);
         var events = new HashSet<(string Id, uint Generation)>();
         return Events.All(@event => @event is not null && IsText(@event.Id) && @event.Generation > 0 &&
             IsClrName(@event.Type) && names.Add(@event.Type) && events.Add((@event.Id, @event.Generation)) &&
-            ValidProperties(@event.Properties, types) && @event.Shape == Shape(@event.Properties)) &&
+            ValidProperties(@event.Properties, types, definitions) && @event.Shape == Shape(@event.Properties)) &&
             JsonSerializer.SerializeToUtf8Bytes(this, StrictJson).Length <= MaxBytes;
-    }
-
-    static bool ValidProperties(ImmutableArray<OriginContractProperty> properties, HashSet<string> types)
-    {
-        if (properties.IsDefault || properties.Length > MaxProperties) return false;
-        var members = new HashSet<string>(StringComparer.Ordinal);
-        return properties.All(property => property is not null && IsText(property.Name) &&
-            ValidMember(Identifiers.ToPascalCase(property.Name), members) &&
-            (property.Type is null || types.Contains(property.Type)) && ValidKind(property));
     }
 
     // Keep the manifest's raw property spelling; validate the emitted C# argument name separately.
     static bool ValidMember(string name, HashSet<string> members) => !name.Contains('.', StringComparison.Ordinal) && IsClrName(name) && members.Add(name);
 
-    static bool ValidKind(OriginContractProperty property) => property.Kind switch
+    static bool ValidVersion1Kind(OriginContractProperty property) => property.Kind switch
     {
         "primitive" => IsPrimitive(property.Primitive) && property.Type is null,
         "concept" or "enum" => IsPrimitive(property.Primitive) && property.Type is not null,
@@ -149,4 +171,46 @@ internal sealed record OriginContractsManifest(
         name.Split('.').All(part => part.Length > 0 && part[0] != '@' && SyntaxFacts.IsValidIdentifier(part) && SyntaxFacts.GetKeywordKind(part) == SyntaxKind.None);
 
     static bool IsText([NotNullWhen(true)] string? value) => !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
+
+    static bool ValidScalar(OriginContractProperty property, Dictionary<string, OriginContractDefinition> definitions) => property.Kind switch
+    {
+        "primitive" => IsPrimitive(property.Primitive) && property.Type is null,
+        "concept" => IsPrimitive(property.Primitive) && property.Type is not null && !definitions.ContainsKey(property.Type),
+        "enum" or "composite" => (property.Kind == "enum" ? IsPrimitive(property.Primitive) : property.Primitive is null) &&
+            property.Type is not null && definitions.TryGetValue(property.Type, out var definition) && definition.Kind == property.Kind,
+        _ => false
+    };
+
+    bool ValidKind(OriginContractProperty property, Dictionary<string, OriginContractDefinition> definitions)
+    {
+        if (Version == ScalarVersion) return !property.HasElement && ValidVersion1Kind(property);
+        if (property.HasElement != (property.Kind == "collection")) return false;
+        return property.Kind == "collection"
+            ? ValidScalar(property.AsElement(), definitions)
+            : ValidScalar(property, definitions);
+    }
+
+    bool ValidDefinition(OriginContractDefinition definition, HashSet<string> types, Dictionary<string, OriginContractDefinition> definitions)
+    {
+        if (definition.Members.IsDefault || definition.Properties.IsDefault) return false;
+        var members = new HashSet<string>(StringComparer.Ordinal);
+        var valid = definition.Kind switch
+        {
+            "enum" => definition.Properties.IsEmpty && definition.Members.Length is > 0 and <= MaxEnumMembers &&
+                definition.Members.All(member => member is not null && IsText(member.Name) && ValidMember(member.Name, members) &&
+                    member.Name == Identifiers.ToPascalCase(member.Name)),
+            "composite" => definition.Members.IsEmpty && ValidProperties(definition.Properties, types, definitions),
+            _ => false
+        };
+        return valid && definition.HasValidShape();
+    }
+
+    bool ValidProperties(ImmutableArray<OriginContractProperty> properties, HashSet<string> types, Dictionary<string, OriginContractDefinition> definitions)
+    {
+        if (properties.IsDefault || properties.Length > MaxProperties) return false;
+        var members = new HashSet<string>(StringComparer.Ordinal);
+        return properties.All(property => property is not null && IsText(property.Name) &&
+            ValidMember(Identifiers.ToPascalCase(property.Name), members) &&
+            (property.Type is null || types.Contains(property.Type)) && ValidKind(property, definitions));
+    }
 }

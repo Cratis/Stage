@@ -10,14 +10,16 @@ public class with_an_extension_event_between_facts : given.a_history_with_dispat
 {
     string[] _with = null!;
     string[] _without = null!;
+    Exception? _refusal;
 
     void Because()
     {
         _with = Shape(SemanticWorldRebuilder.Create(_plan, [_event, Intent(1, "GiverGaveNoteOnScreen", content: "{not json"), Second(2)], 2));
         _without = Shape(SemanticWorldRebuilder.Create(_plan, [_event, Second(1)], 1));
+        _refusal = Catch.Exception(() => SemanticWorldRebuilder.Create(_plan, [_event, Intent(1, "GiverGaveNoteOnScreen2")], 1));
     }
 
-    [Fact] void should_rebuild_the_world_a_log_without_the_event_does() => Assert.Equal(_without, _with);
-    [Fact] void should_keep_both_facts() => Assert.Equal(2, _with.Length);
-    [Fact] void should_still_refuse_another_unknown_type() => Catch.Exception(() => SemanticWorldRebuilder.Create(_plan, [_event, Intent(1, "GiverGaveNoteOnScreen2")], 1)).ShouldBeOfExactType<SemanticWorldRebuildRefused>();
+    [Fact] void should_rebuild_the_world_a_log_without_the_event_does() => _with.ShouldEqual(_without);
+    [Fact] void should_keep_both_facts() => _with.Length.ShouldEqual(2);
+    [Fact] void should_still_refuse_another_unknown_type() => _refusal.ShouldBeOfExactType<SemanticWorldRebuildRefused>();
 }

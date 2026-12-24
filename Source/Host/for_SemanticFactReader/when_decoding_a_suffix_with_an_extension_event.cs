@@ -14,6 +14,6 @@ public class when_decoding_a_suffix_with_an_extension_event : a_history_with_dis
 
     void Because() => _suffix = SemanticFactReader.Decode(_plan, [_event, Intent(1, "GiverGaveNoteOnScreen", content: "{not json"), Second(2)], 0, 2, SemanticStorageEvidence.None);
 
-    [Fact] void should_exclude_the_event_from_the_facts() => Assert.Equal(2, _suffix.Facts.Length);
-    [Fact] void should_count_every_record() => Assert.Equal(3UL, _suffix.Records);
+    [Fact] void should_exclude_the_event_from_the_facts() => _suffix.Facts.Length.ShouldEqual(2);
+    [Fact] void should_count_every_record() => _suffix.Records.ShouldEqual(3UL);
 }

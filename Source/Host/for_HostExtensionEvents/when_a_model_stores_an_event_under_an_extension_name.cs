@@ -15,6 +15,8 @@ public class when_a_model_stores_an_event_under_an_extension_name : a_seeded_mod
     const string Shared = "GiverGaveNoteOnScreen";
     SemanticExecutionPlan _distinct = null!;
     Exception? _refusal;
+    Exception? _distinctRefusal;
+    bool _isFact;
 
     void Establish()
     {
@@ -23,11 +25,16 @@ public class when_a_model_stores_an_event_under_an_extension_name : a_seeded_mod
         Compile(string.Empty, Model.Replace("ProductListed", Shared, StringComparison.Ordinal));
     }
 
-    void Because() => _refusal = Catch.Exception(() => HostExtensionEvents.EnsureDistinct(_plan));
+    void Because()
+    {
+        _refusal = Catch.Exception(() => HostExtensionEvents.EnsureDistinct(_plan));
+        _distinctRefusal = Catch.Exception(() => HostExtensionEvents.EnsureDistinct(_distinct));
+        _isFact = HostExtensionEvents.IsFact(_plan, new StoredEventType { Id = Shared, Generation = 1 });
+    }
 
     [Fact] void should_be_a_name_the_extensions_use() => HostExtensionEvents.Ids.ShouldContain(Shared);
     [Fact] void should_refuse_the_model_while_the_extension_is_enabled() => _refusal.ShouldBeOfExactType<PublishedModeRefused>();
     [Fact] void should_name_the_event() => _refusal!.Message.ShouldContain(Shared);
-    [Fact] void should_accept_a_model_with_other_names() => HostExtensionEvents.EnsureDistinct(_distinct);
-    [Fact] void should_read_the_event_as_a_fact_of_the_model() => HostExtensionEvents.IsFact(_plan, new StoredEventType { Id = Shared, Generation = 1 }).ShouldBeTrue();
+    [Fact] void should_accept_a_model_with_other_names() => _distinctRefusal.ShouldBeNull();
+    [Fact] void should_read_the_event_as_a_fact_of_the_model() => _isFact.ShouldBeTrue();
 }

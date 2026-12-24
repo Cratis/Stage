@@ -285,7 +285,7 @@ internal static class SemanticChronicleRegistration
 
         return (appended, tail, appendedSeed, lostRace);
 
-        bool InHistory(string source) => history.Any(@event => !SemanticDispatchIntents.IsDispatchIntent(@event.Context.EventType) && @event.Context.EventSourceId == source);
+        bool InHistory(string source) => history.Any(@event => HostExtensionEvents.IsFact(replay.Plan, @event.Context.EventType) && @event.Context.EventSourceId == source);
 
         async Task<ChronicleSequences.AppendedEventResponse[]> HistoryAtTail() => IsEmpty(tail) ? [] : await ReadHistory(accessor, name, tail);
     }

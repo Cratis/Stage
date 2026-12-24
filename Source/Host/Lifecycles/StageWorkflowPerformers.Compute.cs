@@ -34,6 +34,7 @@ internal sealed partial class StageWorkflowPerformers
                 using var input = JsonDocument.Parse(invocation.Input.Value);
                 var snapshot = WorkflowComputeSnapshot.Read(input.RootElement.GetProperty("trigger").GetProperty("payload"));
                 var earlier = Earlier(input.RootElement.GetProperty("nodes"));
+                var (triggerEvent, triggerEventRevision) = snapshot.ReadTriggerEvent(plan, workflow);
                 var context = new SemanticComputeContext(
                     workflow.Name,
                     node.Source.Name,
@@ -42,7 +43,11 @@ internal sealed partial class StageWorkflowPerformers
                     snapshot.ReadTrigger(),
                     earlier,
                     null,
-                    snapshot.Occurred);
+                    snapshot.Occurred)
+                {
+                    TriggerEvent = triggerEvent,
+                    TriggerEventRevision = triggerEventRevision
+                };
                 var body = bodies.Bodies.Single(candidate => candidate.Requirement.RequirementId == node.Source.RequirementId);
                 await using var provider = await bodies.CreateAsync(plan.Model.Application, ImmutableDictionary<string, SemanticImplementationBody>.Empty, cancellationToken);
                 return Outcome(await provider.ComputeAsync(body, context, cancellationToken));

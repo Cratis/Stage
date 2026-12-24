@@ -3,6 +3,7 @@
 
 using Cratis.Arc;
 using Cratis.Arc.Neo4j;
+using Cratis.Arc.Tenancy;
 using Cratis.Chronicle;
 using Cratis.Chronicle.AspNetCore;
 using Cratis.Chronicle.Connections;
@@ -65,7 +66,7 @@ public static class CratisServiceConfiguration
                 // Otherwise a model without a graph query, and a sandbox without Neo4j, start exactly as before.
                 if (HasNeo4j(builder.Configuration))
                 {
-                    arc.WithNeo4j(options => options.EventStore ??= eventStore);
+                    arc.WithNeo4j(options => options.EventStore ??= eventStore, neo4j => neo4j.WithNamespaceResolver<HostGraphNamespaceResolver>());
                 }
             },
             configureChronicleOptions: options =>
@@ -107,6 +108,9 @@ public static class CratisServiceConfiguration
             configureChronicleBuilder: chronicleBuilder =>
             {
                 chronicleBuilder.WithCamelCaseNamingPolicy();
+
+                // The host has one scope: an instance on the builder wins over a resolver named in configuration.
+                chronicleBuilder.WithNamespaceResolver(new DefaultEventStoreNamespaceResolver());
                 ConfigureTelemetry(chronicleBuilder, builder);
 
                 // Nothing discovers on its own here (see AutoDiscoverAndRegister above), but when the published host
@@ -124,6 +128,9 @@ public static class CratisServiceConfiguration
         }
         else
         {
+            // The last registration wins over the resolver Arc selects from its tenancy configuration.
+            builder.Services.AddSingleton<ITenantIdResolver, HostTenantIdResolver>();
+
             // Personas are a play-session device. A published application only ever sees the real principal.
             builder.Services.AddSingleton(new SandboxIdentityOptions(false));
             builder.Services.AddSingleton(new SandboxUsersOptions(false));

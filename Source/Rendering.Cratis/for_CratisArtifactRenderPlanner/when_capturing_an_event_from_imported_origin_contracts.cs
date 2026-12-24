@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Xml.Linq;
 using Cratis.Chronicle.Events;
 using Cratis.Chronicle.EventSequences;
+using Cratis.Chronicle.ProtectedValues;
 using Cratis.Chronicle.Reactors;
 using Cratis.Json;
 using Cratis.Screenplay;
@@ -48,20 +49,20 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
         var profile = CratisRendering.CreateProfile(_model.Application.Name, new CratisRenderingOptions("Contracts", "Contracts") { ServiceLayout = true });
         var withOrigin = CratisRendering.WithOriginContracts(profile, [new(ReferencePath, manifest)]);
         var execution = SemanticExecutionPlan.Compile(_model);
-        Assert.True(execution.Success, string.Join(Environment.NewLine, execution.Issues.Select(issue => issue.Details)));
+        execution.Success.ShouldBeTrue();
         _importing = new CratisArtifactRenderPlanner().Plan(new ArtifactRenderRequest(_model, execution.Plan, withOrigin, new(ArtifactRenderScopeKind.Application, _model.Application.Id)));
-        Assert.True(_importing.Success, string.Join(Environment.NewLine, _importing.Diagnostics));
-        Assert.True(
-            _importing.Artifacts.Any(artifact => Path.GetFileName(artifact.RelativePath) == "ShipmentTracking.cs"),
-            string.Join(Environment.NewLine, _importing.Diagnostics.Select(diagnostic => $"{diagnostic}").Concat(_importing.Degradations.Select(degradation => $"{degradation}")).Concat(_importing.Artifacts.Select(artifact => artifact.RelativePath))));
+        _importing.Success.ShouldBeTrue();
+        _importing.Artifacts.ShouldContain(artifact => Path.GetFileName(artifact.RelativePath) == "ShipmentTracking.cs");
         _assembly = RenderedOutput.Load(RenderedOutput.CreateCompilation(Backend(_importing)).AddReferences(reference), clientOnly: true, requireNoWarnings: true);
         _reactor = Generated("TrackShipments", "ShipmentTracking");
         _imported = _reactor.GetMethod("OnShipmentDispatched")!.GetParameters()[0].ParameterType;
     }
 
-    internal static ExecutableSemanticModel OriginModel()
+    internal static ExecutableSemanticModel OriginModel(bool includeScalarLabel = false)
     {
-        const string source = """
+        var scalarLabel = includeScalarLabel ? "\n        label ShipmentOrderId" : string.Empty;
+        var mapLabel = includeScalarLabel ? "\n          label = label" : string.Empty;
+        var source = $"""
             concept ShipmentOrderId : Uuid
             concept CarrierKind : Enum
               rail = -1
@@ -77,7 +78,7 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
                     carrier CarrierKind
                     delivery Delivery
                     carriers CarrierKind[]
-                    labels ShipmentOrderId[]
+                    labels ShipmentOrderId[]{scalarLabel}
                     extra String
                     orderId ShipmentOrderId
                   command FulfillOrder
@@ -85,7 +86,7 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
                     carrier CarrierKind
                     delivery Delivery
                     carriers CarrierKind[]
-                    labels ShipmentOrderId[]
+                    labels ShipmentOrderId[]{scalarLabel}
                     extra String
                     orderId ShipmentOrderId
                     produces OrderFulfilled
@@ -93,7 +94,7 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
                       carrier = carrier
                       delivery = delivery
                       carriers = carriers
-                      labels = labels
+                      labels = labels{mapLabel}
                       extra = extra
                       orderId = orderId
                 slice Translate Publish
@@ -102,7 +103,7 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
                     carrier CarrierKind
                     delivery Delivery
                     carriers CarrierKind[]
-                    labels ShipmentOrderId[]
+                    labels ShipmentOrderId[]{scalarLabel}
                     extra String
                     orderId ShipmentOrderId
                   projection ShipmentPublisher => ShipmentDispatched
@@ -110,35 +111,46 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
                       carrier = carrier
                       delivery = delivery
                       carriers = carriers
-                      labels = labels
+                      labels = labels{mapLabel}
                       extra = extra
                       orderId = orderId
             """;
         const string application = "shipping";
         var syntax = new ScreenplayCompiler().Parse(source);
-        Assert.True(syntax.Success, string.Join(Environment.NewLine, syntax.Diagnostics));
+        syntax.Success.ShouldBeTrue();
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create(application));
         var document = SemanticSourceDocument.Create(catalog.ResolveDocument("shipping"), "shipping", "shipping.play", source);
         var bound = new SemanticModelBinder().Bind(application, syntax.Value, SemanticDocumentSet.Create([document], catalog));
-        Assert.True(bound.Success, string.Join(Environment.NewLine, bound.Diagnostics));
+        bound.Success.ShouldBeTrue();
         return bound.Value.Model;
     }
 
-    [Fact] void should_not_refuse_anything() => Assert.Empty(_importing.Refusals);
+    [Fact] void should_not_refuse_anything() => _importing.Refusals.ShouldBeEmpty();
 
     [Fact]
     void should_reference_the_origin_contracts_project()
     {
         var project = _importing.Artifacts.Single(artifact => artifact.RelativePath == "Source/Contracts/Contracts.csproj");
-        Assert.Contains(XDocument.Parse(Text(project)).Descendants("ProjectReference"), element => (string?)element.Attribute("Include") == ReferencePath);
+        XDocument.Parse(Text(project)).Descendants("ProjectReference").ShouldContain(element => (string?)element.Attribute("Include") == ReferencePath);
     }
 
-    [Fact] void should_observe_the_event_type_of_the_origin() => Assert.Same(_origin, _imported.Assembly);
-    [Fact] void should_not_declare_the_event_itself() => Assert.DoesNotContain(_assembly.GetTypes(), type => type.Name == _local.Name);
-    [Fact] void should_keep_the_event_type_identity() => Assert.Equal(_local.GetEventType().Id, _imported.GetEventType().Id);
-    [Fact] void should_keep_the_event_store() => Assert.Equal(_local.GetEventStoreName(), _imported.GetEventStoreName());
-    [Fact] void should_keep_the_inbox_sequence() => Assert.Equal(_localSequence, _reactor.GetEventSequenceId());
+    [Fact] void should_observe_the_event_type_of_the_origin() => _imported.Assembly.ShouldBeSame(_origin);
+    [Fact] void should_not_declare_the_event_itself() => _assembly.GetTypes().ShouldNotContain(type => type.Name == _local.Name);
+    [Fact] void should_keep_the_event_type_identity() => _imported.GetEventType().Id.ShouldEqual(_local.GetEventType().Id);
+    [Fact] void should_keep_the_event_store() => _imported.GetEventStoreName().ShouldEqual(_local.GetEventStoreName());
+    [Fact] void should_keep_the_inbox_sequence() => _reactor.GetEventSequenceId().ShouldEqual(_localSequence);
     [Fact] async Task should_run_the_generated_capture_specification() => await RunGenerated("when_receiving_a_shipment");
+
+    [Theory]
+    [InlineData("Label", false)]
+    [InlineData("Labels", true)]
+    public void should_keep_the_consumers_protected_concept(string member, bool collection)
+    {
+        var property = Generated("TrackShipments", "OrderDispatched").GetProperty(member)!;
+        var concept = collection ? property.PropertyType.GenericTypeArguments.Single() : property.PropertyType;
+        var marked = _assembly.GetTypes().Single(type => type.Name == "ProtectedTrackingLabel" && type.IsDefined(typeof(EncryptedAttribute), false));
+        concept.ShouldBeSame(marked);
+    }
 
     [Fact]
     void should_carry_the_origins_types_on_the_consumer_event()
@@ -146,11 +158,11 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
         var produced = Generated("TrackShipments", "OrderDispatched");
         var enumType = produced.GetProperty("Carrier")!.PropertyType;
         var compositeType = produced.GetProperty("Delivery")!.PropertyType;
-        Assert.Same(_origin, enumType.Assembly);
-        Assert.Same(_origin, compositeType.Assembly);
-        Assert.Same(enumType, compositeType.GetProperty("Carrier")!.PropertyType);
-        Assert.Same(enumType, produced.GetProperty("Carriers")!.PropertyType.GenericTypeArguments.Single());
-        Assert.DoesNotContain(_assembly.GetTypes(), type => type.Name == enumType.Name || type.Name == compositeType.Name);
+        enumType.Assembly.ShouldBeSame(_origin);
+        compositeType.Assembly.ShouldBeSame(_origin);
+        compositeType.GetProperty("Carrier")!.PropertyType.ShouldBeSame(enumType);
+        produced.GetProperty("Carriers")!.PropertyType.GenericTypeArguments.Single().ShouldBeSame(enumType);
+        _assembly.GetTypes().ShouldNotContain(type => type.Name == enumType.Name || type.Name == compositeType.Name);
     }
 
     [Fact]
@@ -159,22 +171,22 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
         var parameters = _imported.GetConstructors().Single().GetParameters();
         var carrier = parameters.Single(parameter => parameter.Name == "Carrier");
         var argument = Enum.Parse(carrier.ParameterType, "Road");
-        var fact = Activator.CreateInstance(_imported, parameters.Select(parameter => parameter == carrier ? argument : null).ToArray());
+        var fact = Activator.CreateInstance(_imported, [.. parameters.Select(parameter => parameter == carrier ? argument : null)]);
         var options = new JsonSerializerOptions();
         options.Converters.Add(new EnumConverterFactory());
         var decoded = JsonSerializer.Deserialize(JsonSerializer.Serialize(fact, _imported, options), _imported, options);
 
-        Assert.Equal(90, Convert.ToInt32(argument, System.Globalization.CultureInfo.InvariantCulture));
-        Assert.Equal(fact, decoded);
+        Convert.ToInt32(argument, System.Globalization.CultureInfo.InvariantCulture).ShouldEqual(90);
+        decoded.ShouldEqual(fact);
     }
 
     static (Assembly Assembly, MetadataReference Reference, string Manifest, ExecutableSemanticModel Model) CompileOrigin()
     {
-        var model = OriginModel();
+        var model = OriginModel(includeScalarLabel: true);
         var execution = SemanticExecutionPlan.Compile(model);
-        Assert.True(execution.Success, string.Join(Environment.NewLine, execution.Issues.Select(issue => issue.Details)));
+        execution.Success.ShouldBeTrue();
         var plan = CratisRendering.Plan(model, execution.Plan, new(ArtifactRenderScopeKind.Application, model.Application.Id), new("Shipping", "Shipping"));
-        Assert.True(plan.Success, string.Join(Environment.NewLine, plan.Diagnostics));
+        plan.Success.ShouldBeTrue();
         var manifest = Text(plan.Artifacts.Single(artifact => artifact.RelativePath == $"{ContractsFolder}/{ContractsFolder}.json"));
         var project = XDocument.Parse(Text(plan.Artifacts.Single(artifact => artifact.RelativePath == $"{ContractsFolder}/{Project}")));
         var store = project.Descendants("_Parameter1").Single().Value;
@@ -183,8 +195,8 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
         var compilation = RenderedOutput.CreateCompilation(contracts);
         using var image = new MemoryStream();
         var result = compilation.Emit(image);
-        Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
-        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
+        result.Success.ShouldBeTrue();
+        result.Diagnostics.ShouldNotContain(diagnostic => diagnostic.Severity == DiagnosticSeverity.Warning);
         image.Position = 0;
         return (AssemblyLoadContext.Default.LoadFromStream(image), MetadataReference.CreateFromImage(image.ToArray()), manifest, model);
     }
@@ -195,19 +207,28 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
         var carrierType = origin.Application.Concepts.Single(concept => concept.Name == "CarrierKind");
         var originLabelType = origin.Application.Concepts.Single(concept => concept.Name == "ShipmentOrderId");
         var localLabel = originLabelType with { Name = "TrackingLabel" };
+        var protectedLabel = originLabelType with
+        {
+            Id = SemanticId.Create(SemanticKind.Concept, "ProtectedTrackingLabel"),
+            Name = "ProtectedTrackingLabel",
+            Compliance = new(null, new())
+        };
         var types = origin.Application.Types.Select(type => type with { Properties = [.. type.Properties.Where(property => property.Name != "note")] });
         var exported = origin.Application.Modules.Single().Features.Single().Slices.SelectMany(slice => slice.Events)
             .Single(contract => contract.Name == "ShipmentDispatched");
-        var imported = exported.Properties.Where(property => property.Name is not ("orderId" or "extra")).ToImmutableArray();
+        var imported = exported.Properties.Where(property => property.Name is not ("orderId" or "extra"))
+            .Select(property => string.Equals(property.Name, "label", StringComparison.Ordinal) || string.Equals(property.Name, "labels", StringComparison.Ordinal) ? property with { Type = property.Type with { Target = protectedLabel.Id } } : property)
+            .ToImmutableArray();
         var carrier = SemanticValue.Text("road");
         var values = new Dictionary<string, SemanticValue>(StringComparer.Ordinal)
         {
             ["carrier"] = carrier,
             ["delivery"] = SemanticValue.Composite([new(delivery.Properties[0].Id, _orderId), new(delivery.Properties[1].Id, carrier)]),
             ["carriers"] = SemanticValue.Array([carrier, SemanticValue.Text("rail")]),
+            ["label"] = _orderId,
             ["labels"] = SemanticValue.Array([_orderId])
         };
-        _model = Transform(_model, slice =>
+        var application = TransformSlices(_model.Application, slice =>
         {
             if (slice.Name != "TrackShipments") return slice;
             var capture = slice.Captures.Single();
@@ -233,10 +254,10 @@ public class when_capturing_an_event_from_imported_origin_contracts : given.a_tr
                 })]
             };
         });
-        _model = ExecutableSemanticModel.Create(origin.LanguageVersion, origin.SemanticVersion, _model.Application with
+        _model = ExecutableSemanticModel.Create(LanguageVersion.V13, SemanticVersion.V13, application with
         {
-            Concepts = [.. _model.Application.Concepts, carrierType, localLabel],
-            Types = [.. _model.Application.Types, .. types]
+            Concepts = [.. application.Concepts, carrierType, localLabel, protectedLabel],
+            Types = [.. application.Types, .. types]
         });
     }
 

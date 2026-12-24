@@ -131,6 +131,11 @@ internal static class SemanticHost
         var extensions = sandboxNotes is { Enabled: true }
             ? PublishedHostExtensions.Select(PublishedHostExtensions.Registered, true)
             : SelectExtensions(published, package);
+        if (loaded is not null && extensions.Any(extension => extension.Name == PublishedHostExtensions.Notes))
+        {
+            HostExtensionEvents.EnsureDistinct(loaded.Plan);
+        }
+
         var hostContext = published is null ? new PublishedHostContext(builder, null, null, eventStore) : new PublishedHostContext(builder, published, package!.Manifest, eventStore);
         foreach (var extension in extensions)
         {
@@ -508,7 +513,7 @@ internal static class SemanticHost
             "event" => plan.Events.GetValueOrDefault(id)?.Name,
             "projection" => plan.Projections.GetValueOrDefault(id)?.Name,
             "readModel" => plan.ReadModels.GetValueOrDefault(id)?.Name,
-            "query" => plan.Queries.GetValueOrDefault(id)?.Name,
+            "query" => plan.Queries.GetValueOrDefault(id)?.Name ?? plan.Model.Application.GraphQueries.FirstOrDefault(query => query.Id == id)?.Name,
             "reaction" => plan.Reactions.FirstOrDefault(reaction => reaction.Id == id)?.Name,
             "specification" => plan.Specifications.GetValueOrDefault(id)?.Name,
             _ => null

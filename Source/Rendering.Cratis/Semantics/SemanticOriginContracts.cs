@@ -46,7 +46,8 @@ internal static class SemanticOriginContracts
             }
 
             var contracts = origin.Events.ToDictionary(@event => (@event.Id, @event.Generation));
-            var definitions = (origin.Definitions.IsDefault ? ImmutableArray<OriginContractDefinition>.Empty : origin.Definitions).ToDictionary(definition => definition.Type, StringComparer.Ordinal);
+            var described = origin.Definitions.IsDefault ? [] : origin.Definitions;
+            var definitions = described.ToDictionary(definition => definition.Type, StringComparer.Ordinal);
             foreach (var consumer in consumers)
             {
                 var key = (Id: SemanticOriginContractsExport.EventId(consumer), Generation: consumer.Revision.Value);
@@ -83,7 +84,8 @@ internal static class SemanticOriginContracts
             owner));
     }
 
-    static bool IsScalar(string kind) => kind is "primitive" or "concept";
+    static bool IsScalar(string kind) =>
+        string.Equals(kind, "primitive", StringComparison.Ordinal) || string.Equals(kind, "concept", StringComparison.Ordinal);
 
     static void ValidateLegacyKinds(SemanticEventContract consumer, OriginContractEvent contract, List<ArtifactRenderDiagnostic> diagnostics)
     {
@@ -101,15 +103,24 @@ internal static class SemanticOriginContracts
         Dictionary<SemanticId, OriginContractDefinition> types,
         List<ArtifactRenderDiagnostic> diagnostics)
     {
-        var pending = new Queue<(SemanticProperty Local, OriginContractProperty Origin, string Path)>();
+        var pending = new Queue<(SemanticProperty Local, OriginContractProperty Origin, string Path, bool InsideComposite)>();
         var visited = new HashSet<(SemanticId, string)>();
         Enqueue(consumer.Properties, contract.Properties, string.Empty);
         while (pending.TryDequeue(out var entry))
         {
-            var (local, origin, path) = entry;
+            var (local, origin, path, insideComposite) = entry;
             var type = local.Type;
             var declared = SemanticOriginContractsExport.Property(local, context);
             var (definition, typePath) = MatchProperty(declared, origin, path, definitions, Refuse);
+
+            // Direct scalar concepts are reconstructed by the consumer; members of imported composites and imported enums are not.
+            var replacesConcept = insideComposite || definition?.Kind == "enum";
+            if (replacesConcept && context.Concepts.GetValueOrDefault(type.Target) is { Compliance: not null } concept &&
+                UnconfirmedMarkings(declared, origin) is { } reason)
+            {
+                Refuse(typePath, $"would replace protected concept '{concept.Name}', but {reason}");
+                continue;
+            }
             if (definition is null) continue;
 
             if (!types.TryAdd(type.Target, definition) && types[type.Target].Type != definition.Type)
@@ -128,7 +139,7 @@ internal static class SemanticOriginContracts
             foreach (var property in local)
             {
                 var path = parent is "" ? property.Name : $"{parent}.{property.Name}";
-                if (properties.TryGetValue(property.Name, out var atOrigin)) pending.Enqueue((property, atOrigin, path));
+                if (properties.TryGetValue(property.Name, out var atOrigin)) pending.Enqueue((property, atOrigin, path, parent.Length > 0));
                 else Refuse(path, "is missing at the origin");
             }
         }
@@ -178,6 +189,13 @@ internal static class SemanticOriginContracts
         if (origin.Compliance.IsDefaultOrEmpty) return;
         var missing = origin.Compliance.Except(declared.Compliance, StringComparer.Ordinal).ToArray();
         if (missing.Length != 0) refuse(path, $"is marked {string.Join(", ", missing)} at the origin and is not marked so here");
+    }
+
+    static string? UnconfirmedMarkings(OriginContractProperty declared, OriginContractProperty origin)
+    {
+        if (origin.Compliance.IsDefault) return "this version of the origin manifest cannot confirm its protection";
+        var missing = declared.Compliance.Except(origin.Compliance, StringComparer.Ordinal).ToArray();
+        return missing.Length == 0 ? null : $"the origin does not mark it {string.Join(", ", missing)}";
     }
 
     static bool LegacyShape(OriginContractProperty property, int definitionCount) => property.Kind switch

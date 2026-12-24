@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text;
+using Cratis.Arc.Neo4j;
 using Cratis.Screenplay.Semantics;
 
 namespace Cratis.Stage.Semantics;
@@ -35,18 +36,31 @@ public static class SemanticGraphCypher
     /// <param name="arguments">The argument values by name, already converted to engine values; an argument that is absent leaves its condition out.</param>
     /// <returns>The Cypher query and its parameters.</returns>
     /// <exception cref="UnsupportedSemanticGraph">A construct has no lowering.</exception>
-    public static SemanticGraphCypherQuery Lower(SemanticGraphQuery query, SemanticGraph graph, IReadOnlyDictionary<string, object?> arguments)
+    public static SemanticGraphCypherQuery Lower(SemanticGraphQuery query, SemanticGraph graph, IReadOnlyDictionary<string, object?> arguments) =>
+        Lower(query, graph, arguments, GraphDatabaseMode.PerNamespace);
+
+    /// <summary>
+    /// Lowers a graph query for the way the graphs of the namespaces are placed.
+    /// </summary>
+    /// <param name="query">The graph query.</param>
+    /// <param name="graph">The graph it reads.</param>
+    /// <param name="arguments">The argument values by name, already converted to engine values; an argument that is absent leaves its condition out.</param>
+    /// <param name="databaseMode">How the graphs of the namespaces are placed. When they share one database, every node and edge is matched in the namespace of the session.</param>
+    /// <returns>The Cypher query and its parameters. The session adds the namespace parameter.</returns>
+    /// <exception cref="UnsupportedSemanticGraph">A construct has no lowering.</exception>
+    public static SemanticGraphCypherQuery Lower(SemanticGraphQuery query, SemanticGraph graph, IReadOnlyDictionary<string, object?> arguments, GraphDatabaseMode databaseMode)
     {
+        var scope = databaseMode == GraphDatabaseMode.Single ? $" {{`{GraphParameters.NamespaceProperty}`: ${GraphParameters.Namespace}}}" : string.Empty;
         var text = new StringBuilder();
         var parameters = new Dictionary<string, object?>(StringComparer.Ordinal);
         var bound = new HashSet<string>(StringComparer.Ordinal);
         foreach (var match in query.Matches)
         {
-            text.Append(match.IsOptional ? "OPTIONAL MATCH " : "MATCH ").Append(Node(match.Start, bound));
+            text.Append(match.IsOptional ? "OPTIONAL MATCH " : "MATCH ").Append(Node(match.Start, bound, scope));
             foreach (var hop in match.Hops)
             {
-                var edge = hop.Alias is null ? $"[:{Name(hop.Type)}]" : $"[{Alias(hop.Alias)}:{Name(hop.Type)}]";
-                text.Append(hop.Outgoing ? $"-{edge}->" : $"<-{edge}-").Append(Node(hop.Node, bound));
+                var edge = hop.Alias is null ? $"[:{Name(hop.Type)}{scope}]" : $"[{Alias(hop.Alias)}:{Name(hop.Type)}{scope}]";
+                text.Append(hop.Outgoing ? $"-{edge}->" : $"<-{edge}-").Append(Node(hop.Node, bound, scope));
                 if (hop.Alias is not null) bound.Add(hop.Alias);
             }
 
@@ -99,12 +113,12 @@ public static class SemanticGraphCypher
         _ => throw new UnsupportedSemanticGraph("A graph query condition literal must be text, a number or a boolean.")
     };
 
-    static string Node(SemanticGraphPatternNode node, HashSet<string> bound)
+    static string Node(SemanticGraphPatternNode node, HashSet<string> bound, string scope)
     {
-        if (node.Alias is null) return $"(:{Name(node.Label)})";
+        if (node.Alias is null) return $"(:{Name(node.Label)}{scope})";
 
         // A node a previous pattern already bound is referred to by its alias alone: that is how two paths share a start.
-        return bound.Add(node.Alias) ? $"({Alias(node.Alias)}:{Name(node.Label)})" : $"({Alias(node.Alias)})";
+        return bound.Add(node.Alias) ? $"({Alias(node.Alias)}:{Name(node.Label)}{scope})" : $"({Alias(node.Alias)})";
     }
 
     // Every name interpolated into the text is an identifier of the declared graph or an alias of the pattern, which the compiler has

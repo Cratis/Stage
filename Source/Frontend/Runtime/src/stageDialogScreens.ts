@@ -52,8 +52,8 @@ export function asDialogScreens(screens: readonly Screen[], ownTemplates: readon
         if (screen.screenTemplate !== confirmDialogTemplate || own.has(confirmDialogTemplate)) return screen;
         const decisions = decisionsOf(screen);
         const home = screens.find(candidate => candidate.name !== screen.name)?.name;
-        const dialog = externalComponent(`confirm-dialog-${screen.name}`, stageConfirmDialogComponent, { title: screen.name, decisions, home });
-        return { ...screen, screenTemplate: undefined, slotContent: { content: [dialog] }, forms: [] };
+        const dialog = externalComponent(`confirm-dialog-${screen.name}`, stageConfirmDialogComponent, { title: screen.name, declaredTitle: screen.title?.trim() ? screen.title : undefined, decisions, home });
+        return { ...screen, title: undefined, titleFrom: undefined, screenTemplate: undefined, slotContent: { content: [dialog] }, forms: [] };
     });
 }
 

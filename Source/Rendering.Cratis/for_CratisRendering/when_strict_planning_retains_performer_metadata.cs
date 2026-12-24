@@ -108,7 +108,7 @@ public class when_strict_planning_retains_performer_metadata : given.a_source_pl
         // Recomputed for Cratis/Stage#1384: the RegisterProject lookup now has an explicit ProjectSummaryProjection class.
         // Recomputed for the Arc 25.72.2 and Chronicle 19.261.0 scaffold pins.
         // Keep exact equality with untruncated failure output for future intentional snapshot changes.
-        _defaultLegacy.Digest.ShouldEqual("d9d99539ab16e593de53930d371bdd16f555305e5c55c0337abab12318358482");
+        _defaultLegacy.Digest.ShouldEqual("7b27c524e6a555514569745024de79a7f0c41f391ce5fb5744b8458f3b090f22");
         Assert.DoesNotContain(_normal.Plan.Diagnostics, diagnostic => diagnostic.Code.StartsWith("STAGE-DEGRADE-", StringComparison.Ordinal));
         Assert.Equal(ArtifactRenderOutcome.Partial, _normal.Plan.Outcome);
         Assert.Null(_normal.Plan.Inventory);

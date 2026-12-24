@@ -3,6 +3,7 @@
 
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Rendering.Cratis.Naming;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -24,7 +25,10 @@ internal static class SemanticImportedTypeUses
         var events = context.Events.Values.Where(@event => @event.Properties.Any(property => properties.ContainsKey(property.Id)))
             .ToDictionary(@event => @event.Id);
 
-        foreach (var edge in new SemanticDependencyIndex(context, preserveMembers: true).Edges)
+        // The member-preserving index includes declaration identities; they do not consume the type.
+        var uses = new SemanticDependencyIndex(context, preserveMembers: true).Edges
+            .Where(edge => edge.Member is not ("SemanticConcept.Id" or "SemanticCompositeType.Id" or "SemanticProperty.Id"));
+        foreach (var edge in uses)
         {
             if (affected.TryGetValue(edge.Dependency, out var type) && !CanNameType(context, edge, events))
             {
@@ -51,7 +55,8 @@ internal static class SemanticImportedTypeUses
             var type = @event.Properties.Select(property => property.Type.Target).First(affected.ContainsKey);
             yield return SemanticOriginContracts.Error(@event.Id, $"Imported shared type '{affected[type].Type}' cannot be used in the declaration of event '{@event.Name}'.");
         }
-        foreach (var diagnostic in Bodies(context, imports.Values)) yield return diagnostic;
+        var wrappers = affected.Keys.Where(id => !imports.ContainsKey(id)).Select(id => context.Types[id]);
+        foreach (var diagnostic in Bodies(context, imports.Values, wrappers)) yield return diagnostic;
     }
 
     static Dictionary<SemanticId, OriginContractDefinition> ContainingTypes(
@@ -94,23 +99,35 @@ internal static class SemanticImportedTypeUses
         (slice.Captures.Any(capture => capture.EventsSource?.Events.Contains(append.EventContract) == true) ||
             slice.Projections.Any(projection => projection.Scope?.From.Any(from => from.EventContract == append.EventContract) == true));
 
-    static IEnumerable<ArtifactRenderDiagnostic> Bodies(SemanticApplicationContext context, IEnumerable<OriginContractDefinition> imports)
+    static IEnumerable<ArtifactRenderDiagnostic> Bodies(
+        SemanticApplicationContext context,
+        IEnumerable<OriginContractDefinition> imports,
+        IEnumerable<SemanticCompositeType> wrappers)
     {
-        var names = imports.Select(type => type.Type[(type.Type.LastIndexOf('.') + 1)..]).ToHashSet(StringComparer.Ordinal);
+        var importedNames = imports.Select(type => type.Type[(type.Type.LastIndexOf('.') + 1)..]).ToHashSet(StringComparer.Ordinal);
+        var names = importedNames.Concat(wrappers.Select(type => Identifiers.ToPascalCase(type.Name))).ToHashSet(StringComparer.Ordinal);
         var request = context.Request;
         if (request.ImplementationRequirements.IsDefaultOrEmpty || request.ImplementationContents is not { } contents) yield break;
         foreach (var requirement in request.ImplementationRequirements)
         {
-            if (requirement is null || !SemanticImplementationBodySelector.IsTarget(requirement) ||
-                !contents.TryGetValue(requirement.RequirementId, out var body)) continue;
+            // Admission owns the diagnostics for malformed attachment fields.
+            if (requirement is not { RequirementId: { Length: > 0 } id } ||
+                !SemanticImplementationBodySelector.IsTarget(requirement) ||
+                contents.GetValueOrDefault(id) is not { } body)
+            {
+                continue;
+            }
+
             var mentions = CSharpSyntaxTree.ParseText(body, CSharpParseOptions.Default.WithDocumentationMode(DocumentationMode.None))
                 .GetRoot().DescendantTokens(descendIntoTrivia: true)
                 .Where(token => token.IsKind(SyntaxKind.IdentifierToken) && names.Contains(token.ValueText))
                 .Select(token => token.ValueText).Distinct(StringComparer.Ordinal);
             foreach (var name in mentions)
             {
-                yield return SemanticOriginContracts.Error(requirement.Source?.SemanticId ?? context.Application.Id,
-                    $"Implementation requirement '{requirement.RequirementId}' cannot name imported shared type '{name}'.");
+                var type = importedNames.Contains(name) ? $"imported shared type '{name}'" : $"local composite '{name}' containing an imported shared type";
+                yield return SemanticOriginContracts.Error(
+                    requirement.Source?.SemanticId ?? context.Application.Id,
+                    $"Implementation requirement '{requirement.RequirementId}' cannot name {type}.");
             }
         }
     }

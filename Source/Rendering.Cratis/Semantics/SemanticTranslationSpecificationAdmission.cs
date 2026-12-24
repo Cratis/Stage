@@ -42,6 +42,10 @@ internal static partial class SemanticTranslationSpecificationAdmission
         {
             return "Translate fixtures require complete, comparable event values and lossless event sources.";
         }
+        if (AbsentAtOrigin(context, specification) is { } absent)
+        {
+            return $"property '{absent}' has no value, but the imported origin contract requires one; give it a value.";
+        }
         var targets = captures.Length != 0 ? captures[0].Appends.Select(append => append.EventContract) : [publications[0].ReadModel];
         if (EffectRejection(context, slice, append.EventContract, targets) is { } effects) return effects;
         if (specification.ThenEvents.Any(expected => !targets.Contains(expected.EventContract)))
@@ -87,6 +91,12 @@ internal static partial class SemanticTranslationSpecificationAdmission
         return specification.GivenEvents.All(given => (capture is not null && triggers.Contains(given.EventContract)) || (!triggers.Contains(given.EventContract) && given.EventSource is not null &&
             context.Events[given.EventContract].Visibility == SemanticEventVisibility.Private && context.Events[given.EventContract].Origin is null));
     }
+
+    static string? AbsentAtOrigin(SemanticApplicationContext context, SemanticSpecification specification) =>
+        specification.GivenEvents.Concat(specification.ThenEvents).Select(fact => (fact.EventContract, fact.Values))
+            .Prepend((specification.WhenAppended!.EventContract, specification.WhenAppended.Values))
+            .Select(fact => SemanticImportedFixtureValues.AbsentAtOrigin(context, fact.EventContract, fact.Values))
+            .FirstOrDefault(path => path is not null);
 
     static bool ValuesMatch(SemanticApplicationContext context, SemanticSpecification specification) =>
         SemanticSpecificationAdmission.TranslationValuesMatch(context, specification.WhenAppended!.EventContract, specification.WhenAppended.Values) &&

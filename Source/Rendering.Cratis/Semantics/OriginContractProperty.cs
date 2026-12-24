@@ -16,17 +16,14 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <param name="Optional">Whether the property permits absence.</param>
 internal sealed record OriginContractProperty(string Name, string Kind, string? Primitive, string? Type, bool Optional)
 {
-    string? _element;
-    ImmutableArray<string> _compliance;
-
     /// <summary>Gets the scalar kind of a collection element, present from version 2.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Element
     {
-        get => _element;
+        get;
         init
         {
-            _element = value;
+            field = value;
             HasElement = true;
         }
     }
@@ -35,10 +32,10 @@ internal sealed record OriginContractProperty(string Name, string Kind, string? 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public ImmutableArray<string> Compliance
     {
-        get => _compliance;
+        get;
         init
         {
-            _compliance = value;
+            field = value;
             HasCompliance = true;
         }
     }

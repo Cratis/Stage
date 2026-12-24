@@ -41,7 +41,16 @@ public static class StageSceneConversion
     {
         new ScreenTemplateAdmission().VisitApplication(application);
 
-        var scene = WithDesignSystem(new ScreenplaySceneVisitor().Visit(ItemFormActionInputs.Apply(application)), application, null);
+        SceneApplication scene;
+        try
+        {
+            scene = WithDesignSystem(new ScreenplaySceneVisitor().Visit(ItemFormActionInputs.Apply(application)), application, null);
+        }
+        catch (UnsupportedScreenContent exception) when (exception.Location is not null)
+        {
+            // The admission above leaves one refusal to Scene: a title whose binding matches none or several of the template's data.
+            throw new UnsupportedUiSyntax("title without a single data source beside a template", exception.Location);
+        }
 
         return CommandFieldChoices.Attach(OutletFilterChoices.Attach(TableSearches.Attach(scene, application), application), application);
     }

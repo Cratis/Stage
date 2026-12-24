@@ -34,8 +34,8 @@ internal static class SemanticOriginContractsExport
             .Select(concept => OriginContractDefinition.Create(CommonName(context, concept.Name), "enum", [.. SemanticEnumMembers.Effective(concept)], [])),
             .. composites.Select(type => OriginContractDefinition.Create(CommonName(context, type.Name), "composite", [], [.. type.Properties.Select(property => Property(property, context, includeMarkings))]))];
         var needsSharedTypes = !definitions.IsEmpty || events.Any(@event => @event.Properties.Any(property => property.Kind == "collection"));
-        var version = includeMarkings ? OriginContractsManifest.CurrentVersion :
-            needsSharedTypes ? OriginContractsManifest.SharedTypesVersion : OriginContractsManifest.ScalarVersion;
+        var unmarkedVersion = needsSharedTypes ? OriginContractsManifest.SharedTypesVersion : OriginContractsManifest.ScalarVersion;
+        var version = includeMarkings ? OriginContractsManifest.CurrentVersion : unmarkedVersion;
         var manifest = new OriginContractsManifest(version, context.Application.Name, $"{folder}.csproj", types, events);
         if (version != OriginContractsManifest.ScalarVersion) manifest = manifest with { Definitions = definitions };
         return PlannedArtifact.CreateText($"{folder}/{folder}.json", manifest.Write(), [context.Application.Id]);

@@ -63,9 +63,10 @@ import { stageResponseContracts, type StageResponseContracts } from './stageResp
 import { shellChromeOf, shellStartupProblems, stageShellSettings, type StageShellSettings } from './stageShell';
 import { StageDesignProvider } from './stageDesign';
 import { StageShellSettingsApplier, systemPrefersDark } from './StageShellSettings';
-import { declaresRegions, stageNavigationModel } from './stageNavigationModel';
+import { declaresRegions, stageNavigationModel, withStringsResolved } from './stageNavigationModel';
 import { bindDataSources } from './stageDataSources';
-import { StageBoundBreadcrumb, StageBoundHeading, StageScreenTitleContext, type ScreenTitleValue } from './StageScreenTitle';
+import { StageBoundBreadcrumb, StageBoundHeading, StageDeclaredTitleScope, StageDeclaredTitlesContext, StageScreenTitleContext, type ScreenTitleValue } from './StageScreenTitle';
+import { withRootSlot, withoutRootSlot } from './stageSlot';
 import { markScreenHeading } from './screenTitle';
 import { navigateToScreen, screenArguments, useStageRouting, type StageRouting } from './stageNavigation';
 import { registeredCommand, useStageCommandExecutor } from './commandExecutor';
@@ -170,6 +171,7 @@ function resolvedScreens(screens: Screen[], dictionary?: Record<string, string>)
     if (!dictionary) return screens;
     return screens.map(screen => ({
         ...screen,
+        ...(screen.title !== undefined && { title: withStringsResolved(screen.title, dictionary) }),
         slotContent: Object.fromEntries(Object.entries(screen.slotContent ?? {}).map(([slot, content]) => [slot, content.map(child => resolveStringsInElement(child, dictionary))])),
     }));
 }
@@ -195,8 +197,10 @@ export function stageComposition(scene: StageSceneApplication, locales: string[]
         form: commandFormElement,
         trailing: [externalComponent('activity', stageActivityComponent)],
         decorate: element => {
-            const bound = bindDataSources(withBoardSelection(element));
-            return dictionary ? resolveStringsInElement(bound, dictionary) : bound;
+            const rooted = withRootSlot(element);
+            const bound = bindDataSources(withBoardSelection(rooted));
+            const resolved = dictionary ? resolveStringsInElement(bound, dictionary) : bound;
+            return rooted === element ? resolved : withoutRootSlot(resolved);
         },
     };
 }
@@ -329,7 +333,7 @@ interface StageApplicationProps {
 function refusedScreenRoutes(scene: StageSceneApplication, navigable: StageSceneApplication): Screen[] {
     const available = new Set(navigable.screens.map(screen => screen.name));
     return scene.screens.filter(screen => !available.has(screen.name))
-        .map(screen => ({ ...screen, screenTemplate: undefined, contributions: [], slotContent: {}, outletContributions: [], forms: [], behaviors: [] }));
+        .map(screen => ({ ...screen, screenTemplate: undefined, contributions: [], slotContent: {}, outletContributions: [], forms: [], behaviors: [], title: undefined, titleFrom: undefined }));
 }
 
 function EmptyScene({ scene, isAvailable }: { scene: StageSceneApplication; isAvailable: (screen: string | undefined) => boolean }) {
@@ -387,6 +391,8 @@ function StageApplication({ scene, registry, routing, routeState, strings, packa
         screens: [...asDialogScreens(withoutSeededSlots(navigableScene.screens, [...navigableScene.screenTemplates, ...(navigableScene.dialogTemplates ?? []), ...navigableScene.navigationTemplates]), ownTemplatesOf(navigableScene)).map(markScreenHeading), ...refusedRoutes],
     }) as ApplicationDocument, [navigableScene, safeScene, refusedRoutes]);
 
+    const declaredTitles = useMemo(() => new Set(document.screens.filter(screen => screen.title?.trim()).map(screen => screen.name)), [document]);
+
     if (!initial) return <EmptyScene scene={scene} isAvailable={isScreenAvailable} />;
 
     // A root template that cannot be the shell stops the application with the reason, rather than drawing it in some other shell.
@@ -423,7 +429,9 @@ function StageApplication({ scene, registry, routing, routeState, strings, packa
     const routed = (
         <StageRouteShapeContext.Provider value={routeShape}>
             <StageScreenTitleContext.Provider value={{ title, setTitle }}>
-                <SceneRouterProvider router={router}>{host}</SceneRouterProvider>
+                <StageDeclaredTitlesContext.Provider value={declaredTitles}>
+                    <SceneRouterProvider router={router}>{host}</SceneRouterProvider>
+                </StageDeclaredTitlesContext.Provider>
             </StageScreenTitleContext.Provider>
         </StageRouteShapeContext.Provider>
     );
@@ -614,7 +622,9 @@ function StageScreen({ element, configuration, registry }: { element: SceneEleme
         <ScreenSlice screen={navigation?.primaryScreen}>
             <StageScreenTables element={element} outputScope={publishOutputs.scope}>
                 <StageQueryBindings element={element} publishTitle />
-                <SceneElementView element={element} registry={registry} resolveBinding={data.resolveBinding} queryResults={data.queryResults} onComponentOutputsChanged={publishOutputs} configuration={configuration} />
+                <StageDeclaredTitleScope screen={navigation?.primaryScreen}>
+                    <SceneElementView element={element} registry={registry} resolveBinding={data.resolveBinding} queryResults={data.queryResults} onComponentOutputsChanged={publishOutputs} configuration={configuration} />
+                </StageDeclaredTitleScope>
             </StageScreenTables>
         </ScreenSlice>
     );

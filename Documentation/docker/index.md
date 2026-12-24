@@ -348,13 +348,25 @@ Only files under `assets` are served; directories are not listed and a request t
 answers `404`. A model without an `assets` folder serves nothing at `/assets`. A [published](#published-mode-preview) host does not
 serve model files, so ship the asset with the application's own static web root.
 
+## One scope
+
+A Stage host runs one scope, `Default`, today. It stores the events of the model there, and builds and queries read models and
+graphs from there. This holds for the sandbox and for [published mode](../reference/published-applications.md#run-in-published-mode).
+
+A tenant named by a request does not separate this data. To keep the data of several tenants apart, run one host for each, with its
+own event store.
+
+Do not set Arc's `ConnectionResolution` (`Cratis:Neo4j:ConnectionResolution` or `Cratis:Arc:ConnectionResolution`) on a Stage
+host. It chooses the Neo4j connection from the tenant of the request, so graph queries could read a server or database other than
+the host's own.
+
 ## Configuration
 
 The host separates **hosting** defaults from **deployment** configuration:
 
 | Source | Carries |
 |---|---|
-| `appsettings.json` / `appsettings.Docker.json` | Hosting defaults only — the Kestrel endpoint (`http://0.0.0.0:9090`) and the correlation-id (`X-Correlation-Id`) and tenant (`X-Tenant-Id`) HTTP headers. |
+| `appsettings.json` / `appsettings.Docker.json` | Hosting defaults only, such as the Kestrel endpoint (`http://0.0.0.0:9090`). |
 | `cratis-stage.json` | Deployment configuration, loaded from the content root if present. Optional, and reloaded on change. |
 | `STAGE_CONFIG` | Overrides the path `cratis-stage.json` is read from — point it at a mounted file to configure a session without rebuilding the image. |
 | `CRATIS_CHRONICLE_CONNECTION_STRING_FILE` | The path of a mounted file holding the connection string of a Chronicle kernel that is already running. When it names a readable, non-empty file the session uses that kernel and starts none of its own, so the event log can live in a database and outlive the container. An unreadable or empty file exits with code 78. Warm handoff is not supported with this setting. See [Use an external Chronicle kernel](#use-an-external-chronicle-kernel). |
@@ -579,7 +591,9 @@ engine for short-lived play sessions, not durable workloads.
 
 A denied command responds with HTTP 403. Failed validation and constraints respond with HTTP 400; a
 constraint result includes its name in `reasonDetail`. An unsupported command responds with HTTP 501 and
-`Stage-Unsupported-Capability` and `Stage-Unsupported-Artifact` headers. `/validate` evaluates the same
+`Stage-Unsupported-Capability` and `Stage-Unsupported-Artifact` headers. An unsupported query gets the same
+answer, also when it is requested as an event stream (`Accept: text/event-stream`) or as a websocket: the
+refusal comes before the stream or the websocket handshake starts. `/validate` evaluates the same
 model without appending facts. Semantic queries require a modeled snapshot lookup; the compatibility All/ById
 queries read the in-process world, not Chronicle projections. If an append's outcome cannot be established, Stage faults the session and returns `Unsupported(World)` for subsequent commands and queries; `/stage/status` then reports `unsupported`. Restart rebuilds from the Chronicle log only when its
 history passes the same strict admission checks.
@@ -616,6 +630,12 @@ claim, otherwise the name identifier claim, otherwise `sub`. For a persona that 
 a `narrow` policy such as `request.requestedBy == $identity.id` returns the records the persona recorded itself. A
 caller that is not authenticated, has none of these claims, or has two different values of the deciding claim has no
 identifier, and a policy that compares with it denies.
+
+A policy that reads recorded state is decided against the state of the session, for commands and for queries by key.
+A query first reads what has been recorded since; a command check does not. A record that does not exist denies.
+Graph queries cannot be authorized this way: when such a policy decides whether the caller gets in, the query responds
+with HTTP 501 and `Stage-Unsupported-Capability: Authorization`, and `/stage/semantic/admission` lists the query as
+unsupported.
 
 Arc's forwarded-header trust remains off. In sandbox mode, Stage removes every incoming header whose name
 starts with `x-ms-client-principal` (any letter case) from every request, before authentication, static files

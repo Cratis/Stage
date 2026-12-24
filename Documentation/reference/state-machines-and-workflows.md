@@ -110,9 +110,9 @@ also inside a composite type. A start whose complete trigger data exceeds the en
 An event-triggered workflow with a compute node cannot also be started by a state entry. The entry supplies no triggering event
 of the declared type, so admission refuses the workflow with `STAGE-LIFECYCLE-013`. Compute runs must start through Stage to
 record the subject and key. A manual start cannot supply the event required by an event trigger. State triggers have no event
-payload. Workflows that mix trigger kinds or declare more than one triggering event remain refused until the typed context can
-distinguish them. Scheduled workflows remain unsupported. Workflows without a compute node are unaffected. Rendering still
-refuses compute nodes.
+payload. The engine runs workflows with exactly one trigger. A workflow that mixes trigger kinds or declares more than one
+trigger is refused with `STAGE-LIFECYCLE-001`; split it into one workflow per trigger. Scheduled workflows remain unsupported.
+Workflows without a compute node are unaffected. Rendering still refuses compute nodes.
 
 ## Specifications
 

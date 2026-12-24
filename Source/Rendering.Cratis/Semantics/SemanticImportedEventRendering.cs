@@ -46,7 +46,7 @@ internal static class SemanticImportedEventRendering
 
     static string ReadScalar(OriginContractProperty source, SemanticTypeReference target, SemanticTypeSystem types, string member)
     {
-        if (source.Kind is "enum" or "composite") return member;
+        if (string.Equals(source.Kind, "enum", StringComparison.Ordinal) || string.Equals(source.Kind, "composite", StringComparison.Ordinal)) return member;
         var primitive = Unwrap(source, types, member);
         return target.Kind == SemanticTypeReferenceKind.Concept
             ? $"new {types.Type(target with { IsOptional = false })}({primitive})"

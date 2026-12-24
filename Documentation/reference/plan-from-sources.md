@@ -731,7 +731,18 @@ var request = new ArtifactRenderRequest(
 var plan = new CratisArtifactRenderPlanner().Plan(request);
 ```
 
-Check `plan.Success` and `plan.Diagnostics`, then run the
+With the Cratis CLI (3.193.0 or later), pass the contracts project and its manifest to
+`--origin-contracts` instead, joined by `=`. Repeat the option for each origin:
+
+```bash
+cratis render ./billing --name Billing --destination ./Billing \
+  --origin-contracts ./Shipping/Shipping.Events.Contracts/Shipping.Events.Contracts.csproj=./Shipping/Shipping.Events.Contracts/Shipping.Events.Contracts.json
+```
+
+Pass the option on every render of the consumer. A full render without it generates
+local copies of the origin's events again, without a warning.
+
+When you plan from C#, check `plan.Success` and `plan.Diagnostics`, then run the
 [publication check](#publication-check) before writing `plan.Artifacts`. If your renders
 add other inputs to the profile, such as realization or sinks, add them here as well.
 
@@ -779,6 +790,41 @@ var result = await CratisRendering.PlanFrom(
 A caller-supplied `Profile` must not already carry imports when `OriginContracts` is
 set. `PlanScaffold` refuses imports because it has no source model.
 
+### Check imports before you plan
+
+A tool that takes imports from its user can call `CratisRendering.CheckOriginContracts`
+before it plans or changes any files. The check returns problems instead of throwing,
+and works only on the text you pass:
+
+```csharp
+foreach (var problem in CratisRendering.CheckOriginContracts([import]))
+{
+    var subject = problem.Import is { } position ? $"import {position}" : "imports";
+    Console.Error.WriteLine($"{problem.Code} {subject}: {problem.Message}");
+}
+```
+
+`Import` is the zero-based position in your list, so you can name the option or file the
+user supplied; the message never repeats the path or manifest content. You get at most
+one problem for each import, in list order:
+
+| `Kind` | Cause |
+| --- | --- |
+| `TooManyImports` | More than 16 imports. `Import` is `null` and no import is read. |
+| `InvalidManifest` | The import is `null`, or its manifest is missing, malformed, of an unsupported version or over a limit. |
+| `InvalidProjectPath` | The path is missing, longer than 1024 characters, or not a plain relative path: it must use `/`, with any `..` segments first and no `.` or empty segments, segments that start or end with a space or end with a dot, MSBuild expressions or special characters. |
+| `ProjectMismatch` | The path does not end with the project file name recorded in the manifest. |
+| `DuplicateEventStore` | An earlier import has a manifest for the same event store. |
+
+An empty result means that `WithOriginContracts` and `CratisPlanOptions.OriginContracts`
+accept the list. Planning can still refuse it:
+
+- `PlanScaffold` returns `STAGE-PLAN-035` for any import, because it has no source model.
+- `PlanFrom` returns `STAGE-IMPORT-001` when an import does not match the events the
+  consumer declares, or the consumer uses an imported event in an unsupported way. The
+  check has no consumer model, so the [matching rules](#matching-rules) and
+  [supported uses](#supported-uses) apply only when you plan.
+
 ### If you only use scoped plans
 
 A scoped plan does not write the consumer's project file. If you never render this
@@ -812,8 +858,8 @@ that store, whether or not the selected slices use it:
 | Enum | Must have the same type name (excluding the namespace) and the same member names and numeric values. Declaration order does not matter if the names and values match. |
 | Composite type | Must have the same type name (excluding the namespace). Each declared property must match recursively. |
 | Collection | Both properties must be collections, with matching element types. |
-| Optionality | An optional origin property or composite member cannot be declared required. For collections this applies to the collection itself. |
-| Compliance marking (version 3) | A declared property, collection element or composite member must carry every marking it has at the origin. It may carry more. |
+| Optionality | An optional origin property or composite member cannot be declared required. For collections this applies to the collection itself. The consumer may declare a required origin property optional, but a specification must then give it a value; otherwise it is refused with `STAGE-ESM-011`. |
+| Compliance marking (version 3) | A declared property, collection element or composite member must carry every marking it has at the origin. It may carry more only where the consumer keeps its own type; see below. |
 | Extra origin property | Allowed on events and composites. Generated specifications give it `default!`. |
 | Collisions | Origin event type ids and C# type names must not clash with the consumer's own or with another import. |
 
@@ -830,19 +876,34 @@ makes the manifest invalid.
 The markings are `personal`, `special:<category>`, `criminal` and `secret:<scope>`,
 taken from the concept's `pii` and `secret` declarations. A secret without a declared
 scope is `secret:subject`, and a different scope is a different marking. Neither
-property values nor declared reasons are included. A mismatch names the markings the
-consumer lacks.
+property values nor declared reasons are included.
+
+With a version 3 manifest, the markings are compared as follows:
+
+- Every marking the origin states must also be declared by the consumer. The consumer
+  may add markings to a scalar concept used directly on an event, on its own or as a
+  collection element, because it converts the value to its own marked type.
+- Members of an imported composite, and imported enums, use the origin's type instead
+  of the consumer's. There, the origin must also state every marking the consumer
+  declares.
 
 For unmarked contracts, Stage still writes version 1 (primitives and concepts) or
 version 2 (also supports enums, composites and collections). Neither version accepts
 a `compliance` field. Each version 1 or 2 import emits one `STAGE-IMPORT-002` warning:
 Stage cannot distinguish an unmarked contract from an older export that did not
-record markings, so it skips the marking check. Re-exporting does not clear this
-warning for an origin whose contracts are all unmarked. If a version 1 manifest
-names an enum, composite or collection, re-export it before importing that shape.
+record markings. Re-exporting does not clear this warning for an origin whose
+contracts are all unmarked.
 
-Upgrade consumers to a Stage release that reads version 3 before exporting marked
-contracts with that release. Older readers reject version 3.
+Because versions 1 and 2 cannot confirm a protection, Stage refuses such an import
+when it would replace a consumer concept marked as personal or secret data: a concept
+anywhere inside an imported composite, or a marked enum concept used as an event
+property or collection element. Mark the value at the origin and render it again, or
+leave out the import and render the local event types. Keep the protection marking.
+
+If a version 1 manifest names an enum, composite or collection, render the origin
+again before importing that shape. Upgrade consumers to a Stage release that reads
+version 3 before exporting marked contracts with that release. Older readers reject
+version 3.
 
 ### Supported uses
 
@@ -873,7 +934,8 @@ slices outside the selected scope:
 - projections that read a property carrying an imported type (projections that read
   only other properties of the event can still use it);
 - authored C# bodies that use an identifier with the same name as an imported shared
-  type, even if it names an unrelated member. Comments and strings do not count.
+  type or a local composite that contains one at any depth, even if it names an
+  unrelated member. Comments and strings do not count.
 
 ### Switch from generated copies
 

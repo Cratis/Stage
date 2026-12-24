@@ -1,9 +1,9 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { createContext, useContext, useEffect, type Dispatch, type SetStateAction } from 'react';
+import { createContext, useContext, useEffect, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Breadcrumb } from '@cratis/scene.blueprint.default';
-import { coreComponents, type RegisteredComponentProps } from '@cratis/scene.react';
+import { ScreenTitleContext, ScreenTitleHeadingContext, coreComponents, type RegisteredComponentProps } from '@cratis/scene.react';
 import { useStageData } from './stageData';
 import { stageTitleScreen, withActiveBreadcrumbTitle } from './screenTitle';
 
@@ -16,6 +16,9 @@ export const StageScreenTitleContext = createContext<{
     title: ScreenTitleValue | undefined;
     setTitle: Dispatch<SetStateAction<ScreenTitleValue | undefined>>;
 } | undefined>(undefined);
+
+/** The screens whose model declares a title of its own, which Scene composes onto one heading. */
+export const StageDeclaredTitlesContext = createContext<ReadonlySet<string>>(new Set());
 
 export function useStageScreenTitleKey(): string {
     const { screen, parameters } = useStageData();
@@ -36,6 +39,17 @@ function useScreenTitle(props: RegisteredComponentProps): string | undefined {
     const { screen } = useStageData();
     const key = useStageScreenTitleKey();
     return props.element.properties[stageTitleScreen] === screen && title?.key === key ? title.value : undefined;
+}
+
+/** Supplies the loaded title of a screen with a declared title to the one heading Scene composed that title onto. */
+export function StageDeclaredTitleScope({ screen, children }: { screen: string | undefined; children: ReactNode }) {
+    const declared = useContext(StageDeclaredTitlesContext).has(screen ?? '');
+    const title = useContext(StageScreenTitleContext)?.title;
+    const heading = useContext(ScreenTitleHeadingContext);
+    const key = useStageScreenTitleKey();
+    // Without a heading to belong to, Scene would give the title to every heading.
+    const loaded = declared && heading !== undefined && title?.key === key ? title.value : undefined;
+    return <ScreenTitleContext.Provider value={loaded}>{children}</ScreenTitleContext.Provider>;
 }
 
 const CoreTitle = coreComponents['core:title'];

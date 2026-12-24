@@ -129,7 +129,7 @@ conversion diagnostics before creating a profile; warnings alone do not refuse i
 | `STAGE-SCENE-ARRANGEMENT-002` | Error | Unsupported container kind |
 | `STAGE-SCENE-ARRANGEMENT-003` | Render finding | Unsupported Scene arrangement type |
 | `STAGE-SCENE-ARRANGEMENT-004` | Error | Invalid placement size or unknown size class |
-| `STAGE-SCENE-UI-001` | Error | UI syntax Stage cannot carry over, with its source location. This includes a `title` or another directive beside a `template` in the same screen. |
+| `STAGE-SCENE-UI-001` | Error | UI syntax Stage cannot carry over, with its source location. One `title` can stand beside a `template` in the same screen; a second title or any other directive there is refused. |
 | `STAGE-SCENE-LAYOUT-001` | Warning | Own layout the Stage frontend's fallback cannot draw in full |
 | `STAGE-SCENE-FORM-001` | Warning | An item action opens a form without a populate source, although the form has fields matching the screen's table row. Stage warns when it can identify one table row source. Add `populate from item` to prefill the form. Reported in the render plan and in `/stage/status` notes. |
 | `STAGE-SCENE-FORM-005` | Warning | An item action opens a form that leaves a required command input unsupplied. Stage warns only when no known source can fill the input. Add `with <input> from item.<field>` or a form field. Reported in the render plan and in `/stage/status` notes. |
@@ -556,7 +556,7 @@ state-change destinations, protected identities, body integrity, rejected inline
 `STAGE-ESM-016` version and audit trust refusals. Other `STAGE-ESM-016` errors, such as unsupported
 specification shapes, are owner evidence. So are the shape refusals that share an authorization or
 routing code: a command handler's composite snapshot (`STAGE-ESM-015`), and a production refused for
-an arithmetic condition, duplicate tags or its event type while its destination and mappings render
+its condition, duplicate tags or its event type while its destination and mappings render
 (`STAGE-ESM-006`).
 
 The inventory JSON lists a `kinds` entry for every construct kind except the scope owners. The optional

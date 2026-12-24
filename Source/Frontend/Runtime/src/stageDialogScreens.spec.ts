@@ -35,6 +35,14 @@ describe('drawing a screen of the blueprint confirmation dialog as a decision di
 
     it('clears the flat forms', () => expect(dialog.forms).toEqual([]));
 
+    it('moves a declared title into the dialog', () => {
+        const titled = { ...decision('ConfirmDialog'), title: 'Decide on the order', titleFrom: { data: 'Order', property: 'number' } };
+        const [converted] = asDialogScreens([titled], []);
+        expect(converted.title).toBeUndefined();
+        expect(converted.titleFrom).toBeUndefined();
+        expect((converted.slotContent.content[0] as ExternalComponent).properties.declaredTitle).toEqual('Decide on the order');
+    });
+
     it('leaves a screen that fills another template as it is', () => {
         const other = decision('Workspace');
         expect(asDialogScreens([other], [])[0]).toBe(other);

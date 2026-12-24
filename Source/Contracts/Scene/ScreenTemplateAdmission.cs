@@ -7,8 +7,8 @@ using Cratis.Screenplay.Syntax;
 namespace Cratis.Stage.Contracts.Scene;
 
 /// <summary>
-/// Refuses a screen that applies a template and has other directives beside it. Scene cannot say that mix, and its own
-/// refusal carries neither a diagnostic code nor a source location.
+/// Refuses a screen that applies a template and has anything but one title beside it. Scene cannot say that mix, and its own
+/// refusal carries no diagnostic code.
 /// </summary>
 internal sealed class ScreenTemplateAdmission : ScreenplaySyntaxWalker
 {
@@ -20,7 +20,8 @@ internal sealed class ScreenTemplateAdmission : ScreenplaySyntaxWalker
         var template = screen.Directives.OfType<ScreenTemplateReferenceSyntax>().FirstOrDefault();
         if (template is null) return;
 
-        var other = screen.Directives.FirstOrDefault(directive => !ReferenceEquals(directive, template));
+        var title = screen.Directives.OfType<ScreenTitleSyntax>().FirstOrDefault();
+        var other = screen.Directives.FirstOrDefault(directive => !ReferenceEquals(directive, template) && !ReferenceEquals(directive, title));
         if (other is null) return;
 
         throw new UnsupportedUiSyntax($"{Describe(other)} beside template {template.Name} in screen {screen.Name}", other.Location);

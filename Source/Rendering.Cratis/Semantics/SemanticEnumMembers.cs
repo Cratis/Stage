@@ -12,6 +12,9 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// </summary>
 internal static class SemanticEnumMembers
 {
+    internal static IEnumerable<OriginContractEnumMember> Effective(SemanticConcept concept) =>
+        concept.Values.Select((value, index) => new OriginContractEnumMember(Identifiers.ToPascalCase(value), concept.Numbers is { } numbers ? numbers[index] : index));
+
     internal static IEnumerable<string> Declarations(SemanticConcept concept) =>
         Declarations(concept.Values, concept.Numbers is { } numbers ? numbers : null);
 

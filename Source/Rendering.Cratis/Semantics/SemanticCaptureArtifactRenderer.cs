@@ -18,7 +18,7 @@ internal static class SemanticCaptureArtifactRenderer
 {
     internal static RenderedFile Render(LocatedSemanticSlice located, SemanticCapture capture, SemanticApplicationContext context)
     {
-        var types = new SemanticTypeSystem(context);
+        var types = new SemanticTypeSystem(context) { UseOriginTypes = true };
         var plan = context.CaptureMembers(capture);
         var name = plan.TypeName;
         var sources = capture.EventsSource!.Events.Select(id => context.Events[id]).ToArray();

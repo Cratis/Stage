@@ -26,7 +26,7 @@ internal static class SemanticStateChangeArtifactRenderer
     public static RenderedFile Render(LocatedSemanticSlice located, SemanticApplicationContext context)
     {
         var builder = context.CodeBuilder().Namespace(SliceNaming.Namespace(context.RootNamespace, located.Path));
-        Configure(builder, located, context);
+        Configure(builder, located, context, useOriginTypes: true);
         RenderMembers(builder, located, context);
         var path = Path.Combine([.. SliceNaming.FolderPath(located.Path), SliceNaming.FileName(located.Slice.Name)]);
         return new(path, builder.ToString())
@@ -35,7 +35,7 @@ internal static class SemanticStateChangeArtifactRenderer
         };
     }
 
-    internal static void Configure(CSharpCodeBuilder builder, LocatedSemanticSlice located, SemanticApplicationContext context)
+    internal static void Configure(CSharpCodeBuilder builder, LocatedSemanticSlice located, SemanticApplicationContext context, bool useOriginTypes = false)
     {
         var ownNamespace = SliceNaming.Namespace(context.RootNamespace, located.Path);
         builder.Using("Cratis.Arc.Authorization")
@@ -46,8 +46,7 @@ internal static class SemanticStateChangeArtifactRenderer
         {
             builder.Using("Cratis.Chronicle.EventSequences");
         }
-        if (located.Slice.Commands.SelectMany(command => command.Properties).Concat(located.Slice.Events.Where(context.RendersEventLocally).SelectMany(_ => _.Properties))
-            .Any(_ => SemanticTypeSystem.DeclarationNeedsCommon(_.Type)))
+        if (NeedsCommon(located, context, useOriginTypes))
         {
             builder.Using(context.CommonNamespace);
         }
@@ -117,15 +116,22 @@ internal static class SemanticStateChangeArtifactRenderer
         {
             RenderCommand(builder, command, context, types);
         }
+        var eventTypes = new SemanticTypeSystem(context) { UseOriginTypes = true };
         foreach (var declaredEvent in located.Slice.Events.Where(context.RendersEventLocally))
         {
-            RenderEvent(builder, declaredEvent, types, context);
+            RenderEvent(builder, declaredEvent, eventTypes, context);
         }
         foreach (var command in located.Slice.Commands)
         {
             RenderValidator(builder, command, context);
         }
     }
+
+    internal static bool NeedsCommon(LocatedSemanticSlice located, SemanticApplicationContext context, bool useOriginTypes) =>
+        located.Slice.Commands.SelectMany(command => command.Properties)
+            .Concat(located.Slice.Events.Where(context.RendersEventLocally).SelectMany(@event => @event.Properties))
+            .Any(property => SemanticTypeSystem.DeclarationNeedsCommon(property.Type) &&
+                (!useOriginTypes || !context.ImportedSharedTypes.ContainsKey(property.Type.Target)));
 
     static bool NeedsEventSequenceUsing(SemanticCommand command, SemanticApplicationContext context) =>
         command.Produces.Length > 1 || command.Produces.Any(produced =>

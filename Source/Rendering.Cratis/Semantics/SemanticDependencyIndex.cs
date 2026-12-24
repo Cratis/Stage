@@ -15,12 +15,13 @@ internal sealed class SemanticDependencyIndex
 
     /// <summary>Builds a deterministic snapshot without modifying the application or its execution plan.</summary>
     /// <param name="context">The application whose references are indexed.</param>
-    internal SemanticDependencyIndex(SemanticApplicationContext context)
+    /// <param name="preserveMembers">Whether edges should retain the referenced member rather than its owner.</param>
+    internal SemanticDependencyIndex(SemanticApplicationContext context, bool preserveMembers = false)
     {
         var graph = new SemanticDependencyGraph();
         var builder = new SemanticDependencyBuilder(context, graph);
         builder.Build();
-        Edges = graph.Resolve();
+        Edges = graph.Resolve(preserveMembers);
         IncompleteReasons = graph.IncompleteReasons;
         Incompleteness = graph.Incompleteness;
         _dependents = Edges.GroupBy(edge => edge.Dependency).ToDictionary(

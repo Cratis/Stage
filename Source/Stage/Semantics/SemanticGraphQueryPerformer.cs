@@ -22,7 +22,8 @@ namespace Cratis.Stage.Semantics;
 /// </summary>
 /// <remarks>
 /// The role check is the model's own policy evaluation, the same one the other queries use, so a graph query is no more open than the
-/// policy it declares. A query that is observable re-runs when the graph's projection writes, which Chronicle reports as a change in the world.
+/// policy it declares. A policy that reads recorded state is decided from the runtime's current world. A query that is observable is authorized
+/// again and re-runs when the graph's projection writes, which Chronicle reports as a change in the world.
 /// </remarks>
 [IgnoreConvention]
 internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
@@ -96,41 +97,43 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
     /// <inheritdoc/>
     public bool SupportsPaging => false;
 
+    bool ReadsRecordedState => SemanticRecordedStatePolicies.AreUsedBy(_query.Authorization, _runtime.Plan.Model.Application);
+
     /// <inheritdoc/>
-    public bool IsAuthorized(QueryContext context) => Authorize(context) is null || Undecided(context) is not null;
+    public bool IsAuthorized(QueryContext context)
+    {
+        // Arc asks synchronously and answers with a denial only here, so a policy that reads recorded state has to wait for the current
+        // world. What cannot be decided passes, and Perform refuses it as unsupported.
+        var access = Decide(context, Caller()).GetAwaiter().GetResult();
+        return access is SemanticGraphAccess.Allowed or SemanticGraphAccess.Undecided;
+    }
 
     /// <inheritdoc/>
     public async ValueTask<object?> Perform(QueryContext context)
     {
-        if (Authorize(context) is { } refusal)
-        {
-            if (Undecided(context) is { } details)
-            {
-                throw SemanticUnsupportedQueries.Refuse(_query.Id?.ToString() ?? _query.Name, nameof(SemanticExecutionCapability.Authorization), details, _context.HttpContext);
-            }
-
-            throw new SemanticQueryRejected(refusal);
-        }
-
+        var caller = Caller();
         var many = _query.Cardinality == SemanticQueryCardinality.Many;
-        var answer = await Evaluate(context);
+        var answer = await Read(context, caller, _context.HttpContext);
         if (_query.Delivery != SemanticQueryDelivery.Live || _runtime is not ISemanticWorldChanges changes)
         {
             if (many) return answer;
             return answer.Count > 0 ? answer[0] : null;
         }
 
-        // A later answer is produced long after this request, so it reads with the arguments captured now.
-        var arguments = context;
+        // A later answer is produced long after this request, so it is authorized and read with the caller and arguments captured now, and
+        // has no response left to annotate.
+        Func<Task<IReadOnlyList<object>>> read = () => Read(context, caller, null);
         var type = many ? typeof(IEnumerable<>).MakeGenericType(ReadModelType) : ReadModelType;
         return typeof(SemanticGraphQueryPerformer)
             .GetMethod(nameof(Live), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .MakeGenericMethod(type)
-            .Invoke(this, [changes, arguments, ToAnswer(answer, many), many]);
+            .Invoke(this, [changes, read, ToAnswer(answer, many), many]);
     }
 
-    SemanticLiveQuery<T> Live<T>(ISemanticWorldChanges changes, QueryContext context, T initial, bool many) =>
-        new(changes, async () => (T)ToAnswer(await Evaluate(context), many), initial);
+    static bool IsInHostNamespace(IGraphSession session) => string.Equals(session.Namespace, GraphDatabaseName.DefaultNamespace, StringComparison.Ordinal);
+
+    SemanticLiveQuery<T> Live<T>(ISemanticWorldChanges changes, Func<Task<IReadOnlyList<object>>> read, T initial, bool many) =>
+        new(changes, async () => (T)ToAnswer(await read(), many), initial);
 
     object ToAnswer(IReadOnlyList<object> rows, bool many)
     {
@@ -140,13 +143,37 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
         return typed;
     }
 
-    string? Authorize(QueryContext context)
+    async Task<SemanticGraphAccess> Decide(QueryContext context, SemanticCaller caller, SemanticGraphFoldRequest? rows = null)
     {
-        if (_query.Authorization is null) return null;
-        return SemanticGraphQueryAuthorization.Refusal(_query, _runtime.Plan, Caller(), PolicyArguments(context));
+        if (_query.Authorization is null) return new SemanticGraphAccess.Allowed();
+        if (!ReadsRecordedState || _runtime is not ISemanticGraphAccess access) return DecideWithoutState(context, caller);
+
+        return await RowsShareTheRecordedNamespace()
+            ? await access.Decide(_query, caller, PolicyArguments(context), rows)
+            : DecideWithoutState(context, caller);
     }
 
-    string? Undecided(QueryContext context) => SemanticRecordedStatePolicies.UndecidedReason(_query, _runtime.Plan, Caller(), PolicyArguments(context));
+    SemanticGraphAccess DecideWithoutState(QueryContext context, SemanticCaller caller) =>
+        SemanticRecordedStatePolicies.DecideWithoutState(_query, _runtime.Plan, caller, PolicyArguments(context));
+
+    // The recorded state is the host namespace's, so it says nothing about rows of another one. A session connects first when it runs something.
+    async Task<bool> RowsShareTheRecordedNamespace()
+    {
+        if (_sessions is null) return true;
+        await using var session = _sessions.Open(Neo4jAccessMode.Read);
+        return IsInHostNamespace(session);
+    }
+
+    SemanticGraphAccess.Allowed Allowed(SemanticGraphAccess access, HttpContext? http) => access switch
+    {
+        SemanticGraphAccess.Allowed allowed => allowed,
+        SemanticGraphAccess.Undecided undecided => throw SemanticUnsupportedQueries.Refuse(
+            _query.Id?.ToString() ?? _query.Name,
+            nameof(SemanticExecutionCapability.Authorization),
+            undecided.Details,
+            http),
+        _ => throw new SemanticQueryRejected(SemanticRecordedStatePolicies.DeniedReason)
+    };
 
     // An argument the caller leaves out stays out, so a policy that compares with it denies.
     Dictionary<string, SemanticValue> PolicyArguments(QueryContext context)
@@ -165,7 +192,8 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
 
     SemanticCaller Caller() => SemanticCallers.From(_context.HttpContext?.User ?? new ClaimsPrincipal());
 
-    async Task<IReadOnlyList<object>> Evaluate(QueryContext context)
+    // Every answer is authorized here, the later ones of a live query too, so a caller the state stops allowing gets no further rows.
+    async Task<IReadOnlyList<object>> Read(QueryContext context, SemanticCaller caller, HttpContext? http)
     {
         var arguments = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var argument in _query.Arguments)
@@ -175,16 +203,33 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
 
         if (_sessions is null)
         {
-            return await EvaluateOverFold(arguments);
+            var request = FoldRequest(arguments);
+            var access = Allowed(await Decide(context, caller, request), http);
+            return FoldRows(ReadsRecordedState && _runtime is ISemanticGraphAccess ? access.Rows : await _graphs!.Query(request.Query, request.Arguments), http);
         }
 
+        Allowed(await Decide(context, caller), http);
+        var rows = await ReadFromSession(_sessions, context, caller, arguments, http);
+
+        // The rows were read after the decision, so they are given out only when the state still allows the caller.
+        if (ReadsRecordedState) Allowed(await Decide(context, caller), http);
+        return rows;
+    }
+
+    async Task<IReadOnlyList<object>> ReadFromSession(
+        IGraphSessionFactory sessions,
+        QueryContext context,
+        SemanticCaller caller,
+        Dictionary<string, object?> arguments,
+        HttpContext? http)
+    {
+        await using var session = sessions.Open(Neo4jAccessMode.Read);
+        if (ReadsRecordedState && !IsInHostNamespace(session)) Allowed(DecideWithoutState(context, caller), http);
         if (SemanticGraphViews.Collects(_query))
         {
-            await using var viewSession = _sessions.Open(Neo4jAccessMode.Read);
-            return await new SemanticGraphViewReader(_runtime.Plan.Model.Application, _query, _model, ReadModelType).Read(viewSession, arguments, context.CancellationToken);
+            return await new SemanticGraphViewReader(_runtime.Plan.Model.Application, _query, _model, ReadModelType).Read(session, arguments, context.CancellationToken);
         }
 
-        await using var session = _sessions.Open(Neo4jAccessMode.Read);
         var cypher = SemanticGraphCypher.Lower(_query, _graph, arguments, session.DatabaseMode);
         var rows = new List<object>();
         var cursor = await session.Run(cypher.Text, cypher.Parameters);
@@ -198,13 +243,18 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
 
     // Without a configured Neo4j the sandbox answers over its own fold of the committed facts. As in the Cypher lowering, an omitted
     // argument leaves its condition out.
-    async Task<IReadOnlyList<object>> EvaluateOverFold(Dictionary<string, object?> arguments)
+    SemanticGraphFoldRequest FoldRequest(Dictionary<string, object?> arguments)
     {
         var supplied = arguments.ToDictionary(argument => argument.Key, argument => argument.Value?.ToString(), StringComparer.Ordinal);
-        var query = _query with { Conditions = [.. _query.Conditions.Where(condition => condition.Argument is null || supplied.ContainsKey(condition.Argument))] };
-        var rows = await _graphs!.Query(query, supplied) ?? throw new SemanticQueryUnsupported("The sandbox world could not be read to answer the graph query.");
-        return [.. rows.Select(FoldRow)];
+        return new(_query with { Conditions = [.. _query.Conditions.Where(condition => condition.Argument is null || supplied.ContainsKey(condition.Argument))] }, supplied);
     }
+
+    IReadOnlyList<object> FoldRows(IReadOnlyList<Dictionary<string, SemanticValue>>? rows, HttpContext? http) =>
+        [.. (rows ?? throw SemanticUnsupportedQueries.Refuse(
+            _query.Id?.ToString() ?? _query.Name,
+            "World",
+            "The sandbox world could not be read to answer the graph query.",
+            http)).Select(FoldRow)];
 
     DynamicReadModel FoldRow(Dictionary<string, SemanticValue> values)
     {

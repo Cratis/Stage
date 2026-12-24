@@ -14,7 +14,7 @@ internal static class SemanticPublicationArtifactRenderer
 {
     internal static RenderedFile Render(LocatedSemanticSlice located, SemanticProjection projection, SemanticApplicationContext context)
     {
-        var types = new SemanticTypeSystem(context);
+        var types = new SemanticTypeSystem(context) { UseOriginTypes = true };
         var target = context.Events[projection.ReadModel];
         var name = Identifiers.ToPascalCase(projection.Name);
         var builder = context.CodeBuilder().Using("System.Linq").Namespace(SliceNaming.Namespace(context.RootNamespace, located.Path));

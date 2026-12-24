@@ -631,11 +631,18 @@ a `narrow` policy such as `request.requestedBy == $identity.id` returns the reco
 caller that is not authenticated, has none of these claims, or has two different values of the deciding claim has no
 identifier, and a policy that compares with it denies.
 
-A policy that reads recorded state is decided against the state of the session, for commands and for queries by key.
-A query first reads what has been recorded since; a command check does not. A record that does not exist denies.
-Graph queries cannot be authorized this way: when such a policy decides whether the caller gets in, the query responds
-with HTTP 501 and `Stage-Unsupported-Capability: Authorization`, and `/stage/semantic/admission` lists the query as
-unsupported.
+A policy that reads recorded state is decided against the state of the session, for commands, queries by key and graph
+queries. A query first reads what has been recorded since; a command check does not. A record that does not exist denies.
+A live query is decided again for every answer, and ends when the state stops allowing the caller.
+
+When such a policy decides whether the caller gets in to a graph query and its state cannot be read or computed, the
+query responds with HTTP 501 and `Stage-Unsupported-Capability: Authorization`. The same answer is given when the policy
+needs an implementation Stage cannot run. When the caller gets in but the state that holds the rows cannot be read, the
+capability is `World`. `/stage/semantic/admission` lists the
+graph query as unsupported when Stage cannot compute a read model that its policies read.
+
+When graph queries run in Neo4j, the policy is decided before and after the rows are read. The rows can still lag behind
+the state the policy used, because Neo4j is updated separately.
 
 Arc's forwarded-header trust remains off. In sandbox mode, Stage removes every incoming header whose name
 starts with `x-ms-client-principal` (any letter case) from every request, before authentication, static files

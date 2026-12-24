@@ -72,3 +72,30 @@ describe('when a screen table is painted from the active theme', () => {
         }
     });
 });
+
+describe('when a command opens in a pop-up dialog outside the shell', () => {
+    let sheet: HTMLStyleElement;
+
+    beforeEach(() => {
+        sheet = document.createElement('style');
+        sheet.textContent = [require.resolve('@cratis/components/tokens'), require.resolve('@cratis/components/theme'), 'src/app.css'].map(path => readFileSync(path, 'utf8')).join('\n');
+        document.head.append(sheet);
+    });
+
+    afterEach(() => {
+        cleanup();
+        sheet.remove();
+        document.documentElement.removeAttribute('data-scene-color-scheme');
+        document.documentElement.classList.remove('cratis-dark', 'cratis-light');
+    });
+
+    it.each(themes)('should paint the dialog and the inputs of its records and lists in the scheme of $name', theme => {
+        render(<SceneThemeProvider theme={theme}><ColorSchemeMirror /></SceneThemeProvider>);
+        const { container: dialog } = render(<div />, { container: document.body.appendChild(Object.assign(document.createElement('div'), { className: 'cratis-dialog' })) });
+
+        for (const surface of ['--cratis-surface-overlay', '--cratis-control-background', '--layout-background']) {
+            expect(luminance(resolved(dialog, surface)) < 0.2).toBe(theme.isDark ?? false);
+        }
+        expect(contrast(resolved(dialog, '--layout-text-muted'), resolved(dialog, '--cratis-surface-overlay'))).toBeGreaterThanOrEqual(4.5);
+    });
+});

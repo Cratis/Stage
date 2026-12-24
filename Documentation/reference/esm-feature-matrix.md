@@ -75,7 +75,7 @@ With [ESM v82](schemas/esm-v82.schema.json), a root projection `from` handler ca
 changes an existing matching row and never creates one or backfills later. Stage renders it as Chronicle's `UpdateOnly()`
 or `updateOnly: true` on a model-bound `FromEvent` attribute. Stage still refuses update-only child or nested handlers,
 handlers with a parent key, and events shared with a join or join removal (`STAGE-ESM-093`). Chronicle also disallows
-update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.50.0 cannot express those shapes.
+update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.51.0 cannot express those shapes.
 
 Stage's executor honors update-only handlers. Stage refuses to generate a read-model or query specification if its
 events reach an update-only handler of the projection under test (`STAGE-ESM-011`), because Chronicle's `ReadModelScenario`
@@ -86,7 +86,7 @@ With [ESM v83](schemas/esm-v83.schema.json), a read-model query can take its arg
 `$identity.id` or `$identity.userName` rather than from request input. Stage renders a caller-sourced argument without
 exposing it as an endpoint parameter and denies the query when the authenticated caller or the value is missing.
 Lookups by composite key parts remain refused (`STAGE-ESM-047`). Specification fixtures can supply the caller and
-expect denial, including for graph queries. Graph query rendering remains refused (`STAGE-ESM-068`). Models below
+expect denial, including for graph queries whose policies read recorded state. Graph query rendering remains refused (`STAGE-ESM-068`). Models below
 v83 need no migration.
 
 With [ESM v84](schemas/esm-v84.schema.json), `opens: "screen-dialog"` opens a target screen over the active screen.
@@ -121,7 +121,7 @@ Other refusals apply to the single command, trigger, reaction or specification, 
 | Configurable application time zone | Uses the declared default; no deployment override | Refused | `STAGE-ESM-016` (renderer) |
 | Context calendars | The sandbox reads the member's zone from host configuration; specifications use `given time zone`. Missing or invalid zones reject the affected command | Reads the member's zone from `Calendar:Context:<member>` or a host-supplied `ICommandCalendarZones`; missing or invalid zones reject the affected command | Typed code-body calendar context is not generated |
 | Specification with a canonical offset-bearing `given clock` for an admitted command | Runs using that instant, not an options clock | Renders using that instant | — |
-| View specification with `given clock` and given events | Sets the occurrence time of every given event to the authored instant | Sets the same occurrence time in generated read-model and supported snapshot query specifications | Live and Arc query scenarios do not seed events through the read-model fold |
+| View specification with `given clock` and given events | Sets the occurrence time of every given event to the authored instant | Sets the same occurrence time in generated read-model specifications. For a query, the specification must assert a single snapshot query with no authorization policy, calendar, or query-time clock dependency, and use the read-model projection | Live and Arc query scenarios do not seed events through the read-model fold |
 | Specification with `given time zone` | Supplies a context calendar's zone or pins the application-tier zone; a literal command calendar still wins | Supplies the selected member's zone in a direct command specification for a context-calendar command | `STAGE-ESM-016` (other generated uses) |
 | Specification that advances the clock | Specifications in that slice are refused | Refused | `STAGE-ESM-016` |
 | Declared calendar context members | Commands can read a declared time-zone member | Commands can read a declared time-zone member | — |

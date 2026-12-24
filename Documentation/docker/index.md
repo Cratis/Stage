@@ -356,6 +356,10 @@ graphs from there. This holds for the sandbox and for [published mode](../refere
 A tenant named by a request does not separate this data. To keep the data of several tenants apart, run one host for each, with its
 own event store.
 
+Do not set Arc's `ConnectionResolution` (`Cratis:Neo4j:ConnectionResolution` or `Cratis:Arc:ConnectionResolution`) on a Stage
+host. It chooses the Neo4j connection from the tenant of the request, so graph queries could read a server or database other than
+the host's own.
+
 ## Configuration
 
 The host separates **hosting** defaults from **deployment** configuration:

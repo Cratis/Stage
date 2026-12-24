@@ -65,7 +65,7 @@ public static class CratisServiceConfiguration
                 // Otherwise a model without a graph query, and a sandbox without Neo4j, start exactly as before.
                 if (HasNeo4j(builder.Configuration))
                 {
-                    arc.WithNeo4j(options => options.EventStore ??= eventStore);
+                    arc.WithNeo4j(options => options.EventStore ??= eventStore, neo4j => neo4j.WithNamespaceResolver<HostGraphNamespaceResolver>());
                 }
             },
             configureChronicleOptions: options =>

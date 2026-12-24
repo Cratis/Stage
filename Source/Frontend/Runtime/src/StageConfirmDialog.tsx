@@ -27,7 +27,8 @@ export function StageConfirmDialog({ element }: StageConfirmDialogProps) {
     const { routes, parameters, queries, selections } = useStageData();
     const [chosen, setChosen] = useState<string>();
     const first = useRef<HTMLButtonElement>(null);
-    const title = typeof element.properties.title === 'string' ? element.properties.title : '';
+    const { title: screenName, declaredTitle } = element.properties;
+    const title = typeof declaredTitle === 'string' ? declaredTitle : humanize(typeof screenName === 'string' ? screenName : '');
     const decisions = Array.isArray(element.properties.decisions) ? element.properties.decisions as StageDecision[] : [];
     const home = typeof element.properties.home === 'string' ? element.properties.home : undefined;
     const decision = decisions.find(candidate => candidate.command === chosen);
@@ -36,8 +37,8 @@ export function StageConfirmDialog({ element }: StageConfirmDialogProps) {
     useEffect(() => first.current?.focus(), []);
 
     return (
-        <section className='scene-slice-dialog stage-confirm-dialog' role='dialog' aria-label={humanize(title)} data-stage-component={stageConfirmDialogComponent}>
-            <header className='scene-slice-dialog-header'><h2 className='scene-slice-dialog-title'>{humanize(title)}</h2></header>
+        <section className='scene-slice-dialog stage-confirm-dialog' role='dialog' aria-label={title} data-stage-component={stageConfirmDialogComponent}>
+            <header className='scene-slice-dialog-header'><h2 className='scene-slice-dialog-title'>{title}</h2></header>
             <div className='stage-confirm-dialog__decisions'>
                 {decisions.map((candidate, index) => (
                     <button

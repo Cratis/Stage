@@ -731,7 +731,18 @@ var request = new ArtifactRenderRequest(
 var plan = new CratisArtifactRenderPlanner().Plan(request);
 ```
 
-Check `plan.Success` and `plan.Diagnostics`, then run the
+With the Cratis CLI (3.193.0 or later), pass the contracts project and its manifest to
+`--origin-contracts` instead, joined by `=`. Repeat the option for each origin:
+
+```bash
+cratis render ./billing --name Billing --destination ./Billing \
+  --origin-contracts ./Shipping/Shipping.Events.Contracts/Shipping.Events.Contracts.csproj=./Shipping/Shipping.Events.Contracts/Shipping.Events.Contracts.json
+```
+
+Pass the option on every render of the consumer. A full render without it generates
+local copies of the origin's events again, without a warning.
+
+When you plan from C#, check `plan.Success` and `plan.Diagnostics`, then run the
 [publication check](#publication-check) before writing `plan.Artifacts`. If your renders
 add other inputs to the profile, such as realization or sinks, add them here as well.
 
@@ -776,6 +787,41 @@ var result = await CratisRendering.PlanFrom(
 
 A caller-supplied `Profile` must not already carry imports when `OriginContracts` is
 set. `PlanScaffold` refuses imports because it has no source model.
+
+### Check imports before you plan
+
+A tool that takes imports from its user can call `CratisRendering.CheckOriginContracts`
+before it plans or changes any files. The check returns problems instead of throwing,
+and works only on the text you pass:
+
+```csharp
+foreach (var problem in CratisRendering.CheckOriginContracts([import]))
+{
+    var subject = problem.Import is { } position ? $"import {position}" : "imports";
+    Console.Error.WriteLine($"{problem.Code} {subject}: {problem.Message}");
+}
+```
+
+`Import` is the zero-based position in your list, so you can name the option or file the
+user supplied; the message never repeats the path or manifest content. You get at most
+one problem for each import, in list order:
+
+| `Kind` | Cause |
+| --- | --- |
+| `TooManyImports` | More than 16 imports. `Import` is `null` and no import is read. |
+| `InvalidManifest` | The import is `null`, or its manifest is missing, malformed, of an unsupported version or over a limit. |
+| `InvalidProjectPath` | The path is missing, longer than 1024 characters, or not a plain relative path: it must use `/`, with any `..` segments first and no `.` or empty segments, segments that start or end with a space or end with a dot, MSBuild expressions or special characters. |
+| `ProjectMismatch` | The path does not end with the project file name recorded in the manifest. |
+| `DuplicateEventStore` | An earlier import has a manifest for the same event store. |
+
+An empty result means that `WithOriginContracts` and `CratisPlanOptions.OriginContracts`
+accept the list. Planning can still refuse it:
+
+- `PlanScaffold` returns `STAGE-PLAN-035` for any import, because it has no source model.
+- `PlanFrom` returns `STAGE-IMPORT-001` when an import does not match the events the
+  consumer declares, or the consumer uses an imported event in an unsupported way. The
+  check has no consumer model, so the [matching rules](#matching-rules) and
+  [supported uses](#supported-uses) apply only when you plan.
 
 ### If you only use scoped plans
 

@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { SlotRole, type SceneElement } from '@cratis/scene.model';
 import {
     SceneElementView,
@@ -18,9 +18,25 @@ import { StageDataProvider, useStageData } from './stageData';
 import { StageQueryBindings } from './stageQueryBindings';
 import { StageScreenTables } from './stageScreenTables';
 import { ScreenSlice } from './stageStructure';
+import { StageDeclaredTitleScope, StageDeclaredTitlesContext, StageScreenTitleContext, type ScreenTitleValue } from './StageScreenTitle';
 
 function text(value: unknown): string | undefined {
     return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
+/**
+ * A placed screen of several top-level elements composes to a bare `{ id, children }` root. The Stage's walkers read slots, so
+ * this presents those elements as one.
+ */
+export function withRootSlot(element: SceneElement): SceneElement {
+    const { slots, children } = element as { slots?: unknown; children?: SceneElement[] };
+    return !slots && children ? { ...element, slots: { content: children } } as SceneElement : element;
+}
+
+/** Gives a root presented by `withRootSlot` the shape Scene composed it in, with whatever the Stage changed in it. */
+export function withoutRootSlot(element: SceneElement): SceneElement {
+    const { slots, ...root } = element as SceneElement & { slots: Record<string, SceneElement[]> };
+    return { ...root, children: slots.content } as unknown as SceneElement;
 }
 
 /**
@@ -82,6 +98,9 @@ export function StageSlot({ element }: RegisteredComponentProps) {
         'data-scene-slot-routed': shape.routed ? 'true' : undefined,
         'data-scene-slot-route': route ? routedSlotPath(route, shape.routedBy) : undefined,
     };
+    const view = screen && slots && placed && (route
+        ? <StageRoutedScreen name={placed} screen={screen} registry={slots.registry} values={route.parameters} />
+        : <ScreenSlice screen={placed}><StageScreenTables element={withRootSlot(screen)}><SceneElementView element={screen} registry={slots.registry} resolveBinding={data.resolveBinding} /></StageScreenTables></ScreenSlice>);
     const content: ReactNode = (
         <>
             {closable && placed && (
@@ -89,9 +108,7 @@ export function StageSlot({ element }: RegisteredComponentProps) {
                     <button type='button' className='scene-slot-close' aria-label='Close' onClick={close}>Close</button>
                 </div>
             )}
-            {screen && slots && placed && (route
-                ? <StageRoutedScreen name={placed} screen={screen} registry={slots.registry} values={route.parameters} />
-                : <ScreenSlice screen={placed}><StageScreenTables element={screen}><SceneElementView element={screen} registry={slots.registry} resolveBinding={data.resolveBinding} /></StageScreenTables></ScreenSlice>)}
+            {view && placed && slots?.scopeScreen ? slots.scopeScreen(placed, view) : view}
         </>
     );
 
@@ -123,12 +140,20 @@ function StageRoutedScreen({ name, screen, registry, values }: StageRoutedScreen
 
 function StageSlotScreen({ name, screen, registry }: Omit<StageRoutedScreenProps, 'values'>) {
     const data = useStageData();
-    return (
+    const declaresTitle = useContext(StageDeclaredTitlesContext).has(name);
+    const [title, setTitle] = useState<ScreenTitleValue>();
+    const rooted = useMemo(() => withRootSlot(screen), [screen]);
+    const view = (
         <ScreenSlice screen={name}>
-            <StageScreenTables element={screen}>
-                <StageQueryBindings element={screen} />
-                <SceneElementView element={screen} registry={registry} resolveBinding={data.resolveBinding} queryResults={data.queryResults} />
+            <StageScreenTables element={rooted}>
+                <StageQueryBindings element={rooted} publishTitle={declaresTitle} />
+                <StageDeclaredTitleScope screen={name}>
+                    <SceneElementView element={screen} registry={registry} resolveBinding={data.resolveBinding} queryResults={data.queryResults} />
+                </StageDeclaredTitleScope>
             </StageScreenTables>
         </ScreenSlice>
     );
+
+    // Its own title state, so what this screen loads never reaches the primary screen's heading or breadcrumb.
+    return declaresTitle ? <StageScreenTitleContext.Provider value={{ title, setTitle }}>{view}</StageScreenTitleContext.Provider> : view;
 }

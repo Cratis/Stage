@@ -60,7 +60,7 @@ export const navigationReferencePolicies = {
         navigationTemplates: list('ScreenTemplate'),
     } satisfies NavigationFields<StageSceneApplication & { navigationTemplates?: Model.ScreenTemplate[] }>,
     Screen: {
-        name: screen, titleFrom: data, layout, slotContent: slots, forms: list('Form'), contributions: list('Contribution'),
+        name: screen, title: identity, titleFrom: data, layout, slotContent: slots, forms: list('Form'), contributions: list('Contribution'),
         outletContributions: list('OutletContribution'), screenTemplate: layout, behaviors: list('Behavior'), path: data, owner: data, fits: layout,
     } satisfies NavigationFields<Model.Screen>,
     Layout: { name: layout, slots: list('Slot'), arrangement: child('Arrangement'), behaviors: list('Behavior'), metadata: style, outlets: list('Outlet') } satisfies NavigationFields<Model.Layout>,

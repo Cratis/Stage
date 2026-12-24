@@ -73,7 +73,8 @@ internal static class a_seeded_graph_model
 
     internal static string WithDeclaredKeys(bool repeatKeys) => "concept SeededPersonId : Uuid\n" + Source
         .Replace("personId PersonId key", "personId SeededPersonId key", StringComparison.Ordinal)
-        .Replace("groupId GroupId key", "groupId Uuid key", StringComparison.Ordinal) + "\n" + $$"""
+        .Replace("groupId GroupId", "groupId Uuid", StringComparison.Ordinal)
+        .Replace("groupId      GroupId", "groupId      Uuid", StringComparison.Ordinal) + "\n" + $$"""
               specification PreservingSeededKeys
                 given graph Organization
                   has node Person "{{PersonId}}"

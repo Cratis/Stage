@@ -74,6 +74,9 @@ function withTitleScreen(element: SceneElement, name: string): SceneElement {
 // Mark the authored heading before Scene wraps it in templates. The mounted component consumes the title without recomposing slots.
 // A title at the top of the body comes first; a screen whose title is bound to loaded data may carry it inside a section instead.
 export function markScreenHeading(screen: Screen): Screen {
+    // A declared title has its own heading, so no authored heading gives way to the loaded one.
+    if (screen.title?.trim()) return screen;
+
     const heading = screenHeading(screen);
     if (heading) {
         const { slot, index, element } = heading;
@@ -96,12 +99,13 @@ export function markScreenHeading(screen: Screen): Screen {
 /**
  * What a screen is called where the application lists it - in the navigation and the breadcrumb - when the model gave it no label.
  *
- * Only a title at the top of the screen's body names it; a title inside a section or another element names that part, not the screen.
+ * The title the model declares for the screen wins. Otherwise only a title at the top of the screen's body names it; a title inside a section or another element names that part, not the screen.
  *
  * @param screen The screen.
- * @returns The text of the first `core:title` among the elements at the top of the screen's body (the `content` or `main` slot first),
+ * @returns The declared title, otherwise the text of the first `core:title` among the elements at the top of the screen's body (the `content` or `main` slot first),
  * otherwise the screen's name humanized, without a trailing Screen, Page or Dialog.
  */
-export function screenTitle(screen: Pick<Screen, 'name' | 'slotContent'>): string {
+export function screenTitle(screen: Pick<Screen, 'name' | 'slotContent' | 'title'>): string {
+    if (screen.title?.trim()) return screen.title;
     return screenHeading(screen)?.text ?? humanizeScreenName(screen.name);
 }

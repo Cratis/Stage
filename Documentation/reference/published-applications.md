@@ -161,6 +161,10 @@ the options are incomplete. The browser gets the feedback button and the slice m
 The package must also be intact (digest matches), require this runtime version and declare an authentication
 requirement. Anything else exits with code `78` and a message on standard error.
 
+#### One scope
+
+A published host runs [one scope](../docker/index.md#one-scope): tenant headers do not separate the data of the model.
+
 #### Event store
 
 Published applications share one storage server, so each application's Chronicle data is isolated by its event store name.

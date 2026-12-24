@@ -20,6 +20,7 @@ public class when_converting_a_screen_with_directives_beside_its_template : Spec
               query AllBooks => Book[]
               screen Books
                 title "Books"
+                title "All books"
                 template FilteredList
                   main
                     data Book[] via query AllBooks
@@ -33,5 +34,5 @@ public class when_converting_a_screen_with_directives_beside_its_template : Spec
 
     [Fact] void should_refuse_it_as_unsupported_ui_syntax() => _error.ShouldBeOfExactType<UnsupportedUiSyntax>();
     [Fact] void should_name_the_title_the_template_and_the_screen() => ((UnsupportedUiSyntax)_error).Member.ShouldEqual("title beside template FilteredList in screen Books");
-    [Fact] void should_point_at_the_title() => ((UnsupportedUiSyntax)_error).Location.Line.ShouldEqual(9);
+    [Fact] void should_point_at_the_second_title() => ((UnsupportedUiSyntax)_error).Location.Line.ShouldEqual(10);
 }

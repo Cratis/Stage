@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 #if DEBUG
+using System.Collections.Immutable;
 using System.Text.Json;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
@@ -76,6 +77,18 @@ public class when_importing_origin_contracts : given.origin_contract_imports
     }
 
     [Fact]
+    void should_refuse_a_plan_with_two_imports_for_one_event_store() => PlanImports(DuplicateStores()).Diagnostics.Single().Code.ShouldEqual("STAGE-PLAN-035");
+
+    [Fact]
+    void should_refuse_a_plan_with_too_many_imports() => PlanImports(TooManyStores()).Diagnostics.Single().Code.ShouldEqual("STAGE-PLAN-035");
+
+    [Fact]
+    void should_reject_two_imports_for_one_event_store_for_a_profile() => ProfileRefusal(DuplicateStores()).ShouldBeOfExactType<InvalidArtifactRenderContract>();
+
+    [Fact]
+    void should_reject_too_many_imports_for_a_profile() => ProfileRefusal(TooManyStores()).ShouldBeOfExactType<InvalidArtifactRenderContract>();
+
+    [Fact]
     void should_refuse_a_profile_with_a_property_that_has_no_valid_generated_name()
     {
         var manifest = Manifest("Uuid");
@@ -119,5 +132,18 @@ public class when_importing_origin_contracts : given.origin_contract_imports
         refusal.Code.ShouldEqual("STAGE-IMPORT-001");
         return refusal.Message;
     }
+
+    static Exception? ProfileRefusal(ImmutableArray<OriginContractsImport> imports) =>
+        Catch.Exception(() => CratisRendering.WithOriginContracts(CratisRendering.CreateProfile("Contracts", new CratisRenderingOptions("Contracts", "Contracts")), imports));
+
+    ImmutableArray<OriginContractsImport> DuplicateStores() => [.. Enumerable.Repeat(new OriginContractsImport(ProjectPath, Manifest("Uuid").Write()), 2)];
+
+    ImmutableArray<OriginContractsImport> TooManyStores() =>
+        [.. Enumerable.Range(1, 17).Select(index => new OriginContractsImport(ProjectPath, (Manifest("Uuid") with { EventStore = $"Origin{index}" }).Write()))];
+
+    CratisPlanResult PlanImports(ImmutableArray<OriginContractsImport> imports) => CratisRendering.PlanFrom(
+        new LoadedSemanticModel(_model, SemanticExecutionPlan.Compile(_model).Plan),
+        new([PlanSelectionEntry.Module(_model.Application.Modules.Single().Name)]),
+        new(_model.Application.Name, "Contracts", "Contracts") { OriginContracts = imports });
 }
 #endif

@@ -84,6 +84,7 @@ public class when_admitting_compute_units : Specification
     [InlineData(1, false, 1, false)]
     [InlineData(2, false, 2, true)]
     [InlineData(1, true, 1, true)]
+    [InlineData(1, true, 2, true)]
     void should_refuse_only_an_ambiguous_or_conditionally_missing_event_context(int events, bool scheduled, int descriptors, bool refused)
     {
         var compute = new SemanticWorkflowNode("Risk", SemanticWorkflowNodeKind.Compute);
@@ -99,7 +100,10 @@ public class when_admitting_compute_units : Specification
 
         var workflow = new SemanticWorkflow("Collect", default, [.. nodes], []);
 
-        (WorkflowComputeAdmission.TriggerRefusal(workflow, compute, descriptors) is not null).ShouldEqual(refused);
+        var reason = WorkflowComputeAdmission.TriggerRefusal(workflow, compute, descriptors);
+
+        (reason is not null).ShouldEqual(refused);
+        if (events == 1 && scheduled) Assert.Contains("mixed with a non-event trigger", reason, StringComparison.Ordinal);
     }
 
     static BodyUnitEntry Compile(LoadedSemanticModel loaded)

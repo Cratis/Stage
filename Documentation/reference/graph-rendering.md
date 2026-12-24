@@ -67,7 +67,7 @@ A graph construct that cannot be expressed is refused with a named diagnostic. I
 
 ## Graph queries in the sandbox
 
-The sandbox serves each graph query as an ordinary query of the slice that declares its read model, through Arc's graph session. When the host is told where Neo4j is (`Cratis:Neo4j:Server`) the query runs there, on the graphs of the [host's one scope](../docker/index.md#one-scope). Without it, the sandbox answers from its fold of the committed facts: an omitted argument leaves its condition out, and rows follow the fold's key order.
+The sandbox serves each graph query as an ordinary query of the slice that declares its read model, through Arc's graph session. When the host is told where Neo4j is (`Cratis:Neo4j:Server`) the query runs there, on the graphs of the [host's one scope](../docker/index.md#one-scope). Without it, the sandbox answers from its fold of the committed facts: an omitted argument leaves its condition out, and rows follow the fold's key order. A policy that reads recorded state is decided from the [state of the session](../docker/index.md#sandbox-identity).
 
 A flat graph query (ESM v40) is lowered to one parameterized Cypher query from its `match`, `where` and `return`, and returns one row per path. In single-database mode every node and edge of the pattern is matched in the namespace of the session.
 
@@ -97,7 +97,7 @@ A condition whose argument the caller leaves out is left out of the query, as it
 
 Generated specifications seed `given graph` nodes and edges through Chronicle's `GraphScenario.SeedNode` and `SeedEdge` APIs during `Establish()`. Seeds include the declared key or identity property as well as the other supplied properties. The scenario then appends the given events followed by the `when append` event, if present, and reads back the `then graph` assertions. A specification with no events reads back its seeded state directly.
 
-The specification executor separately runs `given graph` and `then graph` specifications with Stage's own graph fold, the one the live runtime reads a graph back with. Specifications that expect query results (`then` query rows) are decided with the same fold, by evaluating the declared graph queries over it. Both apply the five graph operations (upsert node, set properties, delete node, upsert edge, delete edge) to an in-memory property graph. The results are reported with the slice kind `Graph` and are selected with the slice that owns them, or with any module, feature or application scope that contains it.
+The specification executor separately runs `given graph` and `then graph` specifications with Stage's own graph fold, the one the live runtime reads a graph back with. Specifications that expect query results (`then` query rows) are decided with the same fold, by evaluating the declared graph queries over it. Both apply the five graph operations (upsert node, set properties, delete node, upsert edge, delete edge) to an in-memory property graph. A policy that reads recorded state is decided from the given and appended events, not from `given graph`. The results are reported with the slice kind `Graph` and are selected with the slice that owns them, or with any module, feature or application scope that contains it.
 
 ## The Chronicle release gate
 

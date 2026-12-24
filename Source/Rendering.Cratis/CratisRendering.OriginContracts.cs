@@ -10,6 +10,17 @@ namespace Cratis.Stage.Rendering.Cratis;
 public static partial class CratisRendering
 {
     /// <summary>
+    /// Finds every import that <see cref="WithOriginContracts"/> and <see cref="CratisPlanOptions.OriginContracts"/> would refuse, without throwing or reading any files.
+    /// </summary>
+    /// <param name="imports">The contracts projects to check.</param>
+    /// <returns>At most one problem for each import, in list order, or an empty array when the imports are accepted.</returns>
+    /// <remarks>
+    /// The check has no consumer model, so accepted imports can still be refused when planning because they do not match the events the consumer declares.
+    /// </remarks>
+    public static ImmutableArray<OriginContractsImportProblem> CheckOriginContracts(ImmutableArray<OriginContractsImport> imports) =>
+        OriginContractsInput.Check(imports, out _);
+
+    /// <summary>
     /// Adds the event contracts projects of other applications, so a render at any scope uses their event types instead of generating local copies.
     /// </summary>
     /// <param name="profile">The resolved profile.</param>

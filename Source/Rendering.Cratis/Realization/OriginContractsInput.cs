@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using Cratis.Stage.Contracts.Rendering;
@@ -29,6 +30,58 @@ internal static class OriginContractsInput
     const int MaxInputBytes = MaxImports * (OriginContractsManifest.MaxBytes + (MaxPathLength * 6) + 64);
 
     /// <summary>
+    /// Validates caller-supplied imports.
+    /// </summary>
+    /// <param name="imports">Caller-supplied imports.</param>
+    /// <param name="references">The validated references when there are no problems, otherwise an empty array.</param>
+    /// <returns>At most one problem for each import, in list order.</returns>
+    internal static ImmutableArray<OriginContractsImportProblem> Check(ImmutableArray<OriginContractsImport> imports, out ImmutableArray<OriginContractsReference> references)
+    {
+        references = [];
+        if (imports.IsDefaultOrEmpty) return [];
+        if (imports.Length > MaxImports)
+        {
+            return [new(OriginContractsImportProblemKind.TooManyImports, null, $"At most {MaxImports} origin contracts imports are supported.")];
+        }
+
+        var stores = new HashSet<string>(StringComparer.Ordinal);
+        var accepted = ImmutableArray.CreateBuilder<OriginContractsReference>(imports.Length);
+        var problems = ImmutableArray.CreateBuilder<OriginContractsImportProblem>();
+        for (var index = 0; index < imports.Length; index++)
+        {
+            var import = imports[index];
+            if (!OriginContractsManifest.TryRead(import?.Manifest, out var manifest))
+            {
+                problems.Add(new(OriginContractsImportProblemKind.InvalidManifest, index, "The origin contracts manifest is malformed, has an unsupported version or exceeds a limit."));
+                continue;
+            }
+
+            // Claim the store even when the path is refused, so a later duplicate is reported in the same check.
+            var unique = stores.Add(manifest.EventStore);
+            var path = import!.ProjectPath;
+            if (!IsRelativePath(path))
+            {
+                problems.Add(new(OriginContractsImportProblemKind.InvalidProjectPath, index, $"The origin contracts project path must be a relative path of at most {MaxPathLength} characters that uses forward slashes, has any '..' segments first and has no '.' or empty segments, segments that start or end with a space or end with a dot, MSBuild expressions or special characters."));
+            }
+            else if (!IsFor(path, manifest.Project))
+            {
+                problems.Add(new(OriginContractsImportProblemKind.ProjectMismatch, index, "The origin contracts project path must end with the project file name in the manifest."));
+            }
+            else if (!unique)
+            {
+                problems.Add(new(OriginContractsImportProblemKind.DuplicateEventStore, index, "An earlier origin contracts import is for the same event store."));
+            }
+            else
+            {
+                accepted.Add(new(path, manifest));
+            }
+        }
+
+        if (problems.Count == 0) references = accepted.ToImmutable();
+        return problems.ToImmutable();
+    }
+
+    /// <summary>
     /// Adds a canonical input for the option, leaving a profile with no option unchanged.
     /// </summary>
     /// <param name="profile">The base profile.</param>
@@ -39,18 +92,10 @@ internal static class OriginContractsInput
     {
         updated = profile;
         if (imports.IsDefaultOrEmpty) return true;
-        if (imports.Length > MaxImports) return false;
+        if (!Check(imports, out var references).IsEmpty) return false;
 
-        var references = ImmutableArray.CreateBuilder<OriginContractsReference>(imports.Length);
-        foreach (var import in imports)
-        {
-            if (import is null || !OriginContractsManifest.TryRead(import.Manifest, out var manifest) || !ValidPath(import.ProjectPath, manifest.Project)) return false;
-            references.Add(new(import.ProjectPath, manifest));
-        }
-        if (!Unique(references)) return false;
-
+        // The per-import limits already keep these bytes within MaxInputBytes.
         var bytes = Serialize(references);
-        if (bytes.Length > MaxInputBytes) return false;
         var input = ArtifactRenderInput.Create(Name, Version, [.. bytes]);
         updated = ArtifactRenderProfile.Create(profile.Target, profile.TargetVersion, profile.Renderer, profile.RendererVersion, [.. profile.Inputs, input]);
         return true;
@@ -75,7 +120,7 @@ internal static class OriginContractsInput
             var candidate = JsonSerializer.Deserialize<ImmutableArray<OriginContractsReference>>(bytes, OriginContractsManifest.StrictJson);
             if (candidate.IsDefaultOrEmpty || candidate.Length > MaxImports ||
                 candidate.Any(reference => reference?.Manifest?.IsValid() != true ||
-                    !ValidPath(reference.ProjectPath, reference.Manifest.Project)) ||
+                    !IsRelativePath(reference.ProjectPath) || !IsFor(reference.ProjectPath, reference.Manifest.Project)) ||
                 !Unique(candidate) || !bytes.SequenceEqual(Serialize(candidate)))
             {
                 return false;
@@ -101,7 +146,7 @@ internal static class OriginContractsInput
         return references.All(reference => stores.Add(reference.Manifest.EventStore));
     }
 
-    static bool ValidPath(string? path, string project)
+    static bool IsRelativePath([NotNullWhen(true)] string? path)
     {
         if (string.IsNullOrEmpty(path) || path.Length > MaxPathLength || path.Any(character =>
             char.IsControl(character) || char.IsSurrogate(character) || "\\:$%@*?;<>\"|".Contains(character)))
@@ -109,8 +154,9 @@ internal static class OriginContractsInput
             return false;
         }
 
-        var parts = path.Split('/');
-        return parts[^1] == project && parts.SkipWhile(part => part == "..").All(part =>
+        return path.Split('/').SkipWhile(part => part == "..").All(part =>
             part.Length > 0 && part != "." && part != ".." && part == part.Trim() && part[^1] != '.');
     }
+
+    static bool IsFor(string path, string project) => path[(path.LastIndexOf('/') + 1)..] == project;
 }

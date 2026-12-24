@@ -353,7 +353,7 @@ serve model files, so ship the asset with the application's own static web root.
 A Stage host runs one scope, `Default`, today. It stores the events of the model there, and builds and queries read models and
 graphs from there. This holds for the sandbox and for [published mode](../reference/published-applications.md#run-in-published-mode).
 
-A tenant named by a request does not separate data. To keep the data of several tenants apart, run one host for each, with its
+A tenant named by a request does not separate this data. To keep the data of several tenants apart, run one host for each, with its
 own event store.
 
 ## Configuration

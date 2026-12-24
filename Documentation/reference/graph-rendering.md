@@ -69,7 +69,7 @@ A graph construct that cannot be expressed is refused with a named diagnostic. I
 
 The sandbox serves each graph query as an ordinary query of the slice that declares its read model, through Arc's graph session. When the host is told where Neo4j is (`Cratis:Neo4j:Server`) the query runs there, on the graphs of the [host's one scope](../docker/index.md#one-scope). Without it, the sandbox answers from its fold of the committed facts: an omitted argument leaves its condition out, and rows follow the fold's key order.
 
-A flat graph query (ESM v40) is lowered to one parameterized Cypher query from its `match`, `where` and `return`, and returns one row per path.
+A flat graph query (ESM v40) is lowered to one parameterized Cypher query from its `match`, `where` and `return`, and returns one row per path. In single-database mode every node and edge of the pattern is matched in the namespace of the session.
 
 A query that collects nested rows (ESM v54) has the shape of a Chronicle graph view, and Stage reads it as one:
 

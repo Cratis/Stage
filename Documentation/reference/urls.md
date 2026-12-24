@@ -319,7 +319,7 @@ These observable transports serve the model's live queries; snapshot queries and
 conventional `All`/`ById` queries remain one-shot.
 
 The **`X-Correlation-Id`** request header is honored on every call, to correlate the call with what it caused. No header
-selects a separate set of data: a Stage host runs [one scope](../docker/index.md#one-scope).
+selects a separate set of the model's data: a Stage host runs [one scope](../docker/index.md#one-scope).
 
 ## Sandbox acting-user selection
 

@@ -163,7 +163,7 @@ requirement. Anything else exits with code `78` and a message on standard error.
 
 #### One scope
 
-A published host runs [one scope](../docker/index.md#one-scope): tenant headers do not separate the application's data.
+A published host runs [one scope](../docker/index.md#one-scope): tenant headers do not separate the data of the model.
 
 #### Event store
 

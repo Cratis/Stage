@@ -139,7 +139,7 @@ public class when_importing_origin_contracts : given.a_translation_specification
         return refusal.Message;
     }
 
-    static Exception ProfileRefusal(ImmutableArray<OriginContractsImport> imports) =>
+    static Exception? ProfileRefusal(ImmutableArray<OriginContractsImport> imports) =>
         Catch.Exception(() => CratisRendering.WithOriginContracts(CratisRendering.CreateProfile("Contracts", new CratisRenderingOptions("Contracts", "Contracts")), imports));
 
     ImmutableArray<OriginContractsImport> DuplicateStores() => [.. Enumerable.Repeat(new OriginContractsImport(ProjectPath, Manifest("Uuid").Write()), 2)];

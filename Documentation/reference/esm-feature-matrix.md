@@ -114,6 +114,7 @@ Other refusals apply to the single command, trigger, reaction or specification, 
 | Feature | Sandbox | Renderer | Diagnostic |
 | --- | --- | --- | --- |
 | `Time` primitive (ESM v86) | The model is refused | The model is refused, including on the legacy syntax path | `STAGE-ESM-016` |
+| `scenario` in a feature (authoring preview) | The model is refused | The model is refused | `PLAY0268` from the compiler; `STAGE-ESM-016` on the legacy syntax path |
 | Application triggers and the reactions they start | Refused individually, not executed; the rest of the model runs | Refused | `STAGE-ESM-024` |
 | `now`, `today` and `date of` in scalar command conditions and property validation rules | Runs using the supplied operation instant, with UTC, an application time zone or a literal command calendar | Renders using the captured command receipt instant and the command calendar | — |
 | Clock expressions in command `produces` mappings (ESM 62) | Run from the command receipt; a reaction uses the triggering event’s `Occurred` | Render from the command receipt into required event properties | `STAGE-ESM-039` (reaction invocation); optional event properties remain refused |

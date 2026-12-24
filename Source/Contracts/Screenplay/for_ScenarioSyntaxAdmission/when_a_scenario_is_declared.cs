@@ -28,4 +28,5 @@ public class when_a_scenario_is_declared : Specification
     }
 
     [Fact] void should_refuse_the_model() => _failure.ShouldBeOfExactType<InvalidEventModel>();
+    [Fact] void should_name_the_code_and_the_scenario() => _failure.Message.ShouldContain("STAGE-ESM-016: Stage does not support scenarios; scenario 'Deliver'");
 }

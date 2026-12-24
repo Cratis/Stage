@@ -41,8 +41,8 @@ internal static partial class SemanticWorldRebuilder
             throw new SemanticWorldRebuildRefused($"A modeled event uses the reserved stored name '{SemanticDispatchIntents.EventTypeId}'.");
         }
 
-        // Dispatch intents are bookkeeping, not facts: skipped by exact id and never decoded, so no intent content can refuse a rebuild.
-        history = [.. history.Where(@event => !SemanticDispatchIntents.IsDispatchIntent(@event.Context.EventType))];
+        // Dispatch intents and the events of host extensions are not facts: skipped by exact id and never decoded, so their content cannot refuse a rebuild.
+        history = [.. history.Where(@event => HostExtensionEvents.IsFact(plan, @event.Context.EventType))];
         var ordinals = SeedOrdinals(history);
         evidence ??= SemanticStorageEvidence.None;
         var facts = history.Select(@event => Fact(plan, @event, exact, evidence with { Ordinal = ordinals.GetValueOrDefault(@event.Context.SequenceNumber) })).ToImmutableArray();

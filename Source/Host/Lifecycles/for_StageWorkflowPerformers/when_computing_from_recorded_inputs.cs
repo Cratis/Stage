@@ -86,6 +86,26 @@ public class when_computing_from_recorded_inputs
         Assert.Equal(2, observed.Count);
     }
 
+    [Fact]
+    public async Task should_fail_without_running_the_body_for_a_recorded_event_the_workflow_is_not_triggered_by()
+    {
+        const string Foreign = "another-contract";
+        var loaded = await a_compute_workflow.Load();
+        var called = false;
+        await using var bodies = a_compute_workflow.Bodies(loaded, _ =>
+        {
+            called = true;
+            return a_compute_workflow.Reply("review", a_compute_workflow.Field("score", SemanticValue.Number(7)), a_compute_workflow.Field("reason", SemanticValue.Text("late")));
+        });
+        var (performer, invocation) = SetUp(loaded.Plan, bodies, change: recorded => recorded with { EventContract = Foreign });
+
+        var outcome = await performer.Perform(invocation, CancellationToken.None);
+
+        outcome.Status.ShouldEqual(WorkflowNodeOutcomeStatus.Failed);
+        outcome.Reason.Value.Contains(Foreign, StringComparison.Ordinal).ShouldBeFalse();
+        called.ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -222,12 +242,13 @@ public class when_computing_from_recorded_inputs
         return WorkflowComputeSnapshot.Record(plan, workflow, key, [new(status.Id, SemanticValue.Text("sent"))], fact);
     }
 
-    static (IWorkflowNodePerformer Performer, WorkflowNodeInvocation Invocation) SetUp(SemanticExecutionPlan plan, SemanticBodyExecution bodies, string? note = null)
+    static (IWorkflowNodePerformer Performer, WorkflowNodeInvocation Invocation) SetUp(SemanticExecutionPlan plan, SemanticBodyExecution bodies, string? note = null, Func<WorkflowComputeSnapshot, WorkflowComputeSnapshot>? change = null)
     {
         var workflow = plan.Model.Application.Workflows.Single(candidate => candidate.Name == a_compute_workflow.Workflow);
         var capability = WorkflowGraphSpecs.ComputeCapability(workflow.Name, a_compute_workflow.Node);
         var performer = new StageWorkflowPerformers(plan, () => throw new InvalidOperationException("No live subject is available to compute."), bodies).For(new(capability, 1))!;
         var recorded = Record(plan, note);
+        if (change is not null) recorded = change(recorded);
         var payload = JsonSerializer.Serialize(new { trigger = new { payload = new Dictionary<string, WorkflowComputeSnapshot> { [WorkflowComputeSnapshot.Member] = recorded } }, nodes = new { } });
         return (performer, new(new(new("Default"), new("run")), new(new(a_compute_workflow.Node), new("root"), 1), new(1), new("key"), new("{}"), new(payload), []));
     }

@@ -19,10 +19,10 @@ public static class WorkflowComputeAdmission
         var events = triggers.Where(trigger => trigger.TriggerKind == SemanticWorkflowTriggerKind.Event)
             .Select(trigger => trigger.Event).Distinct().Count();
         var mixedTriggers = events == 1 && triggers.Any(trigger => trigger.TriggerKind != SemanticWorkflowTriggerKind.Event);
-        var reason = (descriptorCount > 1 || events > 1, mixedTriggers) switch
+        var reason = (events > 1, mixedTriggers, descriptorCount > 1) switch
         {
-            (true, _) => "more than one event context is possible",
-            (_, true) => "its event trigger is mixed with a non-event trigger",
+            (false, true, _) => "its event trigger is mixed with a non-event trigger",
+            (true, _, _) or (_, _, true) => "more than one event context is possible",
             _ => null
         };
         return reason is null ? null : $"Workflow '{workflow.Name}' node '{node.Name}' cannot select a compute context: {reason}.";

@@ -18,7 +18,7 @@ internal static class SemanticOriginContracts
     /// </summary>
     /// <param name="context">The indexed consumer application.</param>
     /// <param name="references">The admitted import inputs.</param>
-    /// <param name="diagnostics">The blocking diagnostics to add to.</param>
+    /// <param name="diagnostics">The diagnostics to add to.</param>
     /// <returns>The event and type contracts matched to their consumer declarations.</returns>
     internal static (IReadOnlyDictionary<SemanticId, OriginContractEvent> Events, IReadOnlyDictionary<SemanticId, OriginContractDefinition> Types) Match(
         SemanticApplicationContext context,
@@ -35,9 +35,14 @@ internal static class SemanticOriginContracts
         {
             var origin = reference.Manifest;
             var consumers = foreignEvents[origin.EventStore];
-            if (!consumers.Any())
+            var declaredOrigin = consumers.FirstOrDefault()?.Origin;
+            if (declaredOrigin is null)
             {
                 diagnostics.Add(Error(context.Application.Id, "An origin contracts import is not used by any foreign event. Remove the unused import."));
+            }
+            if (origin.Version != OriginContractsManifest.CurrentVersion)
+            {
+                WarnAboutLegacyMarkings(context.Application.Id, declaredOrigin, diagnostics);
             }
 
             var contracts = origin.Events.ToDictionary(@event => (@event.Id, @event.Generation));
@@ -67,6 +72,16 @@ internal static class SemanticOriginContracts
     /// <returns>The blocking renderer diagnostic.</returns>
     internal static ArtifactRenderDiagnostic Error(SemanticId owner, string message) =>
         new("STAGE-IMPORT-001", ArtifactRenderDiagnosticSeverity.Error, message, owner);
+
+    static void WarnAboutLegacyMarkings(SemanticId owner, string? declaredOrigin, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        var source = declaredOrigin is null ? "The imported origin contracts manifest" : $"The origin contracts manifest of '{declaredOrigin}'";
+        diagnostics.Add(new(
+            "STAGE-IMPORT-002",
+            ArtifactRenderDiagnosticSeverity.Warning,
+            $"{source} does not state the compliance marking of its values, so the markings cannot be checked.",
+            owner));
+    }
 
     static bool IsScalar(string kind) => kind is "primitive" or "concept";
 
@@ -138,6 +153,8 @@ internal static class SemanticOriginContracts
             path += "[]";
         }
 
+        ValidateMarkings(declared, origin, path, refuse);
+
         if (IsScalar(declared.Kind) && IsScalar(origin.Kind))
         {
             if (declared.Primitive != origin.Primitive) refuse(path, $"is {declared.Primitive} here and {origin.Primitive} at the origin");
@@ -153,6 +170,14 @@ internal static class SemanticOriginContracts
         if (LastName(declared.Type!) == LastName(definition.Type)) return (definition, path);
         refuse(path, $"names type '{LastName(declared.Type!)}' here and '{LastName(definition.Type)}' at the origin");
         return (null, path);
+    }
+
+    static void ValidateMarkings(OriginContractProperty declared, OriginContractProperty origin, string path, Action<string, string> refuse)
+    {
+        // Unknown markings are warned about once for the whole import.
+        if (origin.Compliance.IsDefaultOrEmpty) return;
+        var missing = origin.Compliance.Except(declared.Compliance, StringComparer.Ordinal).ToArray();
+        if (missing.Length != 0) refuse(path, $"is marked {string.Join(", ", missing)} at the origin and is not marked so here");
     }
 
     static bool LegacyShape(OriginContractProperty property, int definitionCount) => property.Kind switch

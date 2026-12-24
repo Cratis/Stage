@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
@@ -16,8 +17,9 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 internal sealed record OriginContractProperty(string Name, string Kind, string? Primitive, string? Type, bool Optional)
 {
     string? _element;
+    ImmutableArray<string> _compliance;
 
-    /// <summary>Gets the scalar kind of a version 2 collection element.</summary>
+    /// <summary>Gets the scalar kind of a collection element, present from version 2.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Element
     {
@@ -29,7 +31,24 @@ internal sealed record OriginContractProperty(string Name, string Kind, string? 
         }
     }
 
-    internal bool HasElement { get; private init; }
+    /// <summary>Gets the version 3 markings of the value or collection element, empty when not marked.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ImmutableArray<string> Compliance
+    {
+        get => _compliance;
+        init
+        {
+            _compliance = value;
+            HasCompliance = true;
+        }
+    }
 
-    internal OriginContractProperty AsElement() => new(Name, Element!, Primitive, Type, false);
+    internal bool HasElement { get; private init; }
+    internal bool HasCompliance { get; private init; }
+
+    internal OriginContractProperty AsElement()
+    {
+        var element = new OriginContractProperty(Name, Element!, Primitive, Type, false);
+        return HasCompliance ? element with { Compliance = Compliance } : element;
+    }
 }

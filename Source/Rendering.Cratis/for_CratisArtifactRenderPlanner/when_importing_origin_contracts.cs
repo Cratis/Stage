@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 #if DEBUG
+using System.Collections.Immutable;
 using System.Text.Json;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
@@ -60,7 +61,7 @@ public class when_importing_origin_contracts : given.a_translation_specification
         var contract = manifest.Events.Single();
         var text = failure switch
         {
-            "unknown version" => (manifest with { Version = 3 }).Write(),
+            "unknown version" => (manifest with { Version = 4 }).Write(),
             "duplicate member" => manifest.Write().Insert(1, "\"version\":1,"),
             "unknown member" => manifest.Write().Insert(1, "\"extra\":1,"),
             "invalid CLR name" => (manifest with { Events = [contract with { Type = "Shipping.Class;" }] }).Write(),
@@ -89,6 +90,44 @@ public class when_importing_origin_contracts : given.a_translation_specification
         result.Success.ShouldBeFalse();
         Assert.Empty(result.Artifacts);
         result.Diagnostics.Single().Code.ShouldEqual("STAGE-PLAN-035");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void should_reject_markings_in_a_legacy_manifest(int version)
+    {
+        var manifest = version == 1 ? Manifest("Uuid") : DeliveryManifest();
+
+        RefuseMarkings(WithMarking(manifest, []).Write());
+    }
+
+    [Theory]
+    [InlineData("all missing")]
+    [InlineData("missing event property")]
+    [InlineData("missing composite member")]
+    [InlineData("unknown marking")]
+    [InlineData("repeated marking")]
+    [InlineData("null array")]
+    [InlineData("null item")]
+    public void should_reject_a_version_three_manifest_with_invalid_markings(string failure)
+    {
+        const string unknownMarking = "not-a-standard-marking";
+        var manifest = DeliveryManifest(includeMarkings: failure != "all missing") with { Version = 3 };
+        var text = failure switch
+        {
+            "all missing" => manifest.Write(),
+            "missing event property" => WithMarking(manifest, default).Write(),
+            "missing composite member" => ChangeManifest(manifest, "missing composite marking").Write(),
+            "unknown marking" => WithMarking(manifest, [unknownMarking]).Write(),
+            "repeated marking" => WithMarking(manifest, ["personal", "personal"]).Write(),
+            "null array" => manifest.Write().Replace("\"compliance\": []", "\"compliance\": null", StringComparison.Ordinal),
+            "null item" => WithMarking(manifest, [null!]).Write(),
+            _ => throw new ArgumentOutOfRangeException(nameof(failure))
+        };
+
+        var diagnostic = RefuseMarkings(text);
+        Assert.False(diagnostic.Message.Contains(unknownMarking, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -141,6 +180,64 @@ public class when_importing_origin_contracts : given.a_translation_specification
         Assert.Empty(result.Artifacts);
         Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-001" && diagnostic.Artifact == ForeignEvent().Id &&
             diagnostic.Message.Contains(path, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    void should_refuse_a_marked_origin_value_declared_as_a_primitive()
+    {
+        var origin = Manifest("Uuid") with { Version = 3, Definitions = [] };
+        var result = PlanImport(ProjectPath, WithMarking(origin, ["personal"]).Write());
+
+        Assert.False(result.Success);
+        Assert.Empty(result.Artifacts);
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-001" && diagnostic.Artifact == ForeignEvent().Id &&
+            diagnostic.Message.Contains("'orderId'", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("", "personal", true)]
+    [InlineData("personal", "", false)]
+    [InlineData("personal", "personal", true)]
+    [InlineData("personal", "personal special:health", true)]
+    [InlineData("personal special:health", "personal", false)]
+    [InlineData("secret:namespace", "secret:subject", false)]
+    public void should_require_the_origins_markings(string atOrigin, string here, bool allowed)
+    {
+        var origin = DeliveryManifest(includeMarkings: true);
+        Mark("ShipmentOrderId", here);
+        var labels = origin.Events.Single().Properties.Single(property => property.Name == "labels");
+        var composite = origin.Definitions.Single(definition => definition.Kind == "composite");
+        var member = composite.Properties.Single(property => property.Name == "label");
+        ImmutableArray<string> markings = [.. atOrigin.Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+        var payload = origin.Events.Single().Properties.Replace(labels, labels with { Compliance = markings });
+        var result = PlanImport(ProjectPath, (origin with
+        {
+            Events = [origin.Events.Single() with { Properties = payload, Shape = OriginContractsManifest.Shape(payload) }],
+            Definitions = origin.Definitions.Replace(composite, OriginContractDefinition.Create(composite.Type, "composite", [], composite.Properties.Replace(member, member with { Compliance = markings })))
+        }).Write());
+
+        Assert.Equal(allowed, result.Success);
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-002");
+        if (allowed) return;
+        Assert.Empty(result.Artifacts);
+        foreach (var path in new[] { "'labels[]'", "'delivery.label'" })
+        {
+            Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-001" && diagnostic.Artifact == ForeignEvent().Id &&
+                diagnostic.Message.Contains(path, StringComparison.Ordinal));
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void should_warn_once_and_import_a_manifest_without_markings(int version)
+    {
+        var manifest = version == 1 ? Manifest("Uuid") : DeliveryManifest();
+
+        var result = PlanImport(ProjectPath, manifest.Write());
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
+        Assert.Single(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-IMPORT-002" && diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Warning);
     }
 
     [Fact]
@@ -248,6 +345,15 @@ public class when_importing_origin_contracts : given.a_translation_specification
         }
     }
 
+    CratisPlanDiagnostic RefuseMarkings(string text)
+    {
+        var result = PlanImport(ProjectPath, text);
+
+        Assert.False(result.Success);
+        Assert.Empty(result.Artifacts);
+        return Assert.Single(result.Diagnostics, diagnostic => diagnostic.Code == "STAGE-PLAN-035");
+    }
+
     static SemanticProperty NewCarrier(SemanticTypeReference type) => new(SemanticId.Create(SemanticKind.Property, "unrelated-carrier"), "carrier", type, false);
 
     static OriginContractsManifest ChangeManifest(OriginContractsManifest manifest, string mismatch)
@@ -283,6 +389,9 @@ public class when_importing_origin_contracts : given.a_translation_specification
             case "single value":
                 payload = payload.Replace(labels, new(labels.Name, "concept", labels.Primitive, labels.Type, labels.Optional));
                 break;
+            case "missing composite marking":
+                properties = properties.Replace(field, field with { Compliance = default });
+                break;
             case "optional member":
                 properties = properties.Replace(field, field with { Optional = true });
                 break;
@@ -317,7 +426,7 @@ public class when_importing_origin_contracts : given.a_translation_specification
         return refusal.Message;
     }
 
-    OriginContractsManifest DeliveryManifest(bool recursive = false)
+    OriginContractsManifest DeliveryManifest(bool recursive = false, bool includeMarkings = false)
     {
         var origin = when_capturing_an_event_from_imported_origin_contracts.OriginModel();
         var delivery = origin.Application.Types.Single();
@@ -346,16 +455,38 @@ public class when_importing_origin_contracts : given.a_translation_specification
         var originContext = new SemanticApplicationContext(new(origin, SemanticExecutionPlan.Compile(origin).Plan,
             CratisRendering.CreateProfile(origin.Application.Name, options), new(ArtifactRenderScopeKind.Application, origin.Application.Id)), options);
         var contractManifest = Manifest("Uuid");
-        var propertiesAtOrigin = contractManifest.Events.Single().Properties.AddRange(properties.Select(property => SemanticOriginContractsExport.Property(property, originContext)));
+        var scalar = contractManifest.Events.Single().Properties[0];
+        if (includeMarkings) scalar = scalar with { Compliance = [] };
+        ImmutableArray<OriginContractProperty> propertiesAtOrigin = [scalar, .. properties.Select(property => SemanticOriginContractsExport.Property(property, originContext, includeMarkings))];
         var enumConcept = origin.Application.Concepts.Single(concept => concept.Name == "CarrierKind");
         return contractManifest with
         {
-            Version = 2,
+            Version = includeMarkings ? 3 : 2,
             Types = ["Shipping.Common.CarrierKind", "Shipping.Common.Delivery", "Shipping.Common.ShipmentOrderId"],
             Definitions = [OriginContractDefinition.Create("Shipping.Common.CarrierKind", "enum", [.. SemanticEnumMembers.Effective(enumConcept)], []),
-                OriginContractDefinition.Create("Shipping.Common.Delivery", "composite", [], [.. delivery.Properties.Select(property => SemanticOriginContractsExport.Property(property, originContext))])],
+                OriginContractDefinition.Create("Shipping.Common.Delivery", "composite", [], [.. delivery.Properties.Select(property => SemanticOriginContractsExport.Property(property, originContext, includeMarkings))])],
             Events = [contractManifest.Events.Single() with { Properties = propertiesAtOrigin, Shape = OriginContractsManifest.Shape(propertiesAtOrigin) }]
         };
+    }
+
+    static OriginContractsManifest WithMarking(OriginContractsManifest manifest, ImmutableArray<string> markings)
+    {
+        var contract = manifest.Events.Single();
+        var properties = contract.Properties.SetItem(0, contract.Properties[0] with { Compliance = markings });
+        return manifest with { Events = [contract with { Properties = properties, Shape = OriginContractsManifest.Shape(properties) }] };
+    }
+
+    void Mark(string concept, string markings)
+    {
+        if (markings is "") return;
+        var names = markings.Split(' ');
+        var compliance = new SemanticConceptCompliance(
+            names.Contains("personal") ? new(names.SingleOrDefault(name => name.StartsWith("special:", StringComparison.Ordinal))?["special:".Length..]) : null,
+            names.Any(name => name.StartsWith("secret:", StringComparison.Ordinal)) ? new(null) : null);
+        _model = ExecutableSemanticModel.Create(LanguageVersion.V36, SemanticVersion.V36, _model.Application with
+        {
+            Concepts = [.. _model.Application.Concepts.Select(candidate => candidate.Name == concept ? candidate with { Compliance = compliance } : candidate)]
+        });
     }
 
     void AddModule(ExecutableSemanticModel model, Func<SemanticSlice, SemanticSlice> change) =>

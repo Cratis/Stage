@@ -670,7 +670,7 @@ An application-scope render of the origin writes two files in the same folder:
 | File | Content |
 | --- | --- |
 | `{ProjectName}.Events.Contracts/{ProjectName}.Events.Contracts.csproj` | The public event types and the types they use. |
-| `{ProjectName}.Events.Contracts/{ProjectName}.Events.Contracts.json` | The manifest: event store name, project file name, each event's type id, generation, C# type name and properties, and the enum members and composite properties of the types those events use. |
+| `{ProjectName}.Events.Contracts/{ProjectName}.Events.Contracts.json` | The manifest: event store name, project file name, each event's type id, generation, C# type name and properties, and the enum members and composite properties of the types those events use. Version 3 also states the compliance marking of every property. |
 
 `PlanFrom` selects modules, features and slices, so it never writes these files. Use
 `CratisRendering.Plan` with `ArtifactRenderScopeKind.Application`, or a publisher that
@@ -753,6 +753,8 @@ You can import up to 16 event stores, one import for each. A manifest is limited
 The origin's contracts project must be present wherever the consumer builds, including
 container build contexts and CI checkouts. Include the build files it inherits from its
 own application root, such as `Directory.Build.props` and `Directory.Packages.props`.
+Building the consumer also evaluates that project and runs its build logic, so import
+contracts projects only from sources you trust.
 
 Your application discovers every event type in the referenced assembly, including
 events it does not consume.
@@ -811,6 +813,7 @@ that store, whether or not the selected slices use it:
 | Composite type | Must have the same type name (excluding the namespace). Each declared property must match recursively. |
 | Collection | Both properties must be collections, with matching element types. |
 | Optionality | An optional origin property or composite member cannot be declared required. For collections this applies to the collection itself. |
+| Compliance marking (version 3) | A declared property, collection element or composite member must carry every marking it has at the origin. It may carry more. |
 | Extra origin property | Allowed on events and composites. Generated specifications give it `default!`. |
 | Collisions | Origin event type ids and C# type names must not clash with the consumer's own or with another import. |
 
@@ -818,10 +821,28 @@ Any mismatch is `STAGE-IMPORT-001` and produces no artifacts. A property mismatc
 identifies the event and the property path, including `[]` for a collection element.
 One consumer type declaration cannot bind to two different origins.
 
-Origins whose public contracts contain only primitives and concepts still write
-version 1 manifests. Enums, composites and collections require a version 2 manifest
-and consumers on this release or later. If you have a version 1 manifest that names
-those shapes, render the origin again before importing them.
+Stage writes a version 3 manifest when any event property, collection element or
+composite member is marked. In version 3, every event property and composite member
+must have a `compliance` array. For a collection, the array describes the element.
+An empty array means the value is known to be unmarked; a missing or null array
+makes the manifest invalid.
+
+The markings are `personal`, `special:<category>`, `criminal` and `secret:<scope>`,
+taken from the concept's `pii` and `secret` declarations. A secret without a declared
+scope is `secret:subject`, and a different scope is a different marking. Neither
+property values nor declared reasons are included. A mismatch names the markings the
+consumer lacks.
+
+For unmarked contracts, Stage still writes version 1 (primitives and concepts) or
+version 2 (also supports enums, composites and collections). Neither version accepts
+a `compliance` field. Each version 1 or 2 import emits one `STAGE-IMPORT-002` warning:
+Stage cannot distinguish an unmarked contract from an older export that did not
+record markings, so it skips the marking check. Re-exporting does not clear this
+warning for an origin whose contracts are all unmarked. If a version 1 manifest
+names an enum, composite or collection, re-export it before importing that shape.
+
+Upgrade consumers to a Stage release that reads version 3 before exporting marked
+contracts with that release. Older readers reject version 3.
 
 ### Supported uses
 
@@ -990,6 +1011,7 @@ in the message: outside the root (`PLAY0430`), a link (`PLAY0431`) or missing (`
 | `STAGE-PLAN-034` | Warning: the received ESM document contains an unknown member. The diagnostic identifies its owner and path without including its value. |
 | `STAGE-PLAN-035` | Invalid origin contracts import option. Supply a supported manifest and a relative path matching its project name. Import each event store at most once, and only when planning from a source model. |
 | `STAGE-IMPORT-001` | An origin event contract or shared type is missing or incompatible, collides with a local declaration, or is used in an unsupported construct. The diagnostic identifies the affected event, type, construct or invalid profile input. |
+| `STAGE-IMPORT-002` | Warning: a version 1 or 2 origin contracts manifest does not state compliance markings, so Stage cannot check them. |
 | `STAGE-AGENTS-001` | Information: with `SuggestAgents`, a model without an `agents` block gets a suggested read-only block. See [Agents allowlist suggestion](agents-allowlist-suggestion.md). |
 
 Existing renderer `STAGE-CRATIS`, `STAGE-ESM`, and authorization diagnostics pass through

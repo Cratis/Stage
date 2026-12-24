@@ -46,6 +46,21 @@ public class when_deciding_query_expectations : Specification
         $"          has edge MEMBER_OF from \"{Ola}\" to \"{Dev}\"\n" +
         $"          has edge LEADS from \"{Kari}\" to \"{Ops}\"\n";
 
+    const string GivenOwner = $"        given GroupOwned\n          for \"{Ops}\"\n          owner = \"kari\"\n          note = \"first\"\n";
+    const string GivenOwnerWithoutNote = $"        given GroupOwned\n          for \"{Ops}\"\n          owner = \"kari\"\n";
+    const string AppendedOwner = $"        when append GroupOwned\n          for \"{Ops}\"\n          owner = \"kari\"\n";
+
+    static readonly string StateProtectedModel =
+        "policy IsOwner\n  reads GroupOwner as group by groupId\n  require group.owner == $identity.id\n" +
+        Model
+            .Replace("      graph G\n", "      event GroupOwned\n        owner String\n        note String optional\n      graph G\n", StringComparison.Ordinal)
+            .Replace(
+                "      query MembersOf => Membership[] graph G\n        filter groupId GroupId\n",
+                "      readmodel GroupOwner\n        groupId GroupId key\n        owner String\n        note String optional\n" +
+                "      projection GroupOwners => GroupOwner\n        from GroupOwned\n          groupId = $eventSourceId\n          owner = owner\n          note = note\n" +
+                "      query MembersOf => Membership[] graph G\n        by groupId GroupId\n        authorize IsOwner\n",
+                StringComparison.Ordinal);
+
     static string Members(string group, string rows) => $"        then query MembersOf\n          arguments\n            groupId = \"{group}\"\n{rows}";
 
     static (bool Passed, bool SameAsReference) Decide(string then, string modelSource = Model)
@@ -99,6 +114,26 @@ public class when_deciding_query_expectations : Specification
             Model.Replace("query OpsMembers => Membership[] graph G\n", "query OpsMembers => Membership[] graph G\n        authorize GraphReader\n", StringComparison.Ordinal);
         var rows = expectDenied ? "        then denied\n" : "          result\n            person = \"Kari\"\n";
         var (passed, same) = Decide($"{caller}        then query OpsMembers\n{rows}", protectedModel);
+        passed.ShouldEqual(passes);
+        same.ShouldBeTrue();
+    }
+
+    // A policy's recorded state comes from the given and appended events, as in the reference runner. The seeded graph supplies none.
+    [Theory]
+    [InlineData("kari", GivenOwner, "", false, true)]
+    [InlineData("ola", GivenOwner, "", false, false)]
+    [InlineData("kari", "", "", false, false)]
+    [InlineData("ola", GivenOwner, "", true, true)]
+    [InlineData("kari", "", "", true, true)]
+    [InlineData("kari", GivenOwner, "", true, false)]
+    [InlineData("kari", GivenOwnerWithoutNote, "", false, true)]
+    [InlineData("kari", "", AppendedOwner, false, true)]
+    public void should_decide_a_policy_that_reads_state_as_the_reference_runner_does(string caller, string given, string appended, bool expectDenied, bool passes)
+    {
+        var then = expectDenied ? "        then denied\n" : "          result\n            person = \"Kari\"\n";
+        var (passed, same) = Decide(
+            $"{given}        given caller\n          authenticated\n          id \"{caller}\"\n{appended}        then query MembersOf\n          arguments\n            groupId = \"{Ops}\"\n{then}",
+            StateProtectedModel);
         passed.ShouldEqual(passes);
         same.ShouldBeTrue();
     }

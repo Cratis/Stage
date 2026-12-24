@@ -75,7 +75,7 @@ With [ESM v82](schemas/esm-v82.schema.json), a root projection `from` handler ca
 changes an existing matching row and never creates one or backfills later. Stage renders it as Chronicle's `UpdateOnly()`
 or `updateOnly: true` on a model-bound `FromEvent` attribute. Stage still refuses update-only child or nested handlers,
 handlers with a parent key, and events shared with a join or join removal (`STAGE-ESM-093`). Chronicle also disallows
-update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.50.0 cannot express those shapes.
+update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.51.0 cannot express those shapes.
 
 Stage's executor honors update-only handlers. Stage refuses to generate a read-model or query specification if its
 events reach an update-only handler of the projection under test (`STAGE-ESM-011`), because Chronicle's `ReadModelScenario`
@@ -86,7 +86,7 @@ With [ESM v83](schemas/esm-v83.schema.json), a read-model query can take its arg
 `$identity.id` or `$identity.userName` rather than from request input. Stage renders a caller-sourced argument without
 exposing it as an endpoint parameter and denies the query when the authenticated caller or the value is missing.
 Lookups by composite key parts remain refused (`STAGE-ESM-047`). Specification fixtures can supply the caller and
-expect denial, including for graph queries. Graph query rendering remains refused (`STAGE-ESM-068`). Models below
+expect denial, including for graph queries whose policies read recorded state. Graph query rendering remains refused (`STAGE-ESM-068`). Models below
 v83 need no migration.
 
 With [ESM v84](schemas/esm-v84.schema.json), `opens: "screen-dialog"` opens a target screen over the active screen.

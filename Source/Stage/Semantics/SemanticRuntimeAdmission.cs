@@ -101,8 +101,8 @@ internal sealed class SemanticRuntimeAdmission
         }
 
         entries.AddRange(plan.Model.Application.GraphQueries
-            .Where(query => SemanticRecordedStatePolicies.AreUsedBy(query.Authorization, plan.Model.Application))
-            .Select(query => new SemanticAdmissionEntry(query.Id?.ToString() ?? query.Name, "query", "unsupported", nameof(SemanticExecutionCapability.Authorization), SemanticRecordedStatePolicies.GraphQueryDetails(query))));
+            .Where(query => !SemanticRecordedStatePolicies.AreComputable(query, plan, bodies))
+            .Select(query => new SemanticAdmissionEntry(query.Id?.ToString() ?? query.Name, "query", "unsupported", nameof(SemanticExecutionCapability.Authorization), SemanticRecordedStatePolicies.UndecidedDetails(query))));
 
         foreach (var specification in plan.Specifications.Values)
         {

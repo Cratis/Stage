@@ -25,7 +25,11 @@ public class with_protected_concepts : given.origin_contract_imports
         Importing("delivery.label[]", "delivery"),
         Importing("delivery.carrier", "delivery", isEnum: true),
         Importing("carrier", "carrier", isEnum: true),
-        Importing("carriers[]", "carriers", isEnum: true)
+        Importing("carriers[]", "carriers", isEnum: true),
+        Importing("delivery.label", "delivery", includeMarkings: true),
+        Importing("delivery.carrier", "delivery", isEnum: true, includeMarkings: true),
+        Importing("carrier", "carrier", isEnum: true, includeMarkings: true),
+        Importing("carriers[]", "carriers", isEnum: true, includeMarkings: true)
     ];
 
     void Because() => _results = [.. _cases.Select(item => (item.Path, item.Concept, ForeignEvent(item.Marked.Model).Id,
@@ -39,9 +43,9 @@ public class with_protected_concepts : given.origin_contract_imports
     [Fact] void should_emit_no_artifacts_for_any_protected_shape() => _results.Where(item => !item.Marked.Artifacts.IsEmpty).Select(item => item.Path).ShouldBeEmpty();
     [Fact] void should_accept_each_unmarked_shape() => _results.Where(item => !item.Unmarked.Success).Select(item => item.Path).ShouldBeEmpty();
 
-    (string, string, OriginContractsManifest, LoadedSemanticModel, LoadedSemanticModel) Importing(string path, string propertyName, bool isEnum = false)
+    (string, string, OriginContractsManifest, LoadedSemanticModel, LoadedSemanticModel) Importing(string path, string propertyName, bool isEnum = false, bool includeMarkings = false)
     {
-        var (manifest, model) = DeliveryManifest();
+        var (manifest, model) = DeliveryManifest(includeMarkings: includeMarkings);
         var foreign = ForeignEvent(model);
         var delivery = model.Application.Types.Single();
         var members = model.Application.Types;

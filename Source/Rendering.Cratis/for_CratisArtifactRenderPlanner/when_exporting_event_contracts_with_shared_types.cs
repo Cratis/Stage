@@ -59,5 +59,8 @@ public class when_exporting_event_contracts_with_shared_types : Specification
     void should_describe_composite_properties_in_constructor_order() =>
         CompositeDefinition.Properties.Select(property => property.Name).ShouldEqualInOrder("label", "carrier", "note");
     [Fact] void should_reference_the_same_enum_type_from_the_composite() => CompositeDefinition.Properties[1].Type.ShouldEqual(Carrier.Type);
+    [Fact]
+    void should_not_state_markings() =>
+        PublicEvent.Properties.Concat(CompositeDefinition.Properties).ShouldEachConformTo(property => property.Compliance.IsDefault);
 }
 #endif

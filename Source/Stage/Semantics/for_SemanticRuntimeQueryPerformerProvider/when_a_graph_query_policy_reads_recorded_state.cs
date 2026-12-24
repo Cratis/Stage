@@ -14,7 +14,7 @@ using Xunit;
 namespace Cratis.Stage.Semantics.for_SemanticRuntimeQueryPerformerProvider;
 
 /// <summary>
-/// Recorded state is not available to the policies of a graph query, so a caller only such a policy keeps out is told that instead of being denied.
+/// The policies of a graph query are decided from the current world. Nothing is recorded here, so a policy that reads state denies unless another one lets the caller in.
 /// </summary>
 public class when_a_graph_query_policy_reads_recorded_state
 {
@@ -63,25 +63,18 @@ public class when_a_graph_query_policy_reads_recorded_state
         """;
 
     [Theory]
-    [InlineData("IsOwner", false, true)]
-    [InlineData("IsReader and IsOwner", true, true)]
-    [InlineData("IsReader and IsOwner", false, false)]
-    [InlineData("IsReader or IsOwner", false, true)]
-    [InlineData("IsGroupMember and IsOwner", false, true)]
-    public async Task should_refuse_only_what_recorded_state_would_decide(string authorization, bool reader, bool undecided)
+    [InlineData("IsOwner", false)]
+    [InlineData("IsReader and IsOwner", true)]
+    [InlineData("IsReader and IsOwner", false)]
+    [InlineData("IsReader or IsOwner", false)]
+    [InlineData("IsGroupMember and IsOwner", false)]
+    public async Task should_deny_when_the_state_is_missing(string authorization, bool reader)
     {
         var (performer, http, _) = Performer(authorization, reader);
 
-        Assert.Equal(undecided, performer.IsAuthorized(Context(performer)));
-        if (undecided)
-        {
-            await Assert.ThrowsAsync<SemanticQueryUnsupported>(async () => await performer.Perform(Context(performer)));
-            Assert.Equal("Authorization", http.Response.Headers["Stage-Unsupported-Capability"].ToString());
-        }
-        else
-        {
-            await Assert.ThrowsAsync<SemanticQueryRejected>(async () => await performer.Perform(Context(performer)));
-        }
+        Assert.False(performer.IsAuthorized(Context(performer)));
+        await Assert.ThrowsAsync<SemanticQueryRejected>(async () => await performer.Perform(Context(performer)));
+        Assert.Empty(http.Response.Headers);
     }
 
     [Fact]
@@ -122,12 +115,12 @@ public class when_a_graph_query_policy_reads_recorded_state
     }
 
     [Fact]
-    public void should_report_the_query_without_blocking_the_model()
+    public void should_report_the_query_as_supported()
     {
         var (_, _, plan) = Performer("IsOwner", false);
         var admission = new SemanticRuntimeAdmission(plan);
 
-        Assert.Contains(admission.Entries, entry => (entry.Kind, entry.Status, entry.Capability) == ("query", "unsupported", "Authorization"));
+        Assert.DoesNotContain(admission.Entries, entry => (entry.Kind, entry.Status) == ("query", "unsupported"));
         Assert.Empty(admission.Blocking);
     }
 

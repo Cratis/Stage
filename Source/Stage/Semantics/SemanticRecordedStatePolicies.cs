@@ -1,8 +1,10 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Execution;
 
 namespace Cratis.Stage.Semantics;
 
@@ -12,58 +14,93 @@ namespace Cratis.Stage.Semantics;
 internal static class SemanticRecordedStatePolicies
 {
     /// <summary>
+    /// The reason Screenplay gives when it denies a caller. It does not say whether an instance is missing or holds something else.
+    /// </summary>
+    internal const string DeniedReason = "Caller is not authorized.";
+
+    /// <summary>
     /// Says whether an authorization refers to a policy that reads recorded state.
     /// </summary>
     /// <param name="authorization">The authorization.</param>
     /// <param name="application">The application that declares the policies.</param>
     /// <returns>Whether any policy it refers to reads recorded state.</returns>
-    internal static bool AreUsedBy(SemanticAuthorization? authorization, SemanticApplication application) => authorization switch
+    internal static bool AreUsedBy(SemanticAuthorization? authorization, SemanticApplication application) => ReadModelsOf(authorization, application).Any();
+
+    /// <summary>
+    /// Finds the read models an authorization is decided from.
+    /// </summary>
+    /// <param name="authorization">The authorization.</param>
+    /// <param name="application">The application that declares the policies.</param>
+    /// <returns>The read models its policies read; empty when it depends on the caller alone.</returns>
+    internal static IEnumerable<SemanticId> ReadModelsOf(SemanticAuthorization? authorization, SemanticApplication application) => authorization switch
     {
-        SemanticPolicyReference reference => application.Policies.Any(policy => policy.Name == reference.Name && !policy.Reads.IsDefaultOrEmpty),
-        SemanticLogicalAuthorization logical => AreUsedBy(logical.Left, application) || AreUsedBy(logical.Right, application),
-        _ => false
+        SemanticPolicyReference reference => application.Policies
+            .Where(policy => policy.Name == reference.Name && !policy.Reads.IsDefaultOrEmpty)
+            .SelectMany(policy => policy.Reads)
+            .Select(read => read.ReadModel),
+        SemanticLogicalAuthorization logical => ReadModelsOf(logical.Left, application).Concat(ReadModelsOf(logical.Right, application)),
+        _ => []
     };
 
     /// <summary>
-    /// Says why a graph query's authorization cannot be decided for a caller. Screenplay gives the policies of a graph query no recorded state, so
-    /// a policy that reads it denies everyone. The refusal applies only when that policy is what keeps the caller out.
+    /// Says whether Stage computes every read model a graph query's policies read. One it does not compute looks empty, which would deny callers it should allow.
     /// </summary>
     /// <param name="query">The graph query.</param>
     /// <param name="plan">The execution plan.</param>
-    /// <param name="caller">The caller that was not allowed to run the query.</param>
+    /// <param name="bodies">The implementations Stage can run, if any.</param>
+    /// <returns>Whether the state can be relied on.</returns>
+    internal static bool AreComputable(SemanticGraphQuery query, SemanticExecutionPlan plan, SemanticBodyExecution? bodies)
+    {
+        SemanticId[] readModels = [.. ReadModelsOf(query.Authorization, plan.Model.Application)];
+        return readModels.All(readModel => SemanticPlanAdmission.Check(plan, readModel) is null) &&
+            SemanticImplementationReach.ForWorld(plan, readModels, bodies) is null;
+    }
+
+    /// <summary>
+    /// Decides a graph query's authorization from the instances recorded for the read models its policies read.
+    /// </summary>
+    /// <param name="query">The graph query.</param>
+    /// <param name="plan">The execution plan.</param>
+    /// <param name="caller">The caller.</param>
     /// <param name="arguments">The argument values the query is run with.</param>
-    /// <returns>Why the authorization cannot be decided, or null when the caller is denied whatever the recorded state says.</returns>
-    internal static string? UndecidedReason(
+    /// <param name="recorded">The instances. An instance that is not among them is missing, so the policy denies.</param>
+    /// <returns>The decision.</returns>
+    internal static SemanticGraphAccess Decide(
         SemanticGraphQuery query,
         SemanticExecutionPlan plan,
         SemanticCaller caller,
-        IReadOnlyDictionary<string, SemanticValue> arguments)
-    {
-        var application = plan.Model.Application;
-        if (!AreUsedBy(query.Authorization, application)) return null;
-        var rest = WithoutRecordedState(query.Authorization!, application);
+        IReadOnlyDictionary<string, SemanticValue> arguments,
+        ImmutableArray<SemanticReadModelInstance> recorded) =>
+        Classify(query, SemanticGraphQueryAuthorization.Refusal(query, plan, caller, arguments, recorded));
 
-        return rest is null || SemanticGraphQueryAuthorization.Refusal(query with { Authorization = rest }, plan, caller, arguments) is null ? GraphQueryDetails(query) : null;
-    }
+    /// <summary>
+    /// Decides a graph query's authorization when no recorded state is available. What the caller alone settles is still decided; the rest is undecided.
+    /// </summary>
+    /// <param name="query">The graph query.</param>
+    /// <param name="plan">The execution plan.</param>
+    /// <param name="caller">The caller.</param>
+    /// <param name="arguments">The argument values the query is run with.</param>
+    /// <returns>The decision.</returns>
+    internal static SemanticGraphAccess DecideWithoutState(
+        SemanticGraphQuery query,
+        SemanticExecutionPlan plan,
+        SemanticCaller caller,
+        IReadOnlyDictionary<string, SemanticValue> arguments) =>
+        Classify(query, SemanticGraphQueryAuthorization.Refusal(query, plan, caller, arguments));
 
     /// <summary>
     /// Describes why the authorization of a graph query is not supported.
     /// </summary>
     /// <param name="query">The graph query.</param>
     /// <returns>The details.</returns>
-    internal static string GraphQueryDetails(SemanticGraphQuery query) =>
-        $"Graph query '{query.Name}' is authorized by a policy that reads recorded state, which is not supported for graph queries.";
+    internal static string UndecidedDetails(SemanticGraphQuery query) =>
+        $"Graph query '{query.Name}' is authorized by a policy that could not be decided. Its recorded state could not be read, or it needs an implementation Stage cannot run.";
 
-    // What the caller must satisfy even when every policy that reads recorded state allows it; null when nothing is left to satisfy.
-    static SemanticAuthorization? WithoutRecordedState(SemanticAuthorization authorization, SemanticApplication application)
+    // Anything but the two outcomes Screenplay states exactly is undecided, so a new or reworded reason never lets a caller in.
+    static SemanticGraphAccess Classify(SemanticGraphQuery query, string? refusal) => refusal switch
     {
-        if (!AreUsedBy(authorization, application)) return authorization;
-        if (authorization is not SemanticLogicalAuthorization logical) return null;
-
-        var left = WithoutRecordedState(logical.Left, application);
-        var right = WithoutRecordedState(logical.Right, application);
-        if (left is not null && right is not null) return logical with { Left = left, Right = right };
-
-        return logical.Operator == SemanticLogicalOperator.And ? left ?? right : null;
-    }
+        null => new SemanticGraphAccess.Allowed(),
+        DeniedReason => new SemanticGraphAccess.Denied(),
+        _ => new SemanticGraphAccess.Undecided(UndecidedDetails(query))
+    };
 }

@@ -86,7 +86,7 @@ With [ESM v83](schemas/esm-v83.schema.json), a read-model query can take its arg
 `$identity.id` or `$identity.userName` rather than from request input. Stage renders a caller-sourced argument without
 exposing it as an endpoint parameter and denies the query when the authenticated caller or the value is missing.
 Lookups by composite key parts remain refused (`STAGE-ESM-047`). Specification fixtures can supply the caller and
-expect denial, including for graph queries. Graph query rendering remains refused (`STAGE-ESM-068`). Models below
+expect denial, including for graph queries whose policies read recorded state. Graph query rendering remains refused (`STAGE-ESM-068`). Models below
 v83 need no migration.
 
 With [ESM v84](schemas/esm-v84.schema.json), `opens: "screen-dialog"` opens a target screen over the active screen.

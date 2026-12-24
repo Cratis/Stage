@@ -184,8 +184,8 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
             return await new SemanticGraphViewReader(_runtime.Plan.Model.Application, _query, _model, ReadModelType).Read(viewSession, arguments, context.CancellationToken);
         }
 
-        var cypher = SemanticGraphCypher.Lower(_query, _graph, arguments);
         await using var session = _sessions.Open(Neo4jAccessMode.Read);
+        var cypher = SemanticGraphCypher.Lower(_query, _graph, arguments, session.DatabaseMode);
         var rows = new List<object>();
         var cursor = await session.Run(cypher.Text, cypher.Parameters);
         await foreach (var record in cursor.WithCancellation(context.CancellationToken))

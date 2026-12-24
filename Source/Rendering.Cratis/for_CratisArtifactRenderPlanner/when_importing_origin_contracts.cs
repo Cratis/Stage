@@ -51,7 +51,7 @@ public class when_importing_origin_contracts : given.origin_contract_imports
         var contract = manifest.Events.Single();
         var text = failure switch
         {
-            "unknown version" => (manifest with { Version = 3 }).Write(),
+            "unknown version" => (manifest with { Version = 4 }).Write(),
             "duplicate member" => manifest.Write().Insert(1, "\"version\":1,"),
             "unknown member" => manifest.Write().Insert(1, "\"extra\":1,"),
             "invalid CLR name" => (manifest with { Events = [contract with { Type = "Shipping.Class;" }] }).Write(),

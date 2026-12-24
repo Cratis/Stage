@@ -35,10 +35,10 @@ internal static class SemanticCallers
     // The first claim type present decides, in the order a rendered application uses; a disagreement or a blank value never falls through to the next one.
     static string? CallerId(ClaimsPrincipal principal) => Agreed(
         principal,
-        identity => _identifierClaims.FirstOrDefault(type => identity.HasClaim(claim => claim.Type == type)) is { } deciding ? Values(identity, deciding) : []);
+        identity => _identifierClaims.FirstOrDefault(type => identity.FindFirst(type) is not null) is { } deciding ? Values(identity, deciding) : []);
 
-    // Every authenticated identity takes part, so two that name different callers name none. Nothing has vouched for the claims of an
-    // identity that is not authenticated, even next to one that is.
+    // Two authenticated identities that state different values name no caller. One that states none is ignored, so the other's value is
+    // used. Nothing has vouched for the claims of an identity that is not authenticated, even next to one that is.
     static string? Agreed(ClaimsPrincipal principal, Func<ClaimsIdentity, IEnumerable<string>> values)
     {
         string[] candidates = [.. principal.Identities.Where(identity => identity.IsAuthenticated).SelectMany(values).Distinct(StringComparer.Ordinal)];

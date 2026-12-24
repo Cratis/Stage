@@ -43,7 +43,7 @@ public class origin_contract_imports : a_translation_specification_application
         return manifest with { Events = [contract with { Properties = properties, Shape = OriginContractsManifest.Shape(properties) }] };
     }
 
-    private protected (OriginContractsManifest Manifest, ExecutableSemanticModel Model) DeliveryManifest(bool recursive = false)
+    private protected (OriginContractsManifest Manifest, ExecutableSemanticModel Model) DeliveryManifest(bool recursive = false, bool includeMarkings = false)
     {
         var origin = when_capturing_an_event_from_imported_origin_contracts.OriginModel();
         var delivery = origin.Application.Types.Single();
@@ -76,14 +76,16 @@ public class origin_contract_imports : a_translation_specification_application
             new(ArtifactRenderScopeKind.Application, origin.Application.Id));
         var originContext = new SemanticApplicationContext(request, options);
         var contractManifest = Manifest("Uuid");
-        var propertiesAtOrigin = contractManifest.Events.Single().Properties.AddRange(properties.Select(property => SemanticOriginContractsExport.Property(property, originContext)));
+        var scalar = contractManifest.Events.Single().Properties.Single();
+        if (includeMarkings) scalar = scalar with { Compliance = [] };
+        ImmutableArray<OriginContractProperty> propertiesAtOrigin = [scalar, .. properties.Select(property => SemanticOriginContractsExport.Property(property, originContext, includeMarkings))];
         var enumConcept = origin.Application.Concepts.Single(concept => concept.Name == "CarrierKind");
         var manifest = contractManifest with
         {
-            Version = 2,
+            Version = includeMarkings ? 3 : 2,
             Types = ["Shipping.Common.CarrierKind", "Shipping.Common.Delivery", "Shipping.Common.ShipmentOrderId"],
             Definitions = [OriginContractDefinition.Create("Shipping.Common.CarrierKind", "enum", [.. SemanticEnumMembers.Effective(enumConcept)], []),
-                OriginContractDefinition.Create("Shipping.Common.Delivery", "composite", [], [.. delivery.Properties.Select(property => SemanticOriginContractsExport.Property(property, originContext))])],
+                OriginContractDefinition.Create("Shipping.Common.Delivery", "composite", [], [.. delivery.Properties.Select(property => SemanticOriginContractsExport.Property(property, originContext, includeMarkings))])],
             Events = [contractManifest.Events.Single() with { Properties = propertiesAtOrigin, Shape = OriginContractsManifest.Shape(propertiesAtOrigin) }]
         };
         return (manifest, model);

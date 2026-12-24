@@ -164,6 +164,7 @@ requirement. Anything else exits with code `78` and a message on standard error.
 #### One scope
 
 A published host runs [one scope](../docker/index.md#one-scope): tenant headers do not separate the data of the model.
+Notes uses the same scope, whatever `Cratis:Arc:Tenancy` or the configured namespace resolver says.
 
 #### Event store
 

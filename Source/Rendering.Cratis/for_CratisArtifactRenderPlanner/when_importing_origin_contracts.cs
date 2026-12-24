@@ -9,19 +9,14 @@ using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Specifications;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Semantics;
-using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Realization;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner;
 
-public class when_importing_origin_contracts : given.a_translation_specification_application
+public class when_importing_origin_contracts : given.origin_contract_imports
 {
-    const string ContractsFolder = "Shipping.Events.Contracts";
-    const string Project = $"{ContractsFolder}.csproj";
-    const string ProjectPath = $"../../Shipping/{Project}";
-
     [Fact]
     void should_refuse_a_mismatched_contract()
     {
@@ -56,7 +51,7 @@ public class when_importing_origin_contracts : given.a_translation_specification
         var contract = manifest.Events.Single();
         var text = failure switch
         {
-            "unknown version" => (manifest with { Version = 2 }).Write(),
+            "unknown version" => (manifest with { Version = 3 }).Write(),
             "duplicate member" => manifest.Write().Insert(1, "\"version\":1,"),
             "unknown member" => manifest.Write().Insert(1, "\"extra\":1,"),
             "invalid CLR name" => (manifest with { Events = [contract with { Type = "Shipping.Class;" }] }).Write(),
@@ -147,21 +142,9 @@ public class when_importing_origin_contracts : given.a_translation_specification
     ImmutableArray<OriginContractsImport> TooManyStores() =>
         [.. Enumerable.Range(1, 17).Select(index => new OriginContractsImport(ProjectPath, (Manifest("Uuid") with { EventStore = $"Origin{index}" }).Write()))];
 
-    CratisPlanResult PlanImport(string path, string text) => PlanImports([new(path, text)]);
-
     CratisPlanResult PlanImports(ImmutableArray<OriginContractsImport> imports) => CratisRendering.PlanFrom(
         new LoadedSemanticModel(_model, SemanticExecutionPlan.Compile(_model).Plan),
         new([PlanSelectionEntry.Module(_model.Application.Modules.Single().Name)]),
         new(_model.Application.Name, "Contracts", "Contracts") { OriginContracts = imports });
-
-    SemanticEventContract ForeignEvent() =>
-        _model.Application.Modules.Single().Features.Single().Slices.SelectMany(slice => slice.Events).Single(contract => contract.Origin is not null);
-
-    OriginContractsManifest Manifest(string originPrimitive)
-    {
-        var contract = ForeignEvent();
-        var property = new OriginContractProperty(contract.Properties.Single().Name, "primitive", originPrimitive, null, false);
-        return new(1, contract.Origin!, Project, [], [new(contract.StoredName ?? Identifiers.ToPascalCase(contract.Name), contract.Revision.Value, "Shipping.Orders.ShipmentDispatched", OriginContractsManifest.Shape([property]), [property])]);
-    }
 }
 #endif

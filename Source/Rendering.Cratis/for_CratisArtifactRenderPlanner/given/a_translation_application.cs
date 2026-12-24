@@ -80,10 +80,13 @@ public class a_translation_application : Specification
         return new CratisArtifactRenderPlanner().Plan(new(model, execution.Plan, profile, new(ArtifactRenderScopeKind.Application, model.Application.Id)));
     }
 
-    protected static ExecutableSemanticModel Transform(ExecutableSemanticModel model, Func<SemanticSlice, SemanticSlice> transform, bool recovery = false, Func<SemanticSlice, bool>? include = null) => ExecutableSemanticModel.Create(recovery ? LanguageVersion.V17 : model.LanguageVersion, recovery ? SemanticVersion.V17 : model.SemanticVersion, model.Application with
+    protected static ExecutableSemanticModel Transform(ExecutableSemanticModel model, Func<SemanticSlice, SemanticSlice> transform, bool recovery = false, Func<SemanticSlice, bool>? include = null) =>
+        ExecutableSemanticModel.Create(recovery ? LanguageVersion.V17 : model.LanguageVersion, recovery ? SemanticVersion.V17 : model.SemanticVersion, TransformSlices(model.Application, transform, include));
+
+    protected static SemanticApplication TransformSlices(SemanticApplication application, Func<SemanticSlice, SemanticSlice> transform, Func<SemanticSlice, bool>? include = null) => application with
     {
-        Modules = [.. model.Application.Modules.Select(module => module with { Features = Features(module.Features, transform, include) })]
-    });
+        Modules = [.. application.Modules.Select(module => module with { Features = Features(module.Features, transform, include) })]
+    };
 
     static ImmutableArray<SemanticFeature> Features(ImmutableArray<SemanticFeature> features, Func<SemanticSlice, SemanticSlice> transform, Func<SemanticSlice, bool>? include) =>
         [.. features.Select(feature => feature with { Slices = [.. feature.Slices.Where(slice => include?.Invoke(slice) ?? true).Select(transform)], Features = Features(feature.Features, transform, include) })];

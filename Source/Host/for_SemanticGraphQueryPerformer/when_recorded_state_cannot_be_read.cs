@@ -50,10 +50,10 @@ public class when_recorded_state_cannot_be_read : owned_groups
 
     // What the caller's claims settle is still decided, but no answer is given from a world that was not read.
     [Theory]
-    [InlineData("IsReader and IsOwner", "other", false, typeof(SemanticQueryRejected))]
-    [InlineData("IsReader and IsOwner", "reader", true, typeof(SemanticQueryUnsupported))]
-    [InlineData("IsReader or IsOwner", "reader", true, typeof(SemanticQueryUnsupported))]
-    async Task should_give_no_rows_whatever_another_policy_decides(string authorization, string access, bool authorized, Type refused)
+    [InlineData("IsReader and IsOwner", "other", false, typeof(SemanticQueryRejected), "")]
+    [InlineData("IsReader and IsOwner", "reader", true, typeof(SemanticQueryUnsupported), "Authorization")]
+    [InlineData("IsReader or IsOwner", "reader", true, typeof(SemanticQueryUnsupported), "World")]
+    async Task should_give_no_rows_whatever_another_policy_decides(string authorization, string access, bool authorized, Type refused, string capability)
     {
         var http = Request("alice", new Claim("access", access));
         var performer = Performer(await Unreadable(authorization, Failure.TailRead), http);
@@ -61,6 +61,7 @@ public class when_recorded_state_cannot_be_read : owned_groups
         performer.IsAuthorized(Context(performer)).ShouldEqual(authorized);
         var refusal = await Catch.Exception(async () => await performer.Perform(Context(performer)));
         refusal!.GetType().ShouldEqual(refused);
+        http.Response.Headers["Stage-Unsupported-Capability"].ToString().ShouldEqual(capability);
         Disclosed(refusal, http).ShouldNotContain(StoreFailure);
     }
 

@@ -636,7 +636,9 @@ queries. A query first reads what has been recorded since; a command check does 
 A live query is decided again for every answer, and ends when the state stops allowing the caller.
 
 When such a policy decides whether the caller gets in to a graph query and its state cannot be read or computed, the
-query responds with HTTP 501 and `Stage-Unsupported-Capability: Authorization`. `/stage/semantic/admission` lists the
+query responds with HTTP 501 and `Stage-Unsupported-Capability: Authorization`. The same answer is given when the policy
+needs an implementation Stage cannot run. When the caller gets in but the state that holds the rows cannot be read, the
+capability is `World`. `/stage/semantic/admission` lists the
 graph query as unsupported when Stage cannot compute a read model that its policies read.
 
 When graph queries run in Neo4j, the policy is decided before and after the rows are read. The rows can still lag behind

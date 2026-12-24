@@ -21,10 +21,14 @@ public class when_recorded_state_revokes_a_live_query : owned_groups
     {
         var runtime = Runtime(delivery: "observable ");
         await Record("engineering", "alice");
-        var performer = Performer(runtime, Request("alice"));
+        var http = Request("alice");
+        var performer = Performer(runtime, http);
         var live = (IObservable<IEnumerable<DynamicReadModel>>)(await performer.Perform(Context(performer)))!;
         using var subscription = live.Subscribe(new Observer(_emissions));
         _first = Names(await Next());
+
+        // The request now names the new owner, who would be let in if a later answer read the caller again.
+        http.User = Request("bob").User;
         await Record("engineering", "bob");
 
         // Reading the log here makes the runtime see the change that was recorded outside it.

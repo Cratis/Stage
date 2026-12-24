@@ -205,7 +205,7 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
         {
             var request = FoldRequest(arguments);
             var access = Allowed(await Decide(context, caller, request), http);
-            return FoldRows(ReadsRecordedState && _runtime is ISemanticGraphAccess ? access.Rows : await _graphs!.Query(request.Query, request.Arguments));
+            return FoldRows(ReadsRecordedState && _runtime is ISemanticGraphAccess ? access.Rows : await _graphs!.Query(request.Query, request.Arguments), http);
         }
 
         Allowed(await Decide(context, caller), http);
@@ -249,8 +249,12 @@ internal sealed class SemanticGraphQueryPerformer : IQueryPerformer
         return new(_query with { Conditions = [.. _query.Conditions.Where(condition => condition.Argument is null || supplied.ContainsKey(condition.Argument))] }, supplied);
     }
 
-    IReadOnlyList<object> FoldRows(IReadOnlyList<Dictionary<string, SemanticValue>>? rows) =>
-        [.. (rows ?? throw new SemanticQueryUnsupported("The sandbox world could not be read to answer the graph query.")).Select(FoldRow)];
+    IReadOnlyList<object> FoldRows(IReadOnlyList<Dictionary<string, SemanticValue>>? rows, HttpContext? http) =>
+        [.. (rows ?? throw SemanticUnsupportedQueries.Refuse(
+            _query.Id?.ToString() ?? _query.Name,
+            "World",
+            "The sandbox world could not be read to answer the graph query.",
+            http)).Select(FoldRow)];
 
     DynamicReadModel FoldRow(Dictionary<string, SemanticValue> values)
     {

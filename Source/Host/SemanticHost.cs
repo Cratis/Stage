@@ -131,6 +131,11 @@ internal static class SemanticHost
         var extensions = sandboxNotes is { Enabled: true }
             ? PublishedHostExtensions.Select(PublishedHostExtensions.Registered, true)
             : SelectExtensions(published, package);
+        if (loaded is not null && extensions.Any(extension => extension.Name == PublishedHostExtensions.Notes))
+        {
+            HostExtensionEvents.EnsureDistinct(loaded.Plan);
+        }
+
         var hostContext = published is null ? new PublishedHostContext(builder, null, null, eventStore) : new PublishedHostContext(builder, published, package!.Manifest, eventStore);
         foreach (var extension in extensions)
         {

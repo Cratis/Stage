@@ -30,7 +30,7 @@ internal sealed class SemanticFactReader(IChronicleClient client, StageEventStor
     }
 
     /// <summary>
-    /// Reads a complete suffix of records as facts. Dispatch intent records are skipped by exact id without being decoded.
+    /// Reads a complete suffix of records as facts. Dispatch intents and the events of host extensions are skipped by exact id without being decoded.
     /// </summary>
     /// <param name="plan">The execution plan.</param>
     /// <param name="events">The stored records, ordered by sequence number.</param>
@@ -43,7 +43,7 @@ internal sealed class SemanticFactReader(IChronicleClient client, StageEventStor
     {
         EnsureComplete(events, from, through);
         return new(
-            [.. events.Where(@event => !SemanticDispatchIntents.IsDispatchIntent(@event.Context.EventType)).Select(@event => SemanticWorldRebuilder.Fact(plan, @event, evidence: evidence))],
+            [.. events.Where(@event => HostExtensionEvents.IsFact(plan, @event.Context.EventType)).Select(@event => SemanticWorldRebuilder.Fact(plan, @event, evidence: evidence))],
             through - from + 1);
     }
 

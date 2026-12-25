@@ -23,6 +23,7 @@ internal static class SemanticRebuildConstraints
                 {
                     SemanticConstraintKind.UniquePropertyValue => ViolatesValue(plan, constraint, fact, history),
                     SemanticConstraintKind.UniqueEventOccurrence => ViolatesOccurrence(constraint, fact, history),
+                    SemanticConstraintKind.NonOverlappingInterval => SemanticRebuildIntervals.Violates(plan, constraint, fact, history),
                     _ => throw new SemanticWorldRebuildRefused($"Constraint '{constraint.Name}' cannot be verified on rebuild.")
                 })
                 {

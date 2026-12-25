@@ -26,6 +26,9 @@ public class when_stored_personal_data_changes
               token = "synthetic-token"
         """;
 
+    // An erased encryption key is erased in every event store of the kernel, so each run needs its own records.
+    static readonly string _record1 = $"record-1-{Guid.NewGuid():N}";
+    static readonly string _record2 = $"record-2-{Guid.NewGuid():N}";
     static readonly TimeSpan _interval = TimeSpan.FromSeconds(30);
 
     [PinnedKernelFact]
@@ -36,21 +39,21 @@ public class when_stored_personal_data_changes
         using var client = new ChronicleClient(new ChronicleOptions(PinnedKernelFactAttribute.Connection));
         var clock = new a_comparison_clock();
         using var first = Runtime(client, name, plan, clock, await SemanticChronicleRegistration.Register(client, name, plan, seeds));
-        await Record(first, "record-1", "Synthetic One");
-        await Record(first, "record-2", "Synthetic Two");
+        await Record(first, _record1, "Synthetic One");
+        await Record(first, _record2, "Synthetic Two");
         using var second = Runtime(client, name, plan, clock, await SemanticChronicleRegistration.Register(client, name, plan, seeds));
         var before = await Rows(first);
-        Assert.Contains("record-1|Synthetic One|37", before);
+        Assert.Contains($"{_record1}|Synthetic One|37", before);
         Assert.Equal(before, await Rows(second));
 
         var store = await client.GetEventStore(name);
-        await store.PII.DeleteEncryptionKeyFor("record-1");
+        await store.PII.DeleteEncryptionKeyFor(_record1);
         clock.Advance(_interval);
         var after = await Rows(first);
 
         Assert.DoesNotContain(after, row => row.Contains("Synthetic One", StringComparison.Ordinal));
-        Assert.Contains("record-1||0", after);
-        Assert.Equal(before.Where(row => !row.StartsWith("record-1|", StringComparison.Ordinal)), after.Where(row => !row.StartsWith("record-1|", StringComparison.Ordinal)));
+        Assert.Contains($"{_record1}||0", after);
+        Assert.Equal(before.Where(row => !row.StartsWith($"{_record1}|", StringComparison.Ordinal)), after.Where(row => !row.StartsWith($"{_record1}|", StringComparison.Ordinal)));
         Assert.Equal(after, await Rows(second));
         Assert.Null(first.FaultReason);
         Assert.Null(second.FaultReason);
@@ -63,8 +66,8 @@ public class when_stored_personal_data_changes
         var (plan, seeds) = Model();
         using var client = new ChronicleClient(new ChronicleOptions(PinnedKernelFactAttribute.Connection));
         using var runtime = Runtime(client, name, plan, new a_comparison_clock(), await SemanticChronicleRegistration.Register(client, name, plan, seeds));
-        await Record(runtime, "record-1", "Synthetic One");
-        await Record(runtime, "record-2", "Synthetic Two");
+        await Record(runtime, _record1, "Synthetic One");
+        await Record(runtime, _record2, "Synthetic Two");
         var personal = new SemanticPersonalData(plan);
         var facts = await runtime.Facts();
         var held = facts.Where(personal.IsIn).ToArray();

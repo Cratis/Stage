@@ -14,6 +14,8 @@ internal static class SemanticRebuildConstraints
     internal static void Check(SemanticExecutionPlan plan, ImmutableArray<SemanticFact> facts)
     {
         var history = new List<SemanticFact>();
+        var intervals = plan.Constraints.Values.Where(value => value.Kind == SemanticConstraintKind.NonOverlappingInterval)
+            .ToDictionary(value => value.Name, value => new SemanticRebuildIntervalClaims(plan, value));
         foreach (var fact in facts)
         {
             foreach (var constraint in plan.Constraints.Values.Where(value => Target(value, fact.EventContract) is not null)
@@ -23,12 +25,17 @@ internal static class SemanticRebuildConstraints
                 {
                     SemanticConstraintKind.UniquePropertyValue => ViolatesValue(plan, constraint, fact, history),
                     SemanticConstraintKind.UniqueEventOccurrence => ViolatesOccurrence(constraint, fact, history),
-                    SemanticConstraintKind.NonOverlappingInterval => SemanticRebuildIntervals.Violates(plan, constraint, fact, history),
+                    SemanticConstraintKind.NonOverlappingInterval => intervals[constraint.Name].Violates(fact),
                     _ => throw new SemanticWorldRebuildRefused($"Constraint '{constraint.Name}' cannot be verified on rebuild.")
                 })
                 {
                     throw new SemanticWorldRebuildRefused($"Historical facts violate constraint '{constraint.Name}'.");
                 }
+            }
+
+            foreach (var claims in intervals.Values)
+            {
+                claims.Release(fact);
             }
 
             history.Add(fact);

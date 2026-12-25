@@ -92,12 +92,12 @@ public class when_starting_with_the_shared_executor : Specification
         _handlers = [.. _app.Services.GetRequiredService<ICommandHandlerProviders>().Handlers.Select(handler => handler.CommandType.Assembly.GetName().Name)];
     }
 
-    [Fact] void should_leave_chronicle_artifact_registration_to_stage() => _app.Services.GetRequiredService<IOptions<ChronicleAspNetCoreOptions>>().Value.AutoDiscoverAndRegister.ShouldBeFalse();
-    [Fact] void should_start_and_serve_status() => _status.ShouldEqual(HttpStatusCode.OK);
-    [Fact] void should_keep_the_host_ready_after_a_run() => _stageStatus.State.ShouldEqual("ready");
-    [Fact] void should_run_the_specification_in_the_child() => _report.Results.Single().Outcome.ShouldEqual(SemanticSpecificationOutcome.Passed);
-    [Fact] void should_have_no_kernel_or_testing_dependencies() => _dependencies.Where(name => new[] { "Cratis.Chronicle.Core", "Cratis.Chronicle.Grpc" }.Contains(name, StringComparer.Ordinal) || name.Contains(".Testing", StringComparison.Ordinal)).ShouldBeEmpty();
-    [Fact] void should_discover_only_stage_and_notes_command_handlers() => _handlers.Where(name => !new[] { "Cratis.Stage", "Cratis.Stage.Host", "Stage.Generated", "Cratis.Showrunner.Notes" }.Contains(name, StringComparer.Ordinal)).ShouldBeEmpty();
+    [Fact] public void should_leave_chronicle_artifact_registration_to_stage() => _app.Services.GetRequiredService<IOptions<ChronicleAspNetCoreOptions>>().Value.AutoDiscoverAndRegister.ShouldBeFalse();
+    [Fact] public void should_start_and_serve_status() => _status.ShouldEqual(HttpStatusCode.OK);
+    [Fact] public void should_keep_the_host_ready_after_a_run() => _stageStatus.State.ShouldEqual("ready");
+    [Fact] public void should_run_the_specification_in_the_child() => _report.Results.Single().Outcome.ShouldEqual(SemanticSpecificationOutcome.Passed);
+    [Fact] public void should_have_no_kernel_or_testing_dependencies() => _dependencies.Where(name => new[] { "Cratis.Chronicle.Core", "Cratis.Chronicle.Grpc" }.Contains(name, StringComparer.Ordinal) || name.Contains(".Testing", StringComparison.Ordinal)).ShouldBeEmpty();
+    [Fact] public void should_discover_only_stage_and_notes_command_handlers() => _handlers.Where(name => !new[] { "Cratis.Stage", "Cratis.Stage.Host", "Stage.Generated", "Cratis.Showrunner.Notes" }.Contains(name, StringComparer.Ordinal)).ShouldBeEmpty();
 
     async Task Destroy()
     {

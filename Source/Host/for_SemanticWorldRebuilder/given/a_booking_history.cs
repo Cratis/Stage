@@ -1,0 +1,97 @@
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Cratis.Chronicle.Contracts.Sequences;
+using Cratis.Screenplay.Semantics;
+using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Specifications;
+using Cratis.Stage.Semantics;
+
+namespace Cratis.Stage.Host.for_SemanticWorldRebuilder.given;
+
+public class a_booking_history : Specification
+{
+    protected const string First = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
+    protected const string Second = "d7772ed1-59ea-429f-8973-8ef5b8c60470";
+    protected const string StartToEnd = "no overlap startsAt until endsAt on RoomBooked per roomId";
+
+    protected static string At(string time, string offset = "+00:00") => $"2026-10-15T{time}:00.0000000{offset}";
+
+    protected static AppendedEventResponse Booked(string bookingId, string startsAt, string endsAt, string roomId = "north", int minutes = 60) =>
+        Stored("RoomBooked", bookingId, JsonSerializer.Serialize(new { startsAt, endsAt, minutes, roomId }));
+
+    protected static AppendedEventResponse Cancelled(string bookingId) => Stored("BookingCancelled", bookingId, "{}");
+
+    /// <summary>Compiles bookings guarded by one constraint, named NoDoubleBooking.</summary>
+    /// <param name="type">The type of the start and the end of a booking.</param>
+    /// <param name="rules">The lines of the constraint.</param>
+    /// <returns>The execution plan.</returns>
+    protected static SemanticExecutionPlan Plan(string type, params string[] rules)
+    {
+        var source = $$"""
+            module Work
+              feature Rooms
+                slice StateChange BookRoom
+                  command BookRoom
+                    bookingId Uuid identifier
+                    startsAt {{type}}
+                    endsAt {{type}}
+                    minutes Int
+                    roomId String
+                    produces RoomBooked
+                      for bookingId
+                      startsAt = startsAt
+                      endsAt = endsAt
+                      minutes = minutes
+                      roomId = roomId
+                  command CancelBooking
+                    bookingId Uuid identifier
+                    produces BookingCancelled
+                      for bookingId
+                  event RoomBooked
+                    startsAt {{type}}
+                    endsAt {{type}}
+                    minutes Int
+                    roomId String
+                  event BookingCancelled
+                  constraint NoDoubleBooking
+                    {{string.Join("\n        ", rules)}}
+            """;
+        var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("Work"));
+        var document = SemanticSourceDocument.Create(catalog.ResolveDocument("bookings"), "bookings", "Bookings.play", source);
+        var compiled = new SemanticModelCompiler().Compile("Work", SemanticDocumentSet.Create([document], catalog));
+        return SemanticExecutionPlan.Compile(compiled.Value.Model).Plan!;
+    }
+
+    internal static SemanticWorld Rebuild(SemanticExecutionPlan plan, params AppendedEventResponse[] history)
+    {
+        foreach (var (sequenceNumber, stored) in history.Index())
+        {
+            stored.Context.SequenceNumber = (ulong)sequenceNumber;
+        }
+
+        return SemanticWorldRebuilder.Create(plan, history, (ulong)history.Length - 1, evidence: SemanticStorageEvidence.FromStoredSchemas(StoredSchemas(plan)));
+    }
+
+    static Dictionary<string, SemanticStoredSchema> StoredSchemas(SemanticExecutionPlan plan) => plan.Events.Values.ToDictionary(
+        SemanticStoredEventNames.Of,
+        contract => new SemanticStoredSchema(
+            SemanticStoredSchemaState.Stored,
+            SemanticDateTimeSchemas.ForStorage(JsonNode.Parse(SemanticSchemas.Schema(contract.Properties, plan.Model.Application))!.AsObject(), null)));
+
+    static AppendedEventResponse Stored(string eventType, string bookingId, string content) => new()
+    {
+        Content = content,
+        Context = new Cratis.Chronicle.Contracts.Sequences.EventContext
+        {
+            EventType = new Cratis.Chronicle.Contracts.Sequences.EventType { Id = eventType, Generation = 1 },
+            EventSourceId = bookingId,
+            EventSourceType = "Default",
+            EventStreamType = "All",
+            EventStreamId = "Default",
+            Occurred = new() { Value = "2026-09-24T12:00:00.0000000+00:00" }
+        }
+    };
+}

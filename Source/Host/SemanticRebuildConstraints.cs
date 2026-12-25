@@ -13,11 +13,12 @@ internal static class SemanticRebuildConstraints
 {
     internal static void Check(SemanticExecutionPlan plan, ImmutableArray<SemanticFact> facts)
     {
-        var history = new List<SemanticFact>();
         var uniqueValues = plan.Constraints.Values.Where(value => value.Kind == SemanticConstraintKind.UniquePropertyValue)
             .ToDictionary(value => value.Name, value => new SemanticRebuildUniqueValues(plan, value));
         var occurrences = plan.Constraints.Values.Where(value => value.Kind == SemanticConstraintKind.UniqueEventOccurrence)
             .ToDictionary(value => value.Name, value => new SemanticRebuildOccurrences(value));
+        var intervals = plan.Constraints.Values.Where(value => value.Kind == SemanticConstraintKind.NonOverlappingInterval)
+            .ToDictionary(value => value.Name, value => new SemanticRebuildIntervalClaims(plan, value));
         foreach (var fact in facts)
         {
             foreach (var constraint in plan.Constraints.Values.Where(value => Target(value, fact.EventContract) is not null)
@@ -27,7 +28,7 @@ internal static class SemanticRebuildConstraints
                 {
                     SemanticConstraintKind.UniquePropertyValue => uniqueValues[constraint.Name].Violates(fact),
                     SemanticConstraintKind.UniqueEventOccurrence => occurrences[constraint.Name].Violates(fact),
-                    SemanticConstraintKind.NonOverlappingInterval => SemanticRebuildIntervals.Violates(plan, constraint, fact, history),
+                    SemanticConstraintKind.NonOverlappingInterval => intervals[constraint.Name].Violates(fact),
                     _ => throw new SemanticWorldRebuildRefused($"Constraint '{constraint.Name}' cannot be verified on rebuild.")
                 })
                 {
@@ -45,7 +46,10 @@ internal static class SemanticRebuildConstraints
                 occurred.Release(fact);
             }
 
-            history.Add(fact);
+            foreach (var claims in intervals.Values)
+            {
+                claims.Release(fact);
+            }
         }
     }
 

@@ -1,5 +1,5 @@
 {
-  "corpusVersion": "7.51.0",
+  "corpusVersion": "7.57.0",
   "minimumVectorCount": 140,
   "excludedTypes": {
     "ClockScheduleVectors": "Raw schedule bytes only; the package carries no model for it.",
@@ -3177,6 +3177,29 @@
         { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:f693e824f55effe9e348104f57344d8b0f3bdbaa4c52af94d9eeff1ce5bccb21", "issue": 1533 } ] },
       "renderer": { "outcome": "refused", "refusals": [
         { "code": "STAGE-ESM-016", "artifact": "sem1:fc81ff836051509306531381b3b338ccfb080ded1dda843d4f150b60fe3e63ff", "issue": 1533 } ] }
+    },
+    "EsmGoldenVectors.V87": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "artifact": "sem1:aa5aecb5ec4730345cb446f5abc46626502959e2c3512a1ab9031a0cecadf505", "issue": 1547 } ] },
+      "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "kind": "application", "artifact": "sem1:aa5aecb5ec4730345cb446f5abc46626502959e2c3512a1ab9031a0cecadf505", "issue": 1547 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:258c1fba5300a2ca422882ef070e20048b826d71b7c591ab9bcfb3f5c6af0ee7", "issue": 1547 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:29d564085170f28e098facfd1d069020095297201c230b156396430285e211ef", "issue": 1547 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:3a8bca2f8746c17cac92d0c7e782fae8a4a957a234929facd75f2f18012b53a2", "issue": 1547 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:51e0aee6c6b51d220cda7c3224a7ac6b9db2971dd63997f12efc28cb31fab722", "issue": 1547 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:57e8237cc9905989ae2cb73870ef51fbecec0a4396cdf538a2be8fd9b69e14d1", "issue": 1547 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:7f076bad07f181561caa89df33d3640aad8c14148dcd998b353f17de81297c0d", "issue": 1547 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:cbbbe3f0842977214ceaeb3baaea5c7f44a4bbfad320637516f058a8cf7b319d", "issue": 1547 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:f97442e09ce3a0718ea93f1775ebf9c4d4f2f32634fe5ddf8773995121c0f819", "issue": 1547 } ] },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "artifact": "sem1:aa5aecb5ec4730345cb446f5abc46626502959e2c3512a1ab9031a0cecadf505", "issue": 1547 } ] }
+    },
+    "EsmGoldenVectors.V88": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "supported" },
+      "host": { "outcome": "supported" },
+      "renderer": { "outcome": "supported" }
     },
     "EsmGoldenVectors.V9": {
       "loader": { "outcome": "supported" },

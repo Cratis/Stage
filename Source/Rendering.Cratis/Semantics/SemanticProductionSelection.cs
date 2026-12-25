@@ -52,6 +52,14 @@ internal static class SemanticProductionSelection
         _ => throw UnsupportedSemanticRendering.For(nameof(SemanticCondition), condition.GetType().Name)
     };
 
+    // The properties whose omission leaves the condition undecided: an omitted input answers a presence test.
+    internal static IEnumerable<SemanticId> RequiredProperties(SemanticCondition condition, SemanticCommand command) => condition switch
+    {
+        SemanticLogicalCondition logical => RequiredProperties(logical.Left, command).Concat(RequiredProperties(logical.Right, command)),
+        SemanticComparison comparison when SemanticPresenceTests.IsAnswered(comparison, command) => [],
+        _ => Properties(condition)
+    };
+
     static bool IsUnconditional(SemanticCommand command) => command.Produces.All(produced => produced.When is null);
 
     static IEnumerable<SemanticCondition> Conditions(SemanticCommand command) => command.Produces.Select(produced => produced.When).OfType<SemanticCondition>();

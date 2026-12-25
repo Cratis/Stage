@@ -235,7 +235,7 @@ internal static partial class SemanticCratisAdmission
         produced.When is null || CanRenderProductionCondition(produced.When, command, context);
 
     static bool CanRenderProductionCondition(SemanticCondition condition, SemanticCommand command, SemanticApplicationContext context) =>
-        SemanticConditionRendering.CanRender(condition, command.Properties, context, numericOrderingOnly: true, dates: true, arithmetic: true, namedValues: true);
+        SemanticConditionRendering.CanRender(condition, command.Properties, context, numericOrderingOnly: true, dates: true, arithmetic: true, namedValues: true, presence: true);
 
     static bool HasValidatedConcept(SemanticApplicationContext context, SemanticTypeReference type, HashSet<SemanticId> visited) =>
         type.Kind switch

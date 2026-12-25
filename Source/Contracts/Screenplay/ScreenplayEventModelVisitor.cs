@@ -14,7 +14,7 @@ namespace Cratis.Stage.Contracts.Screenplay;
 public sealed class ScreenplayEventModelVisitor : IApplicationSyntaxVisitor<EventModel>
 {
     /// <summary>
-    /// Refuses described command bodies, atomic reaction batches, protected command reads, composite read-model keys, the Time primitive and scenarios before a legacy path can discard their behavior.
+    /// Refuses described command bodies, atomic reaction batches, protected command reads, composite read-model keys, the Time primitive, scenarios and policies that compare with the caller's user name before a legacy path can discard their behavior.
     /// </summary>
     /// <param name="syntax">The application to inspect, including nested features.</param>
     /// <exception cref="InvalidEventModel">Thrown when the application requires behavior the legacy engines cannot preserve.</exception>
@@ -25,6 +25,7 @@ public sealed class ScreenplayEventModelVisitor : IApplicationSyntaxVisitor<Even
         new GraphSyntaxAdmission().VisitApplication(syntax);
         new TimeSyntaxAdmission().VisitApplication(syntax);
         new ScenarioSyntaxAdmission().VisitApplication(syntax);
+        new CallerUserNameSyntaxAdmission().VisitApplication(syntax);
         if (syntax.ReactionProductionMode is not null)
         {
             throw new InvalidEventModel(

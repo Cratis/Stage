@@ -16,6 +16,9 @@ namespace Cratis.Stage.Contracts.Screenplay;
 /// </remarks>
 public static class ConditionConverter
 {
+    // A comparand the runtime cannot evaluate is no JSON value. It must not read as 'null', which tests presence.
+    const string Unsupported = "";
+
     /// <summary>
     /// Converts a condition into its Stage tree.
     /// </summary>
@@ -28,7 +31,7 @@ public static class ConditionConverter
             ComparisonConditionSyntax comparison => new ProducedEventComparison(
                 comparison.Left,
                 Operator(comparison.Operator),
-                ProducedValueConverter.Convert(comparison.Right) is { Kind: ProducedValueKind.Literal } literal ? literal.Expression : "null"),
+                ProducedValueConverter.Convert(comparison.Right) is { Kind: ProducedValueKind.Literal } literal ? literal.Expression : Unsupported),
             LogicalConditionSyntax logical when Convert(logical.Left) is { } left && Convert(logical.Right) is { } right =>
                 new ProducedEventLogicalCondition(left, Operator(logical.Operator), right),
             _ => null

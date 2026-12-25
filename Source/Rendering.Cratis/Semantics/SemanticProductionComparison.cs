@@ -43,6 +43,8 @@ internal static class SemanticProductionComparison
 
     internal static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, (Func<Exception> Nonnumeric, Func<Exception> Unknown) errors, (IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? Dates, DateTimeOffset? Clock, string Zone) inputs)
     {
+        // Presence is decided before any comparison by type: it never looks at the value.
+        if (SemanticPresenceTests.IsTest(comparison)) return SemanticPresenceTests.Holds(comparison, values);
         if (!comparison.Left.Arithmetic.IsDefault) return SemanticConditionArithmetic.Compare(comparison, values);
         if (SemanticCommandClockSupport.Uses(comparison))
         {
@@ -70,7 +72,7 @@ internal static class SemanticProductionComparison
         var values = grouped.ToDictionary(group => group.Key, group => group.Single().Value);
 
         // Let execution report missing inputs (including generated fixtures) rather than guessing at reachability.
-        if (command.Produces.Any(produced => HasMissingOperand(produced.When, values))) return command.Produces;
+        if (command.Produces.Any(produced => HasMissingOperand(produced.When, command, values))) return command.Produces;
 
         var dates = SemanticDateComparisons.Participants(application, command);
         return EvaluateProductions(command, values, (dates, instant, zone));
@@ -115,9 +117,10 @@ internal static class SemanticProductionComparison
         _ => true
     };
 
-    static bool HasMissingOperand(SemanticCondition? condition, IReadOnlyDictionary<SemanticId, SemanticValue> values) => condition switch
+    static bool HasMissingOperand(SemanticCondition? condition, SemanticCommand command, IReadOnlyDictionary<SemanticId, SemanticValue> values) => condition switch
     {
-        SemanticLogicalCondition logical => HasMissingOperand(logical.Left, values) || HasMissingOperand(logical.Right, values),
+        SemanticLogicalCondition logical => HasMissingOperand(logical.Left, command, values) || HasMissingOperand(logical.Right, command, values),
+        SemanticComparison comparison when SemanticPresenceTests.IsAnswered(comparison, command) => false,
         SemanticComparison comparison => SemanticConditionArithmetic.Operands(comparison).Any(operand => Missing(operand, values)),
         _ => false
     };

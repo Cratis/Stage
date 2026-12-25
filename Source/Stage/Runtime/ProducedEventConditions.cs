@@ -33,6 +33,14 @@ public static class ProducedEventConditions
 
     static bool Compare(ProducedEventComparison comparison, IReadOnlyDictionary<string, JsonElement> command)
     {
+        // A presence test never looks at the value: an omitted property and an explicit null are both absent.
+        if (comparison.Operator is ProducedEventComparisonOperator.Equal or ProducedEventComparisonOperator.NotEqual &&
+            string.Equals(comparison.Value, "null", StringComparison.Ordinal))
+        {
+            var absent = CommandPayloadValues.Lookup(command, comparison.Property) is null or { ValueKind: JsonValueKind.Null or JsonValueKind.Undefined };
+            return absent == (comparison.Operator == ProducedEventComparisonOperator.Equal);
+        }
+
         // A property the payload does not carry has no value to compare, so no comparison over it holds.
         if (CommandPayloadValues.Lookup(command, comparison.Property) is not { } element)
         {

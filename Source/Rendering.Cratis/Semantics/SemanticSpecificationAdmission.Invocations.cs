@@ -3,6 +3,7 @@
 
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Semantics;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
@@ -18,7 +19,7 @@ internal static partial class SemanticSpecificationAdmission
         {
             if (specification.ThenInvocations.IsDefaultOrEmpty || context.SpecificationsUsingUnimplementedReadModels.ContainsKey(specification.Id)) continue;
             if (HasIdentityDetailAdmission(context, slice, specification)) continue;
-            if (InvocationRejection(context, slice, specification) is not { } reason) continue;
+            if (InvocationRejection(context, slice, specification.WithOmittedInputs(context.Commands)) is not { } reason) continue;
             diagnostics.Add(new("STAGE-ESM-016", ArtifactRenderDiagnosticSeverity.Error, $"Specification '{specification.Name}' cannot render ThenInvocations: {reason}", specification.Id));
         }
     }

@@ -147,7 +147,7 @@ public class when_calling_an_unimplemented_query
         Assert.Empty(appends.ReceivedCalls());
     }
 
-    static WebApplicationBuilder CreateHost(ArtifactRenderPlan plan, System.Reflection.Assembly assembly)
+    internal static WebApplicationBuilder CreateHost(ArtifactRenderPlan plan, System.Reflection.Assembly assembly)
     {
         var settings = plan.Artifacts.Single(artifact => artifact.RelativePath == "appsettings.json");
         using var document = JsonDocument.Parse(settings.Bytes.AsMemory());

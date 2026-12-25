@@ -137,6 +137,11 @@ public class StateChangeSliceRenderer : ISliceRenderer
             return;
         }
 
+        foreach (var produced in produces)
+        {
+            EnsureNoNarrowedArguments(produced, command, slice, applicationSet);
+        }
+
         // Every produced event is rendered before the signature is written, because rendering is what discovers
         // which collaborators the handler has to ask for — a `$context` path is reachable only through one.
         var context = new CommandContextAccess($"Command '{command.Name}'", diagnostics)
@@ -188,6 +193,39 @@ public class StateChangeSliceRenderer : ISliceRenderer
 
         builder.Line("return events;").EndBlock();
     }
+
+    // 'input != null' proves the input is supplied. The emitted guard lets C# pass a nullable reference on, but not a nullable value type.
+    static void EnsureNoNarrowedArguments(ProducesSyntax produced, CommandSyntax command, LocatedSlice slice, ApplicationSet applicationSet)
+    {
+        var required = Names(applicationSet.Events.GetValueOrDefault(produced.Event)?.Properties.Where(property => !property.Type.IsOptional));
+        var nullable = Names(command.Properties.Where(property => property.Type.IsOptional && IsValueType(property.Type, applicationSet)));
+        foreach (var mapping in produced.Mappings.Where(mapping => required.Contains(mapping.Property)))
+        {
+            if (mapping.Source is PathExpressionSyntax path && nullable.Contains(path.Path) && ProvesSupplied(produced.When, path.Path))
+            {
+                throw new UnsupportedPresenceProduction(command.Name, string.Join('.', slice.FullPath), produced.Event, mapping.Property, path.Path, mapping.Location);
+            }
+        }
+    }
+
+    static HashSet<string> Names(IEnumerable<PropertySyntax>? properties) =>
+        new((properties ?? []).Select(property => property.Name), StringComparer.OrdinalIgnoreCase);
+
+    static bool IsValueType(TypeRefSyntax type, ApplicationSet applicationSet) => TypeResolver.Resolve(type, applicationSet) switch
+    {
+        { IsCollection: true } => false,
+        { Kind: ResolvedTypeKind.Enum } => true,
+        { Kind: ResolvedTypeKind.Primitive } primitive => primitive.ClrTypeName != "string",
+        _ => false
+    };
+
+    static bool ProvesSupplied(ConditionSyntax? condition, string input) => condition switch
+    {
+        ComparisonConditionSyntax { Operator: ComparisonOperator.NotEqual, LeftExpression: null, Right: LiteralExpressionSyntax { Value: null } } comparison =>
+            string.Equals(comparison.Left, input, StringComparison.OrdinalIgnoreCase),
+        LogicalConditionSyntax { Operator: LogicalOperator.And } logical => ProvesSupplied(logical.Left, input) || ProvesSupplied(logical.Right, input),
+        _ => false
+    };
 
     static string? ResolveInlineReturnType(string inferred, LocatedSlice slice, ApplicationSet applicationSet, string rootNamespace)
     {

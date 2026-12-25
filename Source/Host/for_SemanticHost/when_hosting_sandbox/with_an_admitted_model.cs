@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Specifications;
+using Cratis.Stage.Semantics;
 using Xunit;
 
 namespace Cratis.Stage.Host.for_SemanticHost.when_hosting_sandbox;
@@ -44,6 +45,7 @@ public class with_an_admitted_model : when_hosting_published.given.a_semantic_ho
     [Fact] void should_keep_both_workbench_routes() => _patterns.Where(pattern => pattern.StartsWith("/workbench", StringComparison.Ordinal)).ShouldContainOnly(["/workbench", "/workbench/{**path}"]);
     [Fact] void should_keep_application_apis() => _patterns.Any(pattern => pattern.StartsWith("/api/", StringComparison.Ordinal)).ShouldBeTrue();
     [Fact] void should_keep_arc_discovery() => _patterns.Any(pattern => pattern.StartsWith("/.cratis/", StringComparison.Ordinal)).ShouldBeTrue();
+    [Fact] void should_compare_personal_data_with_the_event_log() => ((SemanticRuntime)_app.Services.GetRequiredService<ISemanticRuntime>()).PersonalFacts.ShouldBeOfExactType<SemanticFactReader>();
     [Fact] void should_not_map_package_model_references() => _patterns.ShouldNotContain("/stage/model-references");
     [Fact] void should_keep_the_spa_fallback() => _patterns.ShouldContain("{*path:nonfile}");
 }

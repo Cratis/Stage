@@ -74,10 +74,10 @@ public class with_authored_screen_partitions : a_partitioned_screen_plan
     // Re-frozen for Cratis/Stage#1275: only the Scene 6.7.0 npm pins in package.json change.
     // Re-frozen for Cratis/Stage#1384: preserve the authored projection name in an explicit projection class.
     // Re-frozen for the Arc 25.72.2, Chronicle 19.261.0 and Scene 6.11.0 pins; only those pins change.
-    // Re-frozen for the updated package pins, including Arc 25.79.5, Chronicle 19.269.0 and Scene 6.13.3.
+    // Re-frozen for the updated package pins, including Arc 25.81.2, Chronicle 19.274.2, Scene 6.14.1 and Notes 5.19.1; only those pins change.
     // Re-frozen for Cratis/Stage#1541: only the Scene 6.14.0 npm pins in package.json change.
-    const string BeforeOnBehalf = "986a05506ea31df26dccec24aa8797800e53949b6d70228affa0e91f55d1e396";
-    const string Indented = "f5fe033666dececb95f35c87df1c8823aae20aed05676d564cfcea3813d2a113";
+    const string BeforeOnBehalf = "773bf9947bcc01f31f4bbe5bdbac6550ceb87a2df9337e322282a39bf49887cf";
+    const string Indented = "e0f4032a56fd737e6720e7fa59abd725c602d162f5d155b0e2aa100e60b84772";
 
     void Because() => _application = AppPlan(_profile);
 
@@ -85,7 +85,7 @@ public class with_authored_screen_partitions : a_partitioned_screen_plan
     [Fact] void should_compose_the_shared_user_interface() => _application.Artifacts.Select(artifact => artifact.RelativePath).ShouldContain("scene.json");
     [Fact] void should_plan_the_pinned_bytes() => PlanFingerprint.Of(_application).ShouldEqual(Indented);
     [Fact] void should_change_only_the_on_behalf_reservation_from_the_previous_frozen_plan() => PlanFingerprint.Of(_application, restoreOnBehalfReservation: true).ShouldEqual(BeforeOnBehalf);
-    [Fact] void should_change_only_scene_indentation() => PlanFingerprint.Of(_application, restoreSceneIndentation: true, restoreOnBehalfReservation: true).ShouldEqual("7b5ca2a1db16a3704a3972017d5ae92e70478df2ce6bf7ebb58ab01fb1f28c1c");
-    [Fact] void should_change_only_the_customizations_hook_and_local_settings_instructions() => PlanFingerprint.Of(_application, restoreLocalSettingsAndCustomizations: true, restoreOnBehalfReservation: true).ShouldEqual("2472c11ada51e9fa96916c6e1a915380d38ca46250b2611fc82766a33321413f");
-    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => PlanFingerprint.Of(_application, restoreSceneIndentation: true, restoreLocalSettingsAndCustomizations: true, restoreOnBehalfReservation: true).ShouldEqual("902e87f5bff60732fe4c9e63edafd2d7775311fc5bdc023da5bc97790c9b0305");
+    [Fact] void should_change_only_scene_indentation() => PlanFingerprint.Of(_application, restoreSceneIndentation: true, restoreOnBehalfReservation: true).ShouldEqual("089e5fe6e33d94576ffa2abd1a115c79e8b7477b59f43cab57a1f50770531ca5");
+    [Fact] void should_change_only_the_customizations_hook_and_local_settings_instructions() => PlanFingerprint.Of(_application, restoreLocalSettingsAndCustomizations: true, restoreOnBehalfReservation: true).ShouldEqual("981aa9d22929a79c6d2770da9011b3423d94240ababd625114d674a5e1b2bafe");
+    [Fact] void should_recover_the_previous_frozen_plan_after_restoring_both_changes() => PlanFingerprint.Of(_application, restoreSceneIndentation: true, restoreLocalSettingsAndCustomizations: true, restoreOnBehalfReservation: true).ShouldEqual("4810a56055ab2a5d964db57a8bd1d625a72666a40672d3278e78a7830258bac9");
 }

@@ -2,18 +2,18 @@
 # Regenerate: STAGE_WRITE_FRAMEWORK_NAME_CATALOG=1 dotnet test Source/Rendering.Cratis/Rendering.Cratis.csproj --filter "FullyQualifiedName~for_FrameworkNameCatalog"
 format	1
 scaffold	3
-pin	Cratis	25.79.5
-pin	Cratis.Arc.Chronicle.Testing	25.79.5
-pin	Cratis.Arc.MongoDB	25.79.5
+pin	Cratis	25.81.2
+pin	Cratis.Arc.Chronicle.Testing	25.81.2
+pin	Cratis.Arc.MongoDB	25.81.2
 pin	Cratis.Choreography	2.13.1
 pin	Cratis.Choreography.Chronicle	2.13.1
-pin	Cratis.Chronicle	19.269.0
-pin	Cratis.Chronicle.AspNetCore	19.269.0
-pin	Cratis.Chronicle.Testing	19.269.0
+pin	Cratis.Chronicle	19.274.2
+pin	Cratis.Chronicle.AspNetCore	19.274.2
+pin	Cratis.Chronicle.Testing	19.274.2
 pin	Cratis.Screenplay	7.55.0
 pin	Cratis.Screenplay.Matching	7.55.0
-pin	Cratis.Specifications	5.4.1
-pin	Cratis.Specifications.XUnit	5.4.1
+pin	Cratis.Specifications	5.5.0
+pin	Cratis.Specifications.XUnit	5.5.0
 pin	Microsoft.NET.Test.Sdk	18.13.0
 pin	NSubstitute	6.2.0
 pin	TargetFramework	net10.0
@@ -26,36 +26,36 @@ package	AS	Azure.Security.KeyVault.Certificates	4.6.0
 package	AS	Azure.Security.KeyVault.Secrets	4.6.0
 package	AS	BouncyCastle.Cryptography	2.7.0
 package	AS	Castle.Core	5.2.1
-package	AS	Cratis	25.79.5
-package	AS	Cratis.Arc	25.79.5
+package	AS	Cratis	25.81.2
+package	AS	Cratis.Arc	25.81.2
 package	AS	Cratis.Arc.Availability	25.24.0
-package	AS	Cratis.Arc.Chronicle	25.79.5
-package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.79.5
-package	AS	Cratis.Arc.Chronicle.Testing	25.79.5
-package	AS	Cratis.Arc.Core	25.79.5
-package	AS	Cratis.Arc.Core.CodeAnalysis	25.79.5
-package	AS	Cratis.Arc.MongoDB	25.79.5
-package	AS	Cratis.Arc.ProxyGenerator.Build	25.31.2
-package	AS	Cratis.Arc.Screenplay.Embedded	25.79.5
-package	AS	Cratis.Arc.Swagger	25.79.5
-package	AS	Cratis.Arc.Testing	25.79.5
+package	AS	Cratis.Arc.Chronicle	25.81.2
+package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.81.2
+package	AS	Cratis.Arc.Chronicle.Testing	25.81.2
+package	AS	Cratis.Arc.Core	25.81.2
+package	AS	Cratis.Arc.Core.CodeAnalysis	25.81.2
+package	AS	Cratis.Arc.MongoDB	25.81.2
+package	AS	Cratis.Arc.ProxyGenerator.Build	25.81.2
+package	AS	Cratis.Arc.Screenplay.Embedded	25.81.2
+package	AS	Cratis.Arc.Swagger	25.81.2
+package	AS	Cratis.Arc.Testing	25.81.2
 package	AS	Cratis.Choreography	2.13.1
 package	AS	Cratis.Choreography.Chronicle	2.13.1
 package	AS	Cratis.Choreography.Storage	2.13.1
 package	AS	Cratis.Choreography.Storage.MongoDB	2.12.0
-package	AS	Cratis.Chronicle	19.269.0
-package	AS	Cratis.Chronicle.AspNetCore	19.269.0
-package	AS	Cratis.Chronicle.CodeAnalysis	19.269.0
-package	AS	Cratis.Chronicle.Connections	19.269.0
-package	AS	Cratis.Chronicle.Testing	19.269.0
+package	AS	Cratis.Chronicle	19.274.2
+package	AS	Cratis.Chronicle.AspNetCore	19.274.2
+package	AS	Cratis.Chronicle.CodeAnalysis	19.274.2
+package	AS	Cratis.Chronicle.Connections	19.274.2
+package	AS	Cratis.Chronicle.Testing	19.274.2
 package	AS	Cratis.Fundamentals	7.39.2
 package	AS	Cratis.Metrics.Roslyn	7.39.2
 package	AS	Cratis.Observability.SourceGenerators	7.39.2
 package	AS	Cratis.Screenplay	7.55.0
 package	AS	Cratis.Screenplay.Contexts	7.55.0
 package	AS	Cratis.Screenplay.Matching	7.55.0
-package	AS	Cratis.Specifications	5.4.1
-package	AS	Cratis.Specifications.XUnit	5.4.1
+package	AS	Cratis.Specifications	5.5.0
+package	AS	Cratis.Specifications.XUnit	5.5.0
 package	AS	DnsClient	1.8.0
 package	AS	FluentValidation	12.2.0
 package	AS	Google.Protobuf	3.36.2
@@ -16678,7 +16678,7 @@ base	AS	Cratis.Chronicle.Dynamic.SegmentValueIsNotCollection	System.Exception	-	
 base	AS	Cratis.Chronicle.EventSequences.AppendError	Cratis.Concepts.ConceptAs`1	AppendOutcomeUnknown CompensatedEventNotFound Deconstruct EqualityContract Equals EventSourceIsBeingMerged EventTypeDoesNotCompensateEventType GetHashCode PrintMembers SchedulesDelivering SchedulesNotSupported SchedulesRefused SequenceNumberCollisionsPersisted Unknown	-
 base	AS	Cratis.Chronicle.EventSequences.AppendManyResult	System.Object	AllAlreadyAppended ConcurrencyCheckPerformed ConcurrencyViolations ConstraintViolations CorrelationId EqualityContract Equals Errors EventSequenceId EventStore EventStoreNamespace EventTypes Failed GetHashCode HasConcurrencyViolations HasConstraintViolations HasErrors HasIdempotencyConflicts IdempotencyConflicts IsRetryable IsSuccess Outcomes PrintMembers RetryAfter Schedules SequenceNumbers Success TailSequenceNumber ToString	-
 base	AS	Cratis.Chronicle.EventSequences.AppendResult	System.Object	ConcurrencyCheckPerformed ConcurrencyViolation ConstraintViolations CorrelationId EqualityContract Equals Errors EventSequenceId EventStore EventStoreNamespace EventTypes Failed GetHashCode HasConcurrencyViolations HasConstraintViolations HasErrors HasIdempotencyConflicts IdempotencyConflicts IsRetryable IsSuccess Outcome PrintMembers RetryAfter SequenceNumber Success TailSequenceNumber ToString WasAlreadyAppended	-
-base	AS	Cratis.Chronicle.EventSequences.AppendedEventWithResult	System.Object	Deconstruct EqualityContract Equals Event GetHashCode PrintMembers Result ToString	-
+base	AS	Cratis.Chronicle.EventSequences.AppendedEventWithResult	System.Object	Deconstruct EqualityContract Equals Event GetHashCode PrintMembers Result SubmittedTags ToString	-
 base	AS	Cratis.Chronicle.EventSequences.CancelScheduledAppendResult	System.Object	Deconstruct EqualityContract Equals GetHashCode IsCancelled PrintMembers Status ToString	-
 base	AS	Cratis.Chronicle.EventSequences.ClosedStream	System.Object	ClosedAt ClosedBy Deconstruct EqualityContract Equals GetHashCode Origin PrintMembers Scope SequenceNumber ToString	-
 base	AS	Cratis.Chronicle.EventSequences.ClosedStreamScope	System.Object	Deconstruct EqualityContract Equals EventSourceId EventSourceType EventStreamId EventStreamType ForEventSource ForStream GetHashCode IsEmpty PrintMembers ToString	-
@@ -16831,7 +16831,7 @@ base	AS	Cratis.Chronicle.Events.RedactEvents	System.Object	Causation CausedBy De
 base	AS	Cratis.Chronicle.Events.RedactionEventContent	System.Object	Causation CausedBy CorrelationId Deconstruct EqualityContract Equals GetHashCode Occurred OriginalEventType PrintMembers Reason ToString	-
 base	AS	Cratis.Chronicle.Events.RedactionReason	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode PrintMembers Unknown	-
 base	AS	Cratis.Chronicle.Events.TypeIsNotAnEventType	System.Exception	-	-
-base	AS	Cratis.Chronicle.ExternalServices.ExternalServiceBuilder	System.Object	Build Grpc Http MsSql PostgreSql WithBasicAuth WithBearerToken WithHeader WithOAuth WithOption	-
+base	AS	Cratis.Chronicle.ExternalServices.ExternalServiceBuilder	System.Object	Build Grpc Http MsSql PostgreSql WithBasicAuth WithBearerToken WithGrpcDescriptorSet WithGrpcReflection WithHeader WithOAuth WithOption	-
 base	AS	Cratis.Chronicle.ExternalServices.ExternalServices	System.Object	Register	-
 base	AS	Cratis.Chronicle.Federation.FederationCertificateInformation	System.Object	Deconstruct EnrollmentId EqualityContract Equals GetHashCode Identity Instance NotAfter NotBefore PrintMembers Reason Serial Status Subject ToString	-
 base	AS	Cratis.Chronicle.Federation.FederationEnrollmentCode	System.Object	Code Deconstruct EqualityContract Equals ExpiresAt GetHashCode Id PrintMembers ToString	-

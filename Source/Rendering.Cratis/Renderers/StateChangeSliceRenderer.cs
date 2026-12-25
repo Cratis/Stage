@@ -197,18 +197,19 @@ public class StateChangeSliceRenderer : ISliceRenderer
     // 'input != null' proves the input is supplied. The emitted guard lets C# pass a nullable reference on, but not a nullable value type.
     static void EnsureNoNarrowedArguments(ProducesSyntax produced, CommandSyntax command, LocatedSlice slice, ApplicationSet applicationSet)
     {
-        var required = applicationSet.Events.GetValueOrDefault(produced.Event)?.Properties.Where(property => !property.Type.IsOptional).ToArray() ?? [];
-        foreach (var mapping in produced.Mappings)
+        var required = Names(applicationSet.Events.GetValueOrDefault(produced.Event)?.Properties.Where(property => !property.Type.IsOptional));
+        var nullable = Names(command.Properties.Where(property => property.Type.IsOptional && IsValueType(property.Type, applicationSet)));
+        foreach (var mapping in produced.Mappings.Where(mapping => required.Contains(mapping.Property)))
         {
-            if (mapping.Source is PathExpressionSyntax path &&
-                command.Properties.Any(property => property.Type.IsOptional && IsValueType(property.Type, applicationSet) && string.Equals(property.Name, path.Path, StringComparison.OrdinalIgnoreCase)) &&
-                required.Any(property => string.Equals(property.Name, mapping.Property, StringComparison.OrdinalIgnoreCase)) &&
-                ProvesSupplied(produced.When, path.Path))
+            if (mapping.Source is PathExpressionSyntax path && nullable.Contains(path.Path) && ProvesSupplied(produced.When, path.Path))
             {
                 throw new UnsupportedPresenceProduction(command.Name, string.Join('.', slice.FullPath), produced.Event, mapping.Property, path.Path, mapping.Location);
             }
         }
     }
+
+    static HashSet<string> Names(IEnumerable<PropertySyntax>? properties) =>
+        new((properties ?? []).Select(property => property.Name), StringComparer.OrdinalIgnoreCase);
 
     static bool IsValueType(TypeRefSyntax type, ApplicationSet applicationSet) => TypeResolver.Resolve(type, applicationSet) switch
     {

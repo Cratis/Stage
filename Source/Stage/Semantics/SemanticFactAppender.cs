@@ -74,12 +74,17 @@ internal sealed class SemanticFactTailChanged(ulong actualTail) : Exception("The
 internal sealed class SemanticSettlementNotDispatched(Exception staging)
     : Exception($"The settlement failed before its event-log append was dispatched: {staging.Message}", staging);
 
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1064:Exceptions should be public", Justification = "This exception is only an internal outcome marker between the fact appender and runtime.")]
+internal sealed class SemanticAppendRefused(Exception refusal)
+    : Exception($"Chronicle refused the event-log append: {refusal.Message}", refusal);
+
 [IgnoreConvention]
 internal sealed class SemanticFactAppender(IChronicleClient client, StageEventStoreName eventStore, SemanticExecutionPlan plan, ILogger<SemanticFactAppender> logger) : IAppendSemanticFacts, IAppendSemanticSettlements, ISemanticFactTail
 {
     // The key is only a label when EventSourceId is false; even an identically named fact source does not narrow the lookup.
     const string TailScopeLabel = "__stage:event-log-tail__";
     const string EffectReceiptUnsettled = "EffectReceiptUnsettled";
+    const string AppendOutcomeUnknown = "AppendOutcomeUnknown";
     const int PublicationAttempts = 5;
 
     public SemanticFactAppender(IChronicleClient client, StageEventStoreName eventStore, SemanticExecutionPlan plan)
@@ -221,6 +226,10 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         !response.HasConcurrencyViolations && !response.ConcurrencyViolations.Any() &&
         response.Errors.Any() && response.Errors.All(error => error == EffectReceiptUnsettled);
 
+    // These two codes, and an error without a text, do not say whether Chronicle stored the events.
+    static bool IsRefusal(ChronicleSequences.AppendManyResponse response) =>
+        response.Errors.Any() && response.Errors.All(error => !string.IsNullOrEmpty(error) && error is not (EffectReceiptUnsettled or AppendOutcomeUnknown));
+
     static void ThrowIfRejected(ChronicleSequences.AppendManyResponse result)
     {
         if (ProducedEventAppender.Rejection(result) is { } rejection)
@@ -290,6 +299,13 @@ internal sealed class SemanticFactAppender(IChronicleClient client, StageEventSt
         {
             // Chronicle rejected the entire batch before appending anything; the outcome is known.
             throw new SemanticFactTailChanged(violation.ActualSequenceNumber);
+        }
+
+        if (IsRefusal(result))
+        {
+            var refusal = ProducedEventAppender.ExceptionFor(ProducedEventAppender.Rejection(result)!);
+            logger.EventLogAppendRefused(refusal.Message);
+            throw new SemanticAppendRefused(refusal);
         }
 
         ThrowIfRejected(result);

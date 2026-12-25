@@ -9,11 +9,12 @@ namespace Cratis.Stage.Publishing;
 /// </summary>
 public sealed class StageApplicationPackage
 {
-    internal StageApplicationPackage(PackageManifest manifest, string manifestJson, IReadOnlyDictionary<string, byte[]> files)
+    internal StageApplicationPackage(PackageManifest manifest, string manifestJson, IReadOnlyDictionary<string, byte[]> files, IReadOnlyList<StageUnsupportedPart> unsupportedParts)
     {
         Manifest = manifest;
         ManifestJson = manifestJson;
         Files = files;
+        UnsupportedParts = unsupportedParts;
     }
 
     /// <summary>
@@ -30,6 +31,13 @@ public sealed class StageApplicationPackage
     /// Gets every file of the package by its relative path: <c language="shell">manifest.json</c>, <c language="shell">Dockerfile</c> and <c language="shell">model/...</c>.
     /// </summary>
     public IReadOnlyDictionary<string, byte[]> Files { get; }
+
+    /// <summary>
+    /// Gets the parts of the model that the Stage version making the package does not run, with the reason for each; empty when
+    /// there are none. See <see cref="StageUnsupportedPart.MayRunWhenPublished"/> for parts the export cannot check. The manifest
+    /// and the files do not contain them.
+    /// </summary>
+    public IReadOnlyList<StageUnsupportedPart> UnsupportedParts { get; }
 
     /// <summary>
     /// Packs the files into a <c language="shell">.tar.gz</c> archive. The same package always gives the same bytes: entries are

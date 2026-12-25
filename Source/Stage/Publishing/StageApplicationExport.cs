@@ -69,7 +69,7 @@ public static partial class StageApplicationExport
     static async Task<StageApplicationPackage> Produce(StageApplicationExportRequest request, SortedDictionary<string, byte[]> files, string source)
     {
         var issues = new List<StageLoadIssue>();
-        var (loaded, scene) = await StageModelLoader.Load(source, issues, null, request.ApplicationName);
+        var (loaded, scene) = await StageModelLoader.LoadForRunningModel(source, issues, null, request.ApplicationName);
         if (loaded is null || scene is null || issues.Count > 0)
         {
             throw new StageExportRefused([.. issues.Select(issue => $"{issue.Capability} {issue.Artifact}: {issue.Details}").DefaultIfEmpty("The model could not be loaded.")]);
@@ -116,7 +116,7 @@ public static partial class StageApplicationExport
             all[$"{PackageManifest.ModelFolder}/{file.Key}"] = file.Value;
         }
 
-        return new StageApplicationPackage(manifest, manifestJson, new ReadOnlyDictionary<string, byte[]>(all));
+        return new StageApplicationPackage(manifest, manifestJson, new ReadOnlyDictionary<string, byte[]>(all), SemanticRefusals.Describe(loaded, admission, scene));
     }
 
     static SortedDictionary<string, byte[]> Validate(StageApplicationExportRequest request)

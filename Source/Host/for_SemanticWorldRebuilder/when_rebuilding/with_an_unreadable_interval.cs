@@ -13,7 +13,7 @@ public class with_an_unreadable_interval : a_booking_history
     const string FromDays = "no overlap startsAt for minutes days on RoomBooked per roomId";
     const string Start = "2026-10-15T10:00:00.0000000+00:00";
     const string End = "2026-10-15T11:00:00.0000000+00:00";
-    const string FirstInstant = "0001-01-01T00:00:00.0000000+00:00";
+    const string FirstMinute = "0001-01-01T00:00:30.0000000+00:00";
     const string LastInstant = "9999-12-31T23:59:59.9999999+00:00";
 
     [Theory]
@@ -23,7 +23,7 @@ public class with_an_unreadable_interval : a_booking_history
     [InlineData(Start, End, 0, FromLength)]
     [InlineData(Start, End, -60, FromLength)]
     [InlineData(Start, End, int.MaxValue, FromDays)]
-    [InlineData(FirstInstant, End, 60, StartToEnd, "buffer before 1 minutes")]
+    [InlineData(FirstMinute, End, 60, StartToEnd, "buffer before 1 minutes")]
     [InlineData(Start, LastInstant, 60, StartToEnd, "buffer after 1 minutes")]
     void should_refuse_by_the_name_of_the_constraint(string startsAt, string endsAt, int minutes, params string[] rules)
     {

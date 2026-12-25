@@ -13,13 +13,26 @@ namespace Cratis.Stage.Host;
 // cannot be read refuses the rebuild; no message carries a stored value.
 internal static class SemanticRebuildIntervals
 {
+    enum Reading
+    {
+        Readable,
+        Empty,
+        Unreadable
+    }
+
     internal static bool Violates(SemanticExecutionPlan plan, SemanticConstraint constraint, SemanticFact candidate, IEnumerable<SemanticFact> history)
     {
         var target = Target(constraint, candidate.EventContract)!;
+        if (ClaimsNothing(plan, target, candidate))
+        {
+            return false;
+        }
+
         var interval = IntervalOf(plan, constraint, target, candidate);
         var scope = ScopeOf(plan, constraint, target, candidate);
 
         return ActiveClaims(constraint, candidate, history).Any(claim =>
+            !ClaimsNothing(plan, claim.Target, claim.Fact) &&
             scope.SequenceEqual(ScopeOf(plan, constraint, claim.Target, claim.Fact)) &&
             interval.Conflicts(IntervalOf(plan, constraint, claim.Target, claim.Fact)));
     }
@@ -43,6 +56,67 @@ internal static class SemanticRebuildIntervals
 
         return claims.Values;
     }
+
+    // A recorded fact with an empty date, or an empty personal length or scope value, claims no period, and it still replaces the
+    // earlier claim of its event source. A value that is missing or unreadable is no such fact: it is read as a claim, and refused.
+    // Two deliberate differences from the reference: the fact being checked follows the same rule, because on rebuild it is already
+    // recorded, and so does an empty personal scope value, because two accepted bookings with different scopes can have the same
+    // empty scope when read back, and that must not refuse a valid history.
+    static bool ClaimsNothing(SemanticExecutionPlan plan, SemanticConstraintTarget target, SemanticFact fact)
+    {
+        var readings = Readings(plan, target, fact).ToArray();
+
+        return readings.Contains(Reading.Empty) && !readings.Contains(Reading.Unreadable);
+    }
+
+    static IEnumerable<Reading> Readings(SemanticExecutionPlan plan, SemanticConstraintTarget target, SemanticFact fact)
+    {
+        var interval = target.Interval!;
+        var isDate = Primitive(plan, fact, interval.Start) == SemanticPrimitiveType.Date;
+        yield return ReadDate(Value(fact, interval.Start), isDate);
+        if (interval.End is { } end)
+        {
+            yield return ReadDate(Value(fact, end), isDate);
+        }
+
+        if (interval.Length?.Property is { } length)
+        {
+            yield return ReadLength(Value(fact, length), IsPersonal(plan, fact, length));
+        }
+
+        foreach (var property in target.Properties)
+        {
+            yield return ReadScope(Value(fact, property), Primitive(plan, fact, property), IsPersonal(plan, fact, property));
+        }
+    }
+
+    static Reading ReadDate(SemanticValue? value, bool isDate) => value switch
+    {
+        SemanticNullValue or SemanticTextValue { Value.Length: 0 } => Reading.Empty,
+        _ when Ticks(value, isDate) is { } ticks => ticks == 0 ? Reading.Empty : Reading.Readable,
+        _ => Reading.Unreadable
+    };
+
+    static Reading ReadLength(SemanticValue? value, bool isPersonal) => value switch
+    {
+        SemanticNullValue or SemanticNumberValue { Value: 0 } when isPersonal => Reading.Empty,
+        _ => AmountFrom(value) is null ? Reading.Unreadable : Reading.Readable
+    };
+
+    static Reading ReadScope(SemanticValue? value, SemanticPrimitiveType primitive, bool isPersonal) => value switch
+    {
+        null => Reading.Unreadable,
+        _ when isPersonal && IsEmpty(value, primitive) => Reading.Empty,
+        _ => IsReadable(value, primitive) ? Reading.Readable : Reading.Unreadable
+    };
+
+    static bool IsEmpty(SemanticValue value, SemanticPrimitiveType primitive) => value switch
+    {
+        SemanticNullValue or SemanticTextValue { Value.Length: 0 } or SemanticNumberValue { Value: 0 } or SemanticBooleanValue { Value: false } => true,
+        SemanticTextValue text when primitive == SemanticPrimitiveType.Uuid => text.Value == Guid.Empty.ToString("D"),
+        SemanticTextValue when primitive is SemanticPrimitiveType.Date or SemanticPrimitiveType.DateTime => Ticks(value, primitive == SemanticPrimitiveType.Date) == 0,
+        _ => false
+    };
 
     static ImmutableArray<SemanticValue> ScopeOf(SemanticExecutionPlan plan, SemanticConstraint constraint, SemanticConstraintTarget target, SemanticFact fact) =>
         [.. target.Properties.Select(property => ScopeValue(plan, constraint, fact, property))];
@@ -137,15 +211,20 @@ internal static class SemanticRebuildIntervals
 
     static SemanticPrimitiveType Primitive(SemanticExecutionPlan plan, SemanticFact fact, SemanticId property)
     {
-        var type = plan.Events[fact.EventContract].Properties.First(candidate => candidate.Id == property).Type;
+        var type = TypeOf(plan, fact, property);
 
-        return type.Kind switch
-        {
-            SemanticTypeReferenceKind.Primitive => type.Primitive,
-            SemanticTypeReferenceKind.Concept => plan.Model.Application.Concepts.FirstOrDefault(concept => concept.Id == type.Target)?.Primitive ?? SemanticPrimitiveType.Unknown,
-            _ => SemanticPrimitiveType.Unknown
-        };
+        return type.Kind == SemanticTypeReferenceKind.Primitive ? type.Primitive : ConceptOf(plan, type)?.Primitive ?? SemanticPrimitiveType.Unknown;
     }
+
+    static bool IsPersonal(SemanticExecutionPlan plan, SemanticFact fact, SemanticId property) =>
+        ConceptOf(plan, TypeOf(plan, fact, property))?.Compliance?.Personal is not null;
+
+    static SemanticConcept? ConceptOf(SemanticExecutionPlan plan, SemanticTypeReference type) => type.Kind == SemanticTypeReferenceKind.Concept
+        ? plan.Model.Application.Concepts.FirstOrDefault(concept => concept.Id == type.Target)
+        : null;
+
+    static SemanticTypeReference TypeOf(SemanticExecutionPlan plan, SemanticFact fact, SemanticId property) =>
+        plan.Events[fact.EventContract].Properties.First(candidate => candidate.Id == property).Type;
 
     static SemanticValue? Value(SemanticFact fact, SemanticId property) => fact.Values.FirstOrDefault(value => value.TargetProperty == property)?.Value;
 

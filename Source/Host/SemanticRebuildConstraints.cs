@@ -90,7 +90,8 @@ internal static class SemanticRebuildConstraints
             .Select(property => (Property: property, fact.Values.FirstOrDefault(value => value.TargetProperty == property)?.Value))
             .ToArray();
 
-        // Chronicle can return a personal value as empty. That is no value to compare, so the event claims nothing.
+        // Chronicle can return a personal value as empty. That is no value to compare, so the event claims nothing,
+        // also when a composite constraint has other values: the full combination is no longer known.
         var properties = plan.Events[fact.EventContract].Properties;
         return constrained.Any(value => SemanticWorldRebuilder.IsEmptyPersonal(properties.Single(property => property.Id == value.Property).Type, value.Value, plan.Model.Application))
             ? []

@@ -71,7 +71,7 @@ public class when_stored_typed_personal_data_changes
               query All => Summary[]
         """;
 
-    // An erased encryption key is erased in every event store of the kernel, so each run needs its own records.
+    // Runs can share a kernel, so each run uses its own record ids.
     static readonly string _record1 = $"record-1-{Guid.NewGuid():N}";
     static readonly string _record2 = $"record-2-{Guid.NewGuid():N}";
     static readonly string[] _recorded = ["1980-02-03", "2020-01-02", "0b0e7a52", "1999-09-09", "Synthetic", "1970-07-07", "Nickname"];

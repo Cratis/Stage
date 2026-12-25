@@ -33,7 +33,7 @@ public class when_stored_unique_personal_data_changes
                 name PersonalName
         """;
 
-    // An erased encryption key is erased in every event store of the kernel, so each run needs its own records.
+    // Runs can share a kernel, so each run uses its own record ids.
     static readonly string _run = Guid.NewGuid().ToString("N");
 
     [PinnedKernelFact]

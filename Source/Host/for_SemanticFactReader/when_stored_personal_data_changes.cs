@@ -26,7 +26,7 @@ public class when_stored_personal_data_changes
               token = "synthetic-token"
         """;
 
-    // An erased encryption key is erased in every event store of the kernel, so each run needs its own records.
+    // Runs can share a kernel, so each run uses its own record ids.
     static readonly string _record1 = $"record-1-{Guid.NewGuid():N}";
     static readonly string _record2 = $"record-2-{Guid.NewGuid():N}";
     static readonly TimeSpan _interval = TimeSpan.FromSeconds(30);

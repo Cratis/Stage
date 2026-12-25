@@ -219,7 +219,7 @@ internal sealed partial class SemanticRuntime
             // Chronicle answered with a refusal and its stored log has not moved, so the session stays usable.
             if (after == before && exception is SemanticAppendRefused)
             {
-                return new SemanticUnsupported(_world, SemanticExecutionCapability.Unknown, "The event store refused the append and nothing was appended.");
+                return new SemanticUnsupported(_world, SemanticExecutionCapability.Unknown, "The event store refused the append.");
             }
 
             Fault($"Append outcome is unknown (tail {before} -> {after}): {exception.Message}");

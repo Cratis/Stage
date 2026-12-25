@@ -16,6 +16,6 @@ internal static partial class SemanticFactAppenderLogging
     [LoggerMessage(LogLevel.Warning, "Retrying an outbox append after Chronicle could not settle its effect receipt (attempt {Attempt}).")]
     internal static partial void RetryingUnsettledPublication(this ILogger logger, int attempt);
 
-    [LoggerMessage(LogLevel.Warning, "Chronicle refused an event-log append: {Reason}")]
-    internal static partial void EventLogAppendRefused(this ILogger logger, string reason);
+    [LoggerMessage(LogLevel.Warning, "Chronicle refused an event-log append with {ErrorCount} error(s).")]
+    internal static partial void EventLogAppendRefused(this ILogger logger, int errorCount);
 }

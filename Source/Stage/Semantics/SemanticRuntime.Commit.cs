@@ -216,6 +216,12 @@ internal sealed partial class SemanticRuntime
                 System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception).Throw();
             }
 
+            // Chronicle answered with a refusal and its stored log has not moved, so the session stays usable.
+            if (after == before && exception is SemanticAppendRefused)
+            {
+                return new SemanticUnsupported(_world, SemanticExecutionCapability.Unknown, "The event store refused the append.");
+            }
+
             Fault($"Append outcome is unknown (tail {before} -> {after}): {exception.Message}");
         }
         catch (Exception tailFailure) when (!ReferenceEquals(tailFailure, exception))

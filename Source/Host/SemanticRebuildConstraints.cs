@@ -23,7 +23,7 @@ internal static class SemanticRebuildConstraints
             {
                 if (constraint.Kind switch
                 {
-                    SemanticConstraintKind.UniquePropertyValue => ViolatesValue(constraint, fact, history),
+                    SemanticConstraintKind.UniquePropertyValue => ViolatesValue(plan, constraint, fact, history),
                     SemanticConstraintKind.UniqueEventOccurrence => ViolatesOccurrence(constraint, fact, history),
                     SemanticConstraintKind.NonOverlappingInterval => intervals[constraint.Name].Violates(fact),
                     _ => throw new SemanticWorldRebuildRefused($"Constraint '{constraint.Name}' cannot be verified on rebuild.")
@@ -42,9 +42,9 @@ internal static class SemanticRebuildConstraints
         }
     }
 
-    static bool ViolatesValue(SemanticConstraint constraint, SemanticFact candidate, List<SemanticFact> history)
+    static bool ViolatesValue(SemanticExecutionPlan plan, SemanticConstraint constraint, SemanticFact candidate, List<SemanticFact> history)
     {
-        var value = Constrained(constraint, candidate);
+        var value = Constrained(plan, constraint, candidate);
         if (value.IsEmpty)
         {
             return false;
@@ -60,7 +60,7 @@ internal static class SemanticRebuildConstraints
             }
 
             claims.RemoveAll(claim => Equal(claim.Owner, fact.Destination));
-            var claimed = releases ? [] : Constrained(constraint, fact);
+            var claimed = releases ? [] : Constrained(plan, constraint, fact);
             if (!claimed.IsEmpty)
             {
                 claims.Add((fact.Destination, claimed));
@@ -92,9 +92,19 @@ internal static class SemanticRebuildConstraints
         return open;
     }
 
-    static ImmutableArray<SemanticValue> Constrained(SemanticConstraint constraint, SemanticFact fact) =>
-    [.. Target(constraint, fact.EventContract)!.Properties.Select(property => fact.Values.FirstOrDefault(value => value.TargetProperty == property)?.Value)
-        .Where(value => value is not null and not SemanticNullValue).Select(value => value!)];
+    static ImmutableArray<SemanticValue> Constrained(SemanticExecutionPlan plan, SemanticConstraint constraint, SemanticFact fact)
+    {
+        var constrained = Target(constraint, fact.EventContract)!.Properties
+            .Select(property => (Property: property, fact.Values.FirstOrDefault(value => value.TargetProperty == property)?.Value))
+            .ToArray();
+
+        // Chronicle can return a personal value as empty. That is no value to compare, so the event claims nothing,
+        // also when a composite constraint has other values: the full combination is no longer known.
+        var properties = plan.Events[fact.EventContract].Properties;
+        return constrained.Any(value => SemanticWorldRebuilder.IsEmptyPersonal(properties.Single(property => property.Id == value.Property).Type, value.Value, plan.Model.Application))
+            ? []
+            : [.. constrained.Select(value => value.Value).Where(value => value is not null and not SemanticNullValue).Select(value => value!)];
+    }
 
     static SemanticConstraintTarget? Target(SemanticConstraint constraint, SemanticId id) => constraint.Targets.FirstOrDefault(target => target.EventContract == id);
 

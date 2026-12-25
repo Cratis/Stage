@@ -20,6 +20,31 @@ internal static partial class SemanticWorldRebuilder
         return [.. properties.Select(property => new SemanticPropertyValue(property.Id, PropertyValue(json, property, application)))];
     }
 
+    /// <summary>
+    /// Gets whether a personal value is absent or the empty value of its type, which is how it reads when Chronicle returns it as empty.
+    /// </summary>
+    /// <param name="type">The type of the property.</param>
+    /// <param name="value">The value.</param>
+    /// <param name="application">The application that declares the type.</param>
+    /// <returns><see langword="true"/> when the type is a personal concept and the value is empty.</returns>
+    internal static bool IsEmptyPersonal(SemanticTypeReference type, SemanticValue? value, SemanticApplication application)
+    {
+        if (type.Kind != SemanticTypeReferenceKind.Concept ||
+            application.Concepts.Single(candidate => candidate.Id == type.Target) is not { Compliance.Personal: not null } concept)
+        {
+            return false;
+        }
+
+        return value switch
+        {
+            null or SemanticNullValue => true,
+            SemanticTextValue text => text.Value.Length == 0 || text == EmptyPersonalValue(type with { IsOptional = false }, concept.Primitive),
+            SemanticNumberValue number => number.Value == 0,
+            SemanticBooleanValue boolean => !boolean.Value,
+            _ => false
+        };
+    }
+
     static ImmutableArray<SemanticPropertyValue> CompositeValues(JsonElement json, ImmutableArray<SemanticProperty> properties, SemanticApplication application)
     {
         if (!MatchesSchema(json, properties))

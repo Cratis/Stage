@@ -65,6 +65,16 @@ public class a_registration_history : Specification
         return SemanticWorldRebuilder.Create(plan, history, (ulong)history.Length - 1, evidence: exact_storage.Of(plan));
     }
 
+    protected static void ShouldAccept(SemanticExecutionPlan plan, params AppendedEventResponse[] history) =>
+        Rebuild(plan, history).Facts.Length.ShouldEqual(history.Length);
+
+    protected static void ShouldRefuse(SemanticExecutionPlan plan, params AppendedEventResponse[] history)
+    {
+        var error = Catch.Exception(() => Rebuild(plan, history));
+        error.ShouldBeOfExactType<SemanticWorldRebuildRefused>();
+        error.Message.ShouldContain("violate constraint 'OnlyOnce'");
+    }
+
     static AppendedEventResponse Stored(string eventType, string id, object content) => new()
     {
         Content = JsonSerializer.Serialize(content),

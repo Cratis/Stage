@@ -14,20 +14,20 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Cratis -->
-    <PackageVersion Include="Cratis" Version="25.81.2" />
+    <PackageVersion Include="Cratis" Version="25.88.0" />
     <PackageVersion Include="Cratis.Fundamentals" Version="7.39.2" />
-    <PackageVersion Include="Cratis.Arc" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Arc.Chronicle" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Arc.Availability" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Arc.Chronicle.Testing" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Arc.MongoDB" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Arc.Neo4j" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Arc.Neo4j.Chronicle" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Arc.ProxyGenerator.Build" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Arc.Screenplay" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Arc.Swagger" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Arc.Testing" Version="25.81.2" />
-    <PackageVersion Include="Cratis.Showrunner.Notes" Version="5.19.1" />
+    <PackageVersion Include="Cratis.Arc" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Arc.Chronicle" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Arc.Availability" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Arc.Chronicle.Testing" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Arc.MongoDB" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Arc.Neo4j" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Arc.Neo4j.Chronicle" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Arc.ProxyGenerator.Build" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Arc.Screenplay" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Arc.Swagger" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Arc.Testing" Version="25.88.0" />
+    <PackageVersion Include="Cratis.Showrunner.Notes" Version="5.19.3" />
     <!--
         The Chronicle client packages are pinned here AND referenced directly from Stage and Host - central package
         management only pins what a project references directly, so a version that arrives transitively through the
@@ -41,12 +41,12 @@
     <PackageVersion Include="Cratis.Choreography" Version="2.13.1" />
     <PackageVersion Include="Cratis.Choreography.Chronicle" Version="2.13.1" />
     <PackageVersion Include="Cratis.Choreography.Storage.MongoDB" Version="2.13.1" />
-    <PackageVersion Include="Cratis.Chronicle" Version="19.274.2" />
+    <PackageVersion Include="Cratis.Chronicle" Version="19.275.2" />
     <!-- Only the multi-service repository scaffold emits this pin (Stage references no Aspire package). It matches the Aspire version of Chronicle and Studio. -->
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="13.6.5" />
-    <PackageVersion Include="Cratis.Chronicle.AspNetCore" Version="19.274.2" />
-    <PackageVersion Include="Cratis.Chronicle.Contracts" Version="19.274.2" />
-    <PackageVersion Include="Cratis.Chronicle.Testing" Version="19.274.2" />
+    <PackageVersion Include="Cratis.Chronicle.AspNetCore" Version="19.275.2" />
+    <PackageVersion Include="Cratis.Chronicle.Contracts" Version="19.275.2" />
+    <PackageVersion Include="Cratis.Chronicle.Testing" Version="19.275.2" />
     <!--
         Cratis.Chronicle.Testing 19.114.0 bundles Cratis.Chronicle.Core and Cratis.Chronicle.Grpc, which are built against
         Microsoft.Extensions.Telemetry.Abstractions 10.11.0, but the package does not declare that dependency. Without this
@@ -61,10 +61,10 @@
     <PackageVersion Include="MongoDB.Driver" Version="3.14.2" />
     <!-- Referenced only by an application rendered with onboarding; Stage itself does not reference them. -->
     <PackageVersion Include="Cratis.Ante.Contracts" Version="3.2.1" />
-    <PackageVersion Include="Cratis.Showrunner.BoxOffice" Version="1.14.0" />
-    <PackageVersion Include="Cratis.Showrunner.GuestList" Version="2.27.0" />
-    <PackageVersion Include="Cratis.Showrunner.GuestList.Availability" Version="2.27.0" />
-    <PackageVersion Include="Cratis.Showrunner.Herald" Version="1.14.0" />
+    <PackageVersion Include="Cratis.Showrunner.BoxOffice" Version="5.19.3" />
+    <PackageVersion Include="Cratis.Showrunner.GuestList" Version="5.19.3" />
+    <PackageVersion Include="Cratis.Showrunner.GuestList.Availability" Version="5.19.3" />
+    <PackageVersion Include="Cratis.Showrunner.Herald" Version="5.19.3" />
     <PackageVersion Include="Cratis.Scene.Engine" Version="6.14.1" />
     <PackageVersion Include="Cratis.Scene.Model" Version="6.14.1" />
     <PackageVersion Include="Cratis.Scene.Screenplay" Version="6.14.1" />
@@ -110,7 +110,7 @@
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.14" />
     <PackageVersion Include="System.Reactive" Version="7.0.0" />
     <!-- OpenTelemetry -->
-    <PackageVersion Include="Cratis.OpenTelemetry" Version="7.40.0" />
+    <PackageVersion Include="Cratis.OpenTelemetry" Version="7.41.0" />
     <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.20.1" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.1" />
     <PackageVersion Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.1" />

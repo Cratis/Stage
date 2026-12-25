@@ -2,14 +2,14 @@
 # Regenerate: STAGE_WRITE_FRAMEWORK_NAME_CATALOG=1 dotnet test Source/Rendering.Cratis/Rendering.Cratis.csproj --filter "FullyQualifiedName~for_FrameworkNameCatalog"
 format	1
 scaffold	3
-pin	Cratis	25.81.2
-pin	Cratis.Arc.Chronicle.Testing	25.81.2
-pin	Cratis.Arc.MongoDB	25.81.2
+pin	Cratis	25.88.0
+pin	Cratis.Arc.Chronicle.Testing	25.88.0
+pin	Cratis.Arc.MongoDB	25.88.0
 pin	Cratis.Choreography	2.13.1
 pin	Cratis.Choreography.Chronicle	2.13.1
-pin	Cratis.Chronicle	19.274.2
-pin	Cratis.Chronicle.AspNetCore	19.274.2
-pin	Cratis.Chronicle.Testing	19.274.2
+pin	Cratis.Chronicle	19.275.2
+pin	Cratis.Chronicle.AspNetCore	19.275.2
+pin	Cratis.Chronicle.Testing	19.275.2
 pin	Cratis.Screenplay	7.51.0
 pin	Cratis.Screenplay.Matching	7.51.0
 pin	Cratis.Specifications	5.5.0
@@ -26,28 +26,28 @@ package	AS	Azure.Security.KeyVault.Certificates	4.6.0
 package	AS	Azure.Security.KeyVault.Secrets	4.6.0
 package	AS	BouncyCastle.Cryptography	2.7.0
 package	AS	Castle.Core	5.2.1
-package	AS	Cratis	25.81.2
-package	AS	Cratis.Arc	25.81.2
+package	AS	Cratis	25.88.0
+package	AS	Cratis.Arc	25.88.0
 package	AS	Cratis.Arc.Availability	25.24.0
-package	AS	Cratis.Arc.Chronicle	25.81.2
-package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.81.2
-package	AS	Cratis.Arc.Chronicle.Testing	25.81.2
-package	AS	Cratis.Arc.Core	25.81.2
-package	AS	Cratis.Arc.Core.CodeAnalysis	25.81.2
-package	AS	Cratis.Arc.MongoDB	25.81.2
-package	AS	Cratis.Arc.ProxyGenerator.Build	25.81.2
-package	AS	Cratis.Arc.Screenplay.Embedded	25.81.2
-package	AS	Cratis.Arc.Swagger	25.81.2
-package	AS	Cratis.Arc.Testing	25.81.2
+package	AS	Cratis.Arc.Chronicle	25.88.0
+package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.88.0
+package	AS	Cratis.Arc.Chronicle.Testing	25.88.0
+package	AS	Cratis.Arc.Core	25.88.0
+package	AS	Cratis.Arc.Core.CodeAnalysis	25.88.0
+package	AS	Cratis.Arc.MongoDB	25.88.0
+package	AS	Cratis.Arc.ProxyGenerator.Build	25.88.0
+package	AS	Cratis.Arc.Screenplay.Embedded	25.88.0
+package	AS	Cratis.Arc.Swagger	25.88.0
+package	AS	Cratis.Arc.Testing	25.88.0
 package	AS	Cratis.Choreography	2.13.1
 package	AS	Cratis.Choreography.Chronicle	2.13.1
 package	AS	Cratis.Choreography.Storage	2.13.1
 package	AS	Cratis.Choreography.Storage.MongoDB	2.12.0
-package	AS	Cratis.Chronicle	19.274.2
-package	AS	Cratis.Chronicle.AspNetCore	19.274.2
-package	AS	Cratis.Chronicle.CodeAnalysis	19.274.2
-package	AS	Cratis.Chronicle.Connections	19.274.2
-package	AS	Cratis.Chronicle.Testing	19.274.2
+package	AS	Cratis.Chronicle	19.275.2
+package	AS	Cratis.Chronicle.AspNetCore	19.275.2
+package	AS	Cratis.Chronicle.CodeAnalysis	19.275.2
+package	AS	Cratis.Chronicle.Connections	19.275.2
+package	AS	Cratis.Chronicle.Testing	19.275.2
 package	AS	Cratis.Fundamentals	7.39.2
 package	AS	Cratis.Metrics.Roslyn	7.39.2
 package	AS	Cratis.Observability.SourceGenerators	7.39.2
@@ -2805,6 +2805,7 @@ type	AS	Cratis.Arc.Authorization	CommandCallerClaim	class
 type	AS	Cratis.Arc.Authorization	CurrentPrincipalAccessor	class
 type	AS	Cratis.Arc.Authorization	DeclareRoleAttribute	attribute
 type	AS	Cratis.Arc.Authorization	DeclareSystemOwnerRoleAttribute	attribute
+type	AS	Cratis.Arc.Authorization	ExemptFromAuthenticationByDefaultAttribute	attribute
 type	AS	Cratis.Arc.Authorization	IAnonymousEvaluator	interface
 type	AS	Cratis.Arc.Authorization	IAuthorizationAttributeEvaluator	interface
 type	AS	Cratis.Arc.Authorization	IAuthorizationEmissionRuntime	interface
@@ -2821,6 +2822,7 @@ type	AS	Cratis.Arc.Authorization	IResourceFreeRequirement	interface
 type	AS	Cratis.Arc.Authorization	ISystemExecution	interface
 type	AS	Cratis.Arc.Authorization	InvalidAuthorizationConfiguration	class
 type	AS	Cratis.Arc.Authorization	OperationAuthorization	class
+type	AS	Cratis.Arc.Authorization	RequireAuthenticationByDefaultEvaluator	class
 type	AS	Cratis.Arc.Authorization	RequiresScopeAttribute	attribute
 type	AS	Cratis.Arc.Authorization	Role	class
 type	AS	Cratis.Arc.Authorization	RoleAttribute	attribute
@@ -3298,6 +3300,7 @@ type	AS	Cratis.Arc.Commands	GeneratedValueFactories	static
 type	AS	Cratis.Arc.Commands	GeneratedValueFreshness	enum
 type	AS	Cratis.Arc.Commands	GeneratedValueRejected	class
 type	AS	Cratis.Arc.Commands	GeneratedValues	class
+type	AS	Cratis.Arc.Commands	IAcceptsAnyCaller	interface
 type	AS	Cratis.Arc.Commands	IAsyncCommandExecutionScope	interface
 type	AS	Cratis.Arc.Commands	IAuthorizationCommandFilter	interface
 type	AS	Cratis.Arc.Commands	IAvailabilityCommandFilter	interface
@@ -15466,7 +15469,7 @@ base	AS	Cratis.Arc.ApiEndpointOptions	System.Object	EnableQueryHttpMethod Includ
 base	AS	Cratis.Arc.ArcApplication	System.Object	CreateBuilder Dispose DisposeAsync Options Services StartAsync StopAsync	-
 base	AS	Cratis.Arc.ArcApplicationBuilder	System.Object	Build Configuration ConfigureContainer Environment Logging Metrics Properties Services	-
 base	AS	Cratis.Arc.ArcBuilder	System.Object	AppBuilder Configuration Deconstruct EqualityContract Equals GetHashCode PrintMembers Services ToString Types	-
-base	AS	Cratis.Arc.ArcOptions	System.Object	AddJsonTypeInfoResolver Artifacts Calendar Command ConnectionResolution CorrelationId DevelopmentContext EndpointGroups ExposeExceptionDetails ForwardedIdentity GeneratedApis Hosting IdentityDetailsProvider Introspection JsonSerializerOptions Localization OnBehalfOf Query QueryHealth ReadProtection Switching Tenancy TrustForwardedIdentityHeaders	-
+base	AS	Cratis.Arc.ArcOptions	System.Object	AddJsonTypeInfoResolver Artifacts Calendar Command ConnectionResolution CorrelationId DevelopmentContext EndpointGroups ExposeExceptionDetails ForwardedIdentity GeneratedApis Hosting IdentityDetailsProvider Introspection JsonSerializerOptions Localization OnBehalfOf Query QueryHealth ReadProtection RequireAuthenticationByDefault Switching Tenancy TrustForwardedIdentityHeaders	-
 base	AS	Cratis.Arc.ArcStartupFilter	System.Object	Configure	-
 base	AS	Cratis.Arc.ArtifactsOptions	System.Object	Include IncludedAssemblies	-
 base	AS	Cratis.Arc.AspNetCore.Authentication.ArcClaimsTransformation	System.Object	TransformAsync	-
@@ -15511,6 +15514,7 @@ base	AS	Cratis.Arc.Authorization.AuthorizeAttribute	System.Attribute	Authenticat
 base	AS	Cratis.Arc.Authorization.CurrentPrincipalAccessor	System.Object	BeginScope Current	-
 base	AS	Cratis.Arc.Authorization.InvalidAuthorizationConfiguration	System.Exception	-	-
 base	AS	Cratis.Arc.Authorization.OperationAuthorization	System.Object	AllowsAnonymous CommandKind Deconstruct EqualityContract Equals GetHashCode Kind Name Policies PrintMembers QueryKind Roles Scopes ToString	-
+base	AS	Cratis.Arc.Authorization.RequireAuthenticationByDefaultEvaluator	System.Object	GetAuthorizationRequirements	-
 base	AS	Cratis.Arc.Authorization.Role	System.Object	-	-
 base	AS	Cratis.Arc.Authorization.RoleDeclaration	System.Object	Carries Deconstruct Description EqualityContract Equals GetHashCode Name OperatorOnly PrintMembers SystemOwner ToString	-
 base	AS	Cratis.Arc.Authorization.StateAwareAuthorizationPolicy`1	System.Object	Decide GetKey IsAuthorized OnDenied Read	-
@@ -15776,7 +15780,7 @@ base	AS	Cratis.Arc.Commands.CommandHandlerProviders	System.Object	Handlers TryGe
 base	AS	Cratis.Arc.Commands.CommandKeyResolverDeclarationAttribute	System.Attribute	-	-
 base	AS	Cratis.Arc.Commands.CommandKeys	System.Object	GetKeyFor	-
 base	AS	Cratis.Arc.Commands.CommandOperationOptions	System.Object	AfterCommitTimeout CompensationTimeout	-
-base	AS	Cratis.Arc.Commands.CommandOptions	System.Object	IgnoreCallerAllowedSeverity MaximumCallerAllowedSeverity	-
+base	AS	Cratis.Arc.Commands.CommandOptions	System.Object	IgnoreCallerAllowedSeverity MaximumCallerAllowedSeverity RefuseUnidentifiedKeyProviderCallers	-
 base	AS	Cratis.Arc.Commands.CommandOptionsValidator	System.Object	Validate	-
 base	AS	Cratis.Arc.Commands.CommandPipeline	System.Object	Execute ExecuteHosted Validate	-
 base	AS	Cratis.Arc.Commands.CommandProvideInvoker	System.Object	Invoke	-

@@ -34,12 +34,15 @@ public class when_admitting_conditions : Specification
     [Fact] void should_refuse_a_required_value_without_a_condition() => Refused(null).ShouldBeTrue();
     [Fact] void should_refuse_a_test_on_a_required_input() => Refused(_supplied with { Left = new(_command.Properties[0].Id, null) }).ShouldBeTrue();
     [Fact] void should_refuse_a_required_value_that_only_another_production_proves() => Refused([_recorded, _recorded with { When = null }]).ShouldBeTrue();
-    [Fact] void should_refuse_an_optional_event_source_even_when_supplied() =>
+    [Fact]
+    void should_refuse_an_optional_event_source_even_when_supplied() =>
         Refused([_recorded with { Destination = _recorded.Mappings.Single().Source }]).ShouldBeTrue();
-    [Fact] void should_refuse_a_handler_with_a_conditional_output() =>
+    [Fact]
+    void should_refuse_a_handler_with_a_conditional_output() =>
         Errors(_command with { Handler = new("handler", 1) }).Select(diagnostic => diagnostic.Code).ShouldContain("STAGE-ESM-019");
     [Fact] void should_refuse_null_outside_a_production() => SemanticConditionRendering.CanRender(_supplied, _command.Properties, _context).ShouldBeFalse();
-    [Fact] void should_not_render_null_outside_a_production() =>
+    [Fact]
+    void should_not_render_null_outside_a_production() =>
         Assert.Throws<UnsupportedSemanticRendering>(() => SemanticConditionRendering.Render(_supplied, new(_command.Properties, "command", _context)));
 
     bool Refused(SemanticCondition? condition) => Refused([_command.Produces[0], _recorded with { When = condition }]);

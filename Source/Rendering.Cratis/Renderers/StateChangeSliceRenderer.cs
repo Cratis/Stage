@@ -137,6 +137,11 @@ public class StateChangeSliceRenderer : ISliceRenderer
             return;
         }
 
+        foreach (var produced in produces)
+        {
+            EnsureNoNarrowedArguments(produced, command, slice, applicationSet);
+        }
+
         // Every produced event is rendered before the signature is written, because rendering is what discovers
         // which collaborators the handler has to ask for — a `$context` path is reachable only through one.
         var context = new CommandContextAccess($"Command '{command.Name}'", diagnostics)
@@ -188,6 +193,30 @@ public class StateChangeSliceRenderer : ISliceRenderer
 
         builder.Line("return events;").EndBlock();
     }
+
+    // 'input != null' proves the input is supplied, but the emitted guard does not turn a nullable value into the type the event requires.
+    static void EnsureNoNarrowedArguments(ProducesSyntax produced, CommandSyntax command, LocatedSlice slice, ApplicationSet applicationSet)
+    {
+        var required = applicationSet.Events.GetValueOrDefault(produced.Event)?.Properties.Where(property => !property.Type.IsOptional).ToArray() ?? [];
+        foreach (var mapping in produced.Mappings)
+        {
+            if (mapping.Source is PathExpressionSyntax path &&
+                command.Properties.Any(property => property.Type.IsOptional && string.Equals(property.Name, path.Path, StringComparison.OrdinalIgnoreCase)) &&
+                required.Any(property => string.Equals(property.Name, mapping.Property, StringComparison.OrdinalIgnoreCase)) &&
+                ProvesSupplied(produced.When, path.Path))
+            {
+                throw new UnsupportedPresenceProduction(command.Name, string.Join('.', slice.FullPath), produced.Event, mapping.Property, path.Path, mapping.Location);
+            }
+        }
+    }
+
+    static bool ProvesSupplied(ConditionSyntax? condition, string input) => condition switch
+    {
+        ComparisonConditionSyntax { Operator: ComparisonOperator.NotEqual, LeftExpression: null, Right: LiteralExpressionSyntax { Value: null } } comparison =>
+            string.Equals(comparison.Left, input, StringComparison.OrdinalIgnoreCase),
+        LogicalConditionSyntax { Operator: LogicalOperator.And } logical => ProvesSupplied(logical.Left, input) || ProvesSupplied(logical.Right, input),
+        _ => false
+    };
 
     static string? ResolveInlineReturnType(string inferred, LocatedSlice slice, ApplicationSet applicationSet, string rootNamespace)
     {

@@ -256,9 +256,13 @@ must be one for that engine:
 
 | Type         | Connection string                                                     | Read models stored in |
 | ------------ | --------------------------------------------------------------------- | --------------------- |
-| `MongoDB`    | `mongodb://mongo.internal:27017`                                      | MongoDB               |
+| `MongoDB`    | `mongodb://mongo.internal:27017/?replicaSet=rs0`                      | MongoDB               |
 | `PostgreSql` | `Host=postgres.internal;Database=chronicle;Username=app;Password=…`   | PostgreSQL            |
 | `MsSql`      | `Server=sql.internal;Database=chronicle;User Id=app;Password=…`       | SQL Server            |
+
+MongoDB must run as a replica set; one member is enough. Chronicle needs one for the transactions that append events and
+for the change streams that event processing and live queries follow. A standalone `mongod` supports neither. The name
+after `replicaSet=` is the name of your own replica set.
 
 Leaving the type out keeps `MongoDB`, so a deployment that sets only the connection string runs as before. On a SQL engine
 the host registers the read models of the Notes backend with Chronicle's `SQL` sink instead of `MongoDB`, so they land in

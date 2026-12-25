@@ -63,31 +63,25 @@ internal static class a_rendered_presence_command
         return (context, context.SelectedSlices().Single());
     }
 
-    /// <summary>Writes the same application with a required note, which an admitted ESM version expresses.</summary>
-    /// <param name="source">The Screenplay source.</param>
-    /// <returns>The source of the twin.</returns>
-    internal static string RequiredTwin(string source) => source.Replace(" optional", string.Empty, StringComparison.Ordinal)
-        .Replace("note != null", "enabled == true", StringComparison.Ordinal)
-        .Replace("note == null", "enabled == false", StringComparison.Ordinal);
-
     internal static string Render(string source)
     {
         var (context, slice) = Locate(source);
         return SemanticStateChangeArtifactRenderer.Render(slice, context).Content;
     }
 
-    /// <summary>Finds the files of the application with the rendered slice in place.</summary>
+    /// <summary>Plans the whole application.</summary>
     /// <param name="source">The Screenplay source.</param>
-    /// <returns>The rendered files.</returns>
-    /// <remarks>A whole application with a presence test is not planned until ESM v88 is admitted, so the twin supplies the shared files.</remarks>
-    internal static RenderedFile[] Files(string source)
+    /// <returns>The model and its plan.</returns>
+    internal static (ExecutableSemanticModel Model, ArtifactRenderPlan Plan) Plan(string source)
     {
-        var plan = invoice_model.Plan(invoice_model.Compile(RequiredTwin(source)));
+        var model = invoice_model.Compile(source);
+        model.SemanticVersion.ShouldEqual(SemanticVersion.V88);
+        var plan = invoice_model.Plan(model);
         Assert.True(plan.Success, string.Join(Environment.NewLine, plan.Diagnostics));
-        var files = member_collision_model.Files(plan);
-        files.Count(IsSlice).ShouldEqual(1);
-        return [.. files.Select(file => IsSlice(file) ? file with { Content = Render(source) } : file)];
+        return (model, plan);
     }
+
+    internal static RenderedFile[] Files(string source) => [.. member_collision_model.Files(Plan(source).Plan)];
 
     /// <summary>Binds a JSON payload to the generated command and handles it.</summary>
     /// <param name="assembly">The generated application.</param>
@@ -99,6 +93,4 @@ internal static class a_rendered_presence_command
         var command = JsonSerializer.Deserialize(payload, type, datetime_concept_model.Options)!;
         return [.. ((IEnumerable<EventForEventSourceId>)type.GetMethod("Handle")!.Invoke(command, [])!).Select(entry => entry.Event)];
     }
-
-    static bool IsSlice(RenderedFile file) => file.Content.Contains("record AddNote(", StringComparison.Ordinal);
 }

@@ -21,10 +21,7 @@ public class when_admitting_conditions : Specification
 
     void Establish()
     {
-        // The twin has an admitted ESM version, so the refusals below come from the conditions and not from v88.
-        var source = a_rendered_presence_command.Source("String");
-        _context = a_rendered_presence_command.Locate(a_rendered_presence_command.RequiredTwin(source)).Context;
-        _located = a_rendered_presence_command.Locate(source).Slice;
+        (_context, _located) = a_rendered_presence_command.Locate(a_rendered_presence_command.Source("String"));
         _command = _located.Slice.Commands.Single();
         _recorded = _command.Produces[1];
         _supplied = (SemanticComparison)((SemanticLogicalCondition)_recorded.When!).Left;

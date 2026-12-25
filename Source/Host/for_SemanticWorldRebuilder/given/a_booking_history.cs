@@ -23,6 +23,9 @@ public class a_booking_history : Specification
     protected static AppendedEventResponse Booked(string bookingId, string startsAt, string endsAt, string roomId = "north", int minutes = 60, object? customerId = null) =>
         Stored("RoomBooked", bookingId, JsonSerializer.Serialize(new { startsAt, endsAt, minutes, roomId, customerId = customerId ?? "anna" }));
 
+    protected static AppendedEventResponse Held(string bookingId, string heldFrom, int minutes, string room = "north") =>
+        Stored("RoomHeld", bookingId, JsonSerializer.Serialize(new { heldFrom, minutes, room }));
+
     protected static AppendedEventResponse Cancelled(string bookingId) => Stored("BookingCancelled", bookingId, "{}");
 
     /// <summary>Compiles bookings guarded by one constraint, named NoDoubleBooking.</summary>
@@ -57,6 +60,16 @@ public class a_booking_history : Specification
                       minutes = minutes
                       roomId = roomId
                       customerId = customerId
+                  command HoldRoom
+                    bookingId Uuid identifier
+                    heldFrom {{types.Date}}
+                    minutes Minutes
+                    room String
+                    produces RoomHeld
+                      for bookingId
+                      heldFrom = heldFrom
+                      minutes = minutes
+                      room = room
                   command CancelBooking
                     bookingId Uuid identifier
                     produces BookingCancelled
@@ -67,6 +80,10 @@ public class a_booking_history : Specification
                     minutes Minutes
                     roomId String
                     customerId CustomerId
+                  event RoomHeld
+                    heldFrom {{types.Date}}
+                    minutes Minutes
+                    room String
                   event BookingCancelled
                   constraint NoDoubleBooking
                     {{string.Join("\n        ", rules)}}

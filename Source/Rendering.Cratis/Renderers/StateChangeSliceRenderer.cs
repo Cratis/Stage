@@ -194,14 +194,14 @@ public class StateChangeSliceRenderer : ISliceRenderer
         builder.Line("return events;").EndBlock();
     }
 
-    // 'input != null' proves the input is supplied, but the emitted guard does not turn a nullable value into the type the event requires.
+    // 'input != null' proves the input is supplied. The emitted guard lets C# pass a nullable reference on, but not a nullable value type.
     static void EnsureNoNarrowedArguments(ProducesSyntax produced, CommandSyntax command, LocatedSlice slice, ApplicationSet applicationSet)
     {
         var required = applicationSet.Events.GetValueOrDefault(produced.Event)?.Properties.Where(property => !property.Type.IsOptional).ToArray() ?? [];
         foreach (var mapping in produced.Mappings)
         {
             if (mapping.Source is PathExpressionSyntax path &&
-                command.Properties.Any(property => property.Type.IsOptional && string.Equals(property.Name, path.Path, StringComparison.OrdinalIgnoreCase)) &&
+                command.Properties.Any(property => property.Type.IsOptional && IsValueType(property.Type, applicationSet) && string.Equals(property.Name, path.Path, StringComparison.OrdinalIgnoreCase)) &&
                 required.Any(property => string.Equals(property.Name, mapping.Property, StringComparison.OrdinalIgnoreCase)) &&
                 ProvesSupplied(produced.When, path.Path))
             {
@@ -209,6 +209,14 @@ public class StateChangeSliceRenderer : ISliceRenderer
             }
         }
     }
+
+    static bool IsValueType(TypeRefSyntax type, ApplicationSet applicationSet) => TypeResolver.Resolve(type, applicationSet) switch
+    {
+        { IsCollection: true } => false,
+        { Kind: ResolvedTypeKind.Enum } => true,
+        { Kind: ResolvedTypeKind.Primitive } primitive => primitive.ClrTypeName != "string",
+        _ => false
+    };
 
     static bool ProvesSupplied(ConditionSyntax? condition, string input) => condition switch
     {

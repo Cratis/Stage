@@ -207,7 +207,7 @@ internal static partial class SemanticWorldRebuilder
             throw new SemanticWorldRebuildRefused($"Event {check.Context.SequenceNumber} has a route inconsistent with every modeled production of '{check.Contract.Name}'.");
         }
 
-        if (!routed.Any(producer => ProductionMatches(producer.Produced, check)))
+        if (!routed.Any(producer => ProductionMatches(producer.Produced, check, plan.Model.Application)))
         {
             throw new SemanticWorldRebuildRefused($"Event {check.Context.SequenceNumber} has tags or occurrence values inconsistent with every modeled production of '{check.Contract.Name}'.");
         }
@@ -248,15 +248,22 @@ internal static partial class SemanticWorldRebuilder
     static IEnumerable<SemanticProducedEvent> ReactionProductions(SemanticReactionTrigger trigger) =>
         trigger.Produces.Concat(trigger.Invokes.SelectMany(invocation => invocation.OnRefused.SelectMany(branch => branch.Produces)));
 
-    static bool ProductionMatches(SemanticProducedEvent produced, ProductionCheck check) =>
+    static bool ProductionMatches(SemanticProducedEvent produced, ProductionCheck check, SemanticApplication application) =>
         check.Contract.Tags.AddRange(produced.Tags).SequenceEqual(check.Context.Tags) &&
         produced.Mappings
             .Where(mapping => mapping.Source is SemanticEventContextExpression)
-            .All(mapping => ContextMappingMatches(mapping, check));
+            .All(mapping => ContextMappingMatches(mapping, check, application));
 
-    static bool ContextMappingMatches(SemanticPropertyMapping mapping, ProductionCheck check)
+    static bool ContextMappingMatches(SemanticPropertyMapping mapping, ProductionCheck check, SemanticApplication application)
     {
         var actual = check.Values.Single(value => value.TargetProperty == mapping.TargetProperty).Value;
+
+        // Chronicle can return a personal value as empty, whatever the event was recorded with.
+        if (IsEmptyPersonal(check.Contract.Properties.Single(property => property.Id == mapping.TargetProperty).Type, actual, application))
+        {
+            return true;
+        }
+
         var expected = ((SemanticEventContextExpression)mapping.Source).Value switch
         {
             SemanticEventContextValueKind.Occurred => check.Occurred.UtcDateTime.ToString("O", CultureInfo.InvariantCulture),

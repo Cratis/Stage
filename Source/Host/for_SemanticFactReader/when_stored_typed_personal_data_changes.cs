@@ -71,6 +71,9 @@ public class when_stored_typed_personal_data_changes
               query All => Summary[]
         """;
 
+    // Runs can share a kernel, so each run uses its own record ids.
+    static readonly string _record1 = $"record-1-{Guid.NewGuid():N}";
+    static readonly string _record2 = $"record-2-{Guid.NewGuid():N}";
     static readonly string[] _recorded = ["1980-02-03", "2020-01-02", "0b0e7a52", "1999-09-09", "Synthetic", "1970-07-07", "Nickname"];
 
     [PinnedKernelFact]
@@ -81,20 +84,20 @@ public class when_stored_typed_personal_data_changes
         using var client = new ChronicleClient(new ChronicleOptions(PinnedKernelFactAttribute.Connection));
         var clock = new a_comparison_clock();
         using var first = Runtime(client, name, plan, clock, await SemanticChronicleRegistration.Register(client, name, plan));
-        await Record(first, "record-1");
-        await Record(first, "record-2");
+        await Record(first, _record1);
+        await Record(first, _record2);
         using var second = Runtime(client, name, plan, clock, await SemanticChronicleRegistration.Register(client, name, plan));
         var before = await Rows(first);
-        Assert.All(_recorded, value => Assert.Contains(value, before["record-1"], StringComparison.Ordinal));
+        Assert.All(_recorded, value => Assert.Contains(value, before[_record1], StringComparison.Ordinal));
         Assert.Equal(before, await Rows(second));
 
         var store = await client.GetEventStore(name);
-        await store.PII.DeleteEncryptionKeyFor("record-1");
+        await store.PII.DeleteEncryptionKeyFor(_record1);
         clock.Advance(TimeSpan.FromSeconds(30));
         var after = await Rows(first);
 
-        Assert.All(_recorded, value => Assert.DoesNotContain(value, after["record-1"], StringComparison.Ordinal));
-        Assert.Equal(before["record-2"], after["record-2"]);
+        Assert.All(_recorded, value => Assert.DoesNotContain(value, after[_record1], StringComparison.Ordinal));
+        Assert.Equal(before[_record2], after[_record2]);
         Assert.Equal(after, await Rows(second));
         using var restarted = Runtime(client, name, plan, clock, await SemanticChronicleRegistration.Register(client, name, plan));
         Assert.Equal(after, await Rows(restarted));

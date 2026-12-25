@@ -420,22 +420,8 @@ internal static class SemanticHost
     {
         if (loaded is null || admission is null) return null;
 
-        var blocking = admission.Blocking.ToHashSet();
-        var refusals = admission.Entries
-            .Where(entry => entry.Status == "unsupported" && !blocking.Contains(entry))
-            .Select(entry => new StageRefusal(entry.Kind, entry.Artifact, entry.Capability!, entry.Details!)
-            {
-                Name = RefusalName(loaded.Plan, entry)
-            })
-            .Concat(loaded.RefusedSpecifications.Select(specification => new StageRefusal(
-                "specification",
-                specification.Id.ToString(),
-                "Specification",
-                string.Join(' ', specification.Diagnostics.Select(diagnostic => $"{diagnostic.Code}: {diagnostic.Message}")))
-            {
-                Name = specification.Origin?.Effective.Name
-            }))
-            .Concat(UndrawnLayoutRefusals(scene, approvedPackages))
+        var refusals = SemanticRefusals.Describe(loaded, admission, scene, approvedPackages)
+            .Select(part => new StageRefusal(part.Kind, part.Artifact, part.Capability, part.Reason) { Name = part.Name })
             .ToArray();
         return refusals.Length == 0 ? null : refusals;
     }
@@ -507,25 +493,6 @@ internal static class SemanticHost
         }
         MapRefusedApi(app, issues);
     }
-
-    static string? RefusalName(SemanticExecutionPlan plan, SemanticAdmissionEntry entry) =>
-        SemanticId.TryParse(entry.Artifact, out var id) ? entry.Kind switch
-        {
-            "command" => plan.Commands.GetValueOrDefault(id)?.Name,
-            "event" => plan.Events.GetValueOrDefault(id)?.Name,
-            "projection" => plan.Projections.GetValueOrDefault(id)?.Name,
-            "readModel" => plan.ReadModels.GetValueOrDefault(id)?.Name,
-            "query" => plan.Queries.GetValueOrDefault(id)?.Name ?? plan.Model.Application.GraphQueries.FirstOrDefault(query => query.Id == id)?.Name,
-            "reaction" => plan.Reactions.FirstOrDefault(reaction => reaction.Id == id)?.Name,
-            "specification" => plan.Specifications.GetValueOrDefault(id)?.Name,
-            _ => null
-        } : null;
-
-    // A layout the frontend's fallback cannot draw in full hides screens in it, while the model itself still runs.
-    static IEnumerable<StageRefusal> UndrawnLayoutRefusals(SceneApplication? scene, IEnumerable<ScenePackage>? approvedPackages) => scene is null
-        ? []
-        : UndrawnLayouts.In(System.Text.Json.JsonSerializer.SerializeToElement(scene, StageSceneJson.Options), approvedPackages)
-            .Select(layout => new StageRefusal("layout", layout.Name, "Layout", $"{UndrawnLayouts.DiagnosticCode}: {layout.Message}") { Name = layout.Name });
 
     static void MapSceneEndpoints(WebApplication app, SceneApplication scene, ExecutableSemanticModel model, StageStrings strings)
     {

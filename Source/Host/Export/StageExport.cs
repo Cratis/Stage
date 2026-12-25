@@ -21,7 +21,15 @@ public static class StageExport
     /// <param name="request">What to export.</param>
     /// <returns>The folder written to.</returns>
     /// <exception cref="StageExportRefused">The request is invalid, the model fails admission or has no authentication policy.</exception>
-    public static async Task<string> Run(StageExportRequest request)
+    public static async Task<string> Run(StageExportRequest request) => (await Export(request)).Folder;
+
+    /// <summary>
+    /// Exports the package and reports the parts of the model that will not run.
+    /// </summary>
+    /// <param name="request">What to export.</param>
+    /// <returns>The folder written to and the parts Stage does not run.</returns>
+    /// <exception cref="StageExportRefused">The request is invalid, the model fails admission or has no authentication policy.</exception>
+    internal static async Task<(string Folder, IReadOnlyList<StageUnsupportedPart> UnsupportedParts)> Export(StageExportRequest request)
     {
         var output = Path.GetFullPath(request.OutputPath);
         if (Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
@@ -48,7 +56,7 @@ public static class StageExport
             await File.WriteAllBytesAsync(destination, file.Value);
         }
 
-        return output;
+        return (output, package.UnsupportedParts);
     }
 
     internal static string DefaultApplicationName(string modelPath) =>

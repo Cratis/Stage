@@ -30,6 +30,20 @@ dotnet Cratis.Stage.Host.dll export \
 
 The exit code is `0` on success, `1` when the model is refused and `2` on a usage error.
 
+### Parts that will not run
+
+A model can be exported although Stage does not run every part of it. `export` lists those parts on standard error, each
+with its kind, its name and the reason. The exit code stays `0`. The list has up to three groups:
+
+- Parts that will not run in the published application.
+- Parts the export could not check, because they depend on an implementation body or on a component package that only
+  the published host has. The published host may still run them.
+- Specifications that cannot run. The published application is not affected.
+
+The list reflects the Stage version that does the export, also when `--runtime-version` names another one.
+`manifest.json` does not contain it. A running sandbox or published host reports the parts it refuses under `refusals`; see
+[When a project is refused](projects.md#when-a-project-is-refused).
+
 ### Export in-process from a library
 
 The `Cratis.Stage` NuGet package exports without a file system or a process: pass the `.play` sources as text and get
@@ -52,11 +66,16 @@ PackageManifest manifest = package.Manifest;                      // typed
 string manifestJson = package.ManifestJson;                       // as written to manifest.json
 IReadOnlyDictionary<string, byte[]> files = package.Files;        // manifest.json, Dockerfile, model/...
 byte[] archive = package.ToArchive();                             // deterministic .tar.gz
+IReadOnlyList<StageUnsupportedPart> parts = package.UnsupportedParts; // what will not run, and why
 ```
 
 `ExportAsync` is the asynchronous form. A request that fails validation, a model that fails admission and a model with no
 sign-in requirement throw `StageExportRefused`, whose `Reasons` lists every problem. `ApplicationName` is explicit, so
 the package never depends on a folder name. The command line `export` is this API with a file system reader in front of it.
+
+`UnsupportedParts` holds the [parts that will not run](#parts-that-will-not-run), and is empty when there are none. When
+`MayRunWhenPublished` is `true`, the export could not check the part and the published host may still run it. A part of kind
+`specification` does not affect the published application.
 
 ### The archive
 

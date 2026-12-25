@@ -443,6 +443,9 @@ each failure starts with `Case '<Case>' of '<Spec>':` and includes `Effective fi
 substituted values and their origins, such as `when: name = "large" (case)`. Passing cases have no
 failure text. The Host's semantic specification run endpoint returns the same case details.
 
+An optional command input that a specification leaves out counts as not supplied, the same as `null`. A specification
+that leaves out a required input is refused.
+
 The semantic engine runs admitted commands through Arc's in-memory command pipeline, with a fresh Chronicle
 in-memory event log per specification. It supports explicit-source Given events and direct `when appended`
 events, unconditional command production with literal or command-property mappings, and event assertions

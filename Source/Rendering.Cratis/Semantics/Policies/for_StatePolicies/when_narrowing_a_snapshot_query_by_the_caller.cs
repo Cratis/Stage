@@ -198,6 +198,5 @@ public class when_narrowing_a_snapshot_query_by_the_caller : Specification
         result.ShouldBeOfExactType<SemanticAccepted>();
         return [.. ((SemanticAccepted)result).Queries.Single().Results.Select(row => ((SemanticTextValue)row.Key).Value)];
     }
-
 }
 #endif

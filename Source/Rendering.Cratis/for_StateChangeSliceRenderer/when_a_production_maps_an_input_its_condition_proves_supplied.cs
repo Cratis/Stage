@@ -5,6 +5,7 @@ using Cratis.Screenplay;
 using Cratis.Screenplay.Syntax;
 using Cratis.Specifications;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
+using Cratis.Stage.Rendering.Cratis.Emission;
 using Cratis.Stage.Rendering.Cratis.for_CratisRenderer;
 using Cratis.Stage.Rendering.Cratis.for_CratisRenderer.given;
 using Cratis.Stage.Rendering.Cratis.Renderers;

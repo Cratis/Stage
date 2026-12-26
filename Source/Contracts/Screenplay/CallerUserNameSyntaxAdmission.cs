@@ -20,8 +20,8 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
     /// <inheritdoc/>
     public override void VisitStateCondition(StateConditionSyntax syntax)
     {
-        if (syntax.Comparison.Right is IdentityExpressionSyntax { Path: UserName } ||
-            syntax.Comparison.LeftExpression is IdentityExpressionSyntax { Path: UserName } ||
+        if (IsUserName(syntax.Comparison.Right) ||
+            IsUserName(syntax.Comparison.LeftExpression) ||
             syntax.Comparison.Left == $"$identity.{UserName}")
         {
             throw new InvalidEventModel(
@@ -31,4 +31,7 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
 
         base.VisitStateCondition(syntax);
     }
+
+    static bool IsUserName(object? expression) =>
+        expression is IdentityExpressionSyntax identity && string.Equals(identity.Path, UserName, StringComparison.Ordinal);
 }

@@ -35,6 +35,9 @@ internal static class SemanticStatePolicyRendering
     // null-forgiving access here is never reached with a missing identifier.
     internal static string CallerId(SemanticApplicationContext context) => $"{PolicyValuesName(context)}.CallerId(context)!";
 
+    internal static string PolicyValuesName(SemanticApplicationContext context) =>
+        context.Domain.Count == 0 ? "PolicyValues" : $"global::{context.RootNamespace}.GeneratedPolicies.PolicyValues";
+
     // The claims a specification's caller carries, as C# expressions: its roles, its claims and, when it names one, its identifier as the name identifier.
     internal static IEnumerable<string> CallerClaims(SemanticCaller caller, bool includeUserName = false)
     {
@@ -62,8 +65,8 @@ internal static class SemanticStatePolicyRendering
     internal static SemanticReadScope Scope(SemanticPolicy policy, SemanticPolicyReference reference, SemanticApplicationContext context) =>
         new(policy, context, alias => $"{Prefix(reference)}{Identifiers.ToPascalCase(alias)}");
 
-    internal static string Leaf(SemanticStatePolicyCondition state, SemanticApplicationContext context, SemanticReadScope scope) =>
-        SemanticConditionRendering.Render(state.Condition, new([], string.Empty, context, Reads: scope));
+    internal static string Leaf(SemanticStatePolicyCondition state, SemanticApplicationContext context, SemanticReadScope scope, string? callerId = null) =>
+        SemanticConditionRendering.Render(state.Condition, new([], string.Empty, context, Reads: scope, CallerId: callerId));
 
     internal static string Source(SemanticPolicyReference reference, SemanticPolicyRead read) =>
         reference.Mappings.IsDefaultOrEmpty ? read.By : reference.Mappings.FirstOrDefault(mapping => mapping.Input == read.By)?.Property ?? read.By;
@@ -167,9 +170,6 @@ internal static class SemanticStatePolicyRendering
         SemanticLogicalCondition logical => UsesCallerId(logical.Left) || UsesCallerId(logical.Right),
         _ => false
     };
-
-    static string PolicyValuesName(SemanticApplicationContext context) =>
-        context.Domain.Count == 0 ? "PolicyValues" : $"global::{context.RootNamespace}.GeneratedPolicies.PolicyValues";
 
     static void Collect(SemanticAuthorization? authorization, SemanticApplicationContext context, List<(SemanticPolicy, SemanticPolicyReference)> result)
     {

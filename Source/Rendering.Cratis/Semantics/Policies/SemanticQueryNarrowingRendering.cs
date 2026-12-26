@@ -26,6 +26,10 @@ internal static class SemanticQueryNarrowingRendering
             .Select(query => (Located: located, Query: query, Reference: query.Narrowing!, Policy: context.Application.Policies.Single(policy => policy.Name == query.Narrowing!.Name)))
             .Select(item => (item.Located, item.Query, item.Policy, item.Reference)));
 
+    internal static bool AnyUsesCallerId(SemanticApplicationContext context) =>
+        context.Application.Policies.Any(policy => SemanticStatePolicyRendering.UsesCallerId(policy) &&
+            context.Queries.Values.Any(query => query.Delivery == SemanticQueryDelivery.Snapshot && query.Narrowing?.Name == policy.Name));
+
     internal static bool Admits(SemanticApplicationContext context, SemanticKeyedQuery query, List<ArtifactRenderDiagnostic> diagnostics)
     {
         if (query.Narrowing is not { } reference)
@@ -81,11 +85,13 @@ internal static class SemanticQueryNarrowingRendering
             var keyMember = context.MemberNames.Property(key);
             var scope = SemanticStatePolicyRendering.Scope(policy, reference, context);
             var properties = model.Properties;
+            var usesCaller = UsesCaller(query, policy);
+            var accessor = usesCaller ? ", global::Cratis.Arc.Authorization.ICurrentPrincipalAccessor principalAccessor" : string.Empty;
             var builder = context.CodeBuilder()
                 .Namespace(context.PoliciesNamespace)
                 .Using("Cratis.Arc.Queries");
             builder.Summary($"Narrows the rows of the query '{query.Name}' to those the policy '{policy.Name}' allows for the recorded state.")
-                .OpenBlock($"public sealed class {className}(global::Cratis.Chronicle.ReadModels.IReadModels readModels) : global::Cratis.Arc.Queries.QueryRowNarrowing<{typeName}, {keyType}>")
+                .OpenBlock($"public sealed class {className}(global::Cratis.Chronicle.ReadModels.IReadModels readModels{accessor}) : global::Cratis.Arc.Queries.QueryRowNarrowing<{typeName}, {keyType}>")
                 .Line("/// <inheritdoc/>")
                 .Line($"protected override global::System.Linq.Expressions.Expression<global::System.Func<{typeName}, {keyType}>> Key => row => row.{keyMember};")
                 .BlankLine()
@@ -94,8 +100,10 @@ internal static class SemanticQueryNarrowingRendering
                 .BlankLine()
                 .Line("/// <inheritdoc/>")
                 .OpenBlock($"protected override async global::System.Threading.Tasks.ValueTask<global::System.Collections.Generic.IEnumerable<{keyType}>> GetAllowedKeys(global::Cratis.Arc.Queries.QueryContext context)")
-                .Line($"var allowed = new global::System.Collections.Generic.List<{keyType}>();")
-                .Line($"foreach (var row in await readModels.GetInstances<{typeName}>())")
+                .Line($"var allowed = new global::System.Collections.Generic.List<{keyType}>();");
+            if (usesCaller) AppendCaller(builder, context, typeName, policy);
+
+            builder.Line($"foreach (var row in await readModels.GetInstances<{typeName}>())")
                 .OpenBlock(string.Empty)
                 .Line("#pragma warning disable CA1031 // A failing read drops the row: narrowing fails closed.");
             var available = SemanticStatePolicyRendering.Available(reference);
@@ -118,7 +126,7 @@ internal static class SemanticQueryNarrowingRendering
                     .Line($"if (global::System.Object.ReferenceEquals({local}, null)) {{ {available} = false; continue; }}");
             }
 
-            var condition = SemanticPolicyArtifactRenderer.Condition(policy.Condition, context, [], command: false, string.Empty, string.Empty, scope);
+            var condition = Condition(policy.Condition, context, scope, usesCaller);
             builder.Line("#pragma warning restore CA1031")
                 .Line($"if ({available} && {condition}) allowed.Add(row.{keyMember});")
                 .EndBlock()
@@ -136,6 +144,46 @@ internal static class SemanticQueryNarrowingRendering
             yield return new(Path.Combine(context.PoliciesFolder, $"{className}.cs"), builder.ToString());
         }
     }
+
+    static bool UsesCaller(SemanticKeyedQuery query, SemanticPolicy policy) =>
+        query.Delivery == SemanticQueryDelivery.Snapshot && (SemanticStatePolicyRendering.UsesCallerId(policy) || UsesAuthenticated(policy.Condition));
+
+    static void AppendCaller(CSharpCodeBuilder builder, SemanticApplicationContext context, string typeName, SemanticPolicy policy)
+    {
+        const string principal = "context.AuthorizedPrincipal ?? principalAccessor.Current";
+        if (!SemanticStatePolicyRendering.UsesCallerId(policy))
+        {
+            builder.Line($"var __stagePrincipal = {principal} ?? new global::System.Security.Claims.ClaimsPrincipal();");
+            return;
+        }
+
+        // QueryContext has the operation name, but not its MethodInfo. Give the hook the read model type and the actual query resource.
+        builder.Line($"var __stagePrincipal = {principal};")
+            .Line("if (__stagePrincipal is null) return allowed;")
+            .Line($"var __stageAuthorization = new global::Cratis.Arc.Authorization.AuthorizationPolicyContext(__stagePrincipal, typeof({typeName}), context) {{ ReceivedAt = context.ReceivedAt }};")
+            .Line($"if ({SemanticStatePolicyRendering.PolicyValuesName(context)}.NarrowingCallerId(__stageAuthorization) is not {{ }} __stageCallerId) return allowed;");
+    }
+
+    static string Condition(SemanticPolicyCondition condition, SemanticApplicationContext context, SemanticReadScope scope, bool usesCaller) =>
+        usesCaller ? CallerCondition(condition, context, scope) :
+        SemanticPolicyArtifactRenderer.Condition(condition, context, [], command: false, string.Empty, string.Empty, scope);
+
+    static string CallerCondition(SemanticPolicyCondition condition, SemanticApplicationContext context, SemanticReadScope scope) => condition switch
+    {
+        SemanticAuthenticatedCondition => "(__stagePrincipal.Identity?.IsAuthenticated == true)",
+        SemanticStatePolicyCondition state => SemanticStatePolicyRendering.Leaf(state, context, scope, "__stageCallerId"),
+        SemanticNotPolicyCondition not => $"!({CallerCondition(not.Operand, context, scope)})",
+        SemanticLogicalPolicyCondition logical => $"({CallerCondition(logical.Left, context, scope)} {(logical.Operator == SemanticLogicalOperator.And ? "&&" : "||")} {CallerCondition(logical.Right, context, scope)})",
+        _ => throw UnsupportedSemanticRendering.For(nameof(SemanticPolicyCondition), condition.GetType().Name)
+    };
+
+    static bool UsesAuthenticated(SemanticPolicyCondition condition) => condition switch
+    {
+        SemanticAuthenticatedCondition => true,
+        SemanticNotPolicyCondition not => UsesAuthenticated(not.Operand),
+        SemanticLogicalPolicyCondition logical => UsesAuthenticated(logical.Left) || UsesAuthenticated(logical.Right),
+        _ => false
+    };
 
     static bool AllConditionsAreStateOrCaller(SemanticPolicyCondition condition) => condition switch
     {

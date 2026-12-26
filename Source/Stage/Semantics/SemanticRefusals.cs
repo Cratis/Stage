@@ -56,7 +56,7 @@ internal static class SemanticRefusals
     static string? NameOf(SemanticExecutionPlan plan, SemanticAdmissionEntry entry)
     {
         // Admission identifies these by name.
-        if (entry.Kind is "stateMachine" or "workflow") return entry.Artifact;
+        if (string.Equals(entry.Kind, "stateMachine", StringComparison.Ordinal) || string.Equals(entry.Kind, "workflow", StringComparison.Ordinal)) return entry.Artifact;
 
         return SemanticId.TryParse(entry.Artifact, out var id) ? entry.Kind switch
         {

@@ -6488,6 +6488,7 @@ type	AS	Cratis.Screenplay.Semantics	EsmSchemaV85Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV86Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV87Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV88Support	static
+type	AS	Cratis.Screenplay.Semantics	EsmSchemaV89Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV8Support	static
 type	AS	Cratis.Screenplay.Semantics	EsmSchemaV9Support	static
 type	AS	Cratis.Screenplay.Semantics	EventContractId	struct
@@ -17611,7 +17612,7 @@ base	AS	Cratis.Screenplay.Syntax.EventInteractionTriggerSyntax	Cratis.Screenplay
 base	AS	Cratis.Screenplay.Syntax.EventSourceResolution	System.Object	Deconstruct EqualityContract Equals GetHashCode Kind PrintMembers Sources Streams ToString	-
 base	AS	Cratis.Screenplay.Syntax.EventSourceSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description EqualityContract Equals GetHashCode Id Identifier Name PrintMembers Streams ToString X Y	-
 base	AS	Cratis.Screenplay.Syntax.EventStreamIdPartSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString Type	-
-base	AS	Cratis.Screenplay.Syntax.EventStreamSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description EqualityContract Equals GetHashCode Id Name PrintMembers StreamId StreamIdParts ToString	-
+base	AS	Cratis.Screenplay.Syntax.EventStreamSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description EqualityContract Equals GetHashCode Id Name Prefix PrintMembers StreamId StreamIdParts ToString	-
 base	AS	Cratis.Screenplay.Syntax.EventSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description Documentation EqualityContract Equals File Generation GetHashCode HasGenerationMarker Id Name Origin PrintMembers Properties Tags ToString Visibility	-
 base	AS	Cratis.Screenplay.Syntax.ExecuteCommandActionSyntax	Cratis.Screenplay.Syntax.InteractionActionSyntax	Command Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.ExposedPropertySyntax	Cratis.Screenplay.Syntax.SyntaxNode	Component Deconstruct EditableFields EqualityContract Equals GetHashCode IsCollection Label Operations Path PrintMembers ReExposes RestrictsFields ToString	-
@@ -17722,7 +17723,7 @@ base	AS	Cratis.Screenplay.Syntax.PlatformSyntax	Cratis.Screenplay.Syntax.SyntaxN
 base	AS	Cratis.Screenplay.Syntax.PolicyConditionSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.PolicyInputMappingSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Input PrintMembers Property ToString	-
 base	AS	Cratis.Screenplay.Syntax.PolicyInputSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals From GetHashCode Name PrintMembers ToString Type	-
-base	AS	Cratis.Screenplay.Syntax.PolicyReferenceSyntax	Cratis.Screenplay.Syntax.PolicyRequirementSyntax	Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString	-
+base	AS	Cratis.Screenplay.Syntax.PolicyReferenceSyntax	Cratis.Screenplay.Syntax.PolicyRequirementSyntax	Deconstruct EqualityContract Equals GetHashCode Mappings Name PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.PolicyRequirementSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Screenplay.Syntax.PolicySyntax	Cratis.Screenplay.Syntax.SyntaxNode	Code Condition Deconstruct Description EqualityContract Equals File GetHashCode Inputs Name PrintMembers Reads ToString	-
 base	AS	Cratis.Screenplay.Syntax.PossibleEventSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals Event GetHashCode OneOf PrintMembers Property Stream Tags ToString	-

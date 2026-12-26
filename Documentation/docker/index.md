@@ -626,10 +626,13 @@ comes from the user menu's literal `name` property, or the persona name. Startup
 and its roles. A persona lacking a required role still receives `403` for that operation.
 
 `$identity.id` in a policy or a query argument is the identifier of the caller: the `urn:cratis:identity:subject`
-claim, otherwise the name identifier claim, otherwise `sub`. For a persona that is `persona:<name>`, so a query with
-a `narrow` policy such as `request.requestedBy == $identity.id` returns the records the persona recorded itself. A
-caller that is not authenticated, has none of these claims, or has two different values of the deciding claim has no
-identifier, and a policy that compares with it denies.
+claim, otherwise the name identifier claim, otherwise `sub`. For a persona that is `persona:<name>`, so a snapshot
+query with a `narrow` policy such as `request.requestedBy == $identity.id` returns the records the persona recorded
+itself. A caller that is not authenticated, has none of these claims, or has two different values of the deciding
+claim has no identifier, and a policy that compares with it denies. A snapshot query whose `narrow` policy uses
+`$identity.id` returns no rows for that caller, even if the comparison is negated or another branch could allow a row.
+A snapshot `narrow` policy that checks authentication without using `$identity.id` can still allow an anonymous
+caller, for example with `not authenticated`.
 
 A policy that reads recorded state is decided against the state of the session, for commands, queries by key and graph
 queries. A query first reads what has been recorded since; a command check does not. A record that does not exist denies.

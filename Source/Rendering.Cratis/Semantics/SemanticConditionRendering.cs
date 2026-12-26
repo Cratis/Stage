@@ -258,7 +258,7 @@ internal static class SemanticConditionRendering
 
     static string ComparisonOperand(SemanticConditionOperand operand, SemanticConcept? concept, bool uuid, SemanticConditionRenderingContext context)
     {
-        if (operand.CallerId) return Policies.SemanticStatePolicyRendering.CallerId(context.Application);
+        if (operand.CallerId) return context.CallerId ?? Policies.SemanticStatePolicyRendering.CallerId(context.Application);
         if (operand.Property.IsSet) return Operand(operand, context);
         if (concept is not null) return new SemanticTypeSystem(context.Application).Value(operand.Value!, SemanticTypeReference.ForConcept(concept.Id));
 
@@ -296,7 +296,7 @@ internal static class SemanticConditionRendering
 
     static string Operand(SemanticConditionOperand operand, SemanticConditionRenderingContext context, bool unwrapConcept = true)
     {
-        if (operand.CallerId) return Policies.SemanticStatePolicyRendering.CallerId(context.Application);
+        if (operand.CallerId) return context.CallerId ?? Policies.SemanticStatePolicyRendering.CallerId(context.Application);
         if (!operand.Property.IsSet) return LiteralOperand(operand.Value);
 
         return operand.Read is { } read

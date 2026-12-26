@@ -1,5 +1,5 @@
 {
-  "corpusVersion": "7.57.0",
+  "corpusVersion": "7.59.0",
   "minimumVectorCount": 140,
   "excludedTypes": {
     "ClockScheduleVectors": "Raw schedule bytes only; the package carries no model for it.",
@@ -3200,6 +3200,17 @@
       "executor": { "outcome": "supported" },
       "host": { "outcome": "supported" },
       "renderer": { "outcome": "supported" }
+    },
+    "EsmGoldenVectors.V89": {
+      "loader": { "outcome": "supported" },
+      "executor": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "artifact": "sem1:fc81ff836051509306531381b3b338ccfb080ded1dda843d4f150b60fe3e63ff", "issue": 1564 } ] },
+      "host": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "kind": "application", "artifact": "sem1:fc81ff836051509306531381b3b338ccfb080ded1dda843d4f150b60fe3e63ff", "issue": 1564 },
+        { "code": "capability:IdentityAllocation[a-produced-fact-requires-an]", "kind": "command", "artifact": "sem1:57714ba3c430cd7a2d245636f8eda2fe388be7bee8ee5a05c322e0aea867a594", "issue": 629 },
+        { "code": "STAGE-ESM-016", "kind": "specification", "artifact": "sem1:f693e824f55effe9e348104f57344d8b0f3bdbaa4c52af94d9eeff1ce5bccb21", "issue": 1564 } ] },
+      "renderer": { "outcome": "refused", "refusals": [
+        { "code": "STAGE-ESM-016", "artifact": "sem1:fc81ff836051509306531381b3b338ccfb080ded1dda843d4f150b60fe3e63ff", "issue": 1564 } ] }
     },
     "EsmGoldenVectors.V9": {
       "loader": { "outcome": "supported" },

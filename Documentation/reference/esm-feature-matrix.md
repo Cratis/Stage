@@ -137,6 +137,13 @@ event NoteRecorded
   from a tested number, Boolean, date, identifier or enum input (`STAGE-CRATIS-PRESENCE-001`). See
   [Legacy presence tests](renderer-compatibility.md#legacy-presence-tests).
 
+[ESM v89](schemas/esm-v89.schema.json) lets a stream declare a fixed `prefix` for its stored ids. Stage refuses the whole
+model with `STAGE-ESM-016`, in the sandbox and in the renderer, because ignoring the prefix would store and read events in
+the wrong stream. [Stage #1564](https://github.com/Cratis/Stage/issues/1564) tracks support.
+
+Updating Stage does not repair a compiled model or generated code that already exists. If a command or query has several
+`authorize` lines that map the same policy input, compile the model from source again and regenerate the application.
+
 A specification may leave out an optional command input. That counts as not supplied, in the sandbox and in generated
 specifications. A specification that leaves out a required input is refused. Models below v88 need no migration.
 
@@ -150,6 +157,7 @@ Other refusals apply to the single command, trigger, reaction or specification, 
 | `Time` primitive (ESM v86) | The model is refused | The model is refused, including on the legacy syntax path | `STAGE-ESM-016` |
 | `$identity.userName` in a policy condition (ESM v87) | The model is refused, including by the `eventmodel` engine | The model is refused, including on the legacy syntax path | `STAGE-ESM-016` |
 | Presence tests in `produces when` (ESM v88) | Runs | Renders; an optional event property filled from an optional input stays refused | `STAGE-ESM-006`; `STAGE-CRATIS-PRESENCE-001` on the legacy syntax path |
+| Stream id `prefix` (ESM v89) | The model is refused | The model is refused | `STAGE-ESM-016` |
 | `scenario` in a feature (authoring preview) | The model is refused | The model is refused | `PLAY0268` from the compiler; `STAGE-ESM-016` on the legacy syntax path |
 | Application triggers and the reactions they start | Refused individually, not executed; the rest of the model runs | Refused | `STAGE-ESM-024` |
 | `now`, `today` and `date of` in scalar command conditions and property validation rules | Runs using the supplied operation instant, with UTC, an application time zone or a literal command calendar | Renders using the captured command receipt instant and the command calendar | — |

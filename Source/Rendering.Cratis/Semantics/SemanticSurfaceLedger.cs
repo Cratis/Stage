@@ -297,6 +297,10 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticCommandRoutePart", rendered, "Part Value");
         Add(entries, "SemanticEventSource", rendered, "Id IdentifierType Name SourceKind Streams");
         Add(entries, "SemanticEventStream", rendered, "Id Name StreamIdParts StreamIdType StreamKind");
+
+        // ESM v89 stores a fixed text in front of every id of a stream, which Stage neither stores nor reads yet (Cratis/Stage#1564). Later pairs carry
+        // the member too, so it is refused here as well as by version: ignoring it would put events in the wrong stream.
+        Add(entries, "SemanticEventStream", rejected("STAGE-ESM-016"), "StreamIdPrefix");
         Add(entries, "SemanticStreamIdPart", rendered, "Name Type");
 
         // The render request now carries compiler requirements and resolved bodies by requirement id.

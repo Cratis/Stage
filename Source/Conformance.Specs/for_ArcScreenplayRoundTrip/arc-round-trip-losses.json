@@ -6,10 +6,9 @@
   "budget": {
     "maximumEntries": 103,
     "maximumByDesign": 0,
-    "maximumExclusions": 15
+    "maximumExclusions": 14
   },
   "excludedFixtures": {
-    "EsmGoldenVectors.V89": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v89 stream id prefixes, Cratis/Stage#1564",
     "EsmGoldenVectors.V88": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v88 presence tests on optional inputs, Cratis/Stage#1552",
     "EsmGoldenVectors.V82": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v81 identity details, Cratis/Stage#1423",
     "EsmGoldenVectors.V81": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v81 identity details, Cratis/Stage#1423",

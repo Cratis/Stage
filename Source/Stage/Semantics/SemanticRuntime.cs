@@ -260,6 +260,12 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
             return new(_world, SemanticExecutionCapability.Command, $"{feature.Code}: {feature.Message}");
         }
 
+        // Without the prefix the runtime would decide from, and write to, the wrong stream.
+        if (Plan.Model.Application.EventSources.SelectMany(source => source.Streams).FirstOrDefault(stream => stream.StreamIdPrefix is not null) is { } prefixed)
+        {
+            return new(_world, SemanticExecutionCapability.Unknown, $"STAGE-ESM-016: Stream '{prefixed.Name}' declares a stream id prefix, which Stage does not support yet (Cratis/Stage#1564).");
+        }
+
         if (command is not null && SemanticRunAdmission.CommandRangeRefusal(Plan, command) is { } clockRefusal)
         {
             return new(_world, SemanticExecutionCapability.Command, clockRefusal.Details);

@@ -141,6 +141,9 @@ event NoteRecorded
 model with `STAGE-ESM-016`, in the sandbox and in the renderer, because ignoring the prefix would store and read events in
 the wrong stream. [Stage #1564](https://github.com/Cratis/Stage/issues/1564) tracks support.
 
+Updating Stage does not repair a compiled model or generated code that already exists. If a command or query has several
+`authorize` lines that map the same policy input, compile the model from source again and regenerate the application.
+
 A specification may leave out an optional command input. That counts as not supplied, in the sandbox and in generated
 specifications. A specification that leaves out a required input is refused. Models below v88 need no migration.
 

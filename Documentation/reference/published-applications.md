@@ -37,8 +37,11 @@ with its kind, its name and the reason. The exit code stays `0`. The list has up
 
 - Parts that will not run in the published application.
 - Parts the export could not check, because they depend on an implementation body or on a component package that only
-  the published host has. The published host may still run them.
+  the published host has. The published host may still run them. A part can be in this group and still not run, when it
+  also has a problem that does not depend on the body.
 - Specifications that cannot run. The published application is not affected.
+
+The list does not include screen actions and interactions that Stage leaves out of a screen.
 
 The list reflects the Stage version that does the export, also when `--runtime-version` names another one.
 `manifest.json` does not contain it. A running sandbox or published host reports the parts it refuses under `refusals`; see

@@ -26,17 +26,24 @@ public class with_unique_empty_personal_values : Specification
     [InlineData("String", "\"\"")]
     [InlineData("Int", "0")]
     public void should_refuse_events_that_share_a_value_that_is_not_personal(string primitive, string stored) =>
-        Catch.Exception(() => Rebuilt(primitive, stored)).ShouldBeOfExactType<SemanticWorldRebuildRefused>();
+        ShouldRefuse(primitive, stored);
 
     [Theory]
     [InlineData("String", "\"text\"")]
     [InlineData("Int", "37")]
     public void should_refuse_events_that_share_another_personal_value(string primitive, string stored) =>
-        Catch.Exception(() => Rebuilt($"{primitive} pii", stored)).ShouldBeOfExactType<SemanticWorldRebuildRefused>();
+        ShouldRefuse($"{primitive} pii", stored);
 
     [Fact]
     public void should_free_the_value_that_an_empty_one_replaces() =>
         Rebuilt("String pii", Stored(0, "\"text\"", "first"), Stored(1, "\"\"", "first"), Stored(2, "\"text\"", "second")).Facts.Length.ShouldEqual(3);
+
+    static void ShouldRefuse(string concept, string stored)
+    {
+        var error = Catch.Exception(() => Rebuilt(concept, stored));
+        error.ShouldBeOfExactType<SemanticWorldRebuildRefused>();
+        error.Message.ShouldContain("violate constraint 'UniqueValue'");
+    }
 
     static SemanticWorld Rebuilt(string concept, string stored) => Rebuilt(concept, Stored(0, stored, "first"), Stored(1, stored, "second"));
 

@@ -21,11 +21,11 @@ public class with_omitted_optional_inputs(context fixture) : IClassFixture<conte
     [Fact] void should_pass_every_generated_assertion() => fixture.Results.Where(result => result.Outcome != "Passed").ShouldBeEmpty();
 
     [Theory]
-    [InlineData("EverythingIsSupplied")]
-    [InlineData("EmptyValuesAreSupplied")]
-    [InlineData("NothingOptionalIsSupplied")]
-    [InlineData("ReviewWithoutANote")]
-    public void should_run_the_specification(string name) => fixture.Results.Any(result => result.ToString().Contains(name, StringComparison.Ordinal)).ShouldBeTrue();
+    [InlineData("when_everything_is_supplied")]
+    [InlineData("when_empty_values_are_supplied")]
+    [InlineData("when_nothing_optional_is_supplied")]
+    [InlineData("when_review_without_a_note")]
+    public void should_run_the_specification(string name) => fixture.Results.Any(result => result.Matches(className: name, match: GeneratedTestNameMatch.Prefix)).ShouldBeTrue();
 
     internal const string Source = """
         concept ContactName : String

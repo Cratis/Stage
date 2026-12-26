@@ -6,9 +6,10 @@
   "budget": {
     "maximumEntries": 103,
     "maximumByDesign": 0,
-    "maximumExclusions": 13
+    "maximumExclusions": 14
   },
   "excludedFixtures": {
+    "EsmGoldenVectors.V88": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v88 presence tests on optional inputs, Cratis/Stage#1552",
     "EsmGoldenVectors.V82": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v81 identity details, Cratis/Stage#1423",
     "EsmGoldenVectors.V81": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v81 identity details, Cratis/Stage#1423",
     "QueryCalendarsCorpus.V72": "Above the V60 Arc round-trip admission ceiling: the comparison cannot accept ESM v72 query calendars, Cratis/Stage#1362",

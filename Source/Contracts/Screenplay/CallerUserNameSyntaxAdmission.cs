@@ -20,11 +20,8 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
     const string UserName = "userName";
 
     // The language names the caller's user name in more than one way, and each is its own kind of expression.
-    static readonly HashSet<string> _contextPaths = new(StringComparer.Ordinal) { $"identity.{UserName}", $"causedBy.{UserName}" };
-    static readonly HashSet<string> _spellings = new(StringComparer.Ordinal)
-    {
-        $"$identity.{UserName}", $"$causedBy.{UserName}", $"$context.identity.{UserName}", $"$context.causedBy.{UserName}"
-    };
+    static readonly string[] _contextPaths = [$"identity.{UserName}", $"causedBy.{UserName}"];
+    static readonly string[] _spellings = [$"$identity.{UserName}", $"$causedBy.{UserName}", $"$context.identity.{UserName}", $"$context.causedBy.{UserName}"];
 
     bool _inPolicyCondition;
 
@@ -41,7 +38,7 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
     public override void VisitStateCondition(StateConditionSyntax syntax)
     {
         // A left side the parser keeps as text is never visited as an expression.
-        if (_spellings.Contains(syntax.Comparison.Left))
+        if (_spellings.Contains(syntax.Comparison.Left, StringComparer.Ordinal))
         {
             throw Refusal(syntax.Location);
         }
@@ -66,9 +63,22 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
     /// <inheritdoc/>
     public override void VisitContextExpression(ContextExpressionSyntax syntax)
     {
-        RefuseInPolicy(_contextPaths.Contains(syntax.Path), syntax.Location);
+        RefuseInPolicy(_contextPaths.Contains(syntax.Path, StringComparer.Ordinal), syntax.Location);
         base.VisitContextExpression(syntax);
     }
+
+    /// <inheritdoc/>
+    public override void VisitRawExpression(RawExpressionSyntax syntax)
+    {
+        // The parser keeps '$causedBy.userName' as raw text outside a projection.
+        RefuseInPolicy(_spellings.Contains(syntax.Text, StringComparer.Ordinal), syntax.Location);
+        base.VisitRawExpression(syntax);
+    }
+
+    static InvalidEventModel Refusal(SourceLocation location) =>
+        new(
+            location.Path ?? "<source>",
+            [$"{Code}: Stage does not support $identity.userName in a policy condition yet (Cratis/Stage#1547), used at {location}."]);
 
     void RefuseInPolicy(bool isUserName, SourceLocation location)
     {
@@ -77,9 +87,4 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
             throw Refusal(location);
         }
     }
-
-    static InvalidEventModel Refusal(SourceLocation location) =>
-        new(
-            location.Path ?? "<source>",
-            [$"{Code}: Stage does not support $identity.userName in a policy condition yet (Cratis/Stage#1547), used at {location}."]);
 }

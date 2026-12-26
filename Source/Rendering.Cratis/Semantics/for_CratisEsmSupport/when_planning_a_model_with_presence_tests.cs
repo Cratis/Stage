@@ -28,18 +28,9 @@ public class when_planning_a_model_with_presence_tests : Specification
         admitted.SemanticVersion.ShouldEqual(SemanticVersion.V88);
         var plan = invoice_model.Plan(admitted);
         var diagnostics = plan.Diagnostics.Select(diagnostic => $"{diagnostic.Code} {diagnostic.Message}").ToArray();
-        if ((operation, requirement) == (a_guarded_presence_model.Narrowing, a_guarded_presence_model.Negated))
-        {
-            // No list can be narrowed by a negated policy yet, whoever it compares with. That is the only refusal left.
-            diagnostics.ShouldEqual(["STAGE-ESM-012 The Cratis ESM renderer cannot handle SemanticPolicyCondition 'SemanticNotPolicyCondition'."]);
-            return;
-        }
-
         diagnostics.ShouldBeEmpty();
         plan.Success.ShouldBeTrue();
-
-        // The code generated for a narrowed list that compares with the caller's identifier does not compile yet (Cratis/Stage#1559).
-        if (operation != a_guarded_presence_model.Narrowing) RenderedOutput.Errors(member_collision_model.Files(plan)).ShouldBeEmpty();
+        RenderedOutput.Errors(member_collision_model.Files(plan)).ShouldBeEmpty();
     }
 
     [Fact]

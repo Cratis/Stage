@@ -50,6 +50,7 @@ internal static class SemanticPolicyArtifactRenderer
         AppendRegistration(builder);
         AppendClaimMatching(builder);
         AppendCallerId(builder);
+        if (SemanticQueryNarrowingRendering.AnyUsesCallerId(context)) AppendNarrowingCallerId(builder);
         AppendThreeValuedHelpers(builder);
         AppendCanonicalTargets(builder);
         AppendValueResolution(builder);
@@ -383,6 +384,22 @@ internal static class SemanticPolicyArtifactRenderer
             .Line("    }")
             .Line("}")
             .Line("return string.IsNullOrEmpty(identifier) ? null : identifier;")
+            .EndBlock().BlankLine();
+
+    // Narrowing mirrors the sandbox's SemanticCallers without changing caller resolution for operation authorization.
+    static void AppendNarrowingCallerId(CSharpCodeBuilder builder) =>
+        builder.OpenBlock("internal static string? NarrowingCallerId(global::Cratis.Arc.Authorization.AuthorizationPolicyContext context)")
+            .Line("if (context.Principal.Identity?.IsAuthenticated != true) return null;")
+            .Line("string? identifier = null;")
+            .Line("ResolveCallerId(context, ref identifier);")
+            .Line("if (identifier is not null) return global::System.String.IsNullOrWhiteSpace(identifier) ? null : identifier;")
+            .Line("var claimTypes = new[] { \"urn:cratis:identity:subject\", global::System.Security.Claims.ClaimTypes.NameIdentifier, \"sub\" };")
+            .Line("var identifiers = context.Principal.Identities.Where(identity => identity.IsAuthenticated).SelectMany(identity =>")
+            .Line("{")
+            .Line("    var deciding = claimTypes.FirstOrDefault(type => identity.FindFirst(type) is not null);")
+            .Line("    return deciding is null ? global::System.Linq.Enumerable.Empty<string>() : identity.FindAll(deciding).Select(claim => claim.Value);")
+            .Line("}).Distinct(global::System.StringComparer.Ordinal).ToArray();")
+            .Line("return identifiers is [var value] && !global::System.String.IsNullOrWhiteSpace(value) ? value : null;")
             .EndBlock().BlankLine();
 
     // Always emit Screenplay's three-valued helpers: shared bytes never depend on selected operations.

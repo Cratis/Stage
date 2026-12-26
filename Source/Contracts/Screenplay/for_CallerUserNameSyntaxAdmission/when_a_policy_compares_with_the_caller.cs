@@ -26,6 +26,18 @@ public class when_a_policy_compares_with_the_caller : Specification
         Catch.Exception(() => Load(requirement, "$identity.id")).ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData("$context.identity.userName")]
+    [InlineData("$context.causedBy.userName")]
+    [InlineData("$causedBy.userName")]
+    public void should_refuse_every_spelling_of_the_user_name(string caller)
+    {
+        var refusal = Catch.Exception(() => Load("claim \"owner\" matches CALLER", caller));
+
+        refusal.ShouldBeOfExactType<InvalidEventModel>();
+        refusal.Message.ShouldContain("STAGE-ESM-016");
+    }
+
     static EventModel Load(string requirement, string caller) => EventModelLoader.LoadFromSource($"""
         policy IsAuthor
           reads Note as recorded by noteId

@@ -17,6 +17,13 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
 
     const string UserName = "userName";
 
+    // The language names the caller's user name in more than one way, and each is its own kind of expression.
+    static readonly HashSet<string> _contextPaths = new(StringComparer.Ordinal) { $"identity.{UserName}", $"causedBy.{UserName}" };
+    static readonly HashSet<string> _spellings = new(StringComparer.Ordinal)
+    {
+        $"$identity.{UserName}", $"$causedBy.{UserName}", $"$context.identity.{UserName}", $"$context.causedBy.{UserName}"
+    };
+
     bool _inPolicyCondition;
 
     /// <inheritdoc/>
@@ -32,7 +39,7 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
     public override void VisitStateCondition(StateConditionSyntax syntax)
     {
         // A left side the parser keeps as text is never visited as an expression.
-        if (syntax.Comparison.Left == $"$identity.{UserName}")
+        if (_spellings.Contains(syntax.Comparison.Left))
         {
             throw Refusal(syntax.Location);
         }
@@ -43,12 +50,30 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
     /// <inheritdoc/>
     public override void VisitIdentityExpression(IdentityExpressionSyntax syntax)
     {
-        if (_inPolicyCondition && string.Equals(syntax.Path, UserName, StringComparison.Ordinal))
-        {
-            throw Refusal(syntax.Location);
-        }
-
+        RefuseInPolicy(string.Equals(syntax.Path, UserName, StringComparison.Ordinal), syntax.Location);
         base.VisitIdentityExpression(syntax);
+    }
+
+    /// <inheritdoc/>
+    public override void VisitCausedByExpression(CausedByExpressionSyntax syntax)
+    {
+        RefuseInPolicy(string.Equals(syntax.Property, UserName, StringComparison.Ordinal), syntax.Location);
+        base.VisitCausedByExpression(syntax);
+    }
+
+    /// <inheritdoc/>
+    public override void VisitContextExpression(ContextExpressionSyntax syntax)
+    {
+        RefuseInPolicy(_contextPaths.Contains(syntax.Path), syntax.Location);
+        base.VisitContextExpression(syntax);
+    }
+
+    void RefuseInPolicy(bool isUserName, SourceLocation location)
+    {
+        if (_inPolicyCondition && isUserName)
+        {
+            throw Refusal(location);
+        }
     }
 
     static InvalidEventModel Refusal(SourceLocation location) =>

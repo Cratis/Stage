@@ -40,6 +40,12 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
 
         // Rebuild admits only a contiguous history from sequence zero through the captured tail.
         _knownTail = _world.Facts.Length == 0 ? ulong.MaxValue : (ulong)_world.Facts.Length - 1;
+
+        // Without the prefix every command, query, graph and foreign event would use the wrong stream, so the runtime starts faulted.
+        if (plan.Model.Application.EventSources.SelectMany(source => source.Streams).FirstOrDefault(stream => stream.StreamIdPrefix is not null) is { } prefixed)
+        {
+            FaultReason = $"STAGE-ESM-016: Stream '{prefixed.Name}' declares a stream id prefix, which Stage does not support yet (Cratis/Stage#1564).";
+        }
     }
 
     internal SemanticRuntime(SemanticExecutionPlan plan, IAppendSemanticFacts appender, Func<SemanticWorld> world, SemanticBodyExecution? bodies = null) : this(plan, appender, bodies: bodies)
@@ -258,12 +264,6 @@ internal sealed partial class SemanticRuntime : ISemanticRuntime, ISemanticForei
         if (Plan.Commands.Values.SelectMany(SemanticVersionFeatures.UnsupportedReadRequirements).FirstOrDefault() is { } feature)
         {
             return new(_world, SemanticExecutionCapability.Command, $"{feature.Code}: {feature.Message}");
-        }
-
-        // Without the prefix the runtime would decide from, and write to, the wrong stream.
-        if (Plan.Model.Application.EventSources.SelectMany(source => source.Streams).FirstOrDefault(stream => stream.StreamIdPrefix is not null) is { } prefixed)
-        {
-            return new(_world, SemanticExecutionCapability.Unknown, $"STAGE-ESM-016: Stream '{prefixed.Name}' declares a stream id prefix, which Stage does not support yet (Cratis/Stage#1564).");
         }
 
         if (command is not null && SemanticRunAdmission.CommandRangeRefusal(Plan, command) is { } clockRefusal)

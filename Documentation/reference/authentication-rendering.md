@@ -142,6 +142,12 @@ The first of those the principal carries decides. A principal that carries none 
 
 An application that identifies callers another way supplies the identifier itself by implementing the partial method `ResolveCallerId` on the generated `PolicyValues` class; leaving the identifier unset keeps the default above. In a specification, `id "alice"` on the caller puts that value in the name identifier claim of the principal the generated test uses.
 
+A snapshot query that narrows its rows with such a policy calls `ResolveCallerId` too, once per query, with these differences:
+
+- The hook runs only for an authenticated caller. For any other caller the query returns no rows, whatever the hook would supply.
+- An empty or blank identifier from the hook means the caller has no identifier. It does not fall back to the claims.
+- Read the caller from `context.Principal`, and the query from `context.Resource`, which is the `QueryContext`. `context.Values`, `context.ProvidedValues` and `context.ValuesAs<T>()` have no provided values here. A hook that needs one of them leaves the identifier unset, so the default claims decide, or fails the query.
+
 ## Personas
 
 A persona holds policies. `Personas.cs` records, per persona, the smallest set of roles and claims that satisfies all of its policies, in the order Screenplay's persona callers use. `Personas.Holds` is true for a caller who has all of them. A persona whose policies are not requirements on authentication, roles or claims cannot be reduced to roles and claims, is never matched and is reported as `STAGE-AUTH-002`.

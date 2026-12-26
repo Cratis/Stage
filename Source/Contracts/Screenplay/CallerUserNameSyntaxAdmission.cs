@@ -17,21 +17,42 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
 
     const string UserName = "userName";
 
+    bool _inPolicyCondition;
+
+    /// <inheritdoc/>
+    public override void VisitPolicyCondition(PolicyConditionSyntax syntax)
+    {
+        var outer = _inPolicyCondition;
+        _inPolicyCondition = true;
+        base.VisitPolicyCondition(syntax);
+        _inPolicyCondition = outer;
+    }
+
     /// <inheritdoc/>
     public override void VisitStateCondition(StateConditionSyntax syntax)
     {
-        if (IsUserName(syntax.Comparison.Right) ||
-            IsUserName(syntax.Comparison.LeftExpression) ||
-            syntax.Comparison.Left == $"$identity.{UserName}")
+        // A left side the parser keeps as text is never visited as an expression.
+        if (syntax.Comparison.Left == $"$identity.{UserName}")
         {
-            throw new InvalidEventModel(
-                syntax.Location.Path ?? "<source>",
-                [$"{Code}: Stage does not support $identity.userName in a policy condition yet (Cratis/Stage#1547), used at {syntax.Location}."]);
+            throw Refusal(syntax.Location);
         }
 
         base.VisitStateCondition(syntax);
     }
 
-    static bool IsUserName(object? expression) =>
-        expression is IdentityExpressionSyntax identity && string.Equals(identity.Path, UserName, StringComparison.Ordinal);
+    /// <inheritdoc/>
+    public override void VisitIdentityExpression(IdentityExpressionSyntax syntax)
+    {
+        if (_inPolicyCondition && string.Equals(syntax.Path, UserName, StringComparison.Ordinal))
+        {
+            throw Refusal(syntax.Location);
+        }
+
+        base.VisitIdentityExpression(syntax);
+    }
+
+    static InvalidEventModel Refusal(SourceLocation location) =>
+        new(
+            location.Path ?? "<source>",
+            [$"{Code}: Stage does not support $identity.userName in a policy condition yet (Cratis/Stage#1547), used at {location}."]);
 }

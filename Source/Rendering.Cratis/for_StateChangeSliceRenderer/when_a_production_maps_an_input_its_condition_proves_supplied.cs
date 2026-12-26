@@ -20,6 +20,10 @@ public class when_a_production_maps_an_input_its_condition_proves_supplied : Spe
     [InlineData("note != null", "Date")]
     [InlineData("note != null", "NoteKind")]
     [InlineData("enabled == true and note != null", "Int")]
+    [InlineData("note == null", "Int")]
+    [InlineData("note == null", "String")]
+    [InlineData("note == null", "Int[]")]
+    [InlineData("enabled == true or note != null", "String")]
     public void should_refuse_to_fill_the_required_event_property(string condition, string type)
     {
         var error = Catch.Exception(() => Render(condition, type, type));

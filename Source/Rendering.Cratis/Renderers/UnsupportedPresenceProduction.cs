@@ -6,7 +6,7 @@ using Cratis.Screenplay.Diagnostics;
 namespace Cratis.Stage.Rendering.Cratis.Renderers;
 
 /// <summary>
-/// The exception that is thrown when a legacy command production fills a required event property from an optional input that only its own condition proves supplied.
+/// The exception that is thrown when a legacy command production fills a required event property from an optional input that its own condition tests for presence.
 /// </summary>
 /// <param name="commandName">The authored command name.</param>
 /// <param name="fullSlicePath">The full selected slice path.</param>
@@ -23,8 +23,8 @@ public class UnsupportedPresenceProduction(
     SourceLocation location)
     : Exception(
         $"{DiagnosticCode}: Command '{commandName}' in slice '{fullSlicePath}' at {location.Path}({location.Line},{location.Column}) " +
-        $"maps the optional input '{input}' to the required property '{eventProperty}' of event '{eventName}' after testing it with '!= null'. " +
-        "The legacy Cratis renderer cannot pass the supplied value on. Render the compiled model instead, or make the event property optional.")
+        $"maps the optional input '{input}' to the required property '{eventProperty}' of event '{eventName}' in a production whose condition tests it for null. " +
+        "The legacy Cratis renderer cannot fill the property from it. Render the compiled model instead, or make the event property optional.")
 {
     /// <summary>
     /// The stable diagnostic code for the rejection.

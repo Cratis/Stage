@@ -63,21 +63,21 @@ public class with_omitted_optional_inputs(context fixture) : IClassFixture<conte
                   NoteSetAside
                     for noteId
                 produces when details == null
-                  NoteWithoutDetails
+                  NoteSavedWithoutDetails
                     for noteId
                 produces when contact == null
-                  NoteWithoutContact
+                  NoteSavedWithoutContact
                     for noteId
                 produces when contacts == null
-                  NoteWithoutContacts
+                  NoteSavedWithoutContacts
                     for noteId
                 produces when attachments == null
-                  NoteWithoutAttachments
+                  NoteSavedWithoutAttachments
                     for noteId
-              event NoteWithoutDetails
-              event NoteWithoutContact
-              event NoteWithoutContacts
-              event NoteWithoutAttachments
+              event NoteSavedWithoutDetails
+              event NoteSavedWithoutContact
+              event NoteSavedWithoutContacts
+              event NoteSavedWithoutAttachments
               event NoteTaken
                 text String
               event NoteLeftBlank
@@ -101,10 +101,10 @@ public class with_omitted_optional_inputs(context fixture) : IClassFixture<conte
                 then NoteLabelled
                   labels
                     item "phone"
-                then NoteWithoutDetails
-                then NoteWithoutContact
-                then NoteWithoutContacts
-                then NoteWithoutAttachments
+                then NoteSavedWithoutDetails
+                then NoteSavedWithoutContact
+                then NoteSavedWithoutContacts
+                then NoteSavedWithoutAttachments
               specification EmptyValuesAreSupplied
                 when TakeNote
                   noteId = "n-2"
@@ -115,20 +115,20 @@ public class with_omitted_optional_inputs(context fixture) : IClassFixture<conte
                   text = ""
                 then NoteLabelled
                   labels none
-                then NoteWithoutDetails
-                then NoteWithoutContact
-                then NoteWithoutContacts
-                then NoteWithoutAttachments
+                then NoteSavedWithoutDetails
+                then NoteSavedWithoutContact
+                then NoteSavedWithoutContacts
+                then NoteSavedWithoutAttachments
               specification NothingOptionalIsSupplied
                 when TakeNote
                   noteId = "n-3"
                   kind = "task"
                 then NoteLeftBlank
                 then NoteSetAside
-                then NoteWithoutDetails
-                then NoteWithoutContact
-                then NoteWithoutContacts
-                then NoteWithoutAttachments
+                then NoteSavedWithoutDetails
+                then NoteSavedWithoutContact
+                then NoteSavedWithoutContacts
+                then NoteSavedWithoutAttachments
             slice Automation FollowUp
               command StartReview
                 reviewId String identifier

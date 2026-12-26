@@ -194,14 +194,16 @@ public class StateChangeSliceRenderer : ISliceRenderer
         builder.Line("return events;").EndBlock();
     }
 
-    // 'input != null' proves the input is supplied. The emitted guard lets C# pass a nullable reference on, but not a nullable value type.
+    // Only 'input != null' proves the input is supplied. The emitted guard then lets C# pass a nullable reference on, but not a nullable value type.
     static void EnsureNoNarrowedArguments(ProducesSyntax produced, CommandSyntax command, LocatedSlice slice, ApplicationSet applicationSet)
     {
         var required = Names(applicationSet.Events.GetValueOrDefault(produced.Event)?.Properties.Where(property => !property.Type.IsOptional));
+        var optional = Names(command.Properties.Where(property => property.Type.IsOptional));
         var nullable = Names(command.Properties.Where(property => property.Type.IsOptional && IsValueType(property.Type, applicationSet)));
         foreach (var mapping in produced.Mappings.Where(mapping => required.Contains(mapping.Property)))
         {
-            if (mapping.Source is PathExpressionSyntax path && nullable.Contains(path.Path) && ProvesSupplied(produced.When, path.Path))
+            if (mapping.Source is PathExpressionSyntax path && optional.Contains(path.Path) && TestsPresence(produced.When, path.Path) &&
+                (nullable.Contains(path.Path) || !ProvesSupplied(produced.When, path.Path)))
             {
                 throw new UnsupportedPresenceProduction(command.Name, string.Join('.', slice.FullPath), produced.Event, mapping.Property, path.Path, mapping.Location);
             }
@@ -216,6 +218,14 @@ public class StateChangeSliceRenderer : ISliceRenderer
         { IsCollection: true } => false,
         { Kind: ResolvedTypeKind.Enum } => true,
         { Kind: ResolvedTypeKind.Primitive } primitive => primitive.ClrTypeName != "string",
+        _ => false
+    };
+
+    static bool TestsPresence(ConditionSyntax? condition, string input) => condition switch
+    {
+        ComparisonConditionSyntax { LeftExpression: null, Right: LiteralExpressionSyntax { Value: null } } comparison =>
+            string.Equals(comparison.Left, input, StringComparison.OrdinalIgnoreCase),
+        LogicalConditionSyntax logical => TestsPresence(logical.Left, input) || TestsPresence(logical.Right, input),
         _ => false
     };
 

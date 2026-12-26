@@ -13,6 +13,8 @@ public class when_a_policy_compares_with_the_caller : Specification
     [InlineData("recorded.author == CALLER")]
     [InlineData("not (recorded.author == CALLER)")]
     [InlineData("recorded.author == \"editor\" or recorded.author == CALLER")]
+    [InlineData("claim \"owner\" matches CALLER")]
+    [InlineData("not claim \"owner\" matches CALLER")]
     public void should_refuse_only_the_user_name(string requirement)
     {
         var refusal = Catch.Exception(() => Load(requirement, "$identity.userName"));

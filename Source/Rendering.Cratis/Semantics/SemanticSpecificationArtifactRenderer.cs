@@ -44,7 +44,7 @@ internal static class SemanticSpecificationArtifactRenderer
         SemanticSpecification specification,
         SemanticApplicationContext context)
     {
-        specification = specification.WithPinnedActionValues();
+        specification = specification.WithPinnedActionValues().WithOmittedInputs(context.Commands);
         var sources = new[] { specification.Id, context.DeclaringSlice(specification.Id).Slice.Id };
         var entries = new List<(string Name, Func<RenderedFile> Render, SemanticId[] Sources)>();
         var spec = specification;

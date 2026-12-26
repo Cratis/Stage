@@ -15,6 +15,7 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <param name="Reads">The protected command reads that read-backed operands resolve against.</param>
 /// <param name="Clock">The active command receipt instant, when clock operands are rendered.</param>
 /// <param name="Calendar">The C# zone expression used for date projections.</param>
+/// <param name="Presence">Whether a comparison of an optional property with null may be rendered. Only command productions allow it.</param>
 internal sealed record SemanticConditionRenderingContext(
     IReadOnlyList<SemanticProperty> Properties,
     string Receiver,
@@ -22,4 +23,5 @@ internal sealed record SemanticConditionRenderingContext(
     Func<SemanticProperty, string>? Accessor = null,
     SemanticReadScope? Reads = null,
     string? Clock = null,
-    string Calendar = SemanticCommandClockRendering.UtcZone);
+    string Calendar = SemanticCommandClockRendering.UtcZone,
+    bool Presence = false);

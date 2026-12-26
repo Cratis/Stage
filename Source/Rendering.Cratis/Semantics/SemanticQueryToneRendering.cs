@@ -110,7 +110,7 @@ internal static class SemanticQueryToneRendering
     {
         var left = comparison.Left;
         if (!comparison.Left.Arithmetic.IsDefaultOrEmpty || !comparison.Right.Arithmetic.IsDefaultOrEmpty) return false;
-        if (!left.Property.IsSet || left.Read is not null || left.CallerId || left.DateOf || left.Clock is not null || comparison.Right.Read is not null || comparison.Right.CallerId || comparison.Right.DateOf) return false;
+        if (!left.Property.IsSet || left.Read is not null || left.CallerId || left.CallerUserName || left.DateOf || left.Clock is not null || comparison.Right.Read is not null || comparison.Right.CallerId || comparison.Right.CallerUserName || comparison.Right.DateOf) return false;
         if (Primitive(left, readModel) is not { } primitive) return false;
         if (comparison.Right.Clock is { } clock)
         {

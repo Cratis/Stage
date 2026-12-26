@@ -142,6 +142,7 @@ internal static class SemanticRuleEvaluation
 
     static bool Compare(SemanticComparison comparison, IReadOnlyDictionary<SemanticId, SemanticValue> values, IReadOnlyDictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? reads, IReadOnlyDictionary<SemanticId, SemanticPrimitiveType>? dateTypes, SemanticCommandClock? clock)
     {
+        if (SemanticPresenceTests.IsTest(comparison)) return SemanticPresenceTests.Holds(comparison, values);
         if (!comparison.Left.Arithmetic.IsDefault) return SemanticConditionArithmetic.Compare(comparison, values, reads);
         if (SemanticUtcNow.Uses(comparison)) return clock?.Compare(comparison, values, reads) ?? SemanticUtcNow.Compare(comparison, values, null);
         if (dateTypes?.ContainsKey(comparison.Left.Property) == true)

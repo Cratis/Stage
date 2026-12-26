@@ -19,6 +19,7 @@
         <Compile Include="../Rendering.Cratis/Semantics/SemanticQueryCalendarSupport.cs" Link="Admission/SemanticQueryCalendarSupport.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticClockValueOffset.cs" Link="Admission/SemanticClockValueOffset.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/SemanticConditionArithmetic.cs" Link="Admission/SemanticConditionArithmetic.cs" />
+        <Compile Include="../Rendering.Cratis/Semantics/SemanticPresenceTests.cs" Link="Admission/SemanticPresenceTests.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/InvalidConditionArithmetic.cs" Link="Admission/InvalidConditionArithmetic.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticScopedProjectionSupport.cs" Link="Admission/SemanticScopedProjectionSupport.cs" />
         <Compile Include="../Rendering.Cratis/Semantics/Projections/SemanticProjectionTemplates.cs" Link="Admission/SemanticProjectionTemplates.cs" />

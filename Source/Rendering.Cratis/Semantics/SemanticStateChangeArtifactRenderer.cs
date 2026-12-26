@@ -197,7 +197,13 @@ internal static class SemanticStateChangeArtifactRenderer
                 if (mapping.Source is SemanticValueExpression value) return types.Value(value.Value, property.Type);
                 if (mapping.Source is SemanticReadPathExpression readPath) return results.Reads.ReadPath(readPath);
                 var commandProperty = command.Properties.Single(_ => _.Id == ((SemanticResolvedExpression)mapping.Source).Target);
-                var expression = EventPropertyValue(commandProperty, property, context);
+                string? supplied = null;
+                if (SemanticPresenceTests.Narrows(produced, mapping.Source))
+                {
+                    supplied = results.SuppliedValue(produced, commandProperty);
+                    commandProperty = commandProperty with { Type = commandProperty.Type with { IsOptional = false } };
+                }
+                var expression = EventPropertyValue(commandProperty, property, context, supplied);
                 return ReducerCollection(@event, property, context) ? ImmutableSnapshot(expression, commandProperty.Type.IsOptional) : expression;
             });
             return $"new {types.EventType(@event)}({string.Join(", ", arguments)})";
@@ -320,9 +326,9 @@ internal static class SemanticStateChangeArtifactRenderer
         });
     }
 
-    static string EventPropertyValue(SemanticProperty source, SemanticProperty target, SemanticApplicationContext context)
+    static string EventPropertyValue(SemanticProperty source, SemanticProperty target, SemanticApplicationContext context, string? supplied = null)
     {
-        var expression = SemanticCommandResultRendering.PropertyValue(source, context);
+        var expression = supplied ?? SemanticCommandResultRendering.PropertyValue(source, context);
         if (source.Type is not { Kind: SemanticTypeReferenceKind.Concept, IsOptional: false, IsCollection: false } ||
             target.Type is not { Kind: SemanticTypeReferenceKind.Concept, IsOptional: false, IsCollection: false })
         {
@@ -385,7 +391,7 @@ internal static class SemanticStateChangeArtifactRenderer
             .Where(constraint => constraint.Kind == SemanticConstraintKind.UniquePropertyValue)
             .SelectMany(constraint => constraint.Targets)
             .SelectMany(target => command.Produces.Where(produced => produced.EventContract == target.EventContract)
-                .SelectMany(produced => produced.Mappings.Where(mapping => target.Properties.Contains(mapping.TargetProperty))))
+                .SelectMany(produced => produced.Mappings.Where(mapping => target.Properties.Contains(mapping.TargetProperty) && !SemanticPresenceTests.Narrows(produced, mapping.Source))))
             .Select(mapping => mapping.Source).OfType<SemanticResolvedExpression>().Select(source => source.Target).Distinct()
             .Where(id => !command.Properties.Any(property => property.Id == id && property.IsGenerated) &&
                 !command.Validations.Any(rule => rule.Property == id && rule.Kind == SemanticValidationRuleKind.NotEmpty))

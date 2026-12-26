@@ -115,7 +115,7 @@ internal static class SemanticIdentityDetailSpecification
         var action = specification.When!;
         var supplied = action.Values.Concat(action.GeneratedValues.IsDefault ? [] : action.GeneratedValues).Select(value => value.TargetProperty).ToHashSet();
         return command.Produces.Select(produced => produced.When).OfType<SemanticCondition>()
-            .Any(condition => !SemanticProductionSelection.ReadsView(condition) && SemanticProductionSelection.Properties(condition).Any(property => !supplied.Contains(property)));
+            .Any(condition => !SemanticProductionSelection.ReadsView(condition) && SemanticProductionSelection.RequiredProperties(condition, command).Any(property => !supplied.Contains(property)));
     }
 
     // The reference resolves every claim of an event before it validates any of them, in mapping order.

@@ -71,6 +71,16 @@ The existing legacy failure flow skips that slice's artifact and specifications,
 attempts an advisory failure marker, and ends with `RenderingFailed` rather than a success summary. Unselected
 unsafe slices do not block a valid scoped render. The syntax compiler and ESM binder policies are unchanged.
 
+## Legacy presence tests
+
+A production can test an optional input with `!= null` and map it to a required event property. The legacy renderer writes the
+test as a C# null check. C# then accepts the value for text, concepts, composite types and collections, so those productions
+render.
+
+It does not accept a nullable number, Boolean, date, identifier or enum there. The legacy renderer refuses such a production with
+`UnsupportedPresenceProduction` and code `STAGE-CRATIS-PRESENCE-001`, naming the command, slice, event, property and
+input. Render the [compiled model](esm-feature-matrix.md) instead, or make the event property optional.
+
 ## Legacy file-backed command implementations
 
 Legacy file-backed command implementations are not supported. Every command in a selected state-change slice

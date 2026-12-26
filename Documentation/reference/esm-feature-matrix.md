@@ -23,8 +23,9 @@ Stage admits a model whose language and semantic versions are the same audited p
 | 43 to 49 | Audited |
 | 51 | Accepted for specifications only; live execution and rendering are refused |
 | 53 to 85 | Audited |
+| 88 | Audited; a model that also uses `Time` (v86) or `$identity.userName` in a policy condition (v87) is refused |
 | 32.x minor versions (for example 32.1) | Admitted with a warning that Stage has not audited the pair |
-| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52 and 86 or later | Refused |
+| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52, 86, 87 and 89 or later | Refused |
 | Language and semantic versions that differ | Refused |
 
 Stage refuses new ESM versions until it audits them; see [the declared range](stage-rendering.md#a-newer-esm-inside-the-declared-range).
@@ -75,7 +76,7 @@ With [ESM v82](schemas/esm-v82.schema.json), a root projection `from` handler ca
 changes an existing matching row and never creates one or backfills later. Stage renders it as Chronicle's `UpdateOnly()`
 or `updateOnly: true` on a model-bound `FromEvent` attribute. Stage still refuses update-only child or nested handlers,
 handlers with a parent key, and events shared with a join or join removal (`STAGE-ESM-093`). Chronicle also disallows
-update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.51.0 cannot express those shapes.
+update-only `FromDerivatives`, `FromEventProperty`, and graph handlers; Screenplay 7.57.0 cannot express those shapes.
 
 Stage's executor honors update-only handlers. Stage refuses to generate a read-model or query specification if its
 events reach an update-only handler of the projection under test (`STAGE-ESM-011`), because Chronicle's `ReadModelScenario`
@@ -106,6 +107,39 @@ Stage refuses the whole model with `STAGE-ESM-016`, including on legacy paths: M
 keeps only milliseconds, not all seven fractional digits. Declaring or importing a type named `Time` does not use
 this primitive. [Stage #1533](https://github.com/Cratis/Stage/issues/1533) tracks rendering support.
 
+[ESM v87](schemas/esm-v87.schema.json) lets a policy condition compare a recorded property with `$identity.userName`.
+Stage refuses the whole model with `STAGE-ESM-016`, whether the policy guards a command or a query, or narrows a list.
+The deprecated `eventmodel` engine evaluates no policies, so it refuses these models too. Use `$identity.id` instead where the model
+allows it. [Stage #1547](https://github.com/Cratis/Stage/issues/1547) tracks support.
+
+With [ESM v88](schemas/esm-v88.schema.json), a command's `produces when` can test whether an optional input was supplied:
+
+```screenplay
+command AddNote
+  id String identifier
+  note String optional
+  produces when note != null
+    NoteRecorded
+      for id
+      note = note
+event NoteRecorded
+  note String
+```
+
+- A left-out input and an explicit `null` both count as not supplied. `""`, `0`, `false` and an empty list are supplied values.
+- Within a production whose condition proves the input supplied, the input can fill a required event property. `and` keeps that
+  proof; `or` does not, even when both sides test the same input.
+- The input must be a direct, optional property of the command. In every other position, such as `require`, Screenplay refuses
+  the comparison.
+- The Cratis renderer still refuses an optional event property filled from an optional input. Make the event property
+  required and test the input, as above.
+- When rendering from syntax instead of the compiled model, Stage refuses a production that fills a required event property
+  from a tested number, Boolean, date, identifier or enum input (`STAGE-CRATIS-PRESENCE-001`). See
+  [Legacy presence tests](renderer-compatibility.md#legacy-presence-tests).
+
+A specification may leave out an optional command input. That counts as not supplied, in the sandbox and in generated
+specifications. A specification that leaves out a required input is refused. Models below v88 need no migration.
+
 ## What the sandbox runs and what it refuses
 
 The sandbox refuses the whole model when its ESM pair is refused or the sandbox cannot tell what the model means.
@@ -114,6 +148,8 @@ Other refusals apply to the single command, trigger, reaction or specification, 
 | Feature | Sandbox | Renderer | Diagnostic |
 | --- | --- | --- | --- |
 | `Time` primitive (ESM v86) | The model is refused | The model is refused, including on the legacy syntax path | `STAGE-ESM-016` |
+| `$identity.userName` in a policy condition (ESM v87) | The model is refused, including by the `eventmodel` engine | The model is refused, including on the legacy syntax path | `STAGE-ESM-016` |
+| Presence tests in `produces when` (ESM v88) | Runs | Renders; an optional event property filled from an optional input stays refused | `STAGE-ESM-006`; `STAGE-CRATIS-PRESENCE-001` on the legacy syntax path |
 | `scenario` in a feature (authoring preview) | The model is refused | The model is refused | `PLAY0268` from the compiler; `STAGE-ESM-016` on the legacy syntax path |
 | Application triggers and the reactions they start | Refused individually, not executed; the rest of the model runs | Refused | `STAGE-ESM-024` |
 | `now`, `today` and `date of` in scalar command conditions and property validation rules | Runs using the supplied operation instant, with UTC, an application time zone or a literal command calendar | Renders using the captured command receipt instant and the command calendar | — |

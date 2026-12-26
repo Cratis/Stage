@@ -45,7 +45,7 @@ public sealed partial class SemanticSpecificationExecutor : ISemanticSpecificati
     public async Task<SemanticSpecificationRunReport> Run(SemanticExecutionPlan plan, SemanticSpecificationSelection selection, SemanticSpecificationRunOptions options, CancellationToken cancellationToken = default)
     {
         var results = new List<SemanticSpecificationRunRecord>();
-        var selected = Select(plan.Model.Application, selection).ToArray();
+        var selected = Select(plan.Model.Application, selection).Select(item => (item.Slice, Specification: item.Specification.WithOmittedInputs(plan.Commands))).ToArray();
         foreach (var scope in selection.Scopes.IsDefault ? [] : selection.Scopes)
         {
             if (!ContainsScope(plan.Model.Application, scope))

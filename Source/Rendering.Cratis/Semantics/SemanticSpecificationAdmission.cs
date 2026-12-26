@@ -70,7 +70,7 @@ internal static partial class SemanticSpecificationAdmission
         SemanticApplicationContext context,
         ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
-        foreach (var specification in specifications.Select(specification => specification.WithPinnedActionValues()))
+        foreach (var specification in specifications.Select(specification => specification.WithPinnedActionValues().WithOmittedInputs(context.Commands)))
         {
             if (specification.When is { } action && context.Commands.TryGetValue(action.Command, out var command) && SemanticIdentityDetailSupport.Uses(command) &&
                 SemanticIdentityDetailSpecification.Rejection(context, specification, command) is { } reason)
@@ -189,7 +189,7 @@ internal static partial class SemanticSpecificationAdmission
 
     static IEnumerable<SemanticSpecification> WithoutReactionCascades(SemanticApplicationContext context, IEnumerable<SemanticSpecification> specifications, ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
-        foreach (var specification in WithRenderableGeneratedValues(context, specifications.Select(specification => specification.WithPinnedActionValues()), diagnostics))
+        foreach (var specification in WithRenderableGeneratedValues(context, specifications.Select(specification => specification.WithPinnedActionValues().WithOmittedInputs(context.Commands)), diagnostics))
         {
             if (TryRefuseDeniedOperation(context, specification, diagnostics))
             {

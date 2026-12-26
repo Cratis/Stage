@@ -224,7 +224,7 @@ internal static class SemanticCommandClockSupport
         return operand.DateOf ? ProjectedType(primitive) : primitive;
     }
 
-    static bool CommandOperand(SemanticConditionOperand operand) => operand.Read is null && !operand.CallerId && operand.Value is null;
+    static bool CommandOperand(SemanticConditionOperand operand) => operand.Read is null && !operand.CallerId && !operand.CallerUserName && operand.Value is null;
 
     static SemanticPrimitiveType? ProjectedType(SemanticPrimitiveType? primitive) =>
         primitive == SemanticPrimitiveType.DateTime ? SemanticPrimitiveType.Date : null;

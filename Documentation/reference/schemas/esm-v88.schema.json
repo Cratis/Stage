@@ -1,0 +1,4779 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Cratis/Screenplay/main/Documentation/screenplay/esm/esm-v88.schema.json",
+  "title": "Cratis Screenplay executable semantic model 88.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schemaVersion",
+    "languageVersion",
+    "semanticVersion",
+    "revision",
+    "application"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cratis.screenplay.esm"
+    },
+    "schemaVersion": {
+      "const": 88
+    },
+    "languageVersion": {
+      "type": "string"
+    },
+    "semanticVersion": {
+      "const": "88.0"
+    },
+    "revision": {
+      "type": "string"
+    },
+    "application": {
+      "$ref": "#/$defs/Application"
+    }
+  },
+  "$defs": {
+    "Ability": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityField"
+          }
+        },
+        "returns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityField"
+          }
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "answersLater": {
+          "type": "boolean"
+        },
+        "realization": {
+          "$ref": "#/$defs/AbilityRealization"
+        }
+      }
+    },
+    "AbilityAnswer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityFieldValue"
+          }
+        }
+      }
+    },
+    "AbilityField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        }
+      }
+    },
+    "AbilityFieldValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "AbilityInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Expression"
+        }
+      }
+    },
+    "AbilityRealization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "requirementId": {
+          "type": "string"
+        }
+      }
+    },
+    "AbsentReadModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "readModel": {
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "AffectedInstance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/Expression"
+        }
+      }
+    },
+    "AgentOperation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "Agents": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tokenKind": {
+          "type": "string"
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentOperation"
+          }
+        }
+      }
+    },
+    "Application": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "concepts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Concept"
+          }
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Type"
+          }
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Module"
+          }
+        },
+        "policies": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Policy"
+          }
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Trigger"
+          }
+        },
+        "stateMachines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StateMachine"
+          }
+        },
+        "workflows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Workflow"
+          }
+        },
+        "graphs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Graph"
+          }
+        },
+        "graphProjections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphProjection"
+          }
+        },
+        "graphSpecifications": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphSpecification"
+          }
+        },
+        "graphQueries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphQuery"
+          }
+        },
+        "eventSources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventSourceDeclaration"
+          }
+        },
+        "reactionProductionMode": {
+          "type": "string"
+        },
+        "commandReadMode": {
+          "type": "string"
+        },
+        "timeZone": {
+          "$ref": "#/$defs/ApplicationTimeZone"
+        },
+        "contextMembers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContextMember"
+          }
+        },
+        "agents": {
+          "$ref": "#/$defs/Agents"
+        },
+        "systems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/System"
+          }
+        },
+        "audiences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Audience"
+          }
+        },
+        "availabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Availability"
+          }
+        },
+        "provides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provide"
+          }
+        },
+        "screens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Screen"
+          }
+        },
+        "rehearsals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rehearsal"
+          }
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Role"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Group"
+          }
+        },
+        "identity": {
+          "$ref": "#/$defs/Identity"
+        }
+      }
+    },
+    "ApplicationTimeZone": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "configurable": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ArithmeticTerm": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sign": {
+          "type": "integer"
+        },
+        "operand": {
+          "$ref": "#/$defs/ConditionOperand"
+        }
+      }
+    },
+    "Audience": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "Authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PolicyInputMapping"
+          }
+        },
+        "operator": {
+          "type": "string"
+        },
+        "left": {
+          "$ref": "#/$defs/Authorization"
+        },
+        "right": {
+          "$ref": "#/$defs/Authorization"
+        }
+      }
+    },
+    "Availability": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        }
+      }
+    },
+    "AvailabilityCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "operand": {
+          "$ref": "#/$defs/ContextOperand"
+        },
+        "left": {
+          "$ref": "#/$defs/AvailabilityCondition"
+        },
+        "right": {
+          "$ref": "#/$defs/AvailabilityCondition"
+        }
+      }
+    },
+    "AvailabilityRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "audience": {
+          "type": "string"
+        },
+        "negated": {
+          "type": "boolean"
+        },
+        "availability": {
+          "type": "string"
+        },
+        "condition": {
+          "$ref": "#/$defs/AvailabilityCondition"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "left": {
+          "$ref": "#/$defs/AvailabilityRequirement"
+        },
+        "right": {
+          "$ref": "#/$defs/AvailabilityRequirement"
+        }
+      }
+    },
+    "Caller": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "authenticated": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "userName": {
+          "type": "string"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CallerClaim"
+          }
+        }
+      }
+    },
+    "CallerClaim": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      }
+    },
+    "Capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "map": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureMap"
+          }
+        },
+        "appends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureAppend"
+          }
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureChildren"
+          }
+        },
+        "nested": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureNested"
+          }
+        },
+        "sourceEvents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "keyIsEventSource": {
+          "type": "boolean"
+        }
+      }
+    },
+    "CaptureAppend": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventContract": {
+          "type": "string"
+        },
+        "eventSourceType": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "when": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CaptureCondition"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureMapping"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "CaptureChildren": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "identifiedBy": {
+          "type": "string"
+        },
+        "map": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureMap"
+          }
+        },
+        "appends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureAppend"
+          }
+        }
+      }
+    },
+    "CaptureCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "expression": {
+          "type": "string"
+        }
+      }
+    },
+    "CaptureField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        },
+        "record": {
+          "$ref": "#/$defs/CaptureRecord"
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureRecord"
+          }
+        }
+      }
+    },
+    "CaptureMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "source": {
+          "type": "string"
+        },
+        "template": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TemplatePart"
+          }
+        },
+        "separator": {
+          "type": "string"
+        },
+        "translations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Translation"
+          }
+        }
+      }
+    },
+    "CaptureMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "targetProperty": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Expression"
+        }
+      }
+    },
+    "CaptureNested": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "map": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureMap"
+          }
+        },
+        "appends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureAppend"
+          }
+        }
+      }
+    },
+    "CaptureRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureField"
+          }
+        }
+      }
+    },
+    "Children": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "type": "string"
+        },
+        "identifiedBy": {
+          "type": "string"
+        },
+        "ordering": {
+          "$ref": "#/$defs/ChildrenOrdering"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      }
+    },
+    "ChildrenOrdering": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "placement": {
+          "type": "string"
+        },
+        "sortBy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "direction": {
+          "type": "string"
+        }
+      }
+    },
+    "ClockAmountReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "type": "string"
+        },
+        "read": {
+          "type": "string"
+        }
+      }
+    },
+    "ClockOffset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "integer"
+        },
+        "amountFrom": {
+          "$ref": "#/$defs/ClockAmountReference"
+        },
+        "sign": {
+          "type": "integer"
+        },
+        "unit": {
+          "type": "string"
+        }
+      }
+    },
+    "ClockOperand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "offset": {
+          "$ref": "#/$defs/ClockOffset"
+        },
+        "dateOf": {
+          "type": "boolean"
+        }
+      }
+    },
+    "CodeValidation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        }
+      }
+    },
+    "Command": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Property"
+          }
+        },
+        "validations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Validation"
+          }
+        },
+        "codeValidations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CodeValidation"
+          }
+        },
+        "produces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProducedEvent"
+          }
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Requirement"
+          }
+        },
+        "authorization": {
+          "$ref": "#/$defs/Authorization"
+        },
+        "destination": {
+          "$ref": "#/$defs/Destination"
+        },
+        "response": {
+          "$ref": "#/$defs/Response"
+        },
+        "route": {
+          "$ref": "#/$defs/CommandRoute"
+        },
+        "handler": {
+          "$ref": "#/$defs/Handler"
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DecisionRead"
+          }
+        },
+        "calendar": {
+          "$ref": "#/$defs/CommandCalendar"
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        }
+      }
+    },
+    "CommandCalendar": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timeZone": {
+          "type": "string"
+        },
+        "contextMember": {
+          "type": "string"
+        }
+      }
+    },
+    "CommandRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "stream": {
+          "type": "string"
+        },
+        "streamId": {
+          "$ref": "#/$defs/Expression"
+        },
+        "streamIdParts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RoutePart"
+          }
+        }
+      }
+    },
+    "Compliance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "personal": {
+          "$ref": "#/$defs/Personal"
+        },
+        "secret": {
+          "$ref": "#/$defs/Secret"
+        }
+      }
+    },
+    "Concept": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "primitive": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "validations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Validation"
+          }
+        },
+        "numbers": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "compliance": {
+          "$ref": "#/$defs/Compliance"
+        },
+        "generation": {
+          "$ref": "#/$defs/Generation"
+        }
+      }
+    },
+    "Condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "left": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConditionOperand"
+            },
+            {
+              "$ref": "#/$defs/Condition"
+            }
+          ]
+        },
+        "operator": {
+          "type": "string"
+        },
+        "right": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConditionOperand"
+            },
+            {
+              "$ref": "#/$defs/Condition"
+            }
+          ]
+        }
+      }
+    },
+    "ConditionOperand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "clock": {
+          "$ref": "#/$defs/ClockOperand"
+        },
+        "read": {
+          "type": "string"
+        },
+        "property": {
+          "type": "string"
+        },
+        "dateOf": {
+          "type": "boolean"
+        },
+        "callerId": {
+          "type": "boolean"
+        },
+        "callerUserName": {
+          "type": "boolean"
+        },
+        "member": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        },
+        "arithmetic": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ArithmeticTerm"
+          }
+        }
+      }
+    },
+    "Constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConstraintTarget"
+          }
+        },
+        "releasedBy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ignoreCasing": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "buffer": {
+          "$ref": "#/$defs/ConstraintBuffer"
+        }
+      }
+    },
+    "ConstraintBuffer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "$ref": "#/$defs/IntervalLength"
+        },
+        "after": {
+          "$ref": "#/$defs/IntervalLength"
+        }
+      }
+    },
+    "ConstraintInterval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "type": "string"
+        },
+        "end": {
+          "type": "string"
+        },
+        "length": {
+          "$ref": "#/$defs/IntervalLength"
+        }
+      }
+    },
+    "ConstraintTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventContract": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "interval": {
+          "$ref": "#/$defs/ConstraintInterval"
+        }
+      }
+    },
+    "ContextMember": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      }
+    },
+    "ContextOperand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "DecisionRead": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "readModel": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "presence": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "stream": {
+          "$ref": "#/$defs/CommandRoute"
+        },
+        "reducer": {
+          "type": "string"
+        }
+      }
+    },
+    "Destination": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "value": {
+          "$ref": "#/$defs/Expression"
+        }
+      }
+    },
+    "EventContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "contractId": {
+          "type": "string"
+        },
+        "contractRevision": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "storedName": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Property"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "visibility": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "predecessor": {
+          "type": "integer"
+        },
+        "priorRevisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PriorRevision"
+          }
+        }
+      }
+    },
+    "EventSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "EventSourceDeclaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "sourceKind": {
+          "type": "string"
+        },
+        "identifierType": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "streams": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventStream"
+          }
+        }
+      }
+    },
+    "EventStream": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "streamKind": {
+          "type": "string"
+        },
+        "streamIdType": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "streamIdParts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StreamIdPart"
+          }
+        }
+      }
+    },
+    "Every": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "includeChildren": {
+          "type": "boolean"
+        },
+        "subscribesToAllEvents": {
+          "type": "boolean"
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProjectionMapping"
+          }
+        }
+      }
+    },
+    "Expression": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        },
+        "contextValue": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "member": {
+          "type": "string"
+        },
+        "read": {
+          "type": "string"
+        },
+        "property": {
+          "type": "string"
+        },
+        "root": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "clock": {
+          "$ref": "#/$defs/ClockOperand"
+        },
+        "detail": {
+          "type": "string"
+        }
+      }
+    },
+    "Feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Feature"
+          }
+        },
+        "slices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Slice"
+          }
+        },
+        "provides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provide"
+          }
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        }
+      }
+    },
+    "FixturePart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "FixtureRoute": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "stream": {
+          "type": "string"
+        },
+        "streamId": {
+          "$ref": "#/$defs/Value"
+        },
+        "streamIdParts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FixturePart"
+          }
+        }
+      }
+    },
+    "From": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventContract": {
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/ProjectionKey"
+        },
+        "parentKey": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProjectionKey"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProjectionMapping"
+          }
+        },
+        "updateOnly": {
+          "const": true
+        }
+      }
+    },
+    "Generation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "checksum": {
+          "type": "string"
+        },
+        "min": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "requirement": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "encoding": {
+          "type": "string"
+        },
+        "alphabet": {
+          "type": "string"
+        },
+        "prefix": {
+          "type": "string"
+        },
+        "case": {
+          "type": "string"
+        }
+      }
+    },
+    "Graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphEdge"
+          }
+        }
+      }
+    },
+    "GraphCollect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "hop": {
+          "$ref": "#/$defs/GraphHop"
+        },
+        "cardinality": {
+          "type": "string"
+        },
+        "row": {
+          "type": "string"
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphCollectMember"
+          }
+        }
+      }
+    },
+    "GraphCollectMember": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    "GraphCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "alias": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "argument": {
+          "type": "string"
+        },
+        "literal": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "GraphEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "sourceLabel": {
+          "type": "string"
+        },
+        "targetLabel": {
+          "type": "string"
+        },
+        "identityProperty": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphProperty"
+          }
+        }
+      }
+    },
+    "GraphElementHandlers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "handlers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphHandler"
+          }
+        }
+      }
+    },
+    "GraphElementStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "type": "boolean"
+        },
+        "absent": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/Value"
+        },
+        "target": {
+          "$ref": "#/$defs/Value"
+        },
+        "identity": {
+          "$ref": "#/$defs/Value"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphPropertyValue"
+          }
+        }
+      }
+    },
+    "GraphHandler": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/ProjectionValue"
+        },
+        "source": {
+          "$ref": "#/$defs/ProjectionValue"
+        },
+        "target": {
+          "$ref": "#/$defs/ProjectionValue"
+        },
+        "identity": {
+          "$ref": "#/$defs/ProjectionValue"
+        },
+        "forEach": {
+          "type": "string"
+        },
+        "removes": {
+          "type": "boolean"
+        },
+        "detach": {
+          "type": "boolean"
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphMapping"
+          }
+        }
+      }
+    },
+    "GraphHop": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "alias": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "outgoing": {
+          "type": "boolean"
+        },
+        "node": {
+          "$ref": "#/$defs/GraphPatternNode"
+        }
+      }
+    },
+    "GraphMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/ProjectionValue"
+        },
+        "factor": {
+          "$ref": "#/$defs/ProjectionValue"
+        }
+      }
+    },
+    "GraphMatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "optional": {
+          "type": "boolean"
+        },
+        "start": {
+          "$ref": "#/$defs/GraphPatternNode"
+        },
+        "hops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphHop"
+          }
+        }
+      }
+    },
+    "GraphNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphProperty"
+          }
+        }
+      }
+    },
+    "GraphPatternNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "alias": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "GraphProjection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "graph": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphElementHandlers"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphElementHandlers"
+          }
+        },
+        "declaringSlice": {
+          "type": "string"
+        }
+      }
+    },
+    "GraphProperty": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "key": {
+          "type": "boolean"
+        }
+      }
+    },
+    "GraphPropertyValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "GraphQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "graph": {
+          "type": "string"
+        },
+        "readModel": {
+          "type": "string"
+        },
+        "cardinality": {
+          "type": "string"
+        },
+        "delivery": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphQueryArgument"
+          }
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphMatch"
+          }
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphCondition"
+          }
+        },
+        "returns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphReturn"
+          }
+        },
+        "collects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphCollect"
+          }
+        },
+        "authorization": {
+          "$ref": "#/$defs/Authorization"
+        },
+        "id": {
+          "type": "string"
+        },
+        "declaringSlice": {
+          "type": "string"
+        }
+      }
+    },
+    "GraphQueryArgument": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "key": {
+          "type": "boolean"
+        }
+      }
+    },
+    "GraphQueryExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "graphQuery": {
+          "type": "string"
+        },
+        "exactly": {
+          "type": "boolean"
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphPropertyValue"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphRow"
+          }
+        }
+      }
+    },
+    "GraphReturn": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "type": "string"
+        },
+        "alias": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    "GraphRow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphPropertyValue"
+          }
+        }
+      }
+    },
+    "GraphSpecification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "owner": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "given": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationEvent"
+          }
+        },
+        "givenGraphs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphStep"
+          }
+        },
+        "whenAppended": {
+          "$ref": "#/$defs/SpecificationEvent"
+        },
+        "thenGraphs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphStep"
+          }
+        },
+        "thenQueries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphQueryExpectation"
+          }
+        },
+        "clock": {
+          "type": "string"
+        },
+        "givenCaller": {
+          "$ref": "#/$defs/Caller"
+        },
+        "thenDenied": {
+          "const": true
+        }
+      }
+    },
+    "GraphStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "graph": {
+          "type": "string"
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GraphElementStep"
+          }
+        }
+      }
+    },
+    "Group": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Handler": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requirementId": {
+          "type": "string"
+        },
+        "resultVersion": {
+          "type": "integer"
+        },
+        "possibleEvents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProducedEvent"
+          }
+        }
+      }
+    },
+    "Identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IdentityDetail"
+          }
+        }
+      },
+      "required": [
+        "details"
+      ]
+    },
+    "IdentityDetail": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "source": {
+          "$ref": "#/$defs/IdentitySource"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "source"
+      ]
+    },
+    "IdentitySource": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "claim"
+            },
+            "claim": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "claim"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "query"
+            },
+            "query": {
+              "type": "string"
+            },
+            "by": {
+              "$ref": "#/$defs/ContextOperand"
+            }
+          },
+          "required": [
+            "kind",
+            "query",
+            "by"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "code"
+            },
+            "requirementId": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "requirementId"
+          ]
+        }
+      ]
+    },
+    "IntervalLength": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "type": "integer"
+        },
+        "property": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        }
+      }
+    },
+    "Invocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Mapping"
+          }
+        },
+        "onRefused": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RefusalBranch"
+          }
+        },
+        "system": {
+          "type": "string"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityInput"
+          }
+        },
+        "branches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InvocationBranch"
+          }
+        }
+      }
+    },
+    "InvocationBranch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selector": {
+          "type": "string"
+        },
+        "produces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProducedEvent"
+          }
+        }
+      }
+    },
+    "Join": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventContract": {
+          "type": "string"
+        },
+        "on": {
+          "type": "string"
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProjectionMapping"
+          }
+        },
+        "key": {
+          "$ref": "#/$defs/ProjectionKey"
+        }
+      }
+    },
+    "JoinRemoval": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventContract": {
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/ProjectionKey"
+        }
+      }
+    },
+    "KeyPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/ProjectionValue"
+        }
+      }
+    },
+    "LifecycleExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        }
+      }
+    },
+    "LifecycleOutcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "node": {
+          "type": "string"
+        },
+        "outlet": {
+          "type": "string"
+        }
+      }
+    },
+    "LifecycleSpecification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "given": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationEvent"
+          }
+        },
+        "whenAppended": {
+          "$ref": "#/$defs/SpecificationEvent"
+        },
+        "whenStarted": {
+          "$ref": "#/$defs/Value"
+        },
+        "outcomes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LifecycleOutcome"
+          }
+        },
+        "then": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LifecycleExpectation"
+          }
+        }
+      }
+    },
+    "Mapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "targetProperty": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/Expression"
+        }
+      }
+    },
+    "Module": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Feature"
+          }
+        },
+        "provides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provide"
+          }
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        }
+      }
+    },
+    "Nested": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      }
+    },
+    "ObserverFilter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "stream": {
+          "type": "string"
+        }
+      }
+    },
+    "PerformedQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "readModel": {
+          "type": "string"
+        },
+        "cardinality": {
+          "type": "string"
+        },
+        "delivery": {
+          "type": "string"
+        },
+        "arguments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PerformedQueryArgument"
+          }
+        },
+        "authorization": {
+          "$ref": "#/$defs/Authorization"
+        }
+      }
+    },
+    "PerformedQueryArgument": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "optional": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Personal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "special": {
+          "type": "string"
+        },
+        "criminal": {
+          "type": "boolean"
+        }
+      }
+    },
+    "PinnedValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "targetProperty": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "Policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PolicyInput"
+          }
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PolicyRead"
+          }
+        },
+        "condition": {
+          "$ref": "#/$defs/PolicyCondition"
+        },
+        "requirementId": {
+          "type": "string"
+        }
+      }
+    },
+    "PolicyCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "claim": {
+          "type": "string"
+        },
+        "targetKind": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        },
+        "condition": {
+          "$ref": "#/$defs/Condition"
+        },
+        "operand": {
+          "$ref": "#/$defs/PolicyCondition"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "left": {
+          "$ref": "#/$defs/PolicyCondition"
+        },
+        "right": {
+          "$ref": "#/$defs/PolicyCondition"
+        }
+      }
+    },
+    "PolicyInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        }
+      }
+    },
+    "PolicyInputMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "string"
+        },
+        "property": {
+          "type": "string"
+        }
+      }
+    },
+    "PolicyRead": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "readModel": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        }
+      }
+    },
+    "PriorRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contractRevision": {
+          "type": "integer"
+        },
+        "predecessor": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Property"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ProducedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventContract": {
+          "type": "string"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expression"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "destination": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Expression"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Mapping"
+          }
+        },
+        "when": {
+          "$ref": "#/$defs/Condition"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "destinationType": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "route": {
+          "$ref": "#/$defs/CommandRoute"
+        }
+      }
+    },
+    "Projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string"
+        },
+        "readModel": {
+          "type": "string"
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Transition"
+          }
+        },
+        "scope": {
+          "$ref": "#/$defs/Scope"
+        }
+      }
+    },
+    "ProjectionKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/ProjectionValue"
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KeyPart"
+          }
+        },
+        "type": {
+          "type": "string"
+        }
+      }
+    },
+    "ProjectionMapping": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "operation": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProjectionValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "factor": {
+          "$ref": "#/$defs/ProjectionValue"
+        }
+      }
+    },
+    "ProjectionTemplatePart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/ProjectionValue"
+        }
+      }
+    },
+    "ProjectionValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "parts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProjectionTemplatePart"
+          }
+        }
+      }
+    },
+    "Property": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "identifier": {
+          "type": "boolean"
+        },
+        "generated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "PropertyValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "targetProperty": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "Provide": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "readModel": {
+          "type": "string"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "collection": {
+          "type": "boolean"
+        },
+        "source": {
+          "$ref": "#/$defs/ProvideSource"
+        }
+      }
+    },
+    "ProvideSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "by": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContextOperand"
+          }
+        },
+        "value": {
+          "$ref": "#/$defs/ContextOperand"
+        },
+        "requirementId": {
+          "type": "string"
+        }
+      }
+    },
+    "Query": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "readModel": {
+          "type": "string"
+        },
+        "argument": {
+          "$ref": "#/$defs/QueryArgument"
+        },
+        "keyProperty": {
+          "type": "string"
+        },
+        "keyParts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryKeyPart"
+          }
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryFilter"
+          }
+        },
+        "cardinality": {
+          "type": "string"
+        },
+        "delivery": {
+          "type": "string"
+        },
+        "authorization": {
+          "$ref": "#/$defs/Authorization"
+        },
+        "narrowing": {
+          "$ref": "#/$defs/Authorization"
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        },
+        "tones": {
+          "$ref": "#/$defs/QueryTones"
+        },
+        "where": {
+          "$ref": "#/$defs/Condition"
+        },
+        "calendar": {
+          "$ref": "#/$defs/CommandCalendar"
+        }
+      }
+    },
+    "QueryArgument": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "const": "identity.id"
+            },
+            {
+              "const": "identity.userName"
+            }
+          ]
+        }
+      }
+    },
+    "QueryFilter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "property": {
+          "type": "string"
+        },
+        "match": {
+          "$ref": "#/$defs/Condition"
+        }
+      }
+    },
+    "QueryFilterValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "filter": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "QueryKeyPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "keyProperty": {
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "const": "identity.id"
+            },
+            {
+              "const": "identity.userName"
+            }
+          ]
+        }
+      }
+    },
+    "QueryToneCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tone": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "condition": {
+          "$ref": "#/$defs/Condition"
+        }
+      }
+    },
+    "QueryToneOtherwise": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tone": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "QueryTones": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryToneCase"
+          }
+        },
+        "otherwise": {
+          "$ref": "#/$defs/QueryToneOtherwise"
+        }
+      }
+    },
+    "Reaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReactionTrigger"
+          }
+        },
+        "runsAs": {
+          "$ref": "#/$defs/ReactionIdentity"
+        },
+        "from": {
+          "$ref": "#/$defs/ObserverFilter"
+        }
+      }
+    },
+    "ReactionIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ReactionTrigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "every": {
+          "type": "integer"
+        },
+        "at": {
+          "type": "integer"
+        },
+        "onDayOfWeek": {
+          "type": "integer"
+        },
+        "onDayOfMonth": {
+          "type": "integer"
+        },
+        "where": {
+          "$ref": "#/$defs/Condition"
+        },
+        "produces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProducedEvent"
+          }
+        },
+        "invokes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Invocation"
+          }
+        },
+        "requirementId": {
+          "type": "string"
+        }
+      }
+    },
+    "ReadModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Property"
+          }
+        },
+        "stream": {
+          "$ref": "#/$defs/ObserverFilter"
+        }
+      }
+    },
+    "Redelivered": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reaction": {
+          "type": "string"
+        },
+        "given": {
+          "type": "integer"
+        }
+      }
+    },
+    "Reducer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string"
+        },
+        "readModel": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "initialState": {
+          "type": "null"
+        },
+        "result": {
+          "type": "string"
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReducerTransition"
+          }
+        },
+        "from": {
+          "$ref": "#/$defs/ObserverFilter"
+        }
+      }
+    },
+    "ReducerTransition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventContract": {
+          "type": "string"
+        },
+        "requirementId": {
+          "type": "string"
+        }
+      }
+    },
+    "RefusalBranch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "selector": {
+          "type": "string"
+        },
+        "constraint": {
+          "type": "string"
+        },
+        "produces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProducedEvent"
+          }
+        }
+      }
+    },
+    "Rehearsal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        },
+        "policy": {
+          "type": "string"
+        },
+        "overrides": {
+          "$ref": "#/$defs/RehearsalOverrides"
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "suspends": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "RehearsalOverrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "permission": {
+          "type": "string"
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        },
+        "policy": {
+          "type": "string"
+        }
+      }
+    },
+    "Removal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventContract": {
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/ProjectionKey"
+        },
+        "parentKey": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProjectionKey"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "$ref": "#/$defs/Condition"
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "severity": {
+          "type": "string"
+        }
+      }
+    },
+    "Response": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ResponseField"
+          }
+        }
+      }
+    },
+    "ResponseField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        }
+      }
+    },
+    "ReturnField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        }
+      }
+    },
+    "Role": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "carries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "operatorOnly": {
+          "type": "boolean"
+        }
+      }
+    },
+    "RoutePart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "part": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Expression"
+        }
+      }
+    },
+    "Scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/From"
+          }
+        },
+        "join": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Join"
+          }
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Children"
+          }
+        },
+        "nested": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Nested"
+          }
+        },
+        "every": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Every"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "removedWith": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Removal"
+          }
+        },
+        "removedWithJoin": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JoinRemoval"
+          }
+        }
+      }
+    },
+    "Screen": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "titleFrom": {
+          "$ref": "#/$defs/ScreenTitleBinding"
+        },
+        "description": {
+          "type": "string"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenData"
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenAction"
+          }
+        },
+        "navigation": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenNavigation"
+          }
+        },
+        "layout": {
+          "$ref": "#/$defs/ScreenLayout"
+        },
+        "extensions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenExtension"
+          }
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenComponent"
+          }
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenNeed"
+          }
+        },
+        "scope": {
+          "type": "string"
+        }
+      }
+    },
+    "ScreenAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenInput"
+          }
+        },
+        "when": {
+          "type": "string"
+        },
+        "then": {
+          "type": "string"
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        }
+      }
+    },
+    "ScreenAdoption": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "screen": {
+          "type": "string"
+        },
+        "provisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenProvision"
+          }
+        }
+      }
+    },
+    "ScreenComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "system": {
+          "type": "string"
+        },
+        "component": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "handles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenSignalHandler"
+          }
+        }
+      }
+    },
+    "ScreenData": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenField"
+          }
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryFilterValue"
+          }
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        }
+      }
+    },
+    "ScreenExtension": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "system": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "string"
+        }
+      }
+    },
+    "ScreenField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "ScreenInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        }
+      }
+    },
+    "ScreenLayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenRegion"
+          }
+        }
+      }
+    },
+    "ScreenNavigation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "screen": {
+          "type": "string"
+        },
+        "trigger": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "opens": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenNavigationParameter"
+          }
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "opens"
+          ],
+          "properties": {
+            "opens": {
+              "const": "screen-dialog"
+            }
+          },
+          "not": {
+            "required": [
+              "by"
+            ]
+          }
+        },
+        {
+          "properties": {
+            "opens": {
+              "not": {
+                "const": "screen-dialog"
+              }
+            }
+          },
+          "not": {
+            "required": [
+              "parameters"
+            ]
+          }
+        }
+      ]
+    },
+    "ScreenNavigationParameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "argument": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "argument",
+        "from"
+      ]
+    },
+    "ScreenNeed": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "shape": {
+          "type": "string"
+        },
+        "many": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenField"
+          }
+        }
+      }
+    },
+    "ScreenProvision": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "need": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenProvisionField"
+          }
+        }
+      }
+    },
+    "ScreenProvisionField": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      }
+    },
+    "ScreenRegion": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shows": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenRegion"
+          }
+        }
+      }
+    },
+    "ScreenSignalHandler": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "signal": {
+          "type": "string"
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "ScreenTitleBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "property": {
+          "type": "string"
+        }
+      }
+    },
+    "Secret": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scope": {
+          "type": "string"
+        }
+      }
+    },
+    "Slice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EventContract"
+          }
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Command"
+          }
+        },
+        "readModels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReadModel"
+          }
+        },
+        "projections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Projection"
+          }
+        },
+        "reducers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Reducer"
+          }
+        },
+        "queries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Query"
+          }
+        },
+        "specifications": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Specification"
+          }
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Constraint"
+          }
+        },
+        "reactions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Reaction"
+          }
+        },
+        "captures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Capture"
+          }
+        },
+        "direction": {
+          "type": "string"
+        },
+        "screens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Screen"
+          }
+        },
+        "provides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provide"
+          }
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AvailabilityRequirement"
+          }
+        },
+        "adoptions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScreenAdoption"
+          }
+        },
+        "performedQueries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PerformedQuery"
+          }
+        }
+      }
+    },
+    "Specification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "givenEvents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationEvent"
+          }
+        },
+        "givenReadModels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationReadModel"
+          }
+        },
+        "givenCaller": {
+          "$ref": "#/$defs/Caller"
+        },
+        "when": {
+          "$ref": "#/$defs/SpecificationCommand"
+        },
+        "whenAppended": {
+          "$ref": "#/$defs/SpecificationEvent"
+        },
+        "whenRedelivered": {
+          "$ref": "#/$defs/Redelivered"
+        },
+        "thenEvents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationEvent"
+          }
+        },
+        "thenNoEvents": {
+          "type": "boolean"
+        },
+        "thenEventsInAnyOrder": {
+          "type": "boolean"
+        },
+        "thenReadModels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationReadModel"
+          }
+        },
+        "thenAbsentReadModels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbsentReadModel"
+          }
+        },
+        "thenQueries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationQuery"
+          }
+        },
+        "thenErrors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationError"
+          }
+        },
+        "thenDenied": {
+          "type": "boolean"
+        },
+        "thenReturns": {
+          "$ref": "#/$defs/ThenReturns"
+        },
+        "givenClock": {
+          "type": "string"
+        },
+        "givenCaptures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationCapture"
+          }
+        },
+        "givenGenerated": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PinnedValue"
+          }
+        },
+        "whenClock": {
+          "type": "string"
+        },
+        "whenTrigger": {
+          "$ref": "#/$defs/WhenTrigger"
+        },
+        "whenCapture": {
+          "$ref": "#/$defs/SpecificationCapture"
+        },
+        "thenInvocations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationCommand"
+          }
+        },
+        "givenTimeZone": {
+          "type": "string"
+        },
+        "givenAbilityAnswers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityAnswer"
+          }
+        },
+        "givenIdentity": {
+          "$ref": "#/$defs/SpecificationIdentity"
+        }
+      }
+    },
+    "SpecificationCapture": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "capture": {
+          "type": "string"
+        },
+        "record": {
+          "$ref": "#/$defs/CaptureRecord"
+        }
+      }
+    },
+    "SpecificationCommand": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyValue"
+          }
+        },
+        "generatedValues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyValue"
+          }
+        },
+        "eventSource": {
+          "$ref": "#/$defs/EventSource"
+        },
+        "system": {
+          "type": "string"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityFieldValue"
+          }
+        }
+      }
+    },
+    "SpecificationError": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "SpecificationEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventContract": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyValue"
+          }
+        },
+        "eventSource": {
+          "$ref": "#/$defs/EventSource"
+        },
+        "route": {
+          "$ref": "#/$defs/FixtureRoute"
+        },
+        "unrouted": {
+          "type": "boolean"
+        },
+        "expectedTags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "SpecificationIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "userName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "name",
+        "userName"
+      ]
+    },
+    "SpecificationQuery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/Value"
+        },
+        "filters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QueryFilterValue"
+          }
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SpecificationReadModel"
+          }
+        },
+        "exactly": {
+          "type": "boolean"
+        }
+      }
+    },
+    "SpecificationReadModel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "readModel": {
+          "type": "string"
+        },
+        "key": {
+          "$ref": "#/$defs/Value"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyValue"
+          }
+        },
+        "exactly": {
+          "type": "boolean"
+        }
+      }
+    },
+    "State": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "initial": {
+          "type": "boolean"
+        },
+        "final": {
+          "type": "boolean"
+        },
+        "entering": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StateEntry"
+          }
+        }
+      }
+    },
+    "StateEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "command": {
+          "type": "string"
+        },
+        "workflow": {
+          "type": "string"
+        },
+        "system": {
+          "type": "string"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityInput"
+          }
+        },
+        "requirement": {
+          "type": "string"
+        }
+      }
+    },
+    "StateMachine": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "readModel": {
+          "type": "string"
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/State"
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StateTransition"
+          }
+        },
+        "specifications": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LifecycleSpecification"
+          }
+        }
+      }
+    },
+    "StateTransition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string"
+        },
+        "guard": {
+          "$ref": "#/$defs/Condition"
+        },
+        "to": {
+          "type": "string"
+        }
+      }
+    },
+    "StreamIdPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/$defs/TypeReference"
+        }
+      }
+    },
+    "System": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "abilities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ability"
+          }
+        }
+      }
+    },
+    "TemplatePart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        }
+      }
+    },
+    "ThenReturns": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/Value"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReturnField"
+          }
+        }
+      }
+    },
+    "Transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eventContract": {
+          "type": "string"
+        },
+        "affectedInstance": {
+          "$ref": "#/$defs/AffectedInstance"
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Mapping"
+          }
+        }
+      }
+    },
+    "Translation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      }
+    },
+    "Trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Property"
+          }
+        }
+      }
+    },
+    "Type": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Property"
+          }
+        }
+      }
+    },
+    "TypeReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "primitive": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "collection": {
+          "type": "boolean"
+        },
+        "optional": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "property": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "operand": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Value"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "severity": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "requirementId": {
+          "type": "string"
+        },
+        "clock": {
+          "$ref": "#/$defs/ClockOperand"
+        }
+      }
+    },
+    "Value": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "string",
+            "number",
+            "boolean"
+          ]
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyValue"
+          }
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Value"
+          }
+        }
+      }
+    },
+    "WhenTrigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "trigger": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PropertyValue"
+          }
+        }
+      }
+    },
+    "Workflow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkflowEdge"
+          }
+        },
+        "specifications": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LifecycleSpecification"
+          }
+        }
+      }
+    },
+    "WorkflowEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "outlet": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      }
+    },
+    "WorkflowNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "trigger": {
+          "type": "string"
+        },
+        "event": {
+          "type": "string"
+        },
+        "stateMachine": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "every": {
+          "type": "integer"
+        },
+        "at": {
+          "type": "integer"
+        },
+        "onDayOfWeek": {
+          "type": "integer"
+        },
+        "onDayOfMonth": {
+          "type": "integer"
+        },
+        "command": {
+          "type": "string"
+        },
+        "maxAttempts": {
+          "type": "integer"
+        },
+        "attemptTimeout": {
+          "type": "integer"
+        },
+        "retryDelay": {
+          "type": "integer"
+        },
+        "condition": {
+          "$ref": "#/$defs/Condition"
+        },
+        "whenTrue": {
+          "type": "string"
+        },
+        "whenFalse": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "integer"
+        },
+        "expiresAfter": {
+          "type": "integer"
+        },
+        "approverKind": {
+          "type": "string"
+        },
+        "approver": {
+          "type": "string"
+        },
+        "items": {
+          "type": "string"
+        },
+        "maxParallel": {
+          "type": "integer"
+        },
+        "joinMode": {
+          "type": "string"
+        },
+        "joinCount": {
+          "type": "integer"
+        },
+        "system": {
+          "type": "string"
+        },
+        "ability": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityInput"
+          }
+        },
+        "returns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AbilityField"
+          }
+        },
+        "requirement": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

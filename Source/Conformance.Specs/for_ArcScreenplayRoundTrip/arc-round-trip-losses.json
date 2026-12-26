@@ -1,14 +1,15 @@
 {
   "schema": "cratis.screenplay.loss-ledger/v1",
   "target": "cratis-arc",
-  "corpusVersion": "7.57.0",
+  "corpusVersion": "7.59.0",
   "minimumFixtureCount": 29,
   "budget": {
     "maximumEntries": 103,
     "maximumByDesign": 0,
-    "maximumExclusions": 14
+    "maximumExclusions": 15
   },
   "excludedFixtures": {
+    "EsmGoldenVectors.V89": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v89 stream id prefixes, Cratis/Stage#1564",
     "EsmGoldenVectors.V88": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v88 presence tests on optional inputs, Cratis/Stage#1552",
     "EsmGoldenVectors.V82": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v81 identity details, Cratis/Stage#1423",
     "EsmGoldenVectors.V81": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v81 identity details, Cratis/Stage#1423",

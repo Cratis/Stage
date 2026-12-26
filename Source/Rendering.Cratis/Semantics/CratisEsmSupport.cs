@@ -46,7 +46,11 @@ internal static class CratisEsmSupport
     };
 
     internal static string UnauditedPair(LanguageVersion language, SemanticVersion semantics) =>
-        $"ESM pair {language}/{semantics} is not an audited pair. Stage supports these audited ESM versions: {_auditedVersions.Value}. Upgrade Stage to a version that has audited it.";
+        $"ESM pair {language}/{semantics} is not an audited pair. Stage supports these audited ESM versions: {_auditedVersions.Value}. Upgrade Stage to a version that has audited it.{Reason(semantics)}";
+
+    // Screenplay selects ESM v89 only for a model that declares a stream id prefix, so the refusal can name what the author wrote.
+    static string Reason(SemanticVersion semantics) =>
+        semantics == SemanticVersion.V89 ? " This model declares a stream id prefix, which Stage does not support yet (Cratis/Stage#1564)." : string.Empty;
 
     static string DescribeAuditedVersions()
     {

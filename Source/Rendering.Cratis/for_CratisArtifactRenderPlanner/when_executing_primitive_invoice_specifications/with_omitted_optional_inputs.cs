@@ -21,11 +21,11 @@ public class with_omitted_optional_inputs(context fixture) : IClassFixture<conte
     [Fact] void should_pass_every_generated_assertion() => fixture.Results.Where(result => result.Outcome != "Passed").ShouldBeEmpty();
 
     [Theory]
-    [InlineData("EverythingIsSupplied")]
-    [InlineData("EmptyValuesAreSupplied")]
-    [InlineData("NothingOptionalIsSupplied")]
-    [InlineData("ReviewWithoutANote")]
-    public void should_run_the_specification(string name) => fixture.Results.Any(result => result.ToString().Contains(name, StringComparison.Ordinal)).ShouldBeTrue();
+    [InlineData("when_everything_is_supplied")]
+    [InlineData("when_empty_values_are_supplied")]
+    [InlineData("when_nothing_optional_is_supplied")]
+    [InlineData("when_review_without_a_note")]
+    public void should_run_the_specification(string name) => fixture.Results.Any(result => result.Matches(className: name, match: GeneratedTestNameMatch.Prefix)).ShouldBeTrue();
 
     internal const string Source = """
         concept ContactName : String
@@ -63,21 +63,21 @@ public class with_omitted_optional_inputs(context fixture) : IClassFixture<conte
                   NoteSetAside
                     for noteId
                 produces when details == null
-                  NoteWithoutDetails
+                  NoteSavedWithoutDetails
                     for noteId
                 produces when contact == null
-                  NoteWithoutContact
+                  NoteSavedWithoutContact
                     for noteId
                 produces when contacts == null
-                  NoteWithoutContacts
+                  NoteSavedWithoutContacts
                     for noteId
                 produces when attachments == null
-                  NoteWithoutAttachments
+                  NoteSavedWithoutAttachments
                     for noteId
-              event NoteWithoutDetails
-              event NoteWithoutContact
-              event NoteWithoutContacts
-              event NoteWithoutAttachments
+              event NoteSavedWithoutDetails
+              event NoteSavedWithoutContact
+              event NoteSavedWithoutContacts
+              event NoteSavedWithoutAttachments
               event NoteTaken
                 text String
               event NoteLeftBlank
@@ -101,10 +101,10 @@ public class with_omitted_optional_inputs(context fixture) : IClassFixture<conte
                 then NoteLabelled
                   labels
                     item "phone"
-                then NoteWithoutDetails
-                then NoteWithoutContact
-                then NoteWithoutContacts
-                then NoteWithoutAttachments
+                then NoteSavedWithoutDetails
+                then NoteSavedWithoutContact
+                then NoteSavedWithoutContacts
+                then NoteSavedWithoutAttachments
               specification EmptyValuesAreSupplied
                 when TakeNote
                   noteId = "n-2"
@@ -115,20 +115,20 @@ public class with_omitted_optional_inputs(context fixture) : IClassFixture<conte
                   text = ""
                 then NoteLabelled
                   labels none
-                then NoteWithoutDetails
-                then NoteWithoutContact
-                then NoteWithoutContacts
-                then NoteWithoutAttachments
+                then NoteSavedWithoutDetails
+                then NoteSavedWithoutContact
+                then NoteSavedWithoutContacts
+                then NoteSavedWithoutAttachments
               specification NothingOptionalIsSupplied
                 when TakeNote
                   noteId = "n-3"
                   kind = "task"
                 then NoteLeftBlank
                 then NoteSetAside
-                then NoteWithoutDetails
-                then NoteWithoutContact
-                then NoteWithoutContacts
-                then NoteWithoutAttachments
+                then NoteSavedWithoutDetails
+                then NoteSavedWithoutContact
+                then NoteSavedWithoutContacts
+                then NoteSavedWithoutAttachments
             slice Automation FollowUp
               command StartReview
                 reviewId String identifier

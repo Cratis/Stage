@@ -23,24 +23,19 @@ internal sealed record StageLoadIssue(string Capability, string Artifact, string
 internal static class StageModelLoader
 {
     /// <summary>
-    /// Loads a model, collecting everything that stops it being served instead of throwing.
+    /// Loads a model, collecting everything that stops it being served instead of throwing. A specification that does not compile
+    /// is left out of the model and listed in <see cref="LoadedSemanticModel.RefusedSpecifications"/>; it does not stop the model.
     /// </summary>
     /// <param name="modelPath">A <c language="shell">.play</c> file or a folder of them.</param>
     /// <param name="issues">Receives the problems that stop the model being served.</param>
     /// <param name="notes">Receives the load diagnostics, when supplied.</param>
     /// <param name="applicationName">The application name, or <see langword="null"/> to take it from the path.</param>
     /// <returns>The model and scene, or <see langword="null"/> for both when the model cannot be served.</returns>
-    internal static Task<(LoadedSemanticModel? Model, SceneApplication? Scene)> Load(string modelPath, List<StageLoadIssue> issues, List<SemanticModelLoadDiagnostic>? notes = null, string? applicationName = null) =>
-        LoadModel(modelPath, issues, notes, () => SemanticModelLoader.LoadFromPathAsync(modelPath, null, applicationName));
-
-    internal static Task<(LoadedSemanticModel? Model, SceneApplication? Scene)> LoadForRunningModel(string modelPath, List<StageLoadIssue> issues, List<SemanticModelLoadDiagnostic>? notes = null, string? applicationName = null) =>
-        LoadModel(modelPath, issues, notes, () => SemanticModelLoader.LoadFromPathAsync(modelPath, null, applicationName, allowRefusedSpecifications: true));
-
-    static async Task<(LoadedSemanticModel? Model, SceneApplication? Scene)> LoadModel(string modelPath, List<StageLoadIssue> issues, List<SemanticModelLoadDiagnostic>? notes, Func<Task<LoadedSemanticModel>> load)
+    internal static async Task<(LoadedSemanticModel? Model, SceneApplication? Scene)> LoadForRunningModel(string modelPath, List<StageLoadIssue> issues, List<SemanticModelLoadDiagnostic>? notes = null, string? applicationName = null)
     {
         try
         {
-            var loaded = await load();
+            var loaded = await SemanticModelLoader.LoadFromPathAsync(modelPath, null, applicationName, allowRefusedSpecifications: true);
             notes?.AddRange(loaded.Diagnostics);
 
             var scene = SemanticHostScene.Load(modelPath, loaded.Model);

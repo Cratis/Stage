@@ -230,7 +230,7 @@
       "path": "/version-meaning-unproven[V32/V33 capture identity]/application/Modules[0]/Features[0]/Slices[2]/Captures[0]",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Arc#3559"
+      "issue": "Cratis/Arc#3552"
     },
     {
       "fixture": "ReactionIdentityCorpus.V10",
@@ -798,7 +798,7 @@
       "path": "/version-meaning-unproven[V11 numeric literal lowering]/application/Modules[0]/Features[0]/Slices[0]/Specifications[14]/When/Values[1]/Value",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Arc#3559"
+      "issue": "Cratis/Arc#3553"
     },
     {
       "fixture": "EsmGoldenVectors.V34",
@@ -806,7 +806,7 @@
       "path": "/version-meaning-unproven[V8 occurrence route admission]/application/Modules[0]/Features[0]/Slices[2]/Events[0]",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Arc#3559"
+      "issue": "Cratis/Arc#3547"
     },
     {
       "fixture": "ProtectedReadReplacements.RaceModelV1R3",

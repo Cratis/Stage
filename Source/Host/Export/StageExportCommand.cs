@@ -20,15 +20,16 @@ internal static class StageExportCommand
     /// </summary>
     /// <param name="arguments">The arguments after <c language="shell">export</c>.</param>
     /// <param name="output">Where messages go.</param>
-    /// <param name="error">Where refusals go.</param>
+    /// <param name="error">Where refusals and the parts of the model that will not run go.</param>
     /// <returns>The process exit code: 0 on success, 1 when the model is refused, 2 on a usage error.</returns>
     internal static async Task<int> Run(string[] arguments, TextWriter output, TextWriter error)
     {
         try
         {
             var request = Parse(arguments);
-            var folder = await StageExport.Run(request);
+            var (folder, unsupportedParts) = await StageExport.Export(request);
             await output.WriteLineAsync($"Exported {request.PublishedName} {request.ApplicationVersion} to {folder}");
+            await Report(unsupportedParts, error);
 
             return 0;
         }
@@ -79,6 +80,26 @@ internal static class StageExportCommand
             RuntimeVersion = values.GetValueOrDefault("--runtime-version"),
             ModelReferences = references
         };
+    }
+
+    static async Task Report(IReadOnlyList<StageUnsupportedPart> parts, TextWriter error)
+    {
+        var application = parts.Where(part => part.Kind != "specification").ToArray();
+        await ReportGroup("These parts of the model will not run in the published application:", application.Where(part => !part.MayRunWhenPublished), error);
+        await ReportGroup("The export could not check these parts. The published host may still run them:", application.Where(part => part.MayRunWhenPublished), error);
+        await ReportGroup("These specifications cannot run. The published application is not affected:", parts.Where(part => part.Kind == "specification"), error);
+    }
+
+    static async Task ReportGroup(string heading, IEnumerable<StageUnsupportedPart> parts, TextWriter error)
+    {
+        string[] lines = [.. parts.Select(part => $"  - {part.Kind} '{part.Name ?? part.Artifact}': {part.Reason.ReplaceLineEndings(" ")}")];
+        if (lines.Length == 0) return;
+
+        await error.WriteLineAsync(heading);
+        foreach (var line in lines)
+        {
+            await error.WriteLineAsync(line);
+        }
     }
 
     static Dictionary<string, string> ReadReferences(string? file)

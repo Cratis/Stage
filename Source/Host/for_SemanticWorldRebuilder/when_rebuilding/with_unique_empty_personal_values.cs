@@ -26,15 +26,28 @@ public class with_unique_empty_personal_values : Specification
     [InlineData("String", "\"\"")]
     [InlineData("Int", "0")]
     public void should_refuse_events_that_share_a_value_that_is_not_personal(string primitive, string stored) =>
-        Catch.Exception(() => Rebuilt(primitive, stored)).ShouldBeOfExactType<SemanticWorldRebuildRefused>();
+        ShouldRefuse(primitive, stored);
 
     [Theory]
     [InlineData("String", "\"text\"")]
     [InlineData("Int", "37")]
     public void should_refuse_events_that_share_another_personal_value(string primitive, string stored) =>
-        Catch.Exception(() => Rebuilt($"{primitive} pii", stored)).ShouldBeOfExactType<SemanticWorldRebuildRefused>();
+        ShouldRefuse($"{primitive} pii", stored);
 
-    static SemanticWorld Rebuilt(string concept, string stored)
+    [Fact]
+    public void should_free_the_value_that_an_empty_one_replaces() =>
+        Rebuilt("String pii", Stored(0, "\"text\"", "first"), Stored(1, "\"\"", "first"), Stored(2, "\"text\"", "second")).Facts.Length.ShouldEqual(3);
+
+    static void ShouldRefuse(string concept, string stored)
+    {
+        var error = Catch.Exception(() => Rebuilt(concept, stored));
+        error.ShouldBeOfExactType<SemanticWorldRebuildRefused>();
+        error.Message.ShouldContain("violate constraint 'UniqueValue'");
+    }
+
+    static SemanticWorld Rebuilt(string concept, string stored) => Rebuilt(concept, Stored(0, stored, "first"), Stored(1, stored, "second"));
+
+    static SemanticWorld Rebuilt(string concept, params AppendedEventResponse[] history)
     {
         var plan = compiled_plan.From($$"""
             concept Claimed : {{concept}}
@@ -52,16 +65,16 @@ public class with_unique_empty_personal_values : Specification
                   event Registered
                     value Claimed
             """);
-        return SemanticWorldRebuilder.Create(plan, [Stored(0, stored), Stored(1, stored)], 1, evidence: exact_storage.Of(plan));
+        return SemanticWorldRebuilder.Create(plan, history, (ulong)history.Length - 1, evidence: exact_storage.Of(plan));
     }
 
-    static AppendedEventResponse Stored(ulong number, string value) => new()
+    static AppendedEventResponse Stored(ulong number, string value, string id) => new()
     {
         Content = $$"""{"value":{{value}}}""",
         Context = new Cratis.Chronicle.Contracts.Sequences.EventContext
         {
             EventType = new Cratis.Chronicle.Contracts.Sequences.EventType { Id = "Registered", Generation = 1 },
-            EventSourceId = $"record-{number}",
+            EventSourceId = id,
             SequenceNumber = number,
             EventSourceType = "Default",
             EventStreamType = "All",

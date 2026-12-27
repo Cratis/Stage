@@ -1,10 +1,12 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Diagnostics.CodeAnalysis;
 using Cratis.Screenplay.Semantics;
 
 namespace Cratis.Stage.Contracts.Semantics;
 
+[SuppressMessage("Design", "MA0182", Justification = "Used by the Stage engine, the host, the specifications and the Cratis renderer through InternalsVisibleTo.")]
 internal static class SemanticCallerUserName
 {
     internal const string FixtureRefusal = "A given caller's userName needs an authenticated caller and a non-blank value when a policy uses $identity.userName.";

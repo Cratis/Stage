@@ -100,13 +100,15 @@ public class with_a_policy_on_the_callers_user_name : Specification
     [Fact] void should_admit_the_model() => new SemanticRuntimeAdmission(_plan).Blocking.ShouldBeEmpty();
     [Fact] void should_return_only_the_owners_records_to_the_owner() => _rows["owner"].ShouldContainOnly("first");
     [Fact] void should_return_only_their_own_records_to_another_caller() => _rows["other"].ShouldContainOnly("second");
-    [Fact] void should_return_no_rows_to_a_caller_without_a_usable_user_name()
+    [Fact]
+    void should_return_no_rows_to_a_caller_without_a_usable_user_name()
     {
         foreach (var caller in new[] { "ambiguous", "disagreeing identities", "borrowing", "blank", "empty", "identifier only", "unidentified", "unauthenticated" })
             _rows[caller].ShouldBeEmpty();
     }
     [Fact] void should_let_the_owner_run_the_command() => (_withdrawals["owner"] is SemanticAccepted).ShouldBeTrue();
-    [Fact] void should_not_let_an_identifier_only_caller_run_the_command() =>
+    [Fact]
+    void should_not_let_an_identifier_only_caller_run_the_command() =>
         (_withdrawals["identifier only"] is SemanticRejected { Category: SemanticRejectionCategory.Unauthorized }).ShouldBeTrue();
 
     static ClaimsPrincipal Authenticated(params Claim[] claims) => new(new ClaimsIdentity(claims, "fixture"));

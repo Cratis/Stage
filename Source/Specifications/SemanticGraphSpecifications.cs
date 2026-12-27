@@ -43,13 +43,13 @@ static class SemanticGraphSpecifications
         var id = $"{application.Id}/{GraphKind}/{specification.Owner}/{specification.Name}";
         if (SemanticCallerUserName.RefusesGraphFixture(application, specification))
         {
-            return new(id, specification.Name, owner, GraphKind, SemanticSpecificationOutcome.Unsupported, null,
-                new(StageExecutionCapability.Authorization, id, SemanticCallerUserName.FixtureRefusal), [], null);
+            var refusal = new SemanticUnsupportedCapability(StageExecutionCapability.Authorization, id, SemanticCallerUserName.FixtureRefusal);
+            return new(id, specification.Name, owner, GraphKind, SemanticSpecificationOutcome.Unsupported, null, refusal, [], null);
         }
 
         var failures = SemanticGraphFold.Decide(model, specification);
-        return new(id, specification.Name, owner, GraphKind, failures.IsEmpty ? SemanticSpecificationOutcome.Passed : SemanticSpecificationOutcome.Failed,
-            null, null, failures, null);
+        var outcome = failures.IsEmpty ? SemanticSpecificationOutcome.Passed : SemanticSpecificationOutcome.Failed;
+        return new(id, specification.Name, owner, GraphKind, outcome, null, null, failures, null);
     }
 
     // A scope selects what it contains: the application, a module or a feature selects every slice below it, a slice selects itself.

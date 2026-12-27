@@ -103,7 +103,8 @@ public class when_running_policies_that_compare_with_the_callers_user_name : Spe
         var source = Source.Replace("authenticated\n          userName \"alice\"", $"{authentication}\n          userName \"{name}\"", StringComparison.Ordinal);
         var plan = Compile(source);
         var report = await new SemanticSpecificationExecutor().Run(plan, SemanticSpecificationSelection.All, new());
-        var affected = report.Results.Where(result => result.Name is "TheAuthorMayEdit" or "TheAuthorMayRead").ToArray();
+        string[] affectedNames = ["TheAuthorMayEdit", "TheAuthorMayRead"];
+        var affected = report.Results.Where(result => affectedNames.Contains(result.Name, StringComparer.Ordinal)).ToArray();
         affected.Length.ShouldEqual(2);
         Assert.All(affected, result =>
         {

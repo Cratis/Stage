@@ -62,9 +62,21 @@ public class when_deciding_query_expectations : Specification
                 "      query MembersOf => Membership[] graph G\n        by groupId GroupId\n        authorize IsOwner\n",
                 StringComparison.Ordinal);
 
+    const string PresenceSlice =
+        "    slice StateChange AddingNotes\n      command AddNote\n        noteId String identifier\n        noted String optional\n" +
+        "        produces NoteRequested\n          for noteId\n" +
+        "        produces when noted != null\n          NoteRecorded\n            for noteId\n            noted = noted\n" +
+        "      event NoteRequested\n      event NoteRecorded\n        noted String\n";
+
     static string Members(string group, string rows) => $"        then query MembersOf\n          arguments\n            groupId = \"{group}\"\n{rows}";
 
     static (bool Passed, bool SameAsReference) Decide(string then, string modelSource = Model)
+    {
+        var (_, passed, same) = DecideIn(then, modelSource);
+        return (passed, same);
+    }
+
+    static (ExecutableSemanticModel Model, bool Passed, bool SameAsReference) DecideIn(string then, string modelSource)
     {
         var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("M"));
         var source = $"{modelSource}      specification S\n{Seed}{then}";
@@ -75,7 +87,7 @@ public class when_deciding_query_expectations : Specification
         var specification = model.Application.GraphSpecifications.Single();
         var failures = SemanticGraphFold.Decide(model.Application, specification);
         var reference = SemanticGraphRunner.RunAll(model).Single().Failures;
-        return (failures.IsEmpty, failures.SequenceEqual(reference));
+        return (model, failures.IsEmpty, failures.SequenceEqual(reference));
     }
 
     [Theory]
@@ -115,6 +127,25 @@ public class when_deciding_query_expectations : Specification
             Model.Replace("query OpsMembers => Membership[] graph G\n", "query OpsMembers => Membership[] graph G\n        authorize GraphReader\n", StringComparison.Ordinal);
         var rows = expectDenied ? "        then denied\n" : "          result\n            person = \"Kari\"\n";
         var (passed, same) = Decide($"{caller}        then query OpsMembers\n{rows}", protectedModel);
+        passed.ShouldEqual(passes);
+        same.ShouldBeTrue();
+    }
+
+    // A presence test on a command needs v88, so the policy can only be decided at the version of the model.
+    [Theory]
+    [InlineData("reader", false, true)]
+    [InlineData("other", true, true)]
+    [InlineData("other", false, false)]
+    [InlineData("reader", true, false)]
+    public void should_apply_the_caller_in_a_model_with_a_presence_test(string access, bool expectDenied, bool passes)
+    {
+        var source = "policy GraphReader\n  require claim \"access\" matches \"reader\"\n" +
+            Model
+                .Replace("    slice StateView S\n", PresenceSlice + "    slice StateView S\n", StringComparison.Ordinal)
+                .Replace("query OpsMembers => Membership[] graph G\n", "query OpsMembers => Membership[] graph G\n        authorize GraphReader\n", StringComparison.Ordinal);
+        var rows = expectDenied ? "        then denied\n" : "          result\n            person = \"Kari\"\n";
+        var (model, passed, same) = DecideIn($"        given caller\n          authenticated\n          claim \"access\" = \"{access}\"\n        then query OpsMembers\n{rows}", source);
+        model.SemanticVersion.ShouldEqual(SemanticVersion.V88);
         passed.ShouldEqual(passes);
         same.ShouldBeTrue();
     }

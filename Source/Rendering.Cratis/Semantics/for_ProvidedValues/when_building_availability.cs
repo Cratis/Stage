@@ -16,7 +16,7 @@ public class when_building_availability(when_building_availability.context fixtu
 {
     [Fact] void should_build_debug_without_warnings() => fixture.DebugWarnings.ShouldBeEmpty();
     [Fact] void should_build_release_without_warnings() => fixture.ReleaseWarnings.ShouldBeEmpty();
-    [Fact] void should_run_the_generated_specifications() => fixture.Results.Length.ShouldEqual(12);
+    [Fact] void should_run_the_generated_specifications() => fixture.Results.Length.ShouldEqual(15);
     [Fact] void should_pass_every_generated_specification() => fixture.Results.Select(result => result.Outcome).Distinct().ShouldContainOnly(["Passed"]);
 
     [Fact] void should_generate_a_screen_gate() => fixture.GeneratedScreenParts.ShouldBeTrue();
@@ -121,6 +121,11 @@ public class when_building_availability(when_building_availability.context fixtu
                 namespace Fleet.Fleet.VesselsArchive
                 {
                     public class HandAdded;
+
+                    public class WithoutGate;
+
+                    [global::Fleet.GeneratedAvailability.ScopeGate("Fleet.Fleet.Vessels")]
+                    public class WithGateOfAnotherNamespace;
                 }
                 #endif
                 """);
@@ -167,7 +172,7 @@ public class when_building_availability(when_building_availability.context fixtu
                         _sibling = Describe(gate.GatesOf(typeof(global::Fleet.Fleet.VesselsArchive.HandAdded)));
                         _scopes = [.. gate.Scopes.Select(scope => $"{scope.Namespace}: {Describe(scope.Gate)}").Order(StringComparer.Ordinal)];
                         _withModuleAudience = await Decide(provider, command);
-                        _completeStartup = await Start(provider);
+                        _completeStartup = await Start(types);
 
                         using var outsider = await Build(types, "outsider");
                         _withoutModuleAudience = await Decide(outsider, command);
@@ -175,8 +180,7 @@ public class when_building_availability(when_building_availability.context fixtu
                         var incomplete = Substitute.For<ITypes>();
                         var marker = typeof(global::Fleet.Fleet.Vessels.StageAvailabilityScope_Gate);
                         incomplete.All.Returns([.. types.All.Where(type => type != marker)]);
-                        using var missing = await Build(incomplete, "customer");
-                        _incompleteStartup = await Start(missing);
+                        _incompleteStartup = await Start(incomplete);
                     }
 
                     [Fact] void should_gate_the_command_by_module_feature_slice_and_itself() => Assert.Equal($"{Module};{Feature};{Slice};{Command}", string.Join(";", _command));
@@ -196,7 +200,13 @@ public class when_building_availability(when_building_availability.context fixtu
                         Assert.Contains("Fleet.Fleet.Vessels.StageAvailabilityScope_Gate", failure.Message, StringComparison.Ordinal);
                     }
 
-                    static async Task<ServiceProvider> Build(ITypes types, string tenant)
+                    [Fact] void should_accept_a_marker_with_the_gate_of_its_namespace() => global::Fleet.GeneratedAvailability.ScopeGateValidation.RequireOwnGate(typeof(global::Fleet.Fleet.Vessels.StageAvailabilityScope_Gate));
+                    [Fact] void should_refuse_a_marker_without_a_gate() => Assert.Throws<InvalidOperationException>(() => global::Fleet.GeneratedAvailability.ScopeGateValidation.RequireOwnGate(typeof(global::Fleet.Fleet.VesselsArchive.WithoutGate)));
+                    [Fact] void should_refuse_a_marker_with_the_gate_of_another_namespace() => Assert.Throws<InvalidOperationException>(() => global::Fleet.GeneratedAvailability.ScopeGateValidation.RequireOwnGate(typeof(global::Fleet.Fleet.VesselsArchive.WithGateOfAnotherNamespace)));
+
+                    static async Task<ServiceProvider> Build(ITypes types, string tenant) => (await Configure(types, tenant)).Services.BuildServiceProvider();
+
+                    static async Task<HostApplicationBuilder> Configure(ITypes types, string tenant)
                     {
                         var source = new InMemoryAudienceSource();
                         await source.Grant(AudienceLevel.Tenant, "customer", "Customer");
@@ -215,7 +225,7 @@ public class when_building_availability(when_building_availability.context fixtu
                         global::Fleet.GeneratedProvides.Registration.Register(builder.Services);
                         global::Fleet.GeneratedAvailability.Registration.Register(builder);
                         Assert.Single(builder.Services, service => service.ImplementationType == typeof(global::Fleet.GeneratedAvailability.ScopeGateValidation));
-                        return builder.Services.BuildServiceProvider();
+                        return builder;
                     }
 
                     static async Task<AvailabilityVerdict> Decide(ServiceProvider provider, Type part)
@@ -225,10 +235,17 @@ public class when_building_availability(when_building_availability.context fixtu
                         return (await gate.Decide(part, scope.ServiceProvider, CancellationToken.None)).Verdict;
                     }
 
-                    static async Task<Exception?> Start(ServiceProvider provider)
+                    static async Task<Exception?> Start(ITypes types)
                     {
-                        var check = ActivatorUtilities.CreateInstance<global::Fleet.GeneratedAvailability.ScopeGateValidation>(provider);
-                        return await Record.ExceptionAsync(() => check.StartingAsync(CancellationToken.None));
+                        var builder = await Configure(types, "customer");
+                        // The other hosted services need Chronicle, which is not running here.
+                        foreach (var other in builder.Services.Where(service => service.ServiceType == typeof(IHostedService) && service.ImplementationType != typeof(global::Fleet.GeneratedAvailability.ScopeGateValidation)).ToArray())
+                        {
+                            builder.Services.Remove(other);
+                        }
+
+                        using var host = builder.Build();
+                        return await Record.ExceptionAsync(() => host.StartAsync());
                     }
 
                     static string[] Describe(IReadOnlyList<AvailabilityExpression> gates) => [.. gates.Select(Describe)];

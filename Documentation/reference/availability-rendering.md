@@ -40,7 +40,9 @@ A model that uses availability gets `GeneratedAvailability/Availability.cs` and 
 | `available not for Audience` (ESM v58) | Arc's `AvailableNotAudience`: the part is open for everyone except the tenants, users or systems that hold the audience. |
 | `$context` values | The same catalog of provided values that `provide` renders, so a condition reads the value where it is declared. |
 
-Module, feature and slice gates are Arc availability scope markers in `GeneratedAvailability/ScopeGates.cs`: one in each gated namespace, carrying the gate the model declares. Arc finds them through type discovery. The application checks at startup that every marker was discovered and refuses to start otherwise, because a marker Arc does not find would leave its namespace open. Do not remove or move the markers by hand; change the model and render again.
+Module, feature and slice gates are Arc availability scope markers in `GeneratedAvailability/ScopeGates.cs`: one in each gated namespace, carrying the gate the model declares. Arc finds them through type discovery. The application checks at startup that every marker was discovered and carries the gate of its own namespace, and refuses to start otherwise, because the namespace would be left open. Do not remove, move or edit the markers by hand; change the model and render again.
+
+Arc's Screenplay generator does not read the gates of these markers back from the rendered code. A Screenplay document generated from the application leaves the module, feature and slice gates out, so keep the model as the source of them.
 
 Gates combine down the path, outermost first. A closed gate refuses the request with the `NotAvailable` reason before authorization and validation, as Arc's availability hook does, and Arc exposes what is unavailable at `/.cratis/availability` so clients can hide navigation. Unknown never opens a gate: a missing audience, a missing value or a failing source leaves the part unavailable.
 

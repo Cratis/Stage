@@ -101,7 +101,7 @@ internal static partial class SemanticAvailabilityRendering
     {
         const string task = "global::System.Threading.Tasks.Task";
         const string token = "global::System.Threading.CancellationToken";
-        builder.Summary("Stops startup when a scope marker is not discovered, because its namespace would otherwise be open.")
+        builder.Summary("Stops startup when a scope marker is not discovered or does not carry its own gate, because its namespace would otherwise be open.")
             .Line("/// <param name=\"types\">The types Arc discovers the markers in.</param>")
             .OpenBlock("sealed class ScopeGateValidation(global::Cratis.Types.ITypes types) : global::Microsoft.Extensions.Hosting.IHostedLifecycleService")
             .Line("/// <inheritdoc/>")
@@ -111,11 +111,19 @@ internal static partial class SemanticAvailabilityRendering
             .Line("throw new global::System.InvalidOperationException($\"The availability scope marker '{marker.FullName}' is not among the discovered types, so its namespace would not be gated.\");")
             .EndBlock()
             .BlankLine()
-            .Line("// Reading the gate here surfaces a missing one at startup instead of on the first request.")
-            .Line("_ = marker.GetCustomAttributes(false);")
+            .Line("RequireOwnGate(marker);")
             .EndBlock()
             .BlankLine()
             .Line($"return {task}.CompletedTask;")
+            .EndBlock()
+            .BlankLine()
+            .Summary("Requires a marker to carry the gate of the namespace it is in.")
+            .Line("/// <param name=\"marker\">The scope marker.</param>")
+            .OpenBlock("internal static void RequireOwnGate(global::System.Type marker)")
+            .Line("var gate = global::System.Reflection.CustomAttributeExtensions.GetCustomAttribute<ScopeGateAttribute>(marker, false);")
+            .OpenBlock("if (gate is null || gate.Scope != marker.Namespace)")
+            .Line("throw new global::System.InvalidOperationException($\"The availability scope marker '{marker.FullName}' does not carry the gate of its namespace, so the namespace would not be gated as the model declares.\");")
+            .EndBlock()
             .EndBlock();
         foreach (var member in new[] { "StartAsync", "StartedAsync", "StoppingAsync", "StopAsync", "StoppedAsync" })
         {

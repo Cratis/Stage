@@ -120,9 +120,10 @@ public class when_running_policies_that_compare_with_the_callers_user_name : Spe
     public async Task should_narrow_snapshot_results_to_rows_owned_by_the_caller(string? userName, string? slug)
     {
         var caller = userName is null ? string.Empty : $"        given caller\n          authenticated\n          userName \"{userName}\"\n";
-        var results = slug is null ? string.Empty : $"\n          result\n            slug = \"{slug}\"";
+        var results = slug is null ? string.Empty : $"\n          result\n            slug = \"{slug}\"\n            author = \"{userName}\"";
         var source = Source + "\n" + $$"""
                   query OwnedArticles => Article[]
+                    filter author != "nobody"
                     narrow IsAuthor
                   specification OwnedArticlesOnly
             {{caller}}        given ArticleWritten

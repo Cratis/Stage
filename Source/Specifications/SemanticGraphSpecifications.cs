@@ -47,7 +47,7 @@ static class SemanticGraphSpecifications
                 new(StageExecutionCapability.Authorization, id, SemanticCallerUserName.FixtureRefusal), [], null);
         }
 
-        var failures = SemanticGraphFold.Decide(application, specification, model.LanguageVersion, model.SemanticVersion);
+        var failures = SemanticGraphFold.Decide(model, specification);
         return new(id, specification.Name, owner, GraphKind, failures.IsEmpty ? SemanticSpecificationOutcome.Passed : SemanticSpecificationOutcome.Failed,
             null, null, failures, null);
     }

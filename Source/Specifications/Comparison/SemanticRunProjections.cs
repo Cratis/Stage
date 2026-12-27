@@ -85,7 +85,10 @@ internal static partial class SemanticRunProjections
 
     static IEnumerable<SemanticId> NarrowingReadModels(SemanticExecutionPlan plan, SemanticKeyedQuery query) =>
         SemanticCallerUserName.Uses(query.Narrowing, plan.Model.Application)
-            ? SemanticRecordedStatePolicies.ReadModelsOf(query.Narrowing, plan.Model.Application)
+            ? plan.Model.Application.Policies
+                .Where(policy => policy.Name == query.Narrowing!.Name && !policy.Reads.IsDefaultOrEmpty)
+                .SelectMany(policy => policy.Reads)
+                .Select(read => read.ReadModel)
             : [];
 
     static SemanticBodyExecution? ReducerBodies(SemanticExecutionPlan plan, SemanticId id, SemanticRunContext context) =>

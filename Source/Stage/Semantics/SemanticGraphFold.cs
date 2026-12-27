@@ -19,6 +19,9 @@ public static class SemanticGraphFold
     public static ImmutableArray<string> Decide(SemanticApplication application, SemanticGraphSpecification specification) =>
         Decide(application, specification, LanguageVersion.V83, SemanticVersion.V83);
 
+    public static ImmutableArray<string> Decide(ExecutableSemanticModel model, SemanticGraphSpecification specification) =>
+        Decide(model.Application, specification, model.LanguageVersion, model.SemanticVersion);
+
     public static SemanticGraphState Fold(SemanticApplication application, IEnumerable<SemanticFact> facts)
     {
         var state = new SemanticGraphState(application);

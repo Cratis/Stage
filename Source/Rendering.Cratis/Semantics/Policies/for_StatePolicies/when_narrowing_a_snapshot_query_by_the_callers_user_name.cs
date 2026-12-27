@@ -182,7 +182,7 @@ public class when_narrowing_a_snapshot_query_by_the_callers_user_name : Specific
     {
         var actual = await Narrow(query, Principal(ambient), Principal(authorized));
         var variant = authorized ?? ambient;
-        var sandbox = InTheSandbox(query, Principal(variant)?.Identity?.IsAuthenticated == true, userName, variant is "id-only" or "both" ? "alice" : null);
+        var sandbox = InTheSandbox(query, Principal(variant)?.Identity?.IsAuthenticated == true, userName, new[] { "id-only", "both" }.Contains(variant, StringComparer.Ordinal) ? "alice" : null);
 
         actual.ShouldEqualInAnyOrder(expected.Split(',', StringSplitOptions.RemoveEmptyEntries));
         actual.ShouldEqualInAnyOrder(sandbox);

@@ -43,6 +43,10 @@ internal sealed class SemanticGraphSpecificationAuthorization(SemanticApplicatio
         return !specification.ThenDenied && refusal is null;
     }
 
+    static string NotEvaluated(SemanticGraphQuery query) => $"Graph query '{query.Name}' authorization was not evaluated. ";
+
+    static string AllowedDespiteDenial(SemanticGraphQuery query) => $"Expected graph query '{query.Name}' to be denied, but the caller is authorized.";
+
     ExecutableSemanticModel? Reference(SemanticApplication application)
     {
         try
@@ -54,10 +58,6 @@ internal sealed class SemanticGraphSpecificationAuthorization(SemanticApplicatio
             return null;
         }
     }
-
-    static string NotEvaluated(SemanticGraphQuery query) => $"Graph query '{query.Name}' authorization was not evaluated. ";
-
-    static string AllowedDespiteDenial(SemanticGraphQuery query) => $"Expected graph query '{query.Name}' to be denied, but the caller is authorized.";
 
     string? Refusal(SemanticGraphQuery query, SemanticGraphQueryExpectation expectation)
     {

@@ -133,7 +133,9 @@ internal static class SemanticConditionRendering
     {
         if (comparison.Left is { CallerUserName: true, CallerId: true } || comparison.Right is { CallerUserName: true, CallerId: true } ||
             (context.Reads is null && (comparison.Left.CallerUserName || comparison.Right.CallerUserName)))
+        {
             throw UnsupportedSemanticRendering.For(nameof(SemanticConditionOperand), nameof(SemanticConditionOperand.CallerUserName));
+        }
 
         if (SemanticConditionArithmetic.Uses(comparison)) return ArithmeticComparison(comparison, context);
         if (SemanticCommandClockSupport.Uses(comparison))

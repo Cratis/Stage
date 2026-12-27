@@ -131,7 +131,9 @@ manifest records a digest of `model/`, and a published host refuses a package wh
 ```
 
 `authentication` is derived from the policies the model applies to its operations, so an operator can check that a
-sign-in provider supplying those roles and claims is configured. `opaquePolicies` is true when a policy is a code
+sign-in provider supplying those roles and claims is configured. It covers commands, queries and graph queries, and the
+policies that queries use with `narrow`. A `narrow` policy is listed, but does not make `required` true on its own,
+because it removes rows and does not refuse a caller. `opaquePolicies` is true when a policy is a code
 body that cannot be inspected. `modelReferences` lists only the elements whose identifier the source model supplied; it
 is empty when none were supplied. `sinks` lists the [named sinks](sinks.md) the model declares, each with its kind
 (`readmodels` or `graphs`), in declaration order, so a deployment can check that it maps every name; it is empty when

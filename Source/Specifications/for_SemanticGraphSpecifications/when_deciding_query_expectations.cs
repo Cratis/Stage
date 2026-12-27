@@ -85,7 +85,7 @@ public class when_deciding_query_expectations : Specification
         Assert.True(compilation.Success, string.Join("; ", compilation.Diagnostics));
         var model = compilation.Value.Model;
         var specification = model.Application.GraphSpecifications.Single();
-        var failures = SemanticGraphFold.Decide(model.Application, specification);
+        var failures = SemanticGraphFold.Decide(model, specification);
         var reference = SemanticGraphRunner.RunAll(model).Single().Failures;
         return (model, failures.IsEmpty, failures.SequenceEqual(reference));
     }

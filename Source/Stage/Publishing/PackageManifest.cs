@@ -46,7 +46,7 @@ public sealed record PackageManifest(
 /// The sign-in requirements derived from the model's policies.
 /// </summary>
 /// <param name="Required">Whether any operation requires a signed-in caller.</param>
-/// <param name="Policies">The policies applied to operations that require a caller, sorted by name.</param>
+/// <param name="Policies">The policies applied to operations that require a caller or that narrow the rows of a query, sorted by name.</param>
 /// <param name="Roles">The roles those policies mention, sorted.</param>
 /// <param name="Claims">The claims those policies mention, sorted.</param>
 /// <param name="OpaquePolicies">Whether any policy is a code body the provider cannot inspect.</param>

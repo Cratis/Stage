@@ -10,19 +10,25 @@ namespace Cratis.Stage.Publishing;
 /// <summary>
 /// Derives the sign-in requirements from the policies the model applies to its operations.
 /// </summary>
+/// <remarks>
+/// A policy that narrows a query is listed, because the caller needs its roles and claims to see rows. It does not make sign-in
+/// required: narrowing removes rows and never refuses a caller.
+/// </remarks>
 internal static class AuthenticationRequirementsReader
 {
     internal static AuthenticationRequirements From(ExecutableSemanticModel model)
     {
         var policies = model.Application.Policies;
-        var applied = SemanticModelWalker.Slices(model)
-            .SelectMany(located => located.Slice.Commands.Select(command => command.Authorization)
-                .Concat(located.Slice.Queries.Select(query => query.Authorization)))
-            .OfType<SemanticAuthorization>()
-            .Where(authorization => SemanticAnonymousAccess.RequiresCaller(authorization, policies))
-            .ToArray();
+        var slices = SemanticModelWalker.Slices(model).Select(located => located.Slice).ToArray();
+        var graphQueries = model.Application.GraphQueries.IsDefault ? [] : model.Application.GraphQueries;
+        var applied = RequiringCaller(
+            slices.SelectMany(slice => slice.Commands.Select(command => command.Authorization)
+                .Concat(slice.Queries.Select(query => query.Authorization)))
+                .Concat(graphQueries.Select(query => query.Authorization)),
+            policies);
+        var narrowing = RequiringCaller(slices.SelectMany(slice => slice.Queries.Select(query => query.Narrowing)), policies);
 
-        var names = applied.SelectMany(Names).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var names = applied.Concat(narrowing).SelectMany(Names).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         var roles = new SortedSet<string>(StringComparer.Ordinal);
         var claims = new SortedSet<(string Name, string? Value)>(Comparer<(string Name, string? Value)>.Create(
             (left, right) => (StringComparer.Ordinal.Compare(left.Name, right.Name), StringComparer.Ordinal.Compare(left.Value, right.Value)) switch
@@ -46,6 +52,9 @@ internal static class AuthenticationRequirementsReader
             [.. claims.Select(claim => new ClaimRequirement(claim.Name, claim.Value))],
             opaque);
     }
+
+    static SemanticAuthorization[] RequiringCaller(IEnumerable<SemanticAuthorization?> authorizations, IEnumerable<SemanticPolicy> policies) =>
+        [.. authorizations.OfType<SemanticAuthorization>().Where(authorization => SemanticAnonymousAccess.RequiresCaller(authorization, policies))];
 
     static IEnumerable<string> Names(SemanticAuthorization authorization) => authorization switch
     {

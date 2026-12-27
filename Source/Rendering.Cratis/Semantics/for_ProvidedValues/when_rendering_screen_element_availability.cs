@@ -37,7 +37,7 @@ public class when_rendering_screen_element_availability : Specification
     [Fact] void should_give_each_element_its_own_key() => _elements.Values.Distinct().Count().ShouldEqual(2);
     [Fact] void should_gate_the_action_marker_with_the_negated_audience() => _registration.ShouldContain($"GateType(options, \"{ActionKey}\"");
     [Fact] void should_render_the_negation_as_a_not_audience() => _registration.ShouldContain("new global::Cratis.Arc.Availability.AvailableNotAudience(\"Beta\")");
-    [Fact] void should_keep_the_gates_above_the_element() => _registration.ShouldContain($"GateType(options, \"{DataKey}\", global::Cratis.Arc.Availability.AvailabilityExpression.AllOf(");
+    [Fact] void should_keep_the_gates_above_the_element() => _registration.ShouldContain($"GateType(options, \"{DataKey}\", new global::Cratis.Arc.Availability.AvailabilityAnd([");
     [Fact] void should_use_the_declaring_slice_scope() => _registration.ShouldContain($"[\"{ActionKey}\"] = global::Cratis.Arc.Availability.Context.ContextScope.Of(\"Fleet\", \"Vessels\", \"Vessels\")");
     [Fact] void should_publish_an_element_target_with_no_backend_slices() => _registration.ShouldContain("element:Fleet/Vessels/Vessels/VesselList/action/RegisterVessel;slices=0");
     [Fact] void should_publish_the_element_keys_in_the_static_routes() => _route.ShouldContain($"\"VesselList/action/RegisterVessel\":\"{ActionKey}\"");

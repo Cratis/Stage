@@ -64,7 +64,7 @@ internal static partial class SemanticAvailabilityRendering
     }
 
     static string GateExpression(SemanticAvailabilityGate gate) =>
-        gate.Requirements.Length == 1 ? Expression(gate.Requirements[0]) : $"{Engine}.AvailabilityExpression.AllOf({string.Join(", ", gate.Requirements.Select(Expression))})";
+        gate.Requirements.Length == 1 ? Expression(gate.Requirements[0]) : $"new {Engine}.AvailabilityAnd([{string.Join(", ", gate.Requirements.Select(Expression))}])";
 
     static string ProvidedOrigin(SemanticProvidedValue provided) => provided.Source switch
     {

@@ -85,12 +85,6 @@ internal static class RehearsalsScaffold
         var builder = new CSharpCodeBuilder().Namespace($"{rootNamespace}.{Folder}")
             .Summary("Declares the rehearsals of the Screenplay application, who may use each and the preset each applies on top of production.")
             .OpenBlock("public static partial class Registration");
-        if (gated)
-        {
-            builder.Line("// The model declares gates by audience and block name, which the availability engine evaluates as written, not as typed declarations in the application.")
-                .Line("#pragma warning disable CS0618");
-        }
-
         builder.Summary("Declares every rehearsal of the model on the Arc builder.")
             .Line("/// <param name=\"arc\">The Arc builder.</param>")
             .Line("/// <returns>The same builder.</returns>")
@@ -127,8 +121,7 @@ internal static class RehearsalsScaffold
         builder.Line("return arc;").EndBlock();
         if (gated)
         {
-            builder.Line("#pragma warning restore CS0618")
-                .BlankLine()
+            builder.BlankLine()
                 .Summary("Wraps a gate of the model as a rehearsal gate, which the availability engine evaluates.")
                 .Line("/// <param name=\"gate\">The gate.</param>")
                 .Line("/// <returns>The rehearsal gate.</returns>")

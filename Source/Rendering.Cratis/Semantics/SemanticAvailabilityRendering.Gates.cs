@@ -74,8 +74,8 @@ internal static partial class SemanticAvailabilityRendering
     static string Expression(SemanticAvailabilityRequirement requirement) => requirement switch
     {
         SemanticAudienceRequirement { Negated: true } audience => $"new {Engine}.AvailableNotAudience({CSharpCodeBuilder.StringLiteral(audience.Audience)})",
-        SemanticAudienceRequirement audience => $"{Engine}.AvailabilityExpression.For({CSharpCodeBuilder.StringLiteral(audience.Audience)})",
-        SemanticAvailabilityReference reference => $"{Engine}.AvailabilityExpression.With({CSharpCodeBuilder.StringLiteral(reference.Availability)})",
+        SemanticAudienceRequirement audience => $"new {Engine}.AvailableForAudience({CSharpCodeBuilder.StringLiteral(audience.Audience)})",
+        SemanticAvailabilityReference reference => $"new {Engine}.AvailableWith({CSharpCodeBuilder.StringLiteral(reference.Availability)})",
         SemanticConditionRequirement condition => Condition(condition.Condition),
         SemanticLogicalAvailability logical => Combine(logical.Operator, Expression(logical.Left), Expression(logical.Right)),
         _ => throw UnsupportedSemanticRendering.For(nameof(SemanticAvailabilityRequirement), requirement.GetType().Name)
@@ -83,13 +83,13 @@ internal static partial class SemanticAvailabilityRendering
 
     static string Condition(SemanticAvailabilityCondition condition) => condition switch
     {
-        SemanticAvailabilityComparison comparison => $"{Engine}.AvailabilityExpression.When({Comparison(comparison)})",
+        SemanticAvailabilityComparison comparison => $"new {Engine}.AvailableWhen({Comparison(comparison)})",
         SemanticLogicalAvailabilityCondition logical => Combine(logical.Operator, Condition(logical.Left), Condition(logical.Right)),
         _ => throw UnsupportedSemanticRendering.For(nameof(SemanticAvailabilityCondition), condition.GetType().Name)
     };
 
     static string Combine(SemanticLogicalOperator @operator, string left, string right) =>
-        $"{Engine}.AvailabilityExpression.{(@operator == SemanticLogicalOperator.And ? "AllOf" : "AnyOf")}({left}, {right})";
+        $"new {Engine}.{(@operator == SemanticLogicalOperator.And ? "AvailabilityAnd" : "AvailabilityOr")}([{left}, {right}])";
 
     static string Comparison(SemanticAvailabilityComparison comparison)
     {

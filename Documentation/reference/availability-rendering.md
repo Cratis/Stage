@@ -32,13 +32,17 @@ A model that uses availability gets `GeneratedAvailability/Availability.cs` and 
 | --- | --- |
 | `audience` | The declared audiences of the application. A grant for an audience the model does not declare never opens a gate. |
 | `availability` | A reusable block in Arc's `AvailabilityCatalog`. The `for`, `when` and `with` lines of a block all have to hold. |
-| `available` on a module, feature or slice | A gate on the namespace of the part, so it covers everything below it. |
+| `available` on a module, feature or slice | A gate on the namespace of the part, so it covers everything below it, including types you add there by hand. |
 | `available` on a command | A gate on the generated command. |
 | `available` on a query | A gate on the read model that declares the query. |
 | `available` on a screen | An exact-name marker part, including the module, feature and slice gates above it. The client hides its navigation entry and refuses its route. |
 | `available` on a screen action or data element (ESM v59) | An exact-name marker part of its own, with every gate above it (module, feature, slice and screen) in front of the element's own. The client asks about the marker with the values the screen shows. |
 | `available not for Audience` (ESM v58) | Arc's `AvailableNotAudience`: the part is open for everyone except the tenants, users or systems that hold the audience. |
 | `$context` values | The same catalog of provided values that `provide` renders, so a condition reads the value where it is declared. |
+
+Module, feature and slice gates are Arc availability scope markers in `GeneratedAvailability/ScopeGates.cs`: one in each gated namespace, carrying the gate the model declares. Arc finds them through type discovery. The application checks at startup that every marker was discovered and carries the gate of its own namespace, and refuses to start otherwise, because the namespace would be left open. Do not remove, move or edit the markers by hand; change the model and render again.
+
+Arc's Screenplay generator does not read the gates of these markers back from the rendered code. A Screenplay document generated from the application leaves the module, feature and slice gates out, so keep the model as the source of them.
 
 Gates combine down the path, outermost first. A closed gate refuses the request with the `NotAvailable` reason before authorization and validation, as Arc's availability hook does, and Arc exposes what is unavailable at `/.cratis/availability` so clients can hide navigation. Unknown never opens a gate: a missing audience, a missing value or a failing source leaves the part unavailable.
 

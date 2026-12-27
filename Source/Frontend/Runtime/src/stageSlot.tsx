@@ -15,7 +15,7 @@ import {
     type RegisteredComponentProps,
 } from '@cratis/scene.react';
 import { StageDataProvider, useStageData } from './stageData';
-import { StageQueryBindings } from './stageQueryBindings';
+import { StageQueryBindings, StageTitleBinding } from './stageQueryBindings';
 import { StageScreenTables } from './stageScreenTables';
 import { ScreenSlice } from './stageStructure';
 import { StageDeclaredTitleScope, StageDeclaredTitlesContext, StageScreenTitleContext, type ScreenTitleValue } from './StageScreenTitle';
@@ -100,7 +100,7 @@ export function StageSlot({ element }: RegisteredComponentProps) {
     };
     const view = screen && slots && placed && (route
         ? <StageRoutedScreen name={placed} screen={screen} registry={slots.registry} values={route.parameters} />
-        : <ScreenSlice screen={placed}><StageScreenTables element={withRootSlot(screen)}><SceneElementView element={screen} registry={slots.registry} resolveBinding={data.resolveBinding} /></StageScreenTables></ScreenSlice>);
+        : <StagePlacedScreen key={placed} name={placed} screen={screen} registry={slots.registry} />);
     const content: ReactNode = (
         <>
             {closable && placed && (
@@ -124,6 +124,29 @@ interface StageRoutedScreenProps {
     values: Record<string, string>;
 }
 
+// A screen placed without a route shares the page's data scope, so its selections and commands work with the page's. It reads its own title.
+function StagePlacedScreen({ name, screen, registry }: Omit<StageRoutedScreenProps, 'values'>) {
+    const data = useStageData();
+    const declaresTitle = useContext(StageDeclaredTitlesContext).has(name);
+    const rooted = useMemo(() => withRootSlot(screen), [screen]);
+    const view = <SceneElementView element={screen} registry={registry} resolveBinding={data.resolveBinding} />;
+    return (
+        <ScreenSlice screen={name}>
+            <StageScreenTables element={rooted}>
+                {declaresTitle
+                    ? <StageOwnTitle><StageTitleBinding element={rooted} /><StageDeclaredTitleScope screen={name}>{view}</StageDeclaredTitleScope></StageOwnTitle>
+                    : view}
+            </StageScreenTables>
+        </ScreenSlice>
+    );
+}
+
+// Its own title state, so what a screen in a slot loads never reaches the primary screen's heading or breadcrumb.
+function StageOwnTitle({ children }: { children: ReactNode }) {
+    const [title, setTitle] = useState<ScreenTitleValue>();
+    return <StageScreenTitleContext.Provider value={{ title, setTitle }}>{children}</StageScreenTitleContext.Provider>;
+}
+
 // A screen shown in a routed slot reads the values it was opened with, over the page's own.
 function StageRoutedScreen({ name, screen, registry, values }: StageRoutedScreenProps) {
     const data = useStageData();
@@ -141,7 +164,6 @@ function StageRoutedScreen({ name, screen, registry, values }: StageRoutedScreen
 function StageSlotScreen({ name, screen, registry }: Omit<StageRoutedScreenProps, 'values'>) {
     const data = useStageData();
     const declaresTitle = useContext(StageDeclaredTitlesContext).has(name);
-    const [title, setTitle] = useState<ScreenTitleValue>();
     const rooted = useMemo(() => withRootSlot(screen), [screen]);
     const view = (
         <ScreenSlice screen={name}>
@@ -154,6 +176,5 @@ function StageSlotScreen({ name, screen, registry }: Omit<StageRoutedScreenProps
         </ScreenSlice>
     );
 
-    // Its own title state, so what this screen loads never reaches the primary screen's heading or breadcrumb.
-    return declaresTitle ? <StageScreenTitleContext.Provider value={{ title, setTitle }}>{view}</StageScreenTitleContext.Provider> : view;
+    return declaresTitle ? <StageOwnTitle>{view}</StageOwnTitle> : view;
 }

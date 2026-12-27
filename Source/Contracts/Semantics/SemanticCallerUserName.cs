@@ -10,7 +10,6 @@ namespace Cratis.Stage.Contracts.Semantics;
 internal static class SemanticCallerUserName
 {
     internal const string FixtureRefusal = "A given caller's userName needs an authenticated caller and a non-blank value when a policy uses $identity.userName.";
-    internal const string LiveNarrowingRefusal = "An observable query cannot narrow its rows by a policy that uses $identity.userName.";
 
     internal static bool IsUsable(SemanticCaller caller) => caller.Authenticated && !string.IsNullOrWhiteSpace(caller.UserName);
 
@@ -23,9 +22,6 @@ internal static class SemanticCallerUserName
 
     internal static bool Uses(SemanticKeyedQuery query, SemanticApplication application) =>
         Uses(query.Authorization, application) || Uses(query.Narrowing, application);
-
-    internal static bool RefusesLiveNarrowing(SemanticKeyedQuery query, SemanticApplication application) =>
-        query.Delivery == SemanticQueryDelivery.Live && Uses(query.Narrowing, application);
 
     internal static bool RefusesGraphFixture(SemanticApplication application, SemanticGraphSpecification specification) =>
         HasUnusableFixture(specification.GivenCaller) && specification.ThenQueries.Any(expectation =>

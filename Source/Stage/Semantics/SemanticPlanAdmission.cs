@@ -35,8 +35,8 @@ internal static class SemanticPlanAdmission
         var readModel = artifact;
         if (plan.Queries.TryGetValue(artifact, out var query))
         {
-            if (SemanticCallerUserName.RefusesLiveNarrowing(query, plan.Model.Application))
-                return new(StageExecutionCapability.Query, artifact.ToString(), SemanticCallerUserName.LiveNarrowingRefusal);
+            if (SemanticLiveNarrowing.Refusal(query) is { } refusal)
+                return new(StageExecutionCapability.Query, artifact.ToString(), refusal);
 
             capability = StageExecutionCapability.Query;
             readModel = query.ReadModel;

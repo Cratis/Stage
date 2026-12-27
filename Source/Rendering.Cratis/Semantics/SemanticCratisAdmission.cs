@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Strings;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
 using Cratis.Stage.Rendering.Cratis.Semantics.Validation;
@@ -287,6 +288,12 @@ internal static partial class SemanticCratisAdmission
             !GeneratedPascalCase.EventMembersAreUnique(@event.Name, @event.Properties.Select(property => property.Name))))
         {
             diagnostics.Add(Error("STAGE-ESM-012", $"Event '{@event.Name}' has property names that collide in generated C#.", @event.Id));
+        }
+
+        // Every slice kind can declare queries, so this is checked for all of them.
+        foreach (var query in located.Slice.Queries)
+        {
+            if (SemanticLiveNarrowing.Refusal(query) is { } refusal) diagnostics.Add(Error("STAGE-ESM-016", refusal, query.Id));
         }
 
         var analysedBodies = 0;

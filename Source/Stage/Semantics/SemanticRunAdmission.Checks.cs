@@ -28,8 +28,8 @@ public static partial class SemanticRunAdmission
 
         foreach (var expected in specification.ThenQueries)
         {
-            if (plan.Queries.TryGetValue(expected.Query, out var query) && SemanticCallerUserName.RefusesLiveNarrowing(query, plan.Model.Application))
-                return Block(StageExecutionCapability.Query, query.Id, SemanticCallerUserName.LiveNarrowingRefusal);
+            if (plan.Queries.TryGetValue(expected.Query, out var query) && SemanticLiveNarrowing.Refusal(query) is { } refusal)
+                return Block(StageExecutionCapability.Query, query.Id, refusal);
         }
 
         var check = new RunCheck(plan, specification, bodies);

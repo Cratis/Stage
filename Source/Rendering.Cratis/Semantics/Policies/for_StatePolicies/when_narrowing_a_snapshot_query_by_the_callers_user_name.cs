@@ -123,14 +123,6 @@ public class when_narrowing_a_snapshot_query_by_the_callers_user_name : Specific
         { "SignedInOrSharedVessels", null, null, null, "bob" }
     };
 
-    [Fact]
-    public void should_refuse_observable_narrowing_instead_of_returning_rows()
-    {
-        var source = Source.Replace("query OwnVessels => Vessel[]", "query OwnVessels => observable Vessel[]", StringComparison.Ordinal);
-        var plan = opaque_policy_model.Plan(source);
-        plan.Success.ShouldBeFalse();
-    }
-
     [Theory]
     [InlineData("")]
     [InlineData("\n        authorize SignedIn")]

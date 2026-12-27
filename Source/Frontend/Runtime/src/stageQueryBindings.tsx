@@ -86,9 +86,8 @@ export function dataSourcesOf(element: SceneElement): StageDataSource[] {
 
 /**
  * Reads the query a `data` declaration names and publishes its rows under the read model's name, which is where a summary looks them up.
- * With `publish` off it only supplies the title, so the rows another screen reads of the same read model stay as they are.
  */
-function BoundData({ source, titleKey, publish = true }: { source: StageDataSource; titleKey?: string; publish?: boolean }) {
+function BoundData({ source, titleKey }: { source: StageDataSource; titleKey?: string }) {
     const { routes, routesReady, parameters, session } = useStageData();
 
     // The key a declaration is read by is the address's parameter, or - for a screen about the session's own basket - the session's identity of that name.
@@ -106,7 +105,6 @@ function BoundData({ source, titleKey, publish = true }: { source: StageDataSour
         arguments: queryArguments,
         ready,
         list: true,
-        publish,
     });
     const title = ready && !loading && !error && source.titleFrom && rows.length === 1 ? readTitle(rows[0], source.titleFrom) : undefined;
     usePublishScreenTitle(titleKey, title);
@@ -158,18 +156,6 @@ export function StageQueryBindings({ element, publishTitle = false }: { element:
             })}
         </>
     );
-}
-
-/**
- * Reads only the loaded title of a screen that shares the data scope of the page it is placed on, and publishes no rows to that scope.
- *
- * @param props.element The placed screen.
- * @returns Nothing visible.
- */
-export function StageTitleBinding({ element }: { element: SceneElement }) {
-    const titleKey = useStageScreenTitleKey();
-    const sources = useMemo(() => dataSourcesOf(element).filter(source => source.titleFrom), [element]);
-    return <>{sources.map(source => <BoundData key={titleSourceKey(source, titleKey)} source={source} titleKey={titleKey} publish={false} />)}</>;
 }
 
 function titleSourceKey(source: StageDataSource, titleKey: string): string {

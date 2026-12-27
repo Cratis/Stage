@@ -14,11 +14,13 @@ import {
     type ComponentRegistry,
     type RegisteredComponentProps,
 } from '@cratis/scene.react';
-import { StageDataProvider, useStageData } from './stageData';
-import { StageQueryBindings, StageTitleBinding } from './stageQueryBindings';
+import { StageDataProvider, StagePlacedDataProvider, useStageData } from './stageData';
+import { StageQueryBindings, dataSourcesOf, queryBindingNames } from './stageQueryBindings';
 import { StageScreenTables } from './stageScreenTables';
 import { ScreenSlice } from './stageStructure';
-import { StageDeclaredTitleScope, StageDeclaredTitlesContext, StageScreenTitleContext, type ScreenTitleValue } from './StageScreenTitle';
+import { StageDeclaredTitleScope, StageScreenTitleContext, type ScreenTitleValue } from './StageScreenTitle';
+
+const noValues: Record<string, string> = {};
 
 function text(value: unknown): string | undefined {
     return typeof value === 'string' && value.length > 0 ? value : undefined;
@@ -48,7 +50,8 @@ export function withoutRootSlot(element: SceneElement): SceneElement {
  *   route values it was opened with - its own scope's parameters win over the page's - so `ProductDetails by sku` reads the row's sku.
  * - A slot a `show <Screen> by <param> from <element>.selection` line stands in opens that screen, keyed by the selected row, whenever the
  *   element's selection changes, and closes it when the selection is cleared.
- * - Otherwise it shows the screen the Scene navigation host placed in it (`navigate to … in slot side`).
+ * - Otherwise it shows the screen the Scene navigation host placed in it (`navigate to … in slot side`). That screen reads
+ *   its own rows by the parameters it was opened with, and shares the selections and commands of the page.
  *
  * A panel is drawn as a landmark (`aside`), an optional slot is hidden until something fills it, and an optional pane or panel - like a
  * slot the host put a screen in - can be closed.
@@ -100,7 +103,7 @@ export function StageSlot({ element }: RegisteredComponentProps) {
     };
     const view = screen && slots && placed && (route
         ? <StageRoutedScreen name={placed} screen={screen} registry={slots.registry} values={route.parameters} />
-        : <StagePlacedScreen key={placed} name={placed} screen={screen} registry={slots.registry} />);
+        : <StagePlacedScreen key={placed} name={placed} screen={screen} registry={slots.registry} values={navigation?.slotParameters?.[shape.name] ?? noValues} />);
     const content: ReactNode = (
         <>
             {closable && placed && (
@@ -124,20 +127,21 @@ interface StageRoutedScreenProps {
     values: Record<string, string>;
 }
 
-// A screen placed without a route shares the page's data scope, so its selections and commands work with the page's. It reads its own title.
-function StagePlacedScreen({ name, screen, registry }: Omit<StageRoutedScreenProps, 'values'>) {
-    const data = useStageData();
-    const declaresTitle = useContext(StageDeclaredTitlesContext).has(name);
+/** The names a screen reads its own rows by: the queries its elements bind to, and the read model and query of each `data` declaration. */
+function namesReadBy(element: SceneElement): string[] {
+    return [...queryBindingNames(element), ...dataSourcesOf(element).flatMap(source => [source.typeName, source.query])];
+}
+
+// A screen placed without a route works with the page's selections and commands, and reads its own rows and title by the parameters it was opened with.
+function StagePlacedScreen({ name, screen, registry, values }: StageRoutedScreenProps) {
     const rooted = useMemo(() => withRootSlot(screen), [screen]);
-    const view = <SceneElementView element={screen} registry={registry} resolveBinding={data.resolveBinding} />;
+    const reads = useMemo(() => namesReadBy(rooted), [rooted]);
     return (
-        <ScreenSlice screen={name}>
-            <StageScreenTables element={rooted}>
-                {declaresTitle
-                    ? <StageOwnTitle><StageTitleBinding element={rooted} /><StageDeclaredTitleScope screen={name}>{view}</StageDeclaredTitleScope></StageOwnTitle>
-                    : view}
-            </StageScreenTables>
-        </ScreenSlice>
+        <StageOwnTitle>
+            <StagePlacedDataProvider screen={name} parameters={values} reads={reads} readers={<StageQueryBindings element={rooted} publishTitle />}>
+                <StageSlotView name={name} screen={screen} rooted={rooted} registry={registry} />
+            </StagePlacedDataProvider>
+        </StageOwnTitle>
     );
 }
 
@@ -162,19 +166,27 @@ function StageRoutedScreen({ name, screen, registry, values }: StageRoutedScreen
 }
 
 function StageSlotScreen({ name, screen, registry }: Omit<StageRoutedScreenProps, 'values'>) {
-    const data = useStageData();
-    const declaresTitle = useContext(StageDeclaredTitlesContext).has(name);
     const rooted = useMemo(() => withRootSlot(screen), [screen]);
-    const view = (
+    return (
+        <StageOwnTitle>
+            <StageQueryBindings element={rooted} publishTitle />
+            <StageSlotView name={name} screen={screen} rooted={rooted} registry={registry} />
+        </StageOwnTitle>
+    );
+}
+
+function StageSlotView({ name, screen, rooted, registry }: Omit<StageRoutedScreenProps, 'values'> & { rooted: SceneElement }) {
+    const data = useStageData();
+
+    // Scene nests these results over the page's, so a name the screen reads itself is empty, not the page's, until its own query answers.
+    const queryResults = useMemo(() => ({ ...Object.fromEntries(namesReadBy(rooted).map(read => [read, []])), ...data.queryResults }), [data.queryResults, rooted]);
+    return (
         <ScreenSlice screen={name}>
             <StageScreenTables element={rooted}>
-                <StageQueryBindings element={rooted} publishTitle={declaresTitle} />
                 <StageDeclaredTitleScope screen={name}>
-                    <SceneElementView element={screen} registry={registry} resolveBinding={data.resolveBinding} queryResults={data.queryResults} />
+                    <SceneElementView element={screen} registry={registry} resolveBinding={data.resolveBinding} queryResults={queryResults} />
                 </StageDeclaredTitleScope>
             </StageScreenTables>
         </ScreenSlice>
     );
-
-    return declaresTitle ? <StageOwnTitle>{view}</StageOwnTitle> : view;
 }

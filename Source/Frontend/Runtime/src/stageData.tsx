@@ -226,6 +226,17 @@ const emptyState: StageDataState = {
 
 const StageDataContext = createContext<StageDataState>(emptyState);
 
+/** What the bindings of one screen on the page resolve against, besides what every screen on the page shares. */
+interface ScreenBindings {
+    screen: string;
+    parameters: Record<string, string>;
+    queries: Record<string, QueryState>;
+}
+
+type StageResolvers = Pick<StageDataState, 'resolveBinding' | 'resolveArgument'>;
+
+const StageResolversContext = createContext<(bindings: ScreenBindings) => StageResolvers>(() => emptyState);
+
 /**
  * When, after a command's own refresh, its queries are read again so an asynchronous projection has caught up. A projection under load can take
  * several seconds (Stage#720), so the reads go on for a while; the last delay is how long a list opened after the command waits before it
@@ -264,10 +275,6 @@ export function StageDataProvider({ routes, routesReady = true, sceneCommandSche
 
     // A command can create the identity it acts as - the shopper's basket - so the session is read again after every command.
     const session = useMemo(() => sessionIdentities(), [sessionVersion]);
-
-    // What the address does not carry, the session does: the shopper's own basket is the one a command created, so a screen about "the basket" - a
-    // `data` declaration read by `basketId` - needs no id in its address.
-    const screenScope = useMemo(() => ({ name: screen, keys: { ...session, ...addressParameters } }), [addressParameters, screen, session]);
 
     const selectRow = useCallback((scope: string, row: Record<string, unknown> | undefined) => {
         setSelections(current => ({ ...current, [scope]: row }));
@@ -308,28 +315,16 @@ export function StageDataProvider({ routes, routesReady = true, sceneCommandSche
 
     const selected = activeSelection ? selections[activeSelection] : undefined;
 
-    const resolveBinding = useCallback((binding: BindingExpression | string | undefined): unknown => {
-        if (binding === undefined) return undefined;
-
-        if (typeof binding === 'string') return resolvePath(binding, selected, selections, queries, localState, parameters, screenScope, locale, locales);
-
-        const scope = bindingScope(selected, queries, localState, { ...publishedOutputs, ...componentOutputState }, selections);
-
-        // `component.<id>.<output>` reads what another element of the page publishes - the row a list has selected, the text a search box holds.
-        if (!binding.kind && binding.path.startsWith('component.')) return resolveArgumentSource(binding.path, scope);
-        if (!binding.kind) return resolvePath(binding.path, selected, selections, queries, localState, parameters, screenScope, locale, locales);
-
-        const diagnostics = validateBindingExpression(binding, scope);
-        if (diagnostics.length > 0) {
-            console.warn(`Scene binding could not be resolved: ${diagnostics.map(_ => `${_.code}:${_.message}`).join('; ')}`);
-        }
-
-        return createBindingResolver(scope)(binding);
-    }, [componentOutputState, locale, locales, localState, parameters, publishedOutputs, queries, screenScope, selected, selections]);
-
-    const resolveArgument = useCallback(
-        (source: string | undefined): unknown => source ? resolveArgumentSource(source, bindingScope(selected, queries, localState, { ...publishedOutputs, ...componentOutputState }, selections)) : undefined,
-        [componentOutputState, localState, publishedOutputs, queries, selected, selections]);
+    // What the bindings of a screen resolve against. A screen placed in a slot resolves against the same page, with its own parameters and rows.
+    const resolversFor = useCallback((scoped: ScreenBindings): StageResolvers => {
+        const scope = () => bindingScope(selected, scoped.queries, localState, { ...publishedOutputs, ...componentOutputState }, selections);
+        const path = (value: string | undefined) => resolvePath(value, selected, selections, scoped.queries, localState, scoped.parameters, screenScopeOf(scoped.screen, session, scoped.parameters), locale, locales);
+        return {
+            resolveBinding: binding => resolveStageBinding(binding, path, scope),
+            resolveArgument: source => source ? resolveArgumentSource(source, scope()) : undefined,
+        };
+    }, [componentOutputState, locale, locales, localState, publishedOutputs, selected, selections, session]);
+    const { resolveBinding, resolveArgument } = useMemo(() => resolversFor({ screen, parameters, queries }), [parameters, queries, resolversFor, screen]);
 
     const publishComponentOutputs = useCallback((scope: string, outputs: Record<string, Record<string, unknown>>) =>
         setOutputContributions(current => ({ ...current, [scope]: outputs })), []);
@@ -339,7 +334,7 @@ export function StageDataProvider({ routes, routesReady = true, sceneCommandSche
         delete remaining[scope];
         return remaining;
     }), []);
-    const queryResults = useMemo(() => bindingScope(undefined, queries, {}, {}, {}).queryResults, [queries]);
+    const queryResults = useMemo(() => queryResultsOf(queries), [queries]);
 
     const state = useMemo<StageDataState>(() => ({
         locale,
@@ -370,7 +365,56 @@ export function StageDataProvider({ routes, routesReady = true, sceneCommandSche
         refreshQueryName: refreshRequests.query,
     }), [clearSelection, locale, locales, queries, refreshAfterCommand, settling, refreshQuery, refreshRequests.query, refreshRequests.version, registerQueryResult, publishComponentOutputs, withdrawComponentOutputs, queryResults, resolveArgument, resolveBinding, routes, routesReady, sceneCommandSchemas, parameters, session, screen, selectRow, selected, selections, setComponentOutput]);
 
-    return <StageDataContext.Provider value={state}><AwaitingQueryContext.Provider value={registerAwaitingQuery}>{children}</AwaitingQueryContext.Provider></StageDataContext.Provider>;
+    return (
+        <StageDataContext.Provider value={state}>
+            <StageResolversContext.Provider value={resolversFor}>
+                <AwaitingQueryContext.Provider value={registerAwaitingQuery}>{children}</AwaitingQueryContext.Provider>
+            </StageResolversContext.Provider>
+        </StageDataContext.Provider>
+    );
+}
+
+export interface StagePlacedDataProviderProps {
+    /** The placed screen. */
+    screen: string;
+
+    /** The parameters the placed screen was opened with; the page's stand in for those it was not given. */
+    parameters?: Record<string, string>;
+
+    /** The names the placed screen reads its own rows by: the page's rows of the same names are not shown in it. */
+    reads: readonly string[];
+
+    /** What reads those rows. They stay in the placed screen, while what a table in `children` reads is shared with the page. */
+    readers: React.ReactNode;
+    children: React.ReactNode;
+}
+
+/**
+ * The data of a screen placed on a page without a route of its own. It works with the page - the same selections, commands, tables and
+ * component outputs - and has its own parameters and its own rows, so neither screen shows the record of the other.
+ */
+export function StagePlacedDataProvider({ screen, parameters: opened, reads, readers, children }: StagePlacedDataProviderProps) {
+    const page = useStageData();
+    const resolversFor = useContext(StageResolversContext);
+    const { queries: own, registerQueryResult } = useQueryRegistry<QueryState>();
+    const parametersKey = JSON.stringify({ ...page.parameters, ...opened });
+    const parameters = useMemo(() => JSON.parse(parametersKey) as Record<string, string>, [parametersKey]);
+    const queries = useMemo(() => {
+        const names = new Set(reads);
+        const shared = Object.entries(page.queries).filter(([, state]) => !state.list || !(names.has(state.name ?? '') || names.has(state.alias ?? '')));
+        return { ...Object.fromEntries(shared), ...own };
+    }, [own, page.queries, reads]);
+    const state = useMemo<StageDataState>(
+        () => ({ ...page, screen, parameters, queries, queryResults: queryResultsOf(queries), ...resolversFor({ screen, parameters, queries }) }),
+        [page, parameters, queries, resolversFor, screen]);
+    const reading = useMemo<StageDataState>(() => ({ ...state, registerQueryResult }), [registerQueryResult, state]);
+
+    return (
+        <>
+            <StageDataContext.Provider value={reading}>{readers}</StageDataContext.Provider>
+            <StageDataContext.Provider value={state}>{children}</StageDataContext.Provider>
+        </>
+    );
 }
 
 // A command answers once its events are appended; a projection applies them afterwards. Chronicle - what a
@@ -642,6 +686,34 @@ function mergedOutputs(contributions: Record<string, Record<string, Record<strin
 interface ScreenScope {
     name: string;
     keys: Record<string, string>;
+}
+
+// What the address does not carry, the session does: the shopper's own basket is the one a command created, so a screen about "the basket" - a
+// `data` declaration read by `basketId` - needs no id in its address.
+function screenScopeOf(name: string, session: Record<string, string>, parameters: Record<string, string>): ScreenScope {
+    return { name, keys: { ...session, ...parameters } };
+}
+
+function resolveStageBinding(binding: BindingExpression | string | undefined, resolve: (path: string | undefined) => unknown, currentScope: () => ReturnType<typeof bindingScope>): unknown {
+    if (binding === undefined) return undefined;
+    if (typeof binding === 'string') return resolve(binding);
+
+    const scope = currentScope();
+
+    // `component.<id>.<output>` reads what another element of the page publishes - the row a list has selected, the text a search box holds.
+    if (!binding.kind && binding.path.startsWith('component.')) return resolveArgumentSource(binding.path, scope);
+    if (!binding.kind) return resolve(binding.path);
+
+    const diagnostics = validateBindingExpression(binding, scope);
+    if (diagnostics.length > 0) {
+        console.warn(`Scene binding could not be resolved: ${diagnostics.map(_ => `${_.code}:${_.message}`).join('; ')}`);
+    }
+
+    return createBindingResolver(scope)(binding);
+}
+
+function queryResultsOf(queries: Record<string, QueryState>): Record<string, unknown> {
+    return bindingScope(undefined, queries, {}, {}, {}).queryResults;
 }
 
 function resolvePath(

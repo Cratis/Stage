@@ -1249,6 +1249,11 @@ is drawn in a closable pane beside it, both items are marked active (`aria-curre
 page is opened and is restored from the address after a reload or a deep link. A shell without that slot opens the target in the primary
 outlet, as an item with no `slot` does. The Scene preview host and the Stage share Scene's `ApplicationHost`, and `navigationParity.spec.tsx` clicks the same items in the Stage and in the preview host and requires the same pages, panes and marked items.
 
+The page and the screen in the pane share their selections and commands, but not their records. The page keeps the address and the parameters it
+was opened with while the pane opens and closes. The screen in the pane reads its `data` declarations and query bindings itself, by the parameters
+it was opened with and then by those of the page, and shows its own loaded title, also when that title is a heading in its body. When both screens
+read the same read model through different queries, each shows the rows of its own query.
+
 ### No sample data in production
 
 Sample data exists to preview with at design time. The runtime document and the scene a running Stage serves carry **no sample

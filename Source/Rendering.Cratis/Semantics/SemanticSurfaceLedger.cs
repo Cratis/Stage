@@ -297,6 +297,10 @@ internal static class SemanticSurfaceLedger
         Add(entries, "SemanticCommandRoutePart", rendered, "Part Value");
         Add(entries, "SemanticEventSource", rendered, "Id IdentifierType Name SourceKind Streams");
         Add(entries, "SemanticEventStream", rendered, "Id Name StreamIdParts StreamIdType StreamKind");
+
+        // ESM v89 stores a fixed text in front of every id of a stream, which Stage neither stores nor reads yet (Cratis/Stage#1564). Later pairs carry
+        // the member too, so it is refused here as well as by version: ignoring it would put events in the wrong stream.
+        Add(entries, "SemanticEventStream", rejected("STAGE-ESM-016"), "StreamIdPrefix");
         Add(entries, "SemanticStreamIdPart", rendered, "Name Type");
 
         // The render request now carries compiler requirements and resolved bodies by requirement id.
@@ -536,8 +540,7 @@ internal static class SemanticSurfaceLedger
         // resolution through the ResolveCallerId hook; a principal with none makes the policy unavailable, and an unavailable policy denies.
         Add(entries, "SemanticConditionOperand", rendered, "CallerId");
 
-        // ESM v87 compares a recorded property with the caller's user name, which Stage does not resolve yet (Cratis/Stage#1547). Later pairs carry
-        // the member too, so it is refused here rather than by version: an operand read without it looks empty and must never become a comparison.
+        // ESM v87 compares a recorded property with the caller's user name. A caller without a usable one is denied before the condition is composed.
         Add(entries, "SemanticConditionOperand", rendered, "CallerUserName");
         Add(entries, "SemanticCaller", rendered, "Id");
 

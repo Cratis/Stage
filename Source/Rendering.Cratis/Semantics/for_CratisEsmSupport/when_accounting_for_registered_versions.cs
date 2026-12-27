@@ -16,7 +16,10 @@ public class when_accounting_for_registered_versions : Specification
         new(37, 1), new(42, 0), new(50, 0), new(51, 0), new(52, 0),
 
         // Time is refused until storage preserves all seven fractional digits.
-        new(86, 0)
+        new(86, 0),
+
+        // A stream id prefix is refused until Stage stores and reads the prefixed stream ids (Cratis/Stage#1564).
+        new(89, 0)
     ];
 
     SemanticVersion[] _registered = [];

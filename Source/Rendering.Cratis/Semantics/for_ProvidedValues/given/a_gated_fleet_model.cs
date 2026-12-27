@@ -2,6 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 #if DEBUG
+using Cratis.Screenplay;
+using Cratis.Screenplay.Semantics;
+using Xunit;
+
 namespace Cratis.Stage.Rendering.Cratis.Semantics.for_ProvidedValues.given;
 
 /// <summary>
@@ -70,5 +74,18 @@ internal static class a_gated_fleet_model
           available for Beta or Preview
           overrides narrow for Beta and not Preview
         """;
+
+    /// <summary>
+    /// Compiles the model and admits its screens, which a compilation on its own leaves out.
+    /// </summary>
+    /// <returns>The compilation with its screens.</returns>
+    internal static SemanticCompilation Compile()
+    {
+        var syntax = new ScreenplayCompiler().Parse(Source);
+        Assert.True(syntax.Success, string.Join("; ", syntax.Diagnostics));
+        var admitted = global::Cratis.Screenplay.Ui.ExecutableScreens.Admit(syntax.Value!, a_fleet_model.Compile(Source));
+        Assert.True(admitted.Success, string.Join("; ", admitted.Refusals));
+        return admitted.Compilation!;
+    }
 }
 #endif

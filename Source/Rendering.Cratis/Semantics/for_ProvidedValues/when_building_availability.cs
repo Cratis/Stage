@@ -32,7 +32,7 @@ public class when_building_availability(when_building_availability.context fixtu
         public string[] Suppressions { get; private set; } = null!;
         public ImmutableArray<GeneratedTestResult> Results { get; private set; }
 
-        protected override ArtifactRenderPlan CreatePlan() => a_fleet_model.Plan(a_gated_fleet_model.Source);
+        protected override ArtifactRenderPlan CreatePlan() => a_fleet_model.Plan(a_gated_fleet_model.Compile());
 
         async Task Because()
         {

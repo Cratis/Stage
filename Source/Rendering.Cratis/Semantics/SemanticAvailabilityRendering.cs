@@ -109,6 +109,12 @@ internal static partial class SemanticAvailabilityRendering
             files.Add(new(Path.Combine("GeneratedAvailability", "ScreenParts.cs"), SemanticScreenAvailability.Render(context)));
         }
 
+        var scopeGates = ScopeGates(context);
+        if (scopeGates.Count != 0)
+        {
+            files.Add(new(Path.Combine("GeneratedAvailability", "ScopeGates.cs"), RenderScopeGates(context, scopeGates)));
+        }
+
         return files;
     }
 
@@ -142,8 +148,6 @@ internal static partial class SemanticAvailabilityRendering
         SemanticScreenAvailability.AppendScopes(builder, context, Engine);
 
         builder.Line("};").BlankLine()
-            .Line("// The model declares gates by namespace and by name, which Arc reads back from the manifest below, not from typed declarations in the application.")
-            .Line("#pragma warning disable CS0618")
             .OpenBlock("static partial void RegisterGenerated(global::Microsoft.Extensions.Hosting.IHostApplicationBuilder builder)")
             .Line("var services = builder.Services;")
             .Line($"var declared = new {Engine}.Audiences.DeclaredAudiences({string.Join(", ", audiences.Select(CSharpCodeBuilder.StringLiteral))});")
@@ -175,20 +179,21 @@ internal static partial class SemanticAvailabilityRendering
             .Line("global::Microsoft.Extensions.DependencyInjection.ArcAvailabilityServiceCollectionExtensions.AddArcAvailability(services, options =>")
             .Line("{")
             .Line(SemanticScreenAvailability.ScopeResolver(context, Engine));
-        foreach (var gate in Gates(context).OrderBy(gate => gate.Key, StringComparer.Ordinal))
+        foreach (var gate in Gates(context).Where(gate => gate.IsType).OrderBy(gate => gate.Key, StringComparer.Ordinal))
         {
-            var expression = GateExpression(gate);
-            builder.Line(gate.IsType
-                ? $"    GateType(options, {CSharpCodeBuilder.StringLiteral(gate.Key)}, {expression});"
-                : $"    options.GateNamespace({CSharpCodeBuilder.StringLiteral(gate.Key)}, {expression});");
+            builder.Line($"    GateType(options, {CSharpCodeBuilder.StringLiteral(gate.Key)}, {GateExpression(gate)});");
         }
 
-        builder.Line("}, engine);")
-            .BlankLine();
+        builder.Line("}, engine);");
+        if (ScopeGates(context).Count != 0)
+        {
+            builder.Line("global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::Microsoft.Extensions.Hosting.IHostedService, ScopeGateValidation>(services);");
+        }
+
+        builder.BlankLine();
         AppendManifest(builder, context);
         builder
             .EndBlock()
-            .Line("#pragma warning restore CS0618")
             .BlankLine()
             .Summary("Gates a command or read model by its full name, and fails loudly when the type is not part of the application instead of leaving it open.")
             .Line("/// <param name=\"options\">The Arc availability options.</param>")

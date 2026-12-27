@@ -51,13 +51,13 @@ The registration for the model above:
 global::Cratis.Arc.Rehearsals.ArcBuilderRehearsalExtensions.WithRehearsal(arc, "Staging", rehearsal =>
 {
     rehearsal.Description("Against the partner's test system");
-    rehearsal.Available(Gate(global::Cratis.Arc.Availability.AvailabilityExpression.AnyOf(
-        global::Cratis.Arc.Availability.AvailabilityExpression.For("Rehearsers"),
-        global::Cratis.Arc.Availability.AvailabilityExpression.For("Testers"))));
+    rehearsal.Available(Gate(new global::Cratis.Arc.Availability.AvailabilityOr([
+        new global::Cratis.Arc.Availability.AvailableForAudience("Rehearsers"),
+        new global::Cratis.Arc.Availability.AvailableForAudience("Testers")])));
     rehearsal.Authorize("RehearsalUsers");
     rehearsal.AllowsOverrides(global::Cratis.Arc.Switching.AvailabilityOverridePermission.Narrow, overrides =>
     {
-        overrides.Available(Gate(global::Cratis.Arc.Availability.AvailabilityExpression.For("Testers")));
+        overrides.Available(Gate(new global::Cratis.Arc.Availability.AvailableForAudience("Testers")));
         overrides.Authorize("RehearsalUsers");
     });
     rehearsal.Grants("Preview");

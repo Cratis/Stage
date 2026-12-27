@@ -3,7 +3,9 @@
 
 ## Code bodies
 
-Named rules, command and concept validations and reducer transitions can run in an isolated body worker. A timeout, memory breach or worker failure (`STAGE-IMPL-007`/`008`/`009`) is unsupported execution, not a validation rejection. Code-bodied handlers, policies, reactions and query performers can leave the session ready with warnings but refuse operations that reach them (`STAGE-IMPL-003`).
+Named rules, command and concept validations and reducer transitions can run in an isolated body worker. A timeout, memory breach or worker failure (`STAGE-IMPL-007`/`008`/`009`) is unsupported execution, not a validation rejection. Policies, reactions and query performers with code bodies can leave the session ready with warnings but refuse operations that reach them (`STAGE-IMPL-003`).
+
+C# command handler bodies, inline or from a file, run after authorization and validation when every `produces` is unconditional. Described handlers, other languages and `may produce` are listed as unsupported without blocking the rest of the model: authorization and validation still run, and a request that reaches the handler is refused with nothing appended (`STAGE-IMPL-002` in the specification executor); conditional productions beside a handler are refused too. Keep the body pure, because one request can run it more than once. A body that fails or returns a malformed payload appends nothing.
 
 ## Protected command reads
 
@@ -30,6 +32,11 @@ Stage runs state machines, workflows and the ability-invocation ledger on its ow
 - `Orleans:Storage=MongoDB` with `Orleans:ConnectionString` and `Orleans:DatabaseName` keeps grain state across restarts; `once` abilities then run without the volatile override.
 - `Orleans:SiloPort` (default 21111) and `Orleans:GatewayPort` (default 31000) move the silo when something else in the container needs those ports. The kernel keeps the Orleans default ports.
 - Instead of repeating settings on every start, mount a `cratis-stage.json` file and name its path in the `STAGE_CONFIG` environment variable of a directly started container. It holds the same keys under a `Stage` object and is reloaded on change.
+
+## Known limits
+
+- **Caller identifier in policies.** In an older Stage, a policy that compares with `$identity.id` denies every persona, because the sandbox evaluates it without the caller's identifier. A newer Stage supplies `persona:<name>` for a persona; only a query whose policy reads recorded state still always denies. When every persona is denied, prove the policy with `screenplay specs`, report the slice as not tried in the sandbox, and do not loosen the policy to get a result.
+- **Repeated live reads.** Do not poll an observable query with `?waitForFirstResult=true`. In an older Stage, repeated reads can fault the session: every later query answers 501 until a restart, and the restart discards the recorded facts. A newer Stage refuses only the failed request. `cratis run` starts the Stage version its CLI release names, which can be older than the latest Stage release; `docker ps` shows the running image.
 
 ## Reviewer feedback in a sandbox
 

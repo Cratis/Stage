@@ -74,6 +74,7 @@ public class with_an_authored_scene : a_screen_composition_render
     // Re-frozen for the Arc 25.72.2, Chronicle 19.261.0 and Scene 6.11.0 pins; only those pins change.
     // Re-frozen for the updated package pins, including Arc 25.81.2, Chronicle 19.274.2, Scene 6.14.1 and Notes 5.19.1; only those pins change.
     // Re-frozen for Cratis/Stage#1541: only the Scene 6.14.0 npm pins in package.json change.
+    // Re-frozen for Cratis/Stage#1594: only the Scene 6.15.0 npm pins in package.json change.
     const string BeforeOnBehalf = "6976cc6c08dce5638766b7cec26560b4aa5461a4e9d023905d477c3412e7bbaf";
     const string Indented = "53564380f964a38eeeba296a7390a6ad3020360c8512f248f4466967190ca565";
 

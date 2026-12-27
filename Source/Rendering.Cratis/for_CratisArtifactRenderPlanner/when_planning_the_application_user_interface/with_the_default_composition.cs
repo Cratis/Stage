@@ -77,6 +77,7 @@ public class with_the_default_composition : a_register_project_render_request
     // Re-frozen for the Arc 25.72.2, Chronicle 19.261.0 and Scene 6.11.0 pins; only those pins change.
     // Re-frozen for the updated package pins, including Arc 25.81.2, Chronicle 19.274.2, Scene 6.14.1 and Notes 5.19.1; only those pins change.
     // Re-frozen for Cratis/Stage#1541: only the Scene 6.14.0 npm pins in package.json change.
+    // Re-frozen for Cratis/Stage#1594: only the Scene 6.15.0 npm pins in package.json change.
     const string BeforeOnBehalf = "014f5c408c7238e3fe1286e97f94e4eb2032d25dc09a49a3ffa9bf4ca77642de";
     const string Indented = "ccd13b72b666f6410dbc5101d92945d5c852253c463e4f64ed16c6c4e2280ebe";
 

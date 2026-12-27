@@ -5,23 +5,26 @@ using System.Collections.Immutable;
 using Cratis.Screenplay;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Semantics;
 
 namespace Cratis.Stage.Semantics;
 
 /// <summary>Checks the graph query's authorization before asserting its rows.</summary>
 /// <param name="application">The application containing the queries and their policies.</param>
 /// <param name="specification">The graph specification supplying the caller and expected decision.</param>
-internal sealed class SemanticGraphSpecificationAuthorization(SemanticApplication application, SemanticGraphSpecification specification)
+/// <param name="languageVersion">The language version of the application.</param>
+/// <param name="semanticVersion">The semantic version of the application.</param>
+internal sealed class SemanticGraphSpecificationAuthorization(SemanticApplication application, SemanticGraphSpecification specification, LanguageVersion languageVersion, SemanticVersion semanticVersion)
 {
     readonly Lazy<SemanticExecutionPlan?> _plan = new(() => SemanticExecutionPlan.CompileForSpecifications(
-        ExecutableSemanticModel.Create(LanguageVersion.V83, SemanticVersion.V83, application)).Plan);
+        ExecutableSemanticModel.Create(languageVersion, semanticVersion, application)).Plan);
 
     internal bool ShouldAssert(SemanticGraphQueryExpectation expectation, ImmutableArray<string>.Builder failures)
     {
-        if (specification.GivenCaller is null && !specification.ThenDenied) return true;
-
         var query = application.GraphQueries.FirstOrDefault(candidate => candidate.Name == expectation.Query);
         if (query is null) return true; // Let the row assertion report the missing declaration.
+
+        if (specification.GivenCaller is null && !specification.ThenDenied && !SemanticCallerUserName.Uses(query.Authorization, application)) return true;
 
         var refusal = Refusal(query, expectation);
         if (refusal is not null and not SemanticRecordedStatePolicies.DeniedReason)
@@ -40,21 +43,21 @@ internal sealed class SemanticGraphSpecificationAuthorization(SemanticApplicatio
         return !specification.ThenDenied && refusal is null;
     }
 
-    static ExecutableSemanticModel? Reference(SemanticApplication application)
+    static string NotEvaluated(SemanticGraphQuery query) => $"Graph query '{query.Name}' authorization was not evaluated. ";
+
+    static string AllowedDespiteDenial(SemanticGraphQuery query) => $"Expected graph query '{query.Name}' to be denied, but the caller is authorized.";
+
+    ExecutableSemanticModel? Reference(SemanticApplication application)
     {
         try
         {
-            return ExecutableSemanticModel.Create(LanguageVersion.V83, SemanticVersion.V83, application);
+            return ExecutableSemanticModel.Create(languageVersion, semanticVersion, application);
         }
         catch (InvalidSemanticContract)
         {
             return null;
         }
     }
-
-    static string NotEvaluated(SemanticGraphQuery query) => $"Graph query '{query.Name}' authorization was not evaluated. ";
-
-    static string AllowedDespiteDenial(SemanticGraphQuery query) => $"Expected graph query '{query.Name}' to be denied, but the caller is authorized.";
 
     string? Refusal(SemanticGraphQuery query, SemanticGraphQueryExpectation expectation)
     {

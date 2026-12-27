@@ -25,6 +25,11 @@ internal static class SemanticConditionRendering
         SemanticComparison comparison when SemanticConditionArithmetic.Uses(comparison) => arithmetic && CanRenderArithmetic(comparison, properties, context, reads),
         SemanticComparison comparison when SemanticCommandClockSupport.Uses(comparison) =>
             (!numericOrderingOnly || dates) && SemanticCommandClockSupport.Comparison(comparison, properties, context.Application, reads is null ? null : reads.Property),
+        SemanticComparison comparison when comparison.Left.CallerUserName || comparison.Right.CallerUserName =>
+            comparison.Operator is SemanticComparisonOperator.Equal or SemanticComparisonOperator.NotEqual &&
+            CanRender(comparison.Left, properties, context, reads) && CanRender(comparison.Right, properties, context, reads) &&
+            Resolve(comparison.Left.CallerUserName ? comparison.Right : comparison.Left, properties, reads) is { Type.IsCollection: false } text &&
+            SemanticValidationRendering.UnderlyingPrimitive(text.Type, context) == SemanticPrimitiveType.Text,
         SemanticComparison comparison => Enum.IsDefined(comparison.Operator) &&
             CanRender(comparison.Left, properties, context, reads) && CanRender(comparison.Right, properties, context, reads) &&
             !ComparesReadDate(comparison, properties, context, reads) &&
@@ -39,8 +44,6 @@ internal static class SemanticConditionRendering
     internal static string Render(SemanticCondition condition, SemanticConditionRenderingContext context) => condition switch
     {
         SemanticLogicalCondition logical => $"({Render(logical.Left, context)} {(logical.Operator == SemanticLogicalOperator.And ? "&&" : "||")} {Render(logical.Right, context)})",
-        SemanticComparison comparison when comparison.Left.CallerUserName || comparison.Right.CallerUserName =>
-            throw UnsupportedSemanticRendering.For(nameof(SemanticConditionOperand), nameof(SemanticConditionOperand.CallerUserName)),
         SemanticComparison comparison when context.Presence && SemanticPresenceTests.IsTest(comparison) =>
             $"({Operand(comparison.Left, context, unwrapConcept: false)} is {(comparison.Operator == SemanticComparisonOperator.NotEqual ? "not " : string.Empty)}null)",
         SemanticComparison comparison => Comparison(comparison, context),
@@ -68,7 +71,8 @@ internal static class SemanticConditionRendering
 
     static bool CanRender(SemanticConditionOperand operand, IReadOnlyList<SemanticProperty> properties, SemanticApplicationContext context, SemanticReadScope? reads)
     {
-        if (operand.CallerUserName) return false;
+        if (operand.CallerUserName)
+            return reads is not null && operand == new SemanticConditionOperand(default, null) { CallerUserName = true };
 
         // The caller's identifier is a text value read from the authorized principal; the binder only admits it beside a required text property.
         if (operand.CallerId) return reads is not null;
@@ -127,6 +131,12 @@ internal static class SemanticConditionRendering
 
     static string Comparison(SemanticComparison comparison, SemanticConditionRenderingContext context)
     {
+        if (comparison.Left is { CallerUserName: true, CallerId: true } || comparison.Right is { CallerUserName: true, CallerId: true } ||
+            (context.Reads is null && (comparison.Left.CallerUserName || comparison.Right.CallerUserName)))
+        {
+            throw UnsupportedSemanticRendering.For(nameof(SemanticConditionOperand), nameof(SemanticConditionOperand.CallerUserName));
+        }
+
         if (SemanticConditionArithmetic.Uses(comparison)) return ArithmeticComparison(comparison, context);
         if (SemanticCommandClockSupport.Uses(comparison))
         {
@@ -159,6 +169,9 @@ internal static class SemanticConditionRendering
         var left = ComparisonOperand(comparison.Left, concept, uuid, context);
         var right = ComparisonOperand(comparison.Right, concept, uuid, context);
         var symbol = ComparisonSymbol(comparison.Operator);
+
+        if (comparison.Left.CallerUserName || comparison.Right.CallerUserName)
+            return $"({(comparison.Operator == SemanticComparisonOperator.NotEqual ? "!" : string.Empty)}global::System.Object.Equals({left}, {right}))";
 
         return IsNumeric(comparison.Left, context.Properties, context.Application, context.Reads) ? $"({left} {symbol} {right})" :
             $"({(comparison.Operator == SemanticComparisonOperator.NotEqual ? "!" : string.Empty)}global::System.Object.Equals({left}, {right}))";
@@ -258,6 +271,7 @@ internal static class SemanticConditionRendering
 
     static string ComparisonOperand(SemanticConditionOperand operand, SemanticConcept? concept, bool uuid, SemanticConditionRenderingContext context)
     {
+        if (operand.CallerUserName) return context.CallerUserName ?? throw UnsupportedSemanticRendering.For(nameof(SemanticConditionOperand), nameof(SemanticConditionOperand.CallerUserName));
         if (operand.CallerId) return context.CallerId ?? Policies.SemanticStatePolicyRendering.CallerId(context.Application);
         if (operand.Property.IsSet) return Operand(operand, context);
         if (concept is not null) return new SemanticTypeSystem(context.Application).Value(operand.Value!, SemanticTypeReference.ForConcept(concept.Id));

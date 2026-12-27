@@ -84,6 +84,19 @@ internal static partial class SemanticSpecificationAdmission
 
     static void ValidateSpecification(SemanticApplicationContext context, SemanticSpecification specification, ICollection<ArtifactRenderDiagnostic> diagnostics)
     {
+        if (SemanticCallerUserName.RefusesFixture(specification, context.Application, context.Commands, context.Queries))
+        {
+            diagnostics.Add(RefusalDiagnostic(context, specification, SemanticCallerUserName.FixtureRefusal));
+            return;
+        }
+
+        if (specification.ThenQueries.Any(assertion => context.Queries.TryGetValue(assertion.Query, out var query) &&
+            SemanticCallerUserName.Uses(query.Narrowing, context.Application)))
+        {
+            diagnostics.Add(RefusalDiagnostic(context, specification, "Generated specifications do not apply row narrowing for a policy that uses $identity.userName."));
+            return;
+        }
+
         if (QueryCalendarRejection(context, specification) is { } calendarRejection)
         {
             diagnostics.Add(new("STAGE-ESM-016", ArtifactRenderDiagnosticSeverity.Error, calendarRejection, specification.Id));

@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 
@@ -35,6 +36,8 @@ internal static class SemanticStatePolicyRendering
     // null-forgiving access here is never reached with a missing identifier.
     internal static string CallerId(SemanticApplicationContext context) => $"{PolicyValuesName(context)}.CallerId(context)!";
 
+    internal static bool UsesCallerUserName(SemanticPolicy policy) => SemanticCallerUserName.UsesCallerUserName(policy.Condition);
+
     internal static string PolicyValuesName(SemanticApplicationContext context) =>
         context.Domain.Count == 0 ? "PolicyValues" : $"global::{context.RootNamespace}.GeneratedPolicies.PolicyValues";
 
@@ -54,6 +57,22 @@ internal static class SemanticStatePolicyRendering
             : claims;
     }
 
+    internal static string SpecificationPrincipal(SemanticCaller caller, bool policyUsesUserName, bool queryUsesCallerKey = false)
+    {
+        var authentication = caller.Authenticated ? "\"Screenplay\"" : "null";
+        var claims = CallerClaims(caller, queryUsesCallerKey);
+        if (!policyUsesUserName)
+            return $"new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}))";
+
+        // The dedicated userName must win over fixture claims, even when the fixture omits it.
+        var nameClaimType = "urn:cratis:stage:fixture:user-name";
+        while (caller.Claims.Any(claim => claim.Type.Equals(nameClaimType, StringComparison.OrdinalIgnoreCase))) nameClaimType += ":name";
+        var type = CSharpCodeBuilder.StringLiteral(nameClaimType);
+        var userName = CSharpCodeBuilder.StringLiteral(caller.UserName ?? string.Empty);
+        claims = claims.Append($"new global::System.Security.Claims.Claim({type}, {userName})");
+        return $"new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}, {type}, global::System.Security.Claims.ClaimTypes.Role))";
+    }
+
     internal static bool UsesCallerId(SemanticPolicy policy) =>
         Leaves(policy.Condition).Any(leaf => UsesCallerId(leaf.Condition));
 
@@ -63,10 +82,13 @@ internal static class SemanticStatePolicyRendering
     internal static string Available(SemanticPolicyReference reference) => Identifiers.EscapeKeyword($"{Prefix(reference)}Available");
 
     internal static SemanticReadScope Scope(SemanticPolicy policy, SemanticPolicyReference reference, SemanticApplicationContext context) =>
-        new(policy, context, alias => $"{Prefix(reference)}{Identifiers.ToPascalCase(alias)}");
+        new(policy, context, alias => $"{Prefix(reference)}{Identifiers.ToPascalCase(alias)}")
+        {
+            CallerUserName = UsesCallerUserName(policy) ? CallerUserNameLocal(reference) : null
+        };
 
-    internal static string Leaf(SemanticStatePolicyCondition state, SemanticApplicationContext context, SemanticReadScope scope, string? callerId = null) =>
-        SemanticConditionRendering.Render(state.Condition, new([], string.Empty, context, Reads: scope, CallerId: callerId));
+    internal static string Leaf(SemanticStatePolicyCondition state, SemanticApplicationContext context, SemanticReadScope scope, string? callerId = null, string? callerUserName = null) =>
+        SemanticConditionRendering.Render(state.Condition, new([], string.Empty, context, Reads: scope, CallerId: callerId, CallerUserName: callerUserName ?? scope.CallerUserName));
 
     internal static string Source(SemanticPolicyReference reference, SemanticPolicyRead read) =>
         reference.Mappings.IsDefaultOrEmpty ? read.By : reference.Mappings.FirstOrDefault(mapping => mapping.Input == read.By)?.Property ?? read.By;
@@ -125,6 +147,13 @@ internal static class SemanticStatePolicyRendering
             builder.Line($"if ({PolicyValuesName(context)}.CallerId(context) is null) {available} = false;");
         }
 
+        if (UsesCallerUserName(policy))
+        {
+            var userName = CallerUserNameLocal(reference);
+            builder.Line($"var {userName} = {PolicyValuesName(context)}.CallerUserName(context.Principal);")
+                .Line($"if ({userName} is null) {available} = false;");
+        }
+
         foreach (var read in policy.Reads)
         {
             var view = context.ReadModels[read.ReadModel];
@@ -159,6 +188,8 @@ internal static class SemanticStatePolicyRendering
             ? $"{values}.Path((context.Resource as global::Cratis.Arc.Commands.CommandContext)?.Command, {System.Text.Json.JsonSerializer.Serialize(context.MemberNames.PropertyPath(properties, source))}{targetType})"
             : $"{values}.Query(context, {System.Text.Json.JsonSerializer.Serialize(argument)}, {System.Text.Json.JsonSerializer.Serialize(QueryPath(source))}{targetType})";
     }
+
+    static string CallerUserNameLocal(SemanticPolicyReference reference) => $"__stage{Prefix(reference)}CallerUserName";
 
     static string QueryPath(string path) => path.Split('.') is { Length: > 1 } parts
         ? $"{Identifiers.ToCamelCase(parts[0])}.{string.Join('.', parts.Skip(1).Select(Identifiers.ToPascalCase))}"

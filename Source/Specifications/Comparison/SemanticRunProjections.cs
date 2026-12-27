@@ -14,6 +14,7 @@ using Cratis.Chronicle.Testing.ReadModels;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Execution;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 using Cratis.Stage.Rendering.Cratis.Semantics.Projections;
 using Cratis.Stage.Semantics;
@@ -48,6 +49,8 @@ internal static partial class SemanticRunProjections
             .Concat(specification.ThenReadModels.Select(state => state.ReadModel))
             .Concat(specification.ThenAbsentReadModels.Select(state => state.ReadModel))
             .Concat(specification.ThenQueries.Select(query => plan.Queries[query.Query].ReadModel))
+            .Concat(specification.ThenQueries.SelectMany(assertion =>
+                NarrowingReadModels(plan, plan.Queries[assertion.Query])))
             .Concat(plan.Projections.Values.Where(projection => projection.Target != SemanticProjectionTargetKind.Event && facts.Any(fact => SemanticProjectionObservation.Observes(projection, fact.EventContract)))
                 .Select(projection => projection.ReadModel)).Where(plan.ReadModels.ContainsKey).Distinct();
 
@@ -79,6 +82,14 @@ internal static partial class SemanticRunProjections
             };
         }
     }
+
+    static IEnumerable<SemanticId> NarrowingReadModels(SemanticExecutionPlan plan, SemanticKeyedQuery query) =>
+        SemanticCallerUserName.Uses(query.Narrowing, plan.Model.Application)
+            ? plan.Model.Application.Policies
+                .Where(policy => policy.Name == query.Narrowing!.Name && !policy.Reads.IsDefaultOrEmpty)
+                .SelectMany(policy => policy.Reads)
+                .Select(read => read.ReadModel)
+            : [];
 
     static SemanticBodyExecution? ReducerBodies(SemanticExecutionPlan plan, SemanticId id, SemanticRunContext context) =>
         context.Facts.Count > 0 && SemanticReducerWorld.Reduces(plan, id) ? context.BodyExecution : null;

@@ -4,6 +4,7 @@
 using System.Runtime.CompilerServices;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Contracts.Specifications.Semantic;
 
 namespace Cratis.Stage.Semantics;
@@ -34,6 +35,9 @@ internal static class SemanticPlanAdmission
         var readModel = artifact;
         if (plan.Queries.TryGetValue(artifact, out var query))
         {
+            if (SemanticCallerUserName.RefusesLiveNarrowing(query, plan.Model.Application))
+                return new(StageExecutionCapability.Query, artifact.ToString(), SemanticCallerUserName.LiveNarrowingRefusal);
+
             capability = StageExecutionCapability.Query;
             readModel = query.ReadModel;
         }

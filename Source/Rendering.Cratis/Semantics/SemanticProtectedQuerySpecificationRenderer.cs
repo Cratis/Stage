@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Specifications;
@@ -52,7 +53,7 @@ internal static class SemanticProtectedQuerySpecificationRenderer
         RenderFixtureServices(builder, specification, query, context, liveCalendar);
         Write(builder, Seeds(specification, expected, foldReplay, context, types, liveCalendar));
         builder.EndBlock().BlankLine().OpenBlock("async global::System.Threading.Tasks.Task Because()");
-        if (!liveCalendar) RenderPrincipal(builder, specification, query);
+        if (!liveCalendar) RenderPrincipal(builder, specification, query, context);
         builder.Line($"_result = await _scenario.Perform(nameof({readModelName}.{context.MemberNames.Query(query)}), new global::Cratis.Arc.Queries.QueryArguments {{ {Arguments(expected, context, types)} }});")
             .EndBlock().BlankLine();
 
@@ -62,12 +63,12 @@ internal static class SemanticProtectedQuerySpecificationRenderer
         return new(Path.Combine([.. SliceNaming.FolderPath(located.Path), $"{name}.cs"]), types.SpecificationContent(builder));
     }
 
-    static void RenderPrincipal(CSharpCodeBuilder builder, SemanticSpecification specification, SemanticKeyedQuery query)
+    static void RenderPrincipal(CSharpCodeBuilder builder, SemanticSpecification specification, SemanticKeyedQuery query, SemanticApplicationContext context)
     {
-        var caller = specification.GivenCaller;
-        var claims = caller is null ? [] : Policies.SemanticStatePolicyRendering.CallerClaims(caller, query.Argument?.Source is not null);
-        var authentication = caller?.Authenticated == true ? "\"Screenplay\"" : "null";
-        builder.Line($"var principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}));")
+        var principal = specification.GivenCaller is { } caller
+            ? Policies.SemanticStatePolicyRendering.SpecificationPrincipal(caller, SemanticCallerUserName.Uses(query, context.Application), query.Argument?.Source is not null)
+            : "new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([], null))";
+        builder.Line($"var principal = {principal};")
             .Line("using var scope = _principalAccessor.BeginScope(principal);");
     }
 

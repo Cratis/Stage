@@ -95,6 +95,7 @@ public class when_comparing_with_the_audited_gate : Specification
         (new(83, 0), new(83, 0)),
         (new(84, 0), new(84, 0)),
         (new(85, 0), new(85, 0)),
+        (new(87, 0), new(87, 0)),
         (new(88, 0), new(88, 0))
     ];
 

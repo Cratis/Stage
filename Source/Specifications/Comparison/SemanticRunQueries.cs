@@ -4,6 +4,8 @@
 using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Semantics;
+using Cratis.Stage.Specifications.Commands;
 
 namespace Cratis.Stage.Specifications.Comparison;
 
@@ -29,12 +31,31 @@ internal static class SemanticRunQueries
     {
         var query = plan.Queries[assertion.Query];
 
-        return SemanticRunQueryTones.Apply(plan, query, specification, [.. projected.Where(row => row.ReadModel == query.ReadModel &&
+        var rows = NarrowByCallerUserName(plan, query, specification?.GivenCaller, projected);
+        return SemanticRunQueryTones.Apply(plan, query, specification, [.. rows.Where(row => row.ReadModel == query.ReadModel &&
             (!query.KeyParts.IsDefaultOrEmpty && query.KeyParts.Length > 1
                 ? SemanticExpectationComparer.AreEqual(row.Key, assertion.Key)
                 : query.KeyProperty is null || Matches(row, query.KeyProperty.Value, assertion.Key)) &&
             assertion.Filters.All(filter => Matches(row, query.Filters.Single(candidate => candidate.Id == filter.Filter), filter.Value)))]);
     }
+
+    static IEnumerable<SemanticRunProjections.Projected> NarrowByCallerUserName(
+        SemanticExecutionPlan plan,
+        SemanticKeyedQuery query,
+        SemanticCaller? caller,
+        IEnumerable<SemanticRunProjections.Projected> projected)
+    {
+        var application = plan.Model.Application;
+        if (query.Narrowing is not { } reference || !SemanticCallerUserName.Uses(reference, application)) return projected;
+        if (caller is null || !SemanticCallerUserName.IsUsable(caller) || query.Delivery != SemanticQueryDelivery.Snapshot) return [];
+
+        var policy = application.Policies.Single(candidate => candidate.Name == reference.Name);
+        var world = projected.ToLookup(row => row.ReadModel);
+        return world[query.ReadModel].Where(row => SemanticPolicyEvaluator.AllowsNarrowedRow(
+            query, plan, policy, reference, caller, Instance(row), model => world[model].Select(Instance)));
+    }
+
+    static SemanticReadModelInstance Instance(SemanticRunProjections.Projected row) => new(row.ReadModel, row.Key, row.Values);
 
     // Empty text leaves the query unconstrained. Screenplay keeps its case-folding inputs internal, so only scalar text search folds here.
     static bool Matches(SemanticRunProjections.Projected row, SemanticQueryFilter filter, SemanticValue value) =>

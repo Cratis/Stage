@@ -38,6 +38,11 @@ internal sealed class SemanticReadScope
     }
 
     /// <summary>
+    /// Gets the local holding the resolved policy caller's user name, if the policy uses it.
+    /// </summary>
+    internal string? CallerUserName { get; init; }
+
+    /// <summary>
     /// Gets the C# local that holds the named read in the Handle method.
     /// </summary>
     /// <param name="read">The read name.</param>

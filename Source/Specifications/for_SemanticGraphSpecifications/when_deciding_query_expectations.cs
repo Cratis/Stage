@@ -3,6 +3,7 @@
 
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Specifications.Semantic;
 using Cratis.Stage.Semantics;
 
 namespace Cratis.Stage.Specifications.for_SemanticGraphSpecifications;
@@ -116,6 +117,24 @@ public class when_deciding_query_expectations : Specification
         var (passed, same) = Decide($"{caller}        then query OpsMembers\n{rows}", protectedModel);
         passed.ShouldEqual(passes);
         same.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData("          userName \"kari\"\n", SemanticSpecificationOutcome.Unsupported)]
+    [InlineData("          authenticated\n          userName \" \"\n", SemanticSpecificationOutcome.Unsupported)]
+    [InlineData("          authenticated\n", SemanticSpecificationOutcome.Passed)]
+    public async Task should_refuse_an_unusable_user_name_only_when_it_is_explicit(string caller, SemanticSpecificationOutcome outcome)
+    {
+        var source = StateProtectedModel.Replace("$identity.id", "$identity.userName", StringComparison.Ordinal) +
+            $"      specification S\n{Seed}{GivenOwner}        given caller\n{caller}{Members(Ops, string.Empty)}        then denied\n";
+        var catalog = SemanticIdentityCatalog.Empty(ApplicationIdentity.Create("M"));
+        var document = SemanticSourceDocument.Create(catalog.ResolveDocument("m"), "m", "M.play", source);
+        var compilation = new SemanticModelCompiler().Compile("M", SemanticDocumentSet.Create([document], catalog));
+        Assert.True(compilation.Success, string.Join("; ", compilation.Diagnostics));
+        var plan = SemanticExecutionPlan.Compile(compilation.Value!.Model).Plan!;
+        var result = (await new SemanticSpecificationExecutor().Run(plan, SemanticSpecificationSelection.All, new())).Results.Single();
+        result.Outcome.ShouldEqual(outcome);
+        if (outcome == SemanticSpecificationOutcome.Unsupported) result.Unsupported!.Capability.ShouldEqual(StageExecutionCapability.Authorization);
     }
 
     // A policy's recorded state comes from the given and appended events, as in the reference runner. The seeded graph supplies none.

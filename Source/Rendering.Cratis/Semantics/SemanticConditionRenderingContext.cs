@@ -17,6 +17,7 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <param name="Calendar">The C# zone expression used for date projections.</param>
 /// <param name="Presence">Whether a comparison of an optional property with null may be rendered. Only command productions allow it.</param>
 /// <param name="CallerId">An optional expression for the caller identifier resolved before row narrowing.</param>
+/// <param name="CallerUserName">An optional expression for the caller user name resolved before row narrowing.</param>
 internal sealed record SemanticConditionRenderingContext(
     IReadOnlyList<SemanticProperty> Properties,
     string Receiver,
@@ -26,4 +27,5 @@ internal sealed record SemanticConditionRenderingContext(
     string? Clock = null,
     string Calendar = SemanticCommandClockRendering.UtcZone,
     bool Presence = false,
-    string? CallerId = null);
+    string? CallerId = null,
+    string? CallerUserName = null);

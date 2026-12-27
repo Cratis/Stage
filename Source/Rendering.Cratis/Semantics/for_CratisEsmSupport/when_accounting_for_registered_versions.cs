@@ -18,9 +18,6 @@ public class when_accounting_for_registered_versions : Specification
         // Time is refused until storage preserves all seven fractional digits.
         new(86, 0),
 
-        // $identity.userName in a policy is refused until Stage resolves the caller's user name (Cratis/Stage#1547).
-        new(87, 0),
-
         // A stream id prefix is refused until Stage stores and reads the prefixed stream ids (Cratis/Stage#1564).
         new(89, 0)
     ];

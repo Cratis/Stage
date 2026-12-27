@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
@@ -42,8 +43,9 @@ internal static class SemanticEmptyQuerySpecificationRenderer
             .Line("_scenario.Services.AddSingleton<global::Cratis.Chronicle.ReadModels.IReadModels>(readModels);");
         if (specification.GivenCaller is { } caller)
         {
-            var claims = Policies.SemanticStatePolicyRendering.CallerClaims(caller, query.Argument?.Source is not null);
-            builder.Line($"_principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {(caller.Authenticated ? "\"Screenplay\"" : "null")}));")
+            var policyUsesName = SemanticCallerUserName.Uses(query, context.Application);
+            var principal = Policies.SemanticStatePolicyRendering.SpecificationPrincipal(caller, policyUsesName, query.Argument?.Source is not null);
+            builder.Line($"_principal = {principal};")
                 .Line("_scenario.Services.AddSingleton<global::Cratis.Arc.Authorization.ICurrentPrincipalAccessor>(_principalAccessor);");
         }
         if (query.Argument?.Source is not null || SemanticAnonymousAccess.RequiresCaller(query.Authorization, context.Application.Policies))

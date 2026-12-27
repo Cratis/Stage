@@ -27,6 +27,14 @@ public class when_an_observable_query_narrows_its_rows
         Assert.True(snapshot.Success, opaque_policy_model.Errors(snapshot));
     }
 
+    [Fact]
+    public void should_refuse_the_query_in_a_state_change_slice()
+    {
+        var source = Source("vessel.approved == true", "observable ").Replace("slice StateView VesselList", "slice StateChange RegisterVessel", StringComparison.Ordinal);
+        var plan = opaque_policy_model.Plan(source);
+        Assert.Contains(plan.Diagnostics, diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && diagnostic.Code == "STAGE-ESM-016");
+    }
+
     static string Source(string condition, string delivery) => $$"""
         concept VesselId : String
         policy MayList

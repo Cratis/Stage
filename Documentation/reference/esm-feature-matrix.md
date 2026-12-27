@@ -155,8 +155,8 @@ Other refusals apply to the single command, trigger, reaction or specification, 
 | --- | --- | --- | --- |
 | `Time` primitive (ESM v86) | The model is refused | The model is refused, including on the legacy syntax path | `STAGE-ESM-016` |
 | `$identity.userName` in a policy condition (ESM v87) | Runs for commands, queries and snapshot narrowing | Renders for commands, keyed queries and snapshot narrowing | Legacy `eventmodel` is refused |
-| Observable query with `narrow` (ESM v47) | The query is refused; the rest of the model runs | The model is refused. A snapshot query with `narrow` renders | `STAGE-ESM-016` |
-| Specification asserting results of a query narrowed by a policy using `$identity.userName` | Applies snapshot row narrowing | Refuses the specification because generated specifications do not apply row narrowing | `STAGE-ESM-011` |
+| Observable query with `narrow` (ESM v47) | The query is refused; the rest of the model runs | The model is refused. A snapshot query with a supported `narrow` policy renders | `STAGE-ESM-016` |
+| Specification asserting results of a query narrowed by a policy using `$identity.userName` | Applies snapshot row narrowing when the query shape can be asserted; an unfiltered list cannot | Refuses the specification because generated specifications do not apply row narrowing | `STAGE-ESM-011` |
 | `given caller` with an explicit unusable `userName`, when an evaluated policy uses `$identity.userName` | Specification is refused, unlike in Screenplay | No specification is generated | `userName` needs an authenticated caller and a non-blank value |
 | Presence tests in `produces when` (ESM v88) | Runs | Renders; an optional event property filled from an optional input stays refused | `STAGE-ESM-006`; `STAGE-CRATIS-PRESENCE-001` on the legacy syntax path |
 | Stream id `prefix` (ESM v89) | The model is refused | The model is refused | `STAGE-ESM-016` |

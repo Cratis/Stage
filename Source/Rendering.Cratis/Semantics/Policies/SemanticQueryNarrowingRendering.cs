@@ -38,9 +38,9 @@ internal static class SemanticQueryNarrowingRendering
             return true;
         }
 
-        if (SemanticLiveNarrowing.Refusal(query) is { } refusal)
+        // The slice admission reports this for every slice kind.
+        if (SemanticLiveNarrowing.Refusal(query) is not null)
         {
-            diagnostics.Add(Error(refusal, query.Id));
             return false;
         }
 

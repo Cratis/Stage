@@ -38,13 +38,13 @@ internal static class SemanticQueryNarrowingRendering
             return true;
         }
 
-        var policy = context.Application.Policies.Single(candidate => candidate.Name == reference.Name);
-        if (SemanticCallerUserName.RefusesLiveNarrowing(query, context.Application))
+        if (SemanticLiveNarrowing.Refusal(query) is { } refusal)
         {
-            diagnostics.Add(Error(SemanticCallerUserName.LiveNarrowingRefusal, query.Id));
+            diagnostics.Add(Error(refusal, query.Id));
             return false;
         }
 
+        var policy = context.Application.Policies.Single(candidate => candidate.Name == reference.Name);
         if (!context.ReadModels.TryGetValue(query.ReadModel, out var model) || model.Properties.FirstOrDefault(property => property.IsIdentifier) is null)
         {
             diagnostics.Add(Error($"Query '{query.Name}' narrows rows of a read model that has no key to return them by.", query.Id));

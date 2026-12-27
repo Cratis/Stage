@@ -156,7 +156,7 @@ when that claim is absent. The supplied values must agree exactly and the name m
 name, the policy denies, even for `!=`, `not` or `or`. Stage never substitutes `$identity.id` for a missing name.
 
 A user name can change or be reused. Use a stable identifier instead when authorization must follow the same account
-across name changes. Snapshot row narrowing supports this comparison; observable row narrowing does not.
+across name changes. Snapshot row narrowing supports this comparison.
 
 A Stage specification that evaluates such a policy can set `userName` on its `given caller`. Unlike Screenplay,
 Stage refuses the specification if it sets a blank name or does not declare `authenticated`. Omitting `userName`

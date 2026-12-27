@@ -87,6 +87,7 @@ Sandbox personas are off in both modes.
 
 - **Bundled kernel (default)**: runs in the container against the configured database with authentication on and its API and Workbench off. Data survives a restart. Expose only port `9090`; keep the kernel port `35000` inside the pod with no Service or host port.
 - **External kernel**: mount its connection string as a file and point `CRATIS_CHRONICLE_CONNECTION_STRING_FILE` at it. No kernel is started and `Stage:Published:Storage:*` is not required. A variable that names a missing, unreadable or empty file exits `78`; there is no fallback to the bundled kernel. Still set `Stage:Published:Storage:Type` to the external kernel's engine when Notes is enabled and the kernel stores in PostgreSQL or SQL Server.
+- **Silo state**: the Stage silo (ability-invocation ledger, inbound deliveries, workflow runs, jobs) keeps its grain state in MongoDB, using the published MongoDB connection and database `<eventStore>+silo`, or `Stage:Orleans:ConnectionString` (or `…ConnectionStringFile`) and `Stage:Orleans:DatabaseName` when set. Without any MongoDB (PostgreSql or MsSql storage, or an external kernel without `Stage:Orleans:ConnectionString`) the host starts with in-memory silo state and logs a warning: nothing survives a restart and `once` abilities are refused. Configure MongoDB for the silo; a later major release refuses to start without it. `Stage:Orleans:Storage=InMemory` chooses memory explicitly and silences the warning.
 - A connection with `auth=none` is refused. Outside loopback, `Stage:Published:Chronicle:ClientId` and `ClientSecret` must both be set.
 - Each application's data is isolated by its event store name on a shared storage server, which is why every published name must be different.
 
@@ -96,9 +97,11 @@ The frontend, the model's `/api` operations, `/.cratis/*`, `/stage/status`, `/st
 
 Everything else a sandbox offers answers `404`: API documentation, the Workbench proxy, the read-model browser, `/stage/load`, admission, specification runs and package endpoints. Prove behaviour in a sandbox before exporting.
 
+Silo grain storage: with `Stage:Orleans:Storage` unset and no MongoDB target (silo connection or published storage connection), grain state falls back to memory and the host logs a warning. An explicit `Stage:Orleans:Storage=MongoDB` without a connection, or a connection string file that cannot be read, is a configuration refusal (exit `78`); an unreadable secret never becomes memory-only grains. In memory mode, whether by fallback or `Stage:Orleans:Storage=InMemory`, `once` abilities are refused unless `Stage:Invocations:AllowVolatileOnce=true` accepts that a restart can repeat the effect.
+
 ## Checks
 
 - Export exits `0` and the manifest's `authentication` and `sinks` match what the deployment provides.
 - The host starts without exit `78`.
 - An unauthenticated request to a protected operation is refused, and a request with principal headers sent directly to Stage (not through the proxy) is treated as unauthenticated.
-- Data is still there after a restart.
+- Data is still there after a restart. Silo state (workflow runs, the invocation ledger, deliveries, jobs) lives in MongoDB database `<eventStore>+silo` on the storage connection, or in the database named by `Stage:Orleans:ConnectionString` and `Stage:Orleans:DatabaseName`. Without a MongoDB target it falls back to memory with a warning and is lost on restart, and a later major release will refuse to start. With PostgreSQL, SQL Server or an external kernel, set `Stage:Orleans:ConnectionString`.

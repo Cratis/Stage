@@ -128,6 +128,7 @@ public class when_building_availability(when_building_availability.context fixtu
                 #if DEBUG
                 using Cratis.Arc.Availability;
                 using Cratis.Arc.Availability.Audiences;
+                using Cratis.Arc.Availability.Suspensions;
                 using Cratis.Specifications;
                 using Cratis.Types;
                 using Microsoft.Extensions.DependencyInjection;
@@ -207,6 +208,8 @@ public class when_building_availability(when_building_availability.context fixtu
 
                         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Production });
                         builder.Services.AddSingleton<IAudienceSource>(source);
+                        // Suspensions are otherwise read from Chronicle, which this host does not run. Nothing is suspended here.
+                        builder.Services.AddSingleton<ISuspensionSource, InMemorySuspensionSource>();
                         builder.Services.AddSingleton(types);
                         builder.Services.AddSingleton<IAvailabilitySubjectProvider>(new Tenant(tenant));
                         global::Fleet.GeneratedProvides.Registration.Register(builder.Services);

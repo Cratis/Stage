@@ -44,6 +44,14 @@ internal static partial class SemanticAvailabilityRendering
         return builder.ToString();
     }
 
+    static void AppendScopeGateRegistration(CSharpCodeBuilder builder, SemanticApplicationContext context)
+    {
+        if (ScopeGates(context).Count != 0)
+        {
+            builder.Line("global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::Microsoft.Extensions.Hosting.IHostedService, ScopeGateValidation>(services);");
+        }
+    }
+
     static void AppendScopeGateAttribute(CSharpCodeBuilder builder) =>
         builder
             .Summary("Puts the gate the model declares for a namespace on the scope marker of that namespace.")

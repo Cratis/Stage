@@ -185,11 +185,7 @@ internal static partial class SemanticAvailabilityRendering
         }
 
         builder.Line("}, engine);");
-        if (ScopeGates(context).Count != 0)
-        {
-            builder.Line("global::Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<global::Microsoft.Extensions.Hosting.IHostedService, ScopeGateValidation>(services);");
-        }
-
+        AppendScopeGateRegistration(builder, context);
         builder.BlankLine();
         AppendManifest(builder, context);
         builder

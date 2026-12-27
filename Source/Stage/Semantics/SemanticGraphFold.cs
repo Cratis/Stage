@@ -3,6 +3,7 @@
 
 using System.Collections.Immutable;
 using System.Globalization;
+using Cratis.Screenplay;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 
@@ -15,30 +16,8 @@ public static class SemanticGraphFold
 {
     public const string DefaultClock = "2000-01-01T00:00:00.0000000Z";
 
-    public static ImmutableArray<string> Decide(SemanticApplication application, SemanticGraphSpecification specification)
-    {
-        var state = new SemanticGraphState(application);
-        foreach (var step in specification.GivenGraphs) state.Seed(step);
-        foreach (var @event in specification.Given.Concat(specification.WhenAppended is null ? [] : [specification.WhenAppended]))
-        {
-            state.Apply(@event, specification.Clock ?? DefaultClock);
-        }
-
-        var failures = ImmutableArray.CreateBuilder<string>();
-        foreach (var step in specification.ThenGraphs)
-        {
-            foreach (var element in step.Elements) state.Assert(step.Graph, element, failures);
-        }
-
-        var readModels = SemanticGraphQueries.ReadModels(application);
-        var authorization = new SemanticGraphSpecificationAuthorization(application, specification);
-        foreach (var expectation in specification.ThenQueries)
-        {
-            if (authorization.ShouldAssert(expectation, failures)) SemanticGraphQueries.Assert(application, readModels, state, expectation, failures);
-        }
-
-        return failures.ToImmutable();
-    }
+    public static ImmutableArray<string> Decide(SemanticApplication application, SemanticGraphSpecification specification) =>
+        Decide(application, specification, LanguageVersion.V83, SemanticVersion.V83);
 
     public static SemanticGraphState Fold(SemanticApplication application, IEnumerable<SemanticFact> facts)
     {
@@ -57,6 +36,31 @@ public static class SemanticGraphFold
         if (application.Graphs.IsDefault || application.Graphs.All(candidate => candidate.Name != graph)) return null;
 
         return Fold(application, facts).ReadBack(graph);
+    }
+
+    internal static ImmutableArray<string> Decide(SemanticApplication application, SemanticGraphSpecification specification, LanguageVersion languageVersion, SemanticVersion semanticVersion)
+    {
+        var state = new SemanticGraphState(application);
+        foreach (var step in specification.GivenGraphs) state.Seed(step);
+        foreach (var @event in specification.Given.Concat(specification.WhenAppended is null ? [] : [specification.WhenAppended]))
+        {
+            state.Apply(@event, specification.Clock ?? DefaultClock);
+        }
+
+        var failures = ImmutableArray.CreateBuilder<string>();
+        foreach (var step in specification.ThenGraphs)
+        {
+            foreach (var element in step.Elements) state.Assert(step.Graph, element, failures);
+        }
+
+        var readModels = SemanticGraphQueries.ReadModels(application);
+        var authorization = new SemanticGraphSpecificationAuthorization(application, specification, languageVersion, semanticVersion);
+        foreach (var expectation in specification.ThenQueries)
+        {
+            if (authorization.ShouldAssert(expectation, failures)) SemanticGraphQueries.Assert(application, readModels, state, expectation, failures);
+        }
+
+        return failures.ToImmutable();
     }
 
     internal static string? Canon(SemanticValue? value) => value switch

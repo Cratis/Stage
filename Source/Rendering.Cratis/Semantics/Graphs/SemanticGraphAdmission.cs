@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Semantics;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics.Graphs;
 
@@ -175,6 +176,8 @@ internal static class SemanticGraphAdmission
             foreach (var specification in context.Application.GraphSpecifications)
             {
                 var label = $"Graph specification '{specification.Name}' of slice '{specification.Owner}'";
+                if (SemanticCallerUserName.RefusesGraphFixture(context.Application, specification)) continue;
+
                 if (!HasPrecondition(specification))
                 {
                     Diagnostic(Specification, $"{label} appends no event, so there is nothing for the generated GraphScenario to project.");

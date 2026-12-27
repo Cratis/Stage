@@ -3,6 +3,7 @@
 
 using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 
@@ -38,6 +39,12 @@ internal static class SemanticQueryNarrowingRendering
         }
 
         var policy = context.Application.Policies.Single(candidate => candidate.Name == reference.Name);
+        if (SemanticCallerUserName.RefusesLiveNarrowing(query, context.Application))
+        {
+            diagnostics.Add(Error(SemanticCallerUserName.LiveNarrowingRefusal, query.Id));
+            return false;
+        }
+
         if (!context.ReadModels.TryGetValue(query.ReadModel, out var model) || model.Properties.FirstOrDefault(property => property.IsIdentifier) is null)
         {
             diagnostics.Add(Error($"Query '{query.Name}' narrows rows of a read model that has no key to return them by.", query.Id));
@@ -101,7 +108,11 @@ internal static class SemanticQueryNarrowingRendering
                 .Line("/// <inheritdoc/>")
                 .OpenBlock($"protected override async global::System.Threading.Tasks.ValueTask<global::System.Collections.Generic.IEnumerable<{keyType}>> GetAllowedKeys(global::Cratis.Arc.Queries.QueryContext context)")
                 .Line($"var allowed = new global::System.Collections.Generic.List<{keyType}>();");
+            var usesCallerUserName = SemanticStatePolicyRendering.UsesCallerUserName(policy);
             if (usesCaller) AppendCaller(builder, context, typeName, policy);
+
+            if (usesCallerUserName)
+                builder.Line($"if ({SemanticStatePolicyRendering.PolicyValuesName(context)}.CallerUserName(__stagePrincipal) is not {{ }} __stageCallerUserName) return allowed;");
 
             builder.Line($"foreach (var row in await readModels.GetInstances<{typeName}>())")
                 .OpenBlock(string.Empty)
@@ -146,7 +157,7 @@ internal static class SemanticQueryNarrowingRendering
     }
 
     static bool UsesCaller(SemanticKeyedQuery query, SemanticPolicy policy) =>
-        query.Delivery == SemanticQueryDelivery.Snapshot && (SemanticStatePolicyRendering.UsesCallerId(policy) || UsesAuthenticated(policy.Condition));
+        query.Delivery == SemanticQueryDelivery.Snapshot && (SemanticStatePolicyRendering.UsesCallerId(policy) || SemanticStatePolicyRendering.UsesCallerUserName(policy) || UsesAuthenticated(policy.Condition));
 
     static void AppendCaller(CSharpCodeBuilder builder, SemanticApplicationContext context, string typeName, SemanticPolicy policy)
     {
@@ -171,7 +182,7 @@ internal static class SemanticQueryNarrowingRendering
     static string CallerCondition(SemanticPolicyCondition condition, SemanticApplicationContext context, SemanticReadScope scope) => condition switch
     {
         SemanticAuthenticatedCondition => "(__stagePrincipal.Identity?.IsAuthenticated == true)",
-        SemanticStatePolicyCondition state => SemanticStatePolicyRendering.Leaf(state, context, scope, "__stageCallerId"),
+        SemanticStatePolicyCondition state => SemanticStatePolicyRendering.Leaf(state, context, scope, "__stageCallerId", "__stageCallerUserName"),
         SemanticNotPolicyCondition not => $"!({CallerCondition(not.Operand, context, scope)})",
         SemanticLogicalPolicyCondition logical => $"({CallerCondition(logical.Left, context, scope)} {(logical.Operator == SemanticLogicalOperator.And ? "&&" : "||")} {CallerCondition(logical.Right, context, scope)})",
         _ => throw UnsupportedSemanticRendering.For(nameof(SemanticPolicyCondition), condition.GetType().Name)

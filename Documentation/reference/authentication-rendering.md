@@ -148,6 +148,20 @@ A snapshot query that narrows its rows with such a policy calls `ResolveCallerId
 - An empty or blank identifier from the hook means the caller has no identifier. It does not fall back to the claims.
 - Read the caller from `context.Principal`, and the query from `context.Resource`, which is the `QueryContext`. `context.Values`, `context.ProvidedValues` and `context.ValuesAs<T>()` have no provided values here. A hook that needs one of them leaves the identifier unset, so the default claims decide, or fails the query.
 
+## The caller's user name in a policy
+
+A state policy can compare recorded text with `$identity.userName`. The first identity must be authenticated.
+Stage collects names from authenticated identities, using each identity's name claim type or `preferred_username`
+when that claim is absent. The supplied values must agree exactly and the name must not be blank. Without a usable
+name, the policy denies, even for `!=`, `not` or `or`. Stage never substitutes `$identity.id` for a missing name.
+
+A user name can change or be reused. Use a stable identifier instead when authorization must follow the same account
+across name changes. Snapshot row narrowing supports this comparison; observable row narrowing does not.
+
+A Stage specification that evaluates such a policy can set `userName` on its `given caller`. Unlike Screenplay,
+Stage refuses the specification if it sets a blank name or does not declare `authenticated`. Omitting `userName`
+is valid and makes the policy deny the caller.
+
 ## Personas
 
 A persona holds policies. `Personas.cs` records, per persona, the smallest set of roles and claims that satisfies all of its policies, in the order Screenplay's persona callers use. `Personas.Holds` is true for a caller who has all of them. A persona whose policies are not requirements on authentication, roles or claims cannot be reduced to roles and claims, is never matched and is reported as `STAGE-AUTH-002`.

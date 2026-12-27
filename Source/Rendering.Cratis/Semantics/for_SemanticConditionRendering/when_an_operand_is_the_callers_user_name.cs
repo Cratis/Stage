@@ -10,8 +10,7 @@ using Xunit;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics.for_SemanticConditionRendering;
 
-// The operand carries neither a property nor a value, so code that did not know the member would compare with nothing. Calling the renderer directly
-// skips the admission that already refuses the model.
+// A malformed operand cannot stand for both caller details.
 public class when_an_operand_is_the_callers_user_name : Specification
 {
     SemanticApplicationContext _context = null!;
@@ -50,16 +49,15 @@ public class when_an_operand_is_the_callers_user_name : Specification
     [Theory]
     [InlineData(SemanticComparisonOperator.Equal)]
     [InlineData(SemanticComparisonOperator.NotEqual)]
-    public void should_neither_admit_nor_render_the_comparison(SemanticComparisonOperator @operator)
+    public void should_refuse_a_comparison_that_combines_both_details_on_one_operand(SemanticComparisonOperator @operator)
     {
         var recorded = (SemanticStatePolicyCondition)((SemanticLogicalPolicyCondition)_policy.Condition).Right;
         var identifier = (SemanticComparison)recorded.Condition with { Operator = @operator };
-        var userName = identifier with { Right = new SemanticConditionOperand(default, null) { CallerUserName = true } };
+        var userName = identifier with { Right = new SemanticConditionOperand(default, null) { CallerId = true, CallerUserName = true } };
 
         SemanticConditionRendering.CanRender(identifier, [], _context, reads: _reads).ShouldBeTrue();
         SemanticConditionRendering.CanRender(userName, [], _context, reads: _reads).ShouldBeFalse();
         SemanticConditionRendering.CanRender(userName with { Left = userName.Right, Right = userName.Left }, [], _context, reads: _reads).ShouldBeFalse();
-        SemanticConditionRendering.Render(identifier, Rendering()).ShouldContain("CallerId");
         Catch.Exception(() => SemanticConditionRendering.Render(userName, Rendering())).ShouldBeOfExactType<UnsupportedSemanticRendering>();
         Catch.Exception(() => SemanticConditionRendering.Render(userName with { Left = userName.Right, Right = userName.Left }, Rendering())).ShouldBeOfExactType<UnsupportedSemanticRendering>();
     }

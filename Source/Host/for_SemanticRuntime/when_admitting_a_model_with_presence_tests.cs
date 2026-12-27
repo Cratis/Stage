@@ -9,7 +9,6 @@ using Xunit;
 
 namespace Cratis.Stage.Host.for_SemanticRuntime;
 
-// ESM v88 also carries members of the versions before it that Stage refuses. Admitting the version must not admit those members.
 public class when_admitting_a_model_with_presence_tests : Specification
 {
     const string Command = "command";
@@ -26,10 +25,9 @@ public class when_admitting_a_model_with_presence_tests : Specification
     [InlineData(Narrowing, "recorded.author == CALLER")]
     [InlineData(Narrowing, "not (recorded.author == CALLER)")]
     [InlineData(Narrowing, "recorded.author == \"editor\" or recorded.author == CALLER")]
-    public void should_block_a_policy_that_uses_the_callers_user_name(string operation, string requirement)
+    public void should_admit_a_policy_on_either_caller_detail(string operation, string requirement)
     {
-        Blocking(operation, requirement.Replace("CALLER", "$identity.userName", StringComparison.Ordinal))
-            .Any(details => details.Contains("STAGE-ESM-016", StringComparison.Ordinal) && details.Contains("$identity.userName", StringComparison.Ordinal) && details.Contains("#1547", StringComparison.Ordinal)).ShouldBeTrue();
+        Blocking(operation, requirement.Replace("CALLER", "$identity.userName", StringComparison.Ordinal)).ShouldBeEmpty();
         Blocking(operation, requirement.Replace("CALLER", "$identity.id", StringComparison.Ordinal)).ShouldBeEmpty();
     }
 

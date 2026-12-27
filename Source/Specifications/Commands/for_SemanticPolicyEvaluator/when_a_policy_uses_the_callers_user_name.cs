@@ -6,7 +6,6 @@ using Cratis.Screenplay.Semantics.Execution;
 
 namespace Cratis.Stage.Specifications.Commands.for_SemanticPolicyEvaluator;
 
-// Admission refuses the caller's user name (Cratis/Stage#1547). These call the evaluator directly, so a policy that slips past admission still denies.
 public class when_a_policy_uses_the_callers_user_name : Specification
 {
     // Every condition holds for a caller whose detail is the recorded author, or somebody else where the condition asks for that.
@@ -18,13 +17,19 @@ public class when_a_policy_uses_the_callers_user_name : Specification
     [InlineData("authenticated or article.author == {0}", "bob")]
     [InlineData("article.author == {0} or authenticated", "bob")]
     [InlineData("article.author == $identity.id or article.author == {0}", "alice")]
-    public void should_deny_where_the_same_policy_on_the_identifier_allows(string condition, string caller)
+    public void should_require_each_caller_detail_used_by_the_policy(string condition, string caller)
     {
-        Allows(condition, "$identity.id", caller).ShouldBeTrue();
-        Allows(condition, "$identity.userName", caller).ShouldBeFalse();
+        Allows(condition, "$identity.id", caller, id: caller).ShouldBeTrue();
+        Allows(condition, "$identity.userName", caller, id: caller).ShouldBeFalse();
+        Allows(condition, "$identity.userName", caller, id: caller, userName: " ").ShouldBeFalse();
+        Allows(condition, "$identity.userName", caller, id: caller, userName: caller, authenticated: false).ShouldBeFalse();
+        Allows(condition, "$identity.userName", caller, id: caller, userName: caller).ShouldBeTrue();
+        if (condition.Contains("$identity.id", StringComparison.Ordinal))
+            Allows(condition, "$identity.userName", caller, userName: caller).ShouldBeFalse();
+        Allows(condition, "$identity.id", caller, userName: caller).ShouldBeFalse();
     }
 
-    static bool Allows(string condition, string detail, string caller)
+    static bool Allows(string condition, string detail, string caller, string? id = null, string? userName = null, bool authenticated = true)
     {
         var source = $$"""
             policy IsAuthor
@@ -73,11 +78,12 @@ public class when_a_policy_uses_the_callers_user_name : Specification
         var specification = plan.Specifications.Values.Single();
         var command = plan.Commands.Values.Single();
 
+        var givenCaller = specification.GivenCaller! with { Authenticated = authenticated, Id = id, UserName = userName };
         return SemanticPolicyEvaluator.Allows(
             command.Authorization,
             plan,
-            specification.GivenCaller,
-            SemanticPolicyEvaluator.Principal(specification.GivenCaller!),
+            givenCaller,
+            SemanticPolicyEvaluator.Principal(givenCaller),
             command,
             specification,
             readModel => specification.GivenReadModels.Where(given => given.ReadModel == readModel).Select(given => new SemanticReadModelInstance(given.ReadModel, given.Key, given.Values)));

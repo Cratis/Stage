@@ -5,6 +5,7 @@ using System.Security.Claims;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
 using Cratis.Stage.Contracts.Execution;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Contracts.Specifications.Semantic;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 using Cratis.Stage.Rendering.Cratis.Semantics.Projections;
@@ -22,6 +23,15 @@ public static partial class SemanticRunAdmission
 
         // A specification runs only its own slice (Screenplay decision 0115): admit what that slice runs, not other slices' reactions or captures.
         if (plan.IsolatedSlice is null && plan.SliceOf(specification.Id) is { } owner) plan = plan.IsolatedTo(owner);
+        if (SemanticCallerUserName.RefusesFixture(specification, plan.Model.Application, plan.Commands, plan.Queries))
+            return Block(StageExecutionCapability.Authorization, specification.Id, SemanticCallerUserName.FixtureRefusal);
+
+        foreach (var expected in specification.ThenQueries)
+        {
+            if (plan.Queries.TryGetValue(expected.Query, out var query) && SemanticCallerUserName.RefusesLiveNarrowing(query, plan.Model.Application))
+                return Block(StageExecutionCapability.Query, query.Id, SemanticCallerUserName.LiveNarrowingRefusal);
+        }
+
         var check = new RunCheck(plan, specification, bodies);
 
         return StructuralRefusal(check) ?? SemanticImplementationReach.ForSpecification(plan, specification, bodies) ?? BehaviorRefusal(check);

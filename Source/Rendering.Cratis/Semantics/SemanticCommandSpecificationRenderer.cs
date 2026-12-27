@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.Screenplay.Semantics;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
@@ -205,9 +206,9 @@ internal static partial class SemanticCommandSpecificationRenderer
         builder.OpenBlock("async global::System.Threading.Tasks.Task Because()");
         if (scope.Specification.GivenCaller is { } caller)
         {
-            var claims = Policies.SemanticStatePolicyRendering.CallerClaims(caller);
-            var authentication = caller.Authenticated ? "\"Screenplay\"" : "null";
-            builder.Line($"var principal = new global::System.Security.Claims.ClaimsPrincipal(new global::System.Security.Claims.ClaimsIdentity([{string.Join(", ", claims)}], {authentication}));")
+            var policyUsesName = SemanticCallerUserName.Uses(scope.Command.Authorization, scope.Context.Application);
+            var principal = Policies.SemanticStatePolicyRendering.SpecificationPrincipal(caller, policyUsesName);
+            builder.Line($"var principal = {principal};")
                 .Line("var principalOverride = new global::Cratis.Arc.Authorization.CurrentPrincipalAccessor(new global::Cratis.Arc.Http.HttpRequestContextAccessor());")
                 .Line("using var scope = principalOverride.BeginScope(principal);");
         }

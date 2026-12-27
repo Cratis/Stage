@@ -22,7 +22,7 @@ public class when_a_policy_compares_with_the_caller : Specification
         refusal.ShouldBeOfExactType<InvalidEventModel>();
         refusal.Message.ShouldContain("STAGE-ESM-016");
         refusal.Message.ShouldContain("$identity.userName");
-        refusal.Message.ShouldContain("#1547");
+        refusal.Message.ShouldContain("legacy eventmodel");
         Catch.Exception(() => Load(requirement, "$identity.id")).ShouldBeNull();
     }
 

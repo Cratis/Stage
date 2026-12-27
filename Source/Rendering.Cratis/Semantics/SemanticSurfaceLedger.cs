@@ -538,7 +538,7 @@ internal static class SemanticSurfaceLedger
 
         // ESM v87 compares a recorded property with the caller's user name, which Stage does not resolve yet (Cratis/Stage#1547). Later pairs carry
         // the member too, so it is refused here rather than by version: an operand read without it looks empty and must never become a comparison.
-        Add(entries, "SemanticConditionOperand", rejected("STAGE-ESM-016"), "CallerUserName");
+        Add(entries, "SemanticConditionOperand", rendered, "CallerUserName");
         Add(entries, "SemanticCaller", rendered, "Id");
 
         // ESM v42 screens are a stack-neutral UI contract; the backend target renders none of them and no screen changes a command, query or event.

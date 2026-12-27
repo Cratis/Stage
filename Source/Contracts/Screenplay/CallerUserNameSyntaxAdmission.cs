@@ -78,7 +78,7 @@ public sealed class CallerUserNameSyntaxAdmission : ScreenplaySyntaxWalker
     static InvalidEventModel Refusal(SourceLocation location) =>
         new(
             location.Path ?? "<source>",
-            [$"{Code}: Stage does not support $identity.userName in a policy condition yet (Cratis/Stage#1547), used at {location}."]);
+            [$"{Code}: The legacy eventmodel path cannot evaluate $identity.userName in a policy condition; use the semantic engine, used at {location}."]);
 
     void RefuseInPolicy(bool isUserName, SourceLocation location)
     {

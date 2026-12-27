@@ -4,6 +4,7 @@
 using System.Security.Claims;
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.Semantics.Policies;
 using Cratis.Stage.Specifications.Comparison;
 
@@ -44,6 +45,24 @@ internal static class SemanticPolicyEvaluator
         return Authorization(query.Authorization, plan, caller, Principal(caller), artifact, key, properties, instances);
     }
 
+    internal static bool AllowsNarrowedRow(
+        SemanticKeyedQuery query,
+        SemanticExecutionPlan plan,
+        SemanticPolicy policy,
+        SemanticPolicyReference reference,
+        SemanticCaller? caller,
+        SemanticReadModelInstance row,
+        Func<SemanticId, IEnumerable<SemanticReadModelInstance>> instances)
+    {
+        if (caller is not { Roles.IsDefault: false, Claims.IsDefault: false } || !SemanticCallerUserName.IsUsable(caller)) return false;
+
+        var properties = plan.ReadModels[query.ReadModel].Properties;
+        var values = row.Values.ToDictionary(value => value.TargetProperty, value => value.Value);
+        var artifact = properties.Where(property => values.ContainsKey(property.Id))
+            .ToDictionary(property => property.Name, property => values[property.Id], StringComparer.Ordinal);
+        return PolicyAllows(policy, reference, plan, caller, Principal(caller), artifact, row.Key, properties, instances);
+    }
+
     static ClaimsPrincipal Build(SemanticCaller caller, string authentication)
     {
         const string roleClaim = ClaimTypes.Role;
@@ -62,9 +81,9 @@ internal static class SemanticPolicyEvaluator
             throw new OpaquePolicyReached(reference.Name);
         }
 
-        if (UsesCallerUserName(policy.Condition))
+        if (SemanticCallerUserName.HasMixedOperand(policy.Condition) ||
+            (SemanticCallerUserName.UsesCallerUserName(policy.Condition) && !SemanticCallerUserName.IsUsable(caller)))
         {
-            // Admission refuses the caller's user name (Cratis/Stage#1547). A policy that still reaches this point denies, also under 'not' and 'or'.
             return false;
         }
 
@@ -84,7 +103,8 @@ internal static class SemanticPolicyEvaluator
             return false;
         }
 
-        return Condition(WithCallerId(policy.Condition, caller.Id), plan, caller, principal, artifact, subject, properties, state) == true;
+        var condition = WithCallerUserName(WithCallerId(policy.Condition, caller.Id), caller.UserName);
+        return Condition(condition, plan, caller, principal, artifact, subject, properties, state) == true;
     }
 
     static Dictionary<string, IReadOnlyDictionary<SemanticId, SemanticValue>>? ReadState(SemanticPolicy policy, SemanticPolicyReference reference, IReadOnlyDictionary<string, SemanticValue> artifact, Func<SemanticId, IEnumerable<SemanticReadModelInstance>>? instances)
@@ -125,21 +145,6 @@ internal static class SemanticPolicyEvaluator
         _ => false
     };
 
-    static bool UsesCallerUserName(SemanticPolicyCondition condition) => condition switch
-    {
-        SemanticStatePolicyCondition state => UsesCallerUserName(state.Condition),
-        SemanticNotPolicyCondition not => UsesCallerUserName(not.Operand),
-        SemanticLogicalPolicyCondition logical => UsesCallerUserName(logical.Left) || UsesCallerUserName(logical.Right),
-        _ => false
-    };
-
-    static bool UsesCallerUserName(SemanticCondition condition) => condition switch
-    {
-        SemanticComparison comparison => comparison.Left.CallerUserName || comparison.Right.CallerUserName,
-        SemanticLogicalCondition logical => UsesCallerUserName(logical.Left) || UsesCallerUserName(logical.Right),
-        _ => false
-    };
-
     static SemanticPolicyCondition WithCallerId(SemanticPolicyCondition condition, string? id) => condition switch
     {
         SemanticStatePolicyCondition state => state with { Condition = WithCallerId(state.Condition, id) },
@@ -157,6 +162,24 @@ internal static class SemanticPolicyEvaluator
 
     static SemanticConditionOperand CallerId(SemanticConditionOperand operand, string? id) =>
         operand.CallerId ? new SemanticConditionOperand(default, id is null ? SemanticValue.Null : SemanticValue.Text(id)) : operand;
+
+    static SemanticPolicyCondition WithCallerUserName(SemanticPolicyCondition condition, string? userName) => condition switch
+    {
+        SemanticStatePolicyCondition state => state with { Condition = WithCallerUserName(state.Condition, userName) },
+        SemanticNotPolicyCondition not => not with { Operand = WithCallerUserName(not.Operand, userName) },
+        SemanticLogicalPolicyCondition logical => logical with { Left = WithCallerUserName(logical.Left, userName), Right = WithCallerUserName(logical.Right, userName) },
+        _ => condition
+    };
+
+    static SemanticCondition WithCallerUserName(SemanticCondition condition, string? userName) => condition switch
+    {
+        SemanticComparison comparison => comparison with { Left = CallerUserName(comparison.Left, userName), Right = CallerUserName(comparison.Right, userName) },
+        SemanticLogicalCondition logical => logical with { Left = WithCallerUserName(logical.Left, userName), Right = WithCallerUserName(logical.Right, userName) },
+        _ => condition
+    };
+
+    static SemanticConditionOperand CallerUserName(SemanticConditionOperand operand, string? userName) =>
+        operand.CallerUserName ? new SemanticConditionOperand(default, userName is null ? SemanticValue.Null : SemanticValue.Text(userName)) : operand;
 
     // Decision 0091: a refused key is missing even if prior facts project an instance at that key.
     static bool IsRefused(SemanticValue key) => key switch

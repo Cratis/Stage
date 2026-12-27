@@ -8,6 +8,7 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Lifecycles;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Scene;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
 using Cratis.Stage.Rendering.Cratis.Realization;
@@ -225,6 +226,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         var refusals = SemanticRefusalScope.Degrade(context, diagnostics);
         if (PassFailed(diagnostics, refusals, attempt)) return FailedPass(request, options, new(context, diagnostics, removals), range, attempt);
         refusals = refusals.AddRange(evidence.Refusals);
+        if (request.Scope.Kind == ArtifactRenderScopeKind.Application)
+        {
+            refusals = refusals.AddRange(RefusedGraphFixtures(context, diagnostics));
+        }
         context.RefuseSpecifications([.. refusals.Select(refusal => refusal.Artifact)]);
 
         foreach (var descriptor in omission.Apply(SemanticValidationContextRuntime.Selected(context, slices)))
@@ -362,7 +367,8 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         if (request.Scope.Kind == ArtifactRenderScopeKind.Application && SemanticGraphAdmission.Declares(context.Application) && SemanticGraphAdmission.Check(context, ChronicleGraphSupport.PinnedClientAdmits).IsEmpty)
         {
             artifacts.AddRange(SemanticGraphArtifactRenderer.Render(context)
-                .Concat(context.Application.GraphSpecifications.Select(specification => SemanticGraphSpecificationRenderer.Render(specification, context)))
+                .Concat(context.Application.GraphSpecifications.Where(specification => !SemanticCallerUserName.RefusesGraphFixture(context.Application, specification))
+                    .Select(specification => SemanticGraphSpecificationRenderer.Render(specification, context)))
                 .Select(Artifact));
         }
 
@@ -451,6 +457,18 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     // Graphs belong to the application: a scoped plan names the construct it leaves out instead of dropping it silently.
     static bool ApprovalPoliciesRendered(ArtifactRenderRequest request, SemanticApplicationContext context, ImmutableArray<LifecycleRefusal> lifecycleRefusals) =>
         lifecycleRefusals.IsEmpty && request.Scope.Kind == ArtifactRenderScopeKind.Application && SemanticWorkflowApprovalRenderer.Declares(context);
+
+    static IEnumerable<ArtifactRenderRefusal> RefusedGraphFixtures(SemanticApplicationContext context, List<ArtifactRenderDiagnostic> diagnostics)
+    {
+        foreach (var specification in context.Application.GraphSpecifications)
+        {
+            if (!SemanticCallerUserName.RefusesGraphFixture(context.Application, specification)) continue;
+
+            var id = SemanticId.Create(SemanticKind.Specification, $"{context.Application.Id}/Graph/{specification.Owner}/{specification.Name}");
+            diagnostics.Add(new(SemanticGraphAdmission.Specification, ArtifactRenderDiagnosticSeverity.Warning, SemanticCallerUserName.FixtureRefusal, id));
+            yield return new(id, "specification", [SemanticGraphAdmission.Specification]);
+        }
+    }
 
     static ImmutableArray<ArtifactRenderDiagnostic> GraphDiagnostics(ArtifactRenderRequest request, SemanticApplicationContext context)
     {

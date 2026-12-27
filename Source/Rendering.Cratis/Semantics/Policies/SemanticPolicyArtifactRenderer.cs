@@ -50,6 +50,7 @@ internal static class SemanticPolicyArtifactRenderer
         AppendRegistration(builder);
         AppendClaimMatching(builder);
         AppendCallerId(builder);
+        if (context.Application.Policies.Any(SemanticStatePolicyRendering.UsesCallerUserName)) AppendCallerUserName(builder);
         if (SemanticQueryNarrowingRendering.AnyUsesCallerId(context)) AppendNarrowingCallerId(builder);
         AppendThreeValuedHelpers(builder);
         AppendCanonicalTargets(builder);
@@ -384,6 +385,17 @@ internal static class SemanticPolicyArtifactRenderer
             .Line("    }")
             .Line("}")
             .Line("return string.IsNullOrEmpty(identifier) ? null : identifier;")
+            .EndBlock().BlankLine();
+
+    static void AppendCallerUserName(CSharpCodeBuilder builder) =>
+        builder.OpenBlock("internal static string? CallerUserName(global::System.Security.Claims.ClaimsPrincipal? principal)")
+            .Line("if (principal?.Identity?.IsAuthenticated != true) return null;")
+            .Line("var names = principal.Identities.Where(identity => identity.IsAuthenticated).SelectMany(identity =>")
+            .Line("{")
+            .Line("    var type = identity.FindFirst(identity.NameClaimType) is null ? \"preferred_username\" : identity.NameClaimType;")
+            .Line("    return identity.FindAll(type).Select(claim => claim.Value);")
+            .Line("}).Distinct(global::System.StringComparer.Ordinal).ToArray();")
+            .Line("return names is [var name] && !global::System.String.IsNullOrWhiteSpace(name) ? name : null;")
             .EndBlock().BlankLine();
 
     // Narrowing mirrors the sandbox's SemanticCallers without changing caller resolution for operation authorization.

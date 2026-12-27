@@ -3,6 +3,7 @@
 
 using Cratis.Screenplay.Semantics;
 using Cratis.Screenplay.Semantics.Execution;
+using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Contracts.Specifications.Semantic;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 using Cratis.Stage.Semantics;
@@ -32,19 +33,23 @@ static class SemanticGraphSpecifications
         var selected = application.Modules.SelectMany(module => SelectedSlices(module.Features, scopes, scopes.IsEmpty || scopes.Contains(application.Id) || scopes.Contains(module.Id))).ToHashSet();
         bool Selected(string owner) => slices[owner].Any(slice => selected.Contains(slice.Id));
 
-        var results = application.GraphSpecifications.Select(specification =>
-            new SemanticGraphSpecificationResult(specification.Owner, specification.Name, SemanticGraphFold.Decide(application, specification)));
+        return application.GraphSpecifications.Where(specification => Selected(specification.Owner)).Select(specification =>
+            Decide(plan.Model, specification, slices[specification.Owner].First().Id.ToString()));
+    }
 
-        return results.Where(result => Selected(result.Owner)).Select(result => new SemanticSpecificationRunRecord(
-            $"{application.Id}/{GraphKind}/{result.Owner}/{result.Name}",
-            result.Name,
-            slices[result.Owner].Select(slice => slice.Id.ToString()).FirstOrDefault() ?? $"{application.Id}/{result.Owner}",
-            GraphKind,
-            result.Passed ? SemanticSpecificationOutcome.Passed : SemanticSpecificationOutcome.Failed,
-            null,
-            null,
-            result.Failures,
-            null));
+    static SemanticSpecificationRunRecord Decide(ExecutableSemanticModel model, SemanticGraphSpecification specification, string owner)
+    {
+        var application = model.Application;
+        var id = $"{application.Id}/{GraphKind}/{specification.Owner}/{specification.Name}";
+        if (SemanticCallerUserName.RefusesGraphFixture(application, specification))
+        {
+            return new(id, specification.Name, owner, GraphKind, SemanticSpecificationOutcome.Unsupported, null,
+                new(StageExecutionCapability.Authorization, id, SemanticCallerUserName.FixtureRefusal), [], null);
+        }
+
+        var failures = SemanticGraphFold.Decide(application, specification, model.LanguageVersion, model.SemanticVersion);
+        return new(id, specification.Name, owner, GraphKind, failures.IsEmpty ? SemanticSpecificationOutcome.Passed : SemanticSpecificationOutcome.Failed,
+            null, null, failures, null);
     }
 
     // A scope selects what it contains: the application, a module or a feature selects every slice below it, a slice selects itself.

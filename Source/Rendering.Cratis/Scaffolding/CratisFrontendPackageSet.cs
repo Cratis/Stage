@@ -221,10 +221,10 @@ public sealed class CratisFrontendPackageSet
     /// compiles is the runtime the live Stage was verified with. A specification compares the two.
     /// </remarks>
     internal static CratisFrontendPackageSet Current { get; } = new(
-        "25.81.2",
-        "25.81.2",
-        "25.81.2",
-        "7.40.0",
+        "25.91.5",
+        "25.91.5",
+        "25.91.5",
+        "7.41.1",
         "7.8.2",
         "4.10.0",
         "0.2.2",
@@ -236,14 +236,14 @@ public sealed class CratisFrontendPackageSet
         "6.2.1",
         "19.3.0",
         "19.3.0",
-        "4.86.1",
+        "4.86.3",
         "6.15.0",
         "11.2.2",
         "8.0.2",
         "1.68.0",
         "3.1.0",
         "26.6.6",
-        "5.19.1");
+        "5.31.0");
 
     /// <summary>
     /// Creates an unvalidated frontend package set for in-assembly contract verification.

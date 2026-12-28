@@ -27,13 +27,15 @@ public class with_read_models_in_http_and_grpc_services : Specification
     [Fact] void should_store_the_projected_read_model_in_the_http_service() => a_model_with_external_service_sinks.Text(_plan, "Directory.cs").ShouldContain("[ExternalServiceSink(\"CustomersApi\", \"PutCustomer\", Remove = \"DeleteCustomer\", Read = \"GetCustomer\", Replay = ExternalServiceReplay.Allowed)]");
     [Fact] void should_store_the_second_read_model_in_the_grpc_service_without_replay() => a_model_with_external_service_sinks.Text(_plan, "Balances.cs").ShouldContain("[ExternalServiceSink(\"Ledger\", \"PutBalance\", Read = \"GetBalance\", Replay = ExternalServiceReplay.None)]");
     [Fact] void should_not_also_mark_a_kernel_sink() => a_model_with_external_service_sinks.Text(_plan, "Directory.cs").ShouldNotContain("[Sink(");
-    [Fact] void should_register_the_http_service_with_its_typed_operations() => Registration.ShouldContain(Chain(
+    [Fact]
+    void should_register_the_http_service_with_its_typed_operations() => Registration.ShouldContain(Chain(
         ".Http(url)",
         ".AllowWrites()",
         ".HttpUpsert(\"PutCustomer\", new global::System.Net.Http.HttpMethod(\"PUT\"), \"/customers/{key}\", operation => operation.WithHeader(\"X-Tenant\", \"acme\"))",
         ".HttpRemove(\"DeleteCustomer\", new global::System.Net.Http.HttpMethod(\"DELETE\"), \"/customers/{key}\")",
         ".HttpRead(\"GetCustomer\", new global::System.Net.Http.HttpMethod(\"GET\"), \"/customers/{key}\", operation => operation.WithoutBody());"));
-    [Fact] void should_register_the_grpc_service_with_its_typed_operations() => Registration.ShouldContain(Chain(
+    [Fact]
+    void should_register_the_grpc_service_with_its_typed_operations() => Registration.ShouldContain(Chain(
         ".Grpc(url)",
         ".AllowWrites()",
         ".GrpcUpsert(\"PutBalance\", \"ledger.Balances/Put\", \"balanceId\", bodyField: \"balance\")",

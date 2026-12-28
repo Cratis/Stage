@@ -107,12 +107,14 @@ public class when_lowering_read_models_stored_in_external_services : Specificati
     [Fact] void should_register_the_http_service_where_the_caller_says_it_is() => Http.Endpoint.Http!.Url.ShouldEqual("https://customersapi.example.com");
     [Fact] void should_register_the_http_service_as_http() => Http.Endpoint.Type.ShouldEqual(ChronicleExternalServices.ExternalServiceEndpointType.Http);
     [Fact] void should_allow_writes() => Http.Endpoint.Writes!.AllowWrites.ShouldBeTrue();
-    [Fact] void should_lower_an_http_upsert_with_its_verb_route_and_headers() => (Http.Endpoint.Writes!.Operations["PutCustomer"].Role, Http.Endpoint.Writes.Operations["PutCustomer"].Method, Http.Endpoint.Writes.Operations["PutCustomer"].Route, Http.Endpoint.Writes.Operations["PutCustomer"].Headers["X-Tenant"], Http.Endpoint.Writes.Operations["PutCustomer"].Body)
+    [Fact]
+    void should_lower_an_http_upsert_with_its_verb_route_and_headers() => (Http.Endpoint.Writes!.Operations["PutCustomer"].Role, Http.Endpoint.Writes.Operations["PutCustomer"].Method, Http.Endpoint.Writes.Operations["PutCustomer"].Route, Http.Endpoint.Writes.Operations["PutCustomer"].Headers["X-Tenant"], Http.Endpoint.Writes.Operations["PutCustomer"].Body)
         .ShouldEqual((ChronicleExternalServices.ExternalServiceOperationRole.Upsert, "PUT", "/customers/{key}", "acme", ChronicleExternalServices.ExternalServiceOperationBody.ReadModel));
     [Fact] void should_lower_an_http_remove() => Http.Endpoint.Writes!.Operations["DeleteCustomer"].Role.ShouldEqual(ChronicleExternalServices.ExternalServiceOperationRole.Remove);
     [Fact] void should_send_no_body_when_the_model_says_so() => Http.Endpoint.Writes!.Operations["GetCustomer"].Body.ShouldEqual(ChronicleExternalServices.ExternalServiceOperationBody.Empty);
     [Fact] void should_register_the_grpc_service_as_grpc() => Grpc.Endpoint.Type.ShouldEqual(ChronicleExternalServices.ExternalServiceEndpointType.Grpc);
-    [Fact] void should_lower_a_grpc_upsert_with_its_method_and_fields() => (Grpc.Endpoint.Writes!.Operations["PutBalance"].Method, Grpc.Endpoint.Writes.Operations["PutBalance"].KeyField, Grpc.Endpoint.Writes.Operations["PutBalance"].BodyField, Grpc.Endpoint.Writes.Operations["PutBalance"].Route)
+    [Fact]
+    void should_lower_a_grpc_upsert_with_its_method_and_fields() => (Grpc.Endpoint.Writes!.Operations["PutBalance"].Method, Grpc.Endpoint.Writes.Operations["PutBalance"].KeyField, Grpc.Endpoint.Writes.Operations["PutBalance"].BodyField, Grpc.Endpoint.Writes.Operations["PutBalance"].Route)
         .ShouldEqual(("ledger.Balances/Put", "balanceId", "balance", string.Empty));
     [Fact] void should_lower_a_grpc_read() => Grpc.Endpoint.Writes!.Operations["GetBalance"].Role.ShouldEqual(ChronicleExternalServices.ExternalServiceOperationRole.Read);
     [Fact] void should_mirror_the_projected_read_model_in_the_external_service_sink() => _result.Mirrors.Select(mirror => mirror.ReadModel.Sink.TypeId).ShouldEqual("ExternalService");

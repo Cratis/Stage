@@ -504,7 +504,8 @@ A colliding specification is skipped on its own with a `STAGE-CRATIS-004` warnin
 A slice is omitted with a `STAGE-DEGRADE-002` warning that names the code, path and owners. Its dependents
 record `STAGE-DEGRADE-005`, and the plan is **Degraded**. Rename one of the owners to render them again.
 
-Stage still refuses the whole plan in strict mode, in a newer ESM version, when the conflict is between shared files,
+This needs no refusal-mode input. Stage still refuses the whole plan in strict mode, in a newer ESM version,
+when the conflict is between shared files, when two graph specifications claim one path,
 when an artifact has no provable owner, when the omission cannot be proven safe, or when another
 omission is already needed.
 

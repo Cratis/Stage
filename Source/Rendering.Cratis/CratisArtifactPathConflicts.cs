@@ -18,7 +18,9 @@ static class CratisArtifactPathConflicts
     internal const string CollisionCode = "STAGE-CRATIS-004";
     internal const string ReservedDirectoryCode = "STAGE-CRATIS-005";
 
-    internal static bool IsConflict(ArtifactRenderDiagnostic diagnostic) => diagnostic.Code is CollisionCode or ReservedDirectoryCode;
+    // The warning for a skipped specification carries the same code, but its conflict is already resolved.
+    internal static bool IsConflict(ArtifactRenderDiagnostic diagnostic) =>
+        diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && diagnostic.Code is CollisionCode or ReservedDirectoryCode;
 
     internal static IEnumerable<IGrouping<string, PlannedArtifact>> ByPath(IEnumerable<PlannedArtifact> artifacts) =>
         artifacts.GroupBy(artifact => artifact.RelativePath, StringComparer.OrdinalIgnoreCase);

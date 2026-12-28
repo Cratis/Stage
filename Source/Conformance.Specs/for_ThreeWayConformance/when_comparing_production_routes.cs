@@ -21,7 +21,7 @@ public class when_comparing_production_routes(when_comparing_production_routes.c
 
     public class context : a_three_way_application
     {
-        const string Source = """
+        internal const string Source = """
             eventsource Account
               id "stored-account"
               identifier String

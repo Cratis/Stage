@@ -79,8 +79,24 @@ to the command context's stream id. Stage never sets that context value because 
 `[EventStreamId]` nor `ICanProvideEventStreamId`.
 
 Stage refuses two override shapes with `STAGE-ESM-036`: an override on an unkeyed stream under a keyed command
-route, and a literal override stream id of `Default`. Stage has not established equivalence to reference
+route, and a literal override whose complete stored stream id is `Default`. Stage has not established equivalence to reference
 execution for these shapes; Arc cannot distinguish a literal `Default` from an unset wrapper stream id.
+
+## Stream id prefixes
+
+In ESM v89, a keyed stream can declare a fixed `prefix`. Commands, production overrides and specification fixtures
+still supply just the typed key. Stage formats that key and prepends the stream's declared prefix once. For a composite
+key it puts the prefix as-is in front of the encoded parts, so `|` and `%` in the prefix are not escaped.
+The complete stored id must be Unicode NFC: a join such as `e` followed by a combining acute accent is refused,
+not normalized. A literal override that joins to `Default` is refused even when the key alone is not `Default`.
+
+The Host keeps the complete stored id when rebuilding and strips the prefix once only to match literals or decode
+composite parts. It refuses to rebuild if a stored id lacks the declared prefix. Adding or changing a prefix on a
+stream that already holds events changes its stored identity; it does not migrate existing events.
+
+The generated assembly metadata does not carry the prefix, so an Arc code-to-Screenplay round trip cannot be relied on
+to recover it. The declarative planner likewise refuses these streams (`STAGE-DECL-014`): render model v1 cannot carry a
+stream id prefix. Generated stream-scoped command reads remain unsupported, with or without a prefix.
 
 ## Observer filters
 

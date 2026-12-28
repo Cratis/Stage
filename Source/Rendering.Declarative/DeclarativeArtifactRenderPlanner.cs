@@ -58,6 +58,18 @@ public sealed class DeclarativeArtifactRenderPlanner(IEnumerable<IDeclarativeLan
                 .Select(UnknownSemantics)]);
         }
 
+        foreach (var source in request.Model.Application.EventSources.IsDefault ? [] : request.Model.Application.EventSources)
+        {
+            if (source.Streams.FirstOrDefault(stream => stream.StreamIdPrefix is not null) is { } prefixed)
+            {
+                return Refuse(request, [new(
+                    DeclarativeCodes.UnknownSemantics,
+                    ArtifactRenderDiagnosticSeverity.Error,
+                    $"Stream '{source.Name}.{prefixed.Name}' declares a stream id prefix, which render model v1 cannot carry.",
+                    prefixed.Id)]);
+            }
+        }
+
         var admission = DeclarativeAdmission.Admit(request.Profile, _languages, _options);
         if (!admission.Admitted)
         {

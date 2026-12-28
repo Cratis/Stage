@@ -592,7 +592,7 @@ internal static class SemanticVersionFeatures
     /// route on EventSourceAttribute and emits neither [EventStreamId] nor ICanProvideEventStreamId, so that fallback is
     /// null and the append uses EventStreamId.Default. Two shapes are refused because Stage has no generated-code
     /// conformance proof for them: an override on an unkeyed stream under a keyed command route, and a literal override
-    /// stream id of "Default", which Arc cannot tell from an unset wrapper stream id. Both fail closed until proven.
+    /// whose complete stored stream id is "Default", which Arc cannot tell from an unset wrapper stream id. Both fail closed until proven.
     /// </remarks>
     public static IEnumerable<SemanticVersionFeature> ProductionRoutesInCommand(SemanticCommand command)
     {
@@ -601,9 +601,25 @@ internal static class SemanticVersionFeatures
         {
             yield return new(ProductionRoutes, StageExecutionCapability.IdentityAllocation, command.Id, "command", $"Command '{command.Name}' overrides the route of a production with an unkeyed stream under a keyed command route, which Stage does not admit yet because its rendered routing is not proven equivalent to the reference execution.");
         }
-        else if (SemanticCommandEventEntries.For(command).Any(produced => produced.Route is { StreamId: SemanticValueExpression { Value: SemanticTextValue streamId } } && string.Equals(streamId.Value, ArcDefaultStreamId, StringComparison.Ordinal)))
+    }
+
+    /// <summary>
+    /// Finds literal production overrides whose complete stored id equals Arc's default stream id.
+    /// </summary>
+    /// <param name="command">The command.</param>
+    /// <param name="application">The application declaring the streams.</param>
+    /// <returns>The refused command, if any.</returns>
+    public static IEnumerable<SemanticVersionFeature> DefaultStreamIdsInCommand(SemanticCommand command, SemanticApplication application)
+    {
+        if (ProductionRoutesInCommand(command).Any()) yield break;
+        foreach (var produced in SemanticCommandEventEntries.For(command))
         {
+            if (produced.Route is not { StreamId: SemanticValueExpression { Value: SemanticTextValue key } } route) continue;
+            var prefix = application.EventSources.Single(source => source.Id == route.Source).Streams.Single(stream => stream.Id == route.Stream).StreamIdPrefix;
+            if (!string.Equals(prefix + key.Value, ArcDefaultStreamId, StringComparison.Ordinal)) continue;
+
             yield return new(ProductionRoutes, StageExecutionCapability.IdentityAllocation, command.Id, "command", $"Command '{command.Name}' overrides the route of a production with the literal stream id '{ArcDefaultStreamId}', which is Arc's EventStreamId.Default sentinel, so Arc cannot tell it from an unset stream id and Stage does not admit it yet.");
+            yield break;
         }
     }
 

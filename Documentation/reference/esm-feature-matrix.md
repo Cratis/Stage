@@ -23,9 +23,9 @@ Stage admits a model whose language and semantic versions are the same audited p
 | 43 to 49 | Audited |
 | 51 | Accepted for specifications only; live execution and rendering are refused |
 | 53 to 85 | Audited |
-| 87 and 88 | Audited; a model that also uses `Time` (v86) is refused |
+| 87 to 89 | Audited; a model that also uses `Time` (v86) is refused |
 | 32.x minor versions (for example 32.1) | Admitted with a warning that Stage has not audited the pair |
-| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52, 86 and 89 or later | Refused |
+| Other unaudited pairs, including 33.x, 34.x, 42, 50, 52, 86 and 90 or later | Refused |
 | Language and semantic versions that differ | Refused |
 
 Stage refuses new ESM versions until it audits them; see [the declared range](stage-rendering.md#a-newer-esm-inside-the-declared-range).
@@ -136,9 +136,9 @@ event NoteRecorded
   from a tested number, Boolean, date, identifier or enum input (`STAGE-CRATIS-PRESENCE-001`). See
   [Legacy presence tests](renderer-compatibility.md#legacy-presence-tests).
 
-[ESM v89](schemas/esm-v89.schema.json) lets a stream declare a fixed `prefix` for its stored ids. Stage refuses the whole
-model with `STAGE-ESM-016`, in the sandbox and in the renderer, because ignoring the prefix would store and read events in
-the wrong stream. [Stage #1564](https://github.com/Cratis/Stage/issues/1564) tracks support.
+[ESM v89](schemas/esm-v89.schema.json) lets a keyed stream declare a fixed `prefix` for its stored ids. The sandbox,
+Host and generated Cratis commands and specifications preserve it. The declarative planner refuses prefixed streams
+(`STAGE-DECL-014`) because render model v1 cannot carry the prefix. See [stream id prefixes](event-source-routing.md#stream-id-prefixes).
 
 Updating Stage does not repair a compiled model or generated code that already exists. If a command or query has several
 `authorize` lines that map the same policy input, compile the model from source again and regenerate the application.
@@ -159,7 +159,7 @@ Other refusals apply to the single command, trigger, reaction or specification, 
 | Specification asserting results of a query narrowed by a policy using `$identity.userName` | Applies snapshot row narrowing when the query shape can be asserted; an unfiltered list cannot | Refuses the specification because generated specifications do not apply row narrowing | `STAGE-ESM-011` |
 | `given caller` with an explicit unusable `userName`, when an evaluated policy uses `$identity.userName` | Specification is refused, unlike in Screenplay | No specification is generated | `userName` needs an authenticated caller and a non-blank value |
 | Presence tests in `produces when` (ESM v88) | Runs | Renders; an optional event property filled from an optional input stays refused | `STAGE-ESM-006`; `STAGE-CRATIS-PRESENCE-001` on the legacy syntax path |
-| Stream id `prefix` (ESM v89) | The model is refused | The model is refused | `STAGE-ESM-016` |
+| Stream id `prefix` (ESM v89) | Runs | Renders with the Cratis renderer; declarative rendering is refused | `STAGE-DECL-014` (declarative) |
 | `scenario` in a feature (authoring preview) | The model is refused | The model is refused | `PLAY0268` from the compiler; `STAGE-ESM-016` on the legacy syntax path |
 | Application triggers and the reactions they start | Refused individually, not executed; the rest of the model runs | Refused | `STAGE-ESM-024` |
 | `now`, `today` and `date of` in scalar command conditions and property validation rules | Runs using the supplied operation instant, with UTC, an application time zone or a literal command calendar | Renders using the captured command receipt instant and the command calendar | — |

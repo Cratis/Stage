@@ -12,7 +12,7 @@ namespace Cratis.Stage.Host.for_SemanticRuntime;
 public class when_admitting_a_model_with_a_stream_id_prefix : Specification
 {
     [Fact]
-    void should_block_the_model_and_name_the_prefix()
+    void should_admit_the_stream_id_prefix()
     {
         var plan = compiled_plan.From("""
             eventsource Booking
@@ -25,6 +25,8 @@ public class when_admitting_a_model_with_a_stream_id_prefix : Specification
                   command AddNote
                     roomId String identifier
                     text String
+                    stream Booking.Notes
+                      streamId = roomId
                     produces NoteAdded
                       for roomId
                       text = text
@@ -33,8 +35,6 @@ public class when_admitting_a_model_with_a_stream_id_prefix : Specification
             """);
         plan.Model.SemanticVersion.ShouldEqual(SemanticVersion.V89);
 
-        new SemanticRuntimeAdmission(plan).Blocking
-            .Any(entry => entry.Details is { } details && details.Contains("STAGE-ESM-016", StringComparison.Ordinal) && details.Contains("stream id prefix", StringComparison.Ordinal))
-            .ShouldBeTrue();
+        new SemanticRuntimeAdmission(plan).Blocking.ShouldBeEmpty();
     }
 }

@@ -9,7 +9,7 @@ namespace Cratis.Stage.Specifications.Commands;
 
 internal static class SemanticRunRoutes
 {
-    // Screenplay v4.114.0 SemanticEventRouting.TryFormat: stored names, declaration order and the shared codec.
+    // Screenplay v7.59.0 SemanticEventRouting.TryFormat: stored names, declaration order and the shared codec.
     internal static bool TryFormat(SemanticApplication application, SemanticFixtureRoute? fixture, out SemanticEventRoute? route, out StreamIdFormatFailure failure)
     {
         route = null;
@@ -33,6 +33,7 @@ internal static class SemanticRunRoutes
             }
             key = SemanticStreamIdFormatter.EncodeComposite(parts);
         }
+        if (stream.StreamIdPrefix is { } prefix && !SemanticStreamIdFormatter.TryFormatText(prefix + key, out key, out failure)) return false;
         route = new(source.SourceKind, stream.StreamKind, key);
 
         return true;

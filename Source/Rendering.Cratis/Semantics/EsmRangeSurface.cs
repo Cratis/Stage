@@ -8,8 +8,6 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 
 internal static class EsmRangeSurface
 {
-    const string StreamIdPrefix = $"{nameof(SemanticEventStream)}.{nameof(SemanticEventStream.StreamIdPrefix)}";
-
     internal static ImmutableHashSet<string> Gated { get; } = SemanticSurfaceLedger.Entries
         .Where(entry => entry.Value.Kind == SemanticSurfaceDispositionKind.Rejected && entry.Value.Detail == "STAGE-ESM-016")
         .Select(entry => entry.Key).ToImmutableHashSet(StringComparer.Ordinal);
@@ -18,11 +16,7 @@ internal static class EsmRangeSurface
         .Where(entry => !Gated.Contains(entry.Key)).ToImmutableDictionary(StringComparer.Ordinal);
 
     internal static string RefusalReason(SemanticUnknownMember member) =>
-        member.Reason ?? member.Member switch
-        {
-            StreamIdPrefix => $"Stage does not support a stream id prefix yet (Cratis/Stage#1564). ESM member {member.Member} at {member.Path}.",
-            _ => $"Unaudited ESM member {member.Member} at {member.Path}."
-        };
+        member.Reason ?? $"Unaudited ESM member {member.Member} at {member.Path}.";
 
     internal static bool UsesMembership(SemanticCondition? condition, SemanticReadModel? readModel) => condition switch
     {

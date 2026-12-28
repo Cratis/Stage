@@ -29,7 +29,8 @@ public class when_planning_a_model_with_a_stream_id_prefix : given.a_declarative
         """));
 
     [Fact] void should_plan_no_artifacts() => _plan.Artifacts.ShouldBeEmpty();
-    [Fact] void should_identify_the_unsupported_stream() =>
+    [Fact]
+    void should_identify_the_unsupported_stream() =>
         _plan.Diagnostics.ShouldContain(diagnostic => diagnostic.Code == "STAGE-DECL-014" &&
             diagnostic.Message.Contains("Booking.Notes", StringComparison.Ordinal) &&
             diagnostic.Message.Contains("render model v1", StringComparison.Ordinal));

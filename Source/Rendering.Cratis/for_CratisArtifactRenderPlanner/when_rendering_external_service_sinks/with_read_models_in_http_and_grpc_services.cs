@@ -19,7 +19,7 @@ public class with_read_models_in_http_and_grpc_services : Specification
 
     void Because() => _plan = a_model_with_external_service_sinks.Plan(_compilation);
 
-    static string Chain(params string[] lines) => string.Join("\n", lines.Select(line => $"                {line}"));
+    static string Chain(params string[] lines) => string.Join('\n', lines.Select(line => $"                {line}"));
 
     string Registration => a_model_with_external_service_sinks.Text(_plan, "GeneratedExternalServices/Registration.cs");
 

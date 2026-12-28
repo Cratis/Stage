@@ -134,6 +134,5 @@ The published package's `manifest.json` lists each service with its protocol und
 | Code | Meaning |
 | --- | --- |
 | `STAGE-ESM-098` | A query over a read model stored in an external service that is not a snapshot lookup of one instance by its key. |
-| `STAGE-ESM-099` | An operation of a gRPC external service that names no key field. Chronicle needs the request field the key goes in on every gRPC operation, including the upsert. |
 | `STAGE-SINK-001` | The kernel did not accept the external services or the read models stored in them (warning). |
 | `STAGE-SINK-002` | A read model stored in an external service is held in process, because the kernel cannot write it exactly (warning). |

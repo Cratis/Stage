@@ -16,11 +16,6 @@ internal static partial class SemanticCratisAdmission
     /// </summary>
     internal const string QueryOverExternalSink = "STAGE-ESM-098";
 
-    /// <summary>
-    /// An operation of a gRPC external service that names no request field for the key of the instance, which Chronicle requires.
-    /// </summary>
-    internal const string ExternalServiceOperationWithoutKey = "STAGE-ESM-099";
-
     static void ValidateExternalSinks(SemanticApplicationContext context, IReadOnlyList<LocatedSemanticSlice> slices, List<ArtifactRenderDiagnostic> diagnostics)
     {
         if (context.Sinks.Declarations.IsDefaultOrEmpty) return;
@@ -31,17 +26,6 @@ internal static partial class SemanticCratisAdmission
                 QueryOverExternalSink,
                 $"Query '{query.Name}' reads read model '{context.ReadModels[query.ReadModel].Name}', which is stored in external service '{external.Service}'; only a snapshot lookup of one instance by its key can be answered through the service's read operation, not a list, a filter or a live query.",
                 query.Id));
-        }
-
-        foreach (var service in ExternalServicesScaffold.Used(context.Sinks).Where(service => service.Protocol == SemanticServiceProtocol.Grpc))
-        {
-            foreach (var operation in service.Operations.Where(operation => string.IsNullOrWhiteSpace(operation.KeyField)))
-            {
-                diagnostics.Add(Error(
-                    ExternalServiceOperationWithoutKey,
-                    $"Operation '{operation.Name}' of gRPC external service '{service.Name}' names no key field; Chronicle needs the request field the key of the instance goes in, on every gRPC operation.",
-                    context.Application.Id));
-            }
         }
     }
 

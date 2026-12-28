@@ -6,6 +6,7 @@ using Cratis.Screenplay.Semantics;
 using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
+using Cratis.Stage.Rendering.Cratis.Realization;
 using Cratis.Stage.Rendering.Cratis.Scaffolding;
 
 namespace Cratis.Stage.Rendering.Cratis.Semantics;
@@ -172,9 +173,9 @@ internal static partial class SemanticAvailabilityRendering
             .Line("};")
             .Line("global::Microsoft.Extensions.Hosting.GuestListHostApplicationBuilderExtensions.AddGuestList(builder, guestList =>")
             .Line("{")
-            .Line($"    guestList.Product = {CSharpCodeBuilder.StringLiteral(Product(context))};")
             .Line($"    guestList.DeclaredAudiences = [{string.Join(", ", audiences.Select(CSharpCodeBuilder.StringLiteral))}];")
-            .Line("});")
+            .Line("});");
+        ShowrunnerAudiences.AppendGuestListDefaults(builder, context.Application.Name)
             .Line("global::Microsoft.Extensions.DependencyInjection.GuestListAvailabilityServiceCollectionExtensions.AddGuestListAvailability(services, engine);")
             .Line("global::Microsoft.Extensions.DependencyInjection.ArcAvailabilityServiceCollectionExtensions.AddArcAvailability(services, options =>")
             .Line("{")
@@ -202,9 +203,6 @@ internal static partial class SemanticAvailabilityRendering
             .EndBlock();
         return builder.ToString();
     }
-
-    static string Product(SemanticApplicationContext context) =>
-        string.Concat(context.Application.Name.Where(char.IsLetterOrDigit)).ToLowerInvariant();
 
     static IReadOnlyList<(string Namespace, string[] Names)> Scopes(SemanticApplicationContext context) =>
         [.. RenderedSlices(context)

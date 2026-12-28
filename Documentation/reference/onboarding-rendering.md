@@ -25,7 +25,7 @@ The files below are added to the application, in the namespace `<Root>.Generated
 | `Emails/` | The templates and images of the model, laid out the way Herald reads them. |
 | `.runtime/ante.onboarding.json` | The settings of Ante, in the shape of its `Ante:Onboarding` contract. |
 
-The project references `Cratis.Ante.Contracts` and `Cratis.Showrunner.Herald`, and `Cratis.Showrunner.BoxOffice` when the model names an `offering`. Herald reads the event store name from the client options, which an ASP.NET Core host leaves empty, so `OnboardingRegistration` sets it to the application's store. The `Cratis.Ante.Contracts` 3.3.0 package for Ante v3 requires Chronicle 19.261.0 or later. Stage pins 19.279.3 for the client and the matching kernel image in `docker-compose.yml`.
+The project references `Cratis.Ante.Contracts` and Showrunner 5.31.0 (`Cratis.Showrunner.Herald`, plus `Cratis.Showrunner.BoxOffice` when the model names an `offering`). Herald reads the event store name from the client options, which an ASP.NET Core host leaves empty, so `OnboardingRegistration` sets it to the application's store. The `Cratis.Ante.Contracts` 3.3.0 package for Ante v3 requires Chronicle 19.261.0 or later. Stage pins 19.279.3 for the client and the matching kernel image in `docker-compose.yml`.
 
 ## Provisioning
 
@@ -67,22 +67,22 @@ Ante publishes that outcome only when sign-up review is on (`Ante:Registration:R
 
 ## Offering
 
-`offering <Name>` renders the product's side of Box Office. The project references `Cratis.Showrunner.BoxOffice`, which brings `Cratis.Showrunner.BoxOffice.Offering` and supplies the offers the operator published; the offering alone cannot look the default offer up. `OnboardingRegistration` then registers:
+`offering <Name>` registers Box Office and tells it which offer to start for newly provisioned tenants. Applications without an `offering` do not register Box Office and do not need these settings.
 
-```csharp
-builder.AddBoxOffice();
-builder.Services.AddBoxOfficeOffering(offering => offering
-    .Product(Guid.Parse("<derived from the application name>"))
-    .DefaultOffering("<Name>"));
-```
+| Configuration key | What to set | If not set |
+| --- | --- | --- |
+| `Showrunner:ProductAudience` (`Showrunner__ProductAudience`) | The audience the operator addresses this product’s decisions to. In Cratis Direct, open the product from **Products** and read **Audience** in the product header. If it shows **Set audience**, the product does not have one yet. | In Development, uses the application name with only letters and digits, in lower case. In any other environment, the application refuses to start without a nonblank effective value. |
+| `Showrunner:OperatorAudience` (`Showrunner__OperatorAudience`) | The audience the operator subscribes to for reports. | Defaults to `direct`. Startup warns if the effective operator stores differ from the default (`Direct`) and no operator audience was supplied. |
 
-- **Product.** The product id is a GUID derived from the application name, so every render of the same application declares the same product. No module is declared: the modules of a Screenplay model are not Box Office modules, so nothing is gated. Declare modules in code if the product sells them.
-- **Starting a tenant.** `TenantOfferingStarter` is a reactor on `OnboardingTenantProvisioned`, which provisioning appends in the tenant's namespace. It calls `TenantOffering.Start`, which calls `IDefaultOffering.StartTenant(tenant, organization)`. The tenant id is the name of the tenant's Chronicle namespace, which is what Box Office expects. The organization id is a GUID derived from the application and tenant name, because a self-service product has no operator-assigned organization; the same tenant is always the same organization. `StartTenant` is idempotent, so retries and replays start nothing twice.
-- **Catalog not there yet.** The operator publishes its catalog after the application starts. Provisioning and the welcome email do not wait for the offer. When `StartTenant` throws `DefaultOfferingNotPublished`, `DefaultOfferingNotDeclared` or `TenantNotStarted`, the reason is logged as a warning and the exception propagates, so Chronicle retries that partition until the operator has published the offer. A tenant is started on its offering as soon as the offer is published.
-- **Operator.** `AddBoxOffice` uses its defaults, so the application honors the operator event store `Direct`. Configure `OperatorStores` in code to use another one.
-- **Policies.** Box Office's `BoxOffice.ManageSeats` and `BoxOffice.ManageCompute` authorization policies are not rendered, so its seat and compute commands are unavailable until the host defines them.
+An option set in application code takes precedence over the configuration key. Set `BoxOfficeOptions.OperatorStores` in code to use another operator store.
 
-`STAGE-ONBOARDING-008` reports this at render time.
+When you render an existing application again, set `Showrunner:ProductAudience` before deploying it with an `offering` outside Development, or supply `BoxOfficeOptions.ProductAudience` in application code. Box Office now filters incoming decisions by audience. A wrong value can let the host start but keep new decisions from reaching existing tenants.
+
+The product audience does not create or publish a starting plan. To grant the default offering’s entitlements, the operator must publish an active offer with the exact `offering` name to that same audience, and the offer must reach the application’s `Default` Chronicle namespace. An active offer already received there also qualifies. Until a matching active offer is available, a new tenant is provisioned and gets its welcome email, but receives no entitlements from the default offering. Chronicle retries the start.
+
+Cratis Direct publishes only its own Solo, Team, Organization, and Enterprise plans to one installation-wide audience. It cannot define offers for another product. Setting your product’s audience does not make a Cratis Direct starting plan available to your application.
+
+The generated offering uses a product GUID derived from the application name. It does not declare Box Office modules or define the `BoxOffice.ManageSeats` and `BoxOffice.ManageCompute` policies. Declare the modules the product sells and define the policies if the application needs those commands.
 
 ## What is not rendered
 
@@ -99,7 +99,7 @@ Codes are permanent. `STAGE-ONBOARDING-001` (the offering is not rendered) and `
 | `STAGE-ONBOARDING-004` | The model does not list exactly two legal documents. |
 | `STAGE-ONBOARDING-005` | An email template could not be read from the model root. |
 | `STAGE-ONBOARDING-006` | An invitation to join a tenant names no inviting persona. |
-| `STAGE-ONBOARDING-008` | Information: the offering is started through Box Office, so the operator must publish an offer with that name (tenants are started as soon as it is) and the host defines the Box Office policies. |
+| `STAGE-ONBOARDING-008` | Information: `Showrunner:ProductAudience` is required outside Development. The operator must publish a matching active offer to that audience in the `Default` namespace. Box Office authorization policies are not rendered. |
 | `STAGE-AUTH-001` | A provider kind AuthProxy does not know. The renderer also reports this code for an artifact whose authorization cannot be rendered. |
 | `STAGE-AUTH-002` | A persona that cannot be reduced to roles and claims. The renderer also reports this code for operations whose different policy bindings would share one generated policy class name. |
 | `STAGE-AUTH-003` | Warning: the application trusts forwarded identity headers without verifying a signature; opt in to [signed forwarded identity](authentication-rendering.md#signed-forwarded-identity-opt-in). |

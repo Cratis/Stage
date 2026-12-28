@@ -61,10 +61,10 @@
     <PackageVersion Include="MongoDB.Driver" Version="3.14.2" />
     <!-- Referenced only by an application rendered with onboarding; Stage itself does not reference them. -->
     <PackageVersion Include="Cratis.Ante.Contracts" Version="3.3.0" />
-    <PackageVersion Include="Cratis.Showrunner.BoxOffice" Version="1.14.0" />
-    <PackageVersion Include="Cratis.Showrunner.GuestList" Version="2.27.0" />
-    <PackageVersion Include="Cratis.Showrunner.GuestList.Availability" Version="2.27.0" />
-    <PackageVersion Include="Cratis.Showrunner.Herald" Version="1.14.0" />
+    <PackageVersion Include="Cratis.Showrunner.BoxOffice" Version="5.31.0" />
+    <PackageVersion Include="Cratis.Showrunner.GuestList" Version="5.31.0" />
+    <PackageVersion Include="Cratis.Showrunner.GuestList.Availability" Version="5.31.0" />
+    <PackageVersion Include="Cratis.Showrunner.Herald" Version="5.31.0" />
     <PackageVersion Include="Cratis.Scene.Engine" Version="6.15.0" />
     <PackageVersion Include="Cratis.Scene.Model" Version="6.15.0" />
     <PackageVersion Include="Cratis.Scene.Screenplay" Version="6.15.0" />

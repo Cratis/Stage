@@ -81,7 +81,14 @@ One marker carries one gate, so the same command or query placed more than once 
 
 ## Where the audiences come from
 
-The generated application registers the Showrunner GuestList as the engine's audience source. The product is named after the application in lower case. GuestList records the grants and withdrawals the operator decides at the tenant, user and system level, and the gates read what it recorded.
+The generated application registers Showrunner GuestList as the engine’s audience source. GuestList records the grants and withdrawals the operator decides at the tenant, user, and system level, and the gates read what it recorded. GuestList also addresses its reports to the operator.
+
+| Configuration key | What to set | If not set |
+| --- | --- | --- |
+| `Showrunner:Product` (`Showrunner__Product`) | The product ID the operator’s decisions use. In Cratis Direct, read the MCP **Product map** (`direct://knowledge/products`), find the product by name, and copy its `id` as a hyphenated GUID. Do not use the product’s URL slug or its Box Office audience. | Uses the application name with only letters and digits, in lower case. Startup warns outside Development. |
+| `Showrunner:OperatorAudience` (`Showrunner__OperatorAudience`) | The audience the operator subscribes to for reports. | Defaults to `direct`. Startup warns if the effective operator stores differ from the default (`Direct`) and no operator audience was supplied. |
+
+An option set in application code takes precedence over the configuration key. When you render an existing application again, set `Showrunner:Product` to the operator’s product ID instead of relying on the application name. Otherwise, GuestList can start but miss decisions addressed to that product. If you configured a different operator store in code, also check the audience it uses for reports.
 
 A request in a rehearsal also gets the rehearsal's preset on top of that: the audiences it grants and the parts it suspends. See [Rehearsals rendering](rehearsals-rendering.md).
 

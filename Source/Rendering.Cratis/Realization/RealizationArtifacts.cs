@@ -175,6 +175,7 @@ internal static class RealizationArtifacts
 
     static string OfferingRegistration(string applicationName, string offering) =>
         "        builder.AddBoxOffice();\n" +
+        string.Concat(ShowrunnerAudiences.BoxOfficeDefaults(applicationName).Select(line => $"        {line}\n")) +
         "        builder.Services.AddBoxOfficeOffering(offering => offering\n" +
         $"            .Product(Guid.Parse(\"{ProductId(applicationName)}\"))\n" +
         $"            .DefaultOffering({RealizationTemplates.Literal(offering)}));\n" +

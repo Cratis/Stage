@@ -76,40 +76,49 @@ internal static class SemanticSpecificationRouteRendering
         var source = context.Application.EventSources.Single(source => source.Id == route.Source);
         var stream = source.Streams.Single(stream => stream.Id == route.Stream);
 
-        return stream.StreamIdType is { } type
-            ? Scalar(type, route.StreamId!, context) is not null
-            : stream.StreamIdParts.All(part => Scalar(part.Type, route.StreamIdParts.Single(value => value.Part == part.Name).Value, context) is not null);
+        if (stream.StreamIdType is { } type)
+        {
+            var key = CanonicalScalar(type, route.StreamId!, context);
+            return key is not null && CanJoin(stream, key);
+        }
+        if (stream.StreamIdParts.IsDefaultOrEmpty) return true;
+        var parts = stream.StreamIdParts.Select(part => CanonicalScalar(part.Type, route.StreamIdParts.Single(value => value.Part == part.Name).Value, context)).ToArray();
+        return parts.All(part => part is not null) && CanJoin(stream, parts[0]!);
     }
+
+    static bool CanJoin(SemanticEventStream stream, string firstPart) =>
+        stream.StreamIdPrefix is not { } prefix || SemanticStreamIdFormatter.TryFormatText(prefix + firstPart, out _, out _);
 
     static string StreamId(SemanticFixtureRoute route, SemanticApplicationContext context, SemanticTypeSystem? types)
     {
         var source = context.Application.EventSources.Single(source => source.Id == route.Source);
         var stream = source.Streams.Single(stream => stream.Id == route.Stream);
-        if (stream.StreamIdType is { } type) return Scalar(type, route.StreamId!, context, types)!;
+        var prefix = stream.StreamIdPrefix is { } text ? $"{CSharpCodeBuilder.StringLiteral(text)} + " : string.Empty;
+        if (stream.StreamIdType is { } type) return prefix + Scalar(type, route.StreamId!, context, types);
         if (stream.StreamIdParts.IsDefaultOrEmpty) return "global::Cratis.Chronicle.Events.EventStreamId.Default";
         var parts = stream.StreamIdParts.Select(part => Scalar(part.Type, route.StreamIdParts.Single(value => value.Part == part.Name).Value, context, types));
 
-        return $"global::{context.RootNamespace}.GeneratedEventSources.StreamIds.Composite({string.Join(", ", parts)})";
+        return $"{prefix}global::{context.RootNamespace}.GeneratedEventSources.StreamIds.Composite({string.Join(", ", parts)})";
     }
 
-    static string? Scalar(SemanticTypeReference type, SemanticValue value, SemanticApplicationContext context, SemanticTypeSystem? types = null)
+    static string Scalar(SemanticTypeReference type, SemanticValue value, SemanticApplicationContext context, SemanticTypeSystem? types)
     {
-        var primitive = type.Kind == SemanticTypeReferenceKind.Concept ? context.Concepts[type.Target].Primitive : type.Primitive;
-        var helper = $"global::{context.RootNamespace}.GeneratedEventSources.StreamIds";
-        switch (primitive, value)
-        {
-            case (SemanticPrimitiveType.Text, SemanticTextValue text) when SemanticStreamIdFormatter.TryFormatText(text.Value, out var formatted, out _):
-                // Like literal command routes, text is validated without normalization during planning.
-                return CSharpCodeBuilder.StringLiteral(formatted!);
-            case (SemanticPrimitiveType.Uuid, SemanticTextValue uuid) when SemanticStreamIdFormatter.TryFormatUuidText(uuid.Value, out var formatted, out _):
-                var expression = types?.Value(new SemanticTextValue(formatted!), SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.Uuid)) ?? $"global::System.Guid.Parse({CSharpCodeBuilder.StringLiteral(formatted!)})";
-                return $"{helper}.Uuid({expression})";
-            case (SemanticPrimitiveType.WholeNumber, SemanticNumberValue number) when decimal.Truncate(number.Value) == number.Value &&
-                SemanticStreamIdFormatter.TryFormatInteger(new BigInteger(number.Value), true, out var formatted, out _):
-                // Like literal command routes, preserve the canonical identity validated during planning.
-                return CSharpCodeBuilder.StringLiteral(formatted!);
-            default:
-                return null;
-        }
+        var formatted = CanonicalScalar(type, value, context)!;
+        if (Primitive(type, context) != SemanticPrimitiveType.Uuid) return CSharpCodeBuilder.StringLiteral(formatted);
+
+        var expression = types?.Value(new SemanticTextValue(formatted), SemanticTypeReference.ForPrimitive(SemanticPrimitiveType.Uuid)) ?? $"global::System.Guid.Parse({CSharpCodeBuilder.StringLiteral(formatted)})";
+        return $"global::{context.RootNamespace}.GeneratedEventSources.StreamIds.Uuid({expression})";
     }
+
+    static string? CanonicalScalar(SemanticTypeReference type, SemanticValue value, SemanticApplicationContext context) => (Primitive(type, context), value) switch
+    {
+        (SemanticPrimitiveType.Text, SemanticTextValue text) when SemanticStreamIdFormatter.TryFormatText(text.Value, out var formatted, out _) => formatted,
+        (SemanticPrimitiveType.Uuid, SemanticTextValue uuid) when SemanticStreamIdFormatter.TryFormatUuidText(uuid.Value, out var formatted, out _) => formatted,
+        (SemanticPrimitiveType.WholeNumber, SemanticNumberValue number) when decimal.Truncate(number.Value) == number.Value &&
+            SemanticStreamIdFormatter.TryFormatInteger(new BigInteger(number.Value), true, out var formatted, out _) => formatted,
+        _ => null
+    };
+
+    static SemanticPrimitiveType Primitive(SemanticTypeReference type, SemanticApplicationContext context) =>
+        type.Kind == SemanticTypeReferenceKind.Concept ? context.Concepts[type.Target].Primitive : type.Primitive;
 }

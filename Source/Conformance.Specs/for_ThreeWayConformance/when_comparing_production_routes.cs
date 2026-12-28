@@ -144,7 +144,17 @@ public class when_comparing_production_routes(when_comparing_production_routes.c
         protected override string ProjectFile => "Routed.csproj";
         protected override bool ExpectFailedGeneratedTest => true;
         protected override bool RequireStageExecution => true;
-        protected override IEnumerable<(string Form, ExecutableSemanticModel Model)> Models => [("production-routes", routed_specifications.Compile(Source))];
+        protected override IEnumerable<(string Form, ExecutableSemanticModel Model)> Models =>
+        [
+            ("production-routes", routed_specifications.Compile(Source)),
+            ("prefixed-production-routes", routed_specifications.Compile(Source
+                .Replace("id \"stored-transactions\"\n    streamId String", "id \"stored-transactions\"\n    streamId String\n    prefix \"txn:\"", StringComparison.Ordinal)
+                .Replace("id \"stored-archive\"\n    streamId String", "id \"stored-archive\"\n    streamId\n      month String\n      year String\n    prefix \"p|%\"", StringComparison.Ordinal)
+                .Replace("streamId = \"archive-1\"", "streamId\n              month = \"archive-1\"\n              year = \"2026\"", StringComparison.Ordinal)
+                .Replace("streamId = archive", "streamId\n              month = archive\n              year = \"2026\"", StringComparison.Ordinal)
+                .Replace("streamId = \"2026-archive\"", "streamId\n              month = \"2026-archive\"\n              year = \"2026\"", StringComparison.Ordinal)
+                .Replace("streamId = \"other-archive\"", "streamId\n              month = \"other-archive\"\n              year = \"2026\"", StringComparison.Ordinal)))
+        ];
         Task Because() => Verify();
     }
 }

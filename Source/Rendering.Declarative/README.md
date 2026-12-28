@@ -5,6 +5,9 @@
 
 `Cratis.Stage.Rendering.Declarative` is the prerelease, unpackaged render planner that interprets a `stage-target/v1` kit through the `stage-templates/v1` profile over the render model. No host wires it in yet, and it takes no dependency on any language pack.
 
+Render model v1 cannot carry a stream id prefix. The planner refuses a model with a prefixed stream
+with `STAGE-DECL-014` and produces no artifacts.
+
 `DeclarativeArtifactRenderPlanner` implements `IArtifactRenderPlanner`. Its profile names the renderer `stage-declarative` at `1.0.0-prerelease` and carries exactly one input, named `kit`: the canonical kit archive. The plan refuses, with zero artifacts and one error, when the renderer differs, the roster is not exactly the kit, the kit fails to load or its digest differs from the recorded one, the profile target differs from the manifest target, a kit language pack is bound to no registered language or to more than one, or the templates fail to prepare. Every `STAGE-DECL-*` code is a safety refusal.
 
 For a model loaded from ESM, pass its `ReceivedDocument` so the planner can refuse unknown members. For an in-process model, pass the compilation that produced it as `SourceCompilation` instead. A request with neither is refused before any kit is loaded.
@@ -61,7 +64,7 @@ Every selected command and reaction is accounted for in the plan's inventory. A 
 | `STAGE-DECL-011` | A rendered path is rooted, traverses or is not portable |
 | `STAGE-DECL-012` | Two rendered paths are equal ignoring case |
 | `STAGE-DECL-013` | The assembled text of a file cannot be a text artifact (for example a leading byte order mark) |
-| `STAGE-DECL-014` | A received ESM document carries members the planner does not understand; the plan is refused before any kit is loaded |
+| `STAGE-DECL-014` | A received ESM document carries members the planner does not understand, or a stream declares a prefix that render model v1 cannot carry |
 | `STAGE-DECL-015` | The request lacks the received ESM document or the originating source compilation |
 
 ## Scope

@@ -304,7 +304,10 @@ internal static class GeneratedTypeNames
     }
 
     internal static bool UsesStreamIds(IEnumerable<SemanticCommand> commands) =>
-        commands.Any(command => command.Route is { } route && (route.StreamId is SemanticResolvedExpression || !route.StreamIdParts.IsDefaultOrEmpty));
+        commands.Any(command => UsesStreamIds(command.Route) || SemanticCommandEventEntries.For(command).Any(produced => UsesStreamIds(produced.Route)));
+
+    static bool UsesStreamIds(SemanticCommandRoute? route) =>
+        route is not null && (route.StreamId is SemanticResolvedExpression || !route.StreamIdParts.IsDefaultOrEmpty);
 
     internal static bool UsesStreamIds(IEnumerable<SemanticSlice> slices) =>
         slices.Any(slice => UsesStreamIds(slice.Commands) || slice.Specifications.Any(specification =>

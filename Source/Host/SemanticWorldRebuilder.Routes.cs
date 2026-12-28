@@ -22,6 +22,10 @@ internal static partial class SemanticWorldRebuilder
         var stream = source?.Streams.SingleOrDefault(candidate => candidate.StreamKind == context.EventStreamType)
             ?? throw new SemanticWorldRebuildRefused($"Event {context.SequenceNumber} has an unknown stored event-source route.");
         var keyed = stream.StreamIdType is not null || !stream.StreamIdParts.IsDefaultOrEmpty;
+        if (!TryKey(stream, context.EventStreamId, out _))
+        {
+            throw new SemanticWorldRebuildRefused($"Event {context.SequenceNumber} has an invalid stored id prefix for stream '{source!.Name}.{stream.Name}'.");
+        }
 
         return new(
             context.EventSourceType,
@@ -58,16 +62,27 @@ internal static partial class SemanticWorldRebuilder
 
     static bool StreamIdMatches(SemanticApplication application, SemanticCommandRoute declaration, SemanticEventStream stream, SemanticEventRoute route)
     {
+        if (!TryKey(stream, route.StreamId, out var key)) return false;
         if (declaration.StreamId is SemanticValueExpression literal)
         {
-            return TryFormatLiteral(ScalarKind(stream.StreamIdType!, application), literal.Value, out var formatted) && formatted == route.StreamId;
+            return TryFormatLiteral(ScalarKind(stream.StreamIdType!, application), literal.Value, out var formatted) && formatted == key;
         }
 
-        if (!declaration.StreamIdParts.IsDefaultOrEmpty && route.StreamId is { } encoded)
+        if (!declaration.StreamIdParts.IsDefaultOrEmpty && key is { } encoded)
         {
             return CompositeStreamIdMatches(application, declaration, stream, encoded);
         }
 
+        return true;
+    }
+
+    static bool TryKey(SemanticEventStream stream, string? stored, out string? key)
+    {
+        key = stored;
+        if (stream.StreamIdPrefix is not { } prefix) return true;
+        if (stored is null || stored.Length <= prefix.Length || !stored.StartsWith(prefix, StringComparison.Ordinal) ||
+            !SemanticStreamIdFormatter.TryFormatText(stored, out _, out _)) return false;
+        key = stored[prefix.Length..];
         return true;
     }
 

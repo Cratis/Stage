@@ -249,7 +249,9 @@ public static partial class SemanticRunAdmission
     // Live commands cannot consume pinned generation fixtures. Other bodies refuse only their reachable commands.
     internal static IEnumerable<SemanticAdmissionFeature> RuntimeCommandFeatures(SemanticExecutionPlan plan, SemanticCommand command, Func<string, string?>? ruleName = null, SemanticBodyExecution? bodies = null)
     {
-        var features = CommandFeatures(command).Concat(SemanticVersionFeatures.ImplementationGenerationInCommand(command, plan.Model.Application.Concepts, ruleName).Select(Feature));
+        var features = CommandFeatures(command)
+            .Concat(SemanticVersionFeatures.DefaultStreamIdsInCommand(command, plan.Model.Application).Select(Feature))
+            .Concat(SemanticVersionFeatures.ImplementationGenerationInCommand(command, plan.Model.Application.Concepts, ruleName).Select(Feature));
         var refusal = SemanticImplementationReach.ForCommand(plan, command, bodies);
         if (CommandValidationRefusal(plan, command) is { } validationRefusal)
         {
@@ -434,7 +436,8 @@ public static partial class SemanticRunAdmission
             .Concat(RunSpecificationFeatures(specification))
             .Concat(command is null ? [] : SemanticVersionFeatures.InCommand(command)
                 .Except(SemanticVersionFeatures.RoutesInCommand(command))
-                .Except(SemanticVersionFeatures.DescribedHandlersInCommand(command)))
+                .Except(SemanticVersionFeatures.DescribedHandlersInCommand(command))
+                .Concat(SemanticVersionFeatures.DefaultStreamIdsInCommand(command, plan.Model.Application)))
             .FirstOrDefault();
         return feature is null ? SemanticRunReactionAdmission.CheckCommands(plan, specification) : new(feature.Capability, feature.Artifact.ToString(), $"{feature.Code}: {feature.Message}");
     }

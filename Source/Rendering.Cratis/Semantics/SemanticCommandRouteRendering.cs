@@ -16,9 +16,9 @@ namespace Cratis.Stage.Rendering.Cratis.Semantics;
 /// <param name="locals">The command's shared Handle name allocator.</param>
 internal sealed class SemanticCommandRouteRendering(SemanticCommand command, SemanticApplicationContext context, SemanticHandleLocals locals)
 {
-    readonly List<(string Expression, string Variable, string Member, SemanticPrimitiveType Primitive)> _checkedParts = [];
+    readonly List<StreamIdCheck> _checks = [];
 
-    internal bool HasChecks => _checkedParts.Count > 0;
+    internal bool HasChecks => _checks.Count > 0;
 
     internal bool HasOverrides => SemanticCommandEventEntries.For(command).Any(produced => produced.Route is not null);
 
@@ -76,12 +76,8 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
 
     internal void RenderChecks(CSharpCodeBuilder builder, string result)
     {
-        foreach (var (expression, variable, member, primitive) in _checkedParts)
+        foreach (var (expression, variable, member, method, message) in _checks)
         {
-            var method = primitive == SemanticPrimitiveType.Text ? "TryText" : "TryInteger";
-            var message = primitive == SemanticPrimitiveType.Text
-                ? TextFailureMessage(expression, member)
-                : CSharpCodeBuilder.StringLiteral($"Stream id property '{member}' must be between -9007199254740991 and 9007199254740991.");
             builder.OpenBlock($"if (!{Helper}.{method}({expression}, out var {variable}))")
                 .Line($"return {result}.FromT1(global::Cratis.Arc.Validation.ValidationResult.Error({message}, [{CSharpCodeBuilder.StringLiteral(member)}]));")
                 .EndBlock();
@@ -99,27 +95,50 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
     {
         var source = context.Application.EventSources.Single(source => source.Id == route.Source);
         var stream = source.Streams.Single(stream => stream.Id == route.Stream);
-        if (stream.StreamIdType is { } type) return Scalar(type, route.StreamId!, 0, scope);
+        if (stream.StreamIdType is { } type)
+        {
+            var value = route.StreamId!;
+            if (stream.StreamIdPrefix is { } prefix && value is SemanticValueExpression literal)
+            {
+                if (!SemanticStreamIdFormatter.TryFormatText(prefix + FormatLiteral(Primitive(type), literal.Value), out var joined, out _))
+                {
+                    throw UnsupportedSemanticRendering.For("literal stream identity", Primitive(type));
+                }
+
+                return CSharpCodeBuilder.StringLiteral(joined!);
+            }
+
+            return Prefix(stream, Scalar(type, value, 0, scope), value, scope);
+        }
         if (stream.StreamIdParts.IsDefaultOrEmpty) return null;
-        var parts = stream.StreamIdParts.Select((part, index) => Scalar(part.Type, route.StreamIdParts.Single(mapping => mapping.Part == part.Name).Value, index, scope)).ToArray();
-        return $"{Helper}.Composite({string.Join(", ", parts)})";
+        var parts = stream.StreamIdParts.Select(part => route.StreamIdParts.Single(mapping => mapping.Part == part.Name).Value).ToArray();
+        var expressions = stream.StreamIdParts.Select((part, index) => Scalar(part.Type, parts[index], index, scope));
+        var composite = $"{Helper}.Composite({string.Join(", ", expressions)})";
+        return Prefix(stream, composite, parts[0], scope);
     }
+
+    string Prefix(SemanticEventStream stream, string key, SemanticExpression firstValue, string scope)
+    {
+        if (stream.StreamIdPrefix is not { } prefix) return key;
+        var joined = $"{CSharpCodeBuilder.StringLiteral(prefix)} + {key}";
+        var firstType = stream.StreamIdType ?? stream.StreamIdParts[0].Type;
+        if (Primitive(firstType) != SemanticPrimitiveType.Text || firstValue is not SemanticResolvedExpression resolved) return joined;
+
+        var member = context.MemberNames.Property(command.Properties.Single(property => property.Id == resolved.Target));
+        var variable = locals.Name(scope.Length == 0 ? "prefixedStreamId" : $"{scope}PrefixedStreamId");
+        AddCheck(new(joined, variable, member, "TryText", CSharpCodeBuilder.StringLiteral($"The stream id built from property '{member}' must be Unicode NFC.")));
+        return variable;
+    }
+
+    SemanticPrimitiveType Primitive(SemanticTypeReference type) =>
+        type.Kind == SemanticTypeReferenceKind.Concept ? context.Concepts[type.Target].Primitive : type.Primitive;
 
     string Scalar(SemanticTypeReference type, SemanticExpression value, int index, string scope)
     {
-        var primitive = type.Kind == SemanticTypeReferenceKind.Concept ? context.Concepts[type.Target].Primitive : type.Primitive;
+        var primitive = Primitive(type);
         if (value is SemanticValueExpression literal)
         {
-            string? formatted = null;
-            var valid = (primitive, literal.Value) switch
-            {
-                (SemanticPrimitiveType.Text, SemanticTextValue text) => SemanticStreamIdFormatter.TryFormatText(text.Value, out formatted, out _),
-                (SemanticPrimitiveType.Uuid, SemanticTextValue uuid) => SemanticStreamIdFormatter.TryFormatUuidText(uuid.Value, out formatted, out _),
-                (SemanticPrimitiveType.WholeNumber, SemanticNumberValue number) => decimal.Truncate(number.Value) == number.Value && SemanticStreamIdFormatter.TryFormatInteger(new BigInteger(number.Value), true, out formatted, out _),
-                _ => false
-            };
-            if (!valid) throw UnsupportedSemanticRendering.For("literal stream identity", primitive);
-            return CSharpCodeBuilder.StringLiteral(formatted!);
+            return CSharpCodeBuilder.StringLiteral(FormatLiteral(primitive, literal.Value));
         }
 
         var property = command.Properties.Single(property => property.Id == ((SemanticResolvedExpression)value).Target);
@@ -128,11 +147,11 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
         if (primitive is SemanticPrimitiveType.Text or SemanticPrimitiveType.WholeNumber)
         {
             var variable = locals.Name(scope.Length == 0 ? $"streamIdPart{index}" : $"{scope}StreamIdPart{index}");
-            if (_checkedParts.TrueForAll(part => part.Variable != variable))
-            {
-                _checkedParts.Add((expression, variable, member, primitive));
-            }
-
+            var method = primitive == SemanticPrimitiveType.Text ? "TryText" : "TryInteger";
+            var message = primitive == SemanticPrimitiveType.Text
+                ? TextFailureMessage(expression, member)
+                : CSharpCodeBuilder.StringLiteral($"Stream id property '{member}' must be between -9007199254740991 and 9007199254740991.");
+            AddCheck(new(expression, variable, member, method, message));
             return variable;
         }
         return primitive switch
@@ -141,4 +160,25 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
             _ => throw UnsupportedSemanticRendering.For(nameof(SemanticPrimitiveType), primitive)
         };
     }
+
+    void AddCheck(StreamIdCheck check)
+    {
+        if (_checks.TrueForAll(existing => existing.Variable != check.Variable)) _checks.Add(check);
+    }
+
+    static string FormatLiteral(SemanticPrimitiveType primitive, SemanticValue value)
+    {
+        string? formatted = null;
+        var valid = (primitive, value) switch
+        {
+            (SemanticPrimitiveType.Text, SemanticTextValue text) => SemanticStreamIdFormatter.TryFormatText(text.Value, out formatted, out _),
+            (SemanticPrimitiveType.Uuid, SemanticTextValue uuid) => SemanticStreamIdFormatter.TryFormatUuidText(uuid.Value, out formatted, out _),
+            (SemanticPrimitiveType.WholeNumber, SemanticNumberValue number) => decimal.Truncate(number.Value) == number.Value && SemanticStreamIdFormatter.TryFormatInteger(new BigInteger(number.Value), true, out formatted, out _),
+            _ => false
+        };
+        if (!valid) throw UnsupportedSemanticRendering.For("literal stream identity", primitive);
+        return formatted!;
+    }
+
+    sealed record StreamIdCheck(string Expression, string Variable, string Member, string Method, string Message);
 }

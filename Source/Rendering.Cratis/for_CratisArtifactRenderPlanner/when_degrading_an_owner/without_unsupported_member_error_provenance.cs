@@ -28,7 +28,7 @@ public class without_unsupported_member_error_provenance : given.an_unsupported_
 
         // Any dependency-index construction would dereference this poisoned view and fail the spec.
         typeof(SemanticApplicationContext).GetField("_slices", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(context, null);
-        _result = (ITuple)planner.GetMethod("RetryOmission", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, [_request, _options, failure, _refused]);
+        _result = (ITuple)planner.GetMethod("RetryOmission", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, [_request, _options, failure, _refused, ImmutableArray<ArtifactRenderDiagnostic>.Empty]);
     }
 
     [Fact] void should_return_the_original_refusal_without_building_an_index() => Assert.Same(_refused, _result[0]);

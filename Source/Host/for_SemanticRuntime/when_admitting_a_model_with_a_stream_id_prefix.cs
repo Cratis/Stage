@@ -35,8 +35,6 @@ public class when_admitting_a_model_with_a_stream_id_prefix : Specification
             """);
         plan.Model.SemanticVersion.ShouldEqual(SemanticVersion.V89);
 
-        new SemanticRuntimeAdmission(plan).Blocking
-            .Any(entry => entry.Details is { } details && details.Contains("STAGE-ESM-016", StringComparison.Ordinal) && details.Contains("stream id prefix", StringComparison.Ordinal))
-            .ShouldBeFalse();
+        new SemanticRuntimeAdmission(plan).Blocking.ShouldBeEmpty();
     }
 }

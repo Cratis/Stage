@@ -41,4 +41,17 @@ public class when_refusing_the_arc_default_stream_id : Specification
 
     [Fact] void should_refuse_the_production_route() => _diagnostics.ShouldContain(diagnostic => diagnostic.Code == "STAGE-ESM-036");
     [Fact] void should_explain_the_arc_fallback() => _diagnostics.ShouldContain(diagnostic => diagnostic.Message.Contains("EventStreamId.Default", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData("Def", "ault", false)]
+    [InlineData("x:", "Default", true)]
+    void should_compare_the_complete_literal_stream_id(string prefix, string key, bool admitted)
+    {
+        var source = Model.Replace("id \"stored-archive\"\n    streamId String", $"id \"stored-archive\"\n    streamId String\n    prefix \"{prefix}\"", StringComparison.Ordinal)
+            .Replace("streamId = \"Default\"", $"streamId = \"{key}\"", StringComparison.Ordinal);
+        var plan = invoice_model.Plan(invoice_model.Compile(source));
+
+        plan.Success.ShouldEqual(admitted);
+        plan.Diagnostics.Any(diagnostic => diagnostic.Code == "STAGE-ESM-036").ShouldEqual(!admitted);
+    }
 }

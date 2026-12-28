@@ -303,8 +303,13 @@ internal static class GeneratedTypeNames
         return source != name && name.EndsWith("EventSource", StringComparison.Ordinal) ? name : $"{name}EventSource";
     }
 
-    internal static bool UsesStreamIds(IEnumerable<SemanticCommand> commands) =>
-        commands.Any(command => command.Route is { } route && (route.StreamId is SemanticResolvedExpression || !route.StreamIdParts.IsDefaultOrEmpty));
+    internal static bool UsesStreamIds(IEnumerable<SemanticCommand> commands)
+    {
+        return commands.Any(command => UsesHelper(command.Route) || SemanticCommandEventEntries.For(command).Any(produced => UsesHelper(produced.Route)));
+
+        static bool UsesHelper(SemanticCommandRoute? route) =>
+            route is not null && (route.StreamId is SemanticResolvedExpression || !route.StreamIdParts.IsDefaultOrEmpty);
+    }
 
     internal static bool UsesStreamIds(IEnumerable<SemanticSlice> slices) =>
         slices.Any(slice => UsesStreamIds(slice.Commands) || slice.Specifications.Any(specification =>

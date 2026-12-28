@@ -42,6 +42,7 @@ internal static class SemanticVersionFeatureAdmission
                 .Concat(SemanticVersionFeatures.UpdateOnlyProjectionsInSlice(slice))
                 .Concat(SemanticVersionFeatures.ReactionBatchesInSlice(context.Application, slice))
                 .Concat(slice.Commands.SelectMany(command => SemanticVersionFeatures.InCommand(command).Except(SemanticVersionFeatures.RoutesInCommand(command))
+                    .Concat(SemanticVersionFeatures.DefaultStreamIdsInCommand(command, context.Application))
                     .Concat(SemanticVersionFeatures.UnsupportedGenerated(command, context.Application.Concepts))))
                 .Concat(slice.Kind == SemanticSliceKind.Translate ? [] : slice.Specifications.SelectMany(specification => SpecificationFeatures(specification, context))));
 

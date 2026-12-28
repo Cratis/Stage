@@ -20,7 +20,8 @@ static class CratisArtifactPathConflicts
 
     // The warning for a skipped specification carries the same code, but its conflict is already resolved.
     internal static bool IsConflict(ArtifactRenderDiagnostic diagnostic) =>
-        diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && diagnostic.Code is CollisionCode or ReservedDirectoryCode;
+        diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error &&
+        (string.Equals(diagnostic.Code, CollisionCode, StringComparison.Ordinal) || string.Equals(diagnostic.Code, ReservedDirectoryCode, StringComparison.Ordinal));
 
     internal static IEnumerable<IGrouping<string, PlannedArtifact>> ByPath(IEnumerable<PlannedArtifact> artifacts) =>
         artifacts.GroupBy(artifact => artifact.RelativePath, StringComparer.OrdinalIgnoreCase);
@@ -47,7 +48,7 @@ static class CratisArtifactPathConflicts
         }
 
         var collisions = ByPath(artifacts).Where(group => group.Skip(1).Any())
-            .Select(group => (Path: group.Min(artifact => artifact.RelativePath, StringComparer.Ordinal)!, Claims: group.Select(claims.For).ToArray()))
+            .Select(group => (Path: group.Select(artifact => artifact.RelativePath).Order(StringComparer.Ordinal).First(), Claims: group.Select(claims.For).ToArray()))
             .OrderBy(collision => collision.Path, StringComparer.Ordinal);
         var sliceCollisions = new Dictionary<SemanticId, List<string>>();
         foreach (var (path, claimants) in collisions)

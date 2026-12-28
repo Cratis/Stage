@@ -39,6 +39,6 @@ public class when_planning_a_model_with_a_stream_id_prefix : Specification
 
     [Fact] void should_plan_the_model() => _plan.Success.ShouldBeTrue();
     [Fact] void should_append_to_the_prefixed_stream_id() =>
-        Encoding.UTF8.GetString(_plan.Artifacts.Single(artifact => artifact.RelativePath.EndsWith("/AddNote.cs", StringComparison.Ordinal)).Bytes.AsSpan())
+        Encoding.UTF8.GetString(_plan.Artifacts.Single(artifact => artifact.RelativePath == "Booking/Rooms/Notes/Notes.cs").Bytes.AsSpan())
             .ShouldContain("EventStreamId = \"note:room-1\"");
 }

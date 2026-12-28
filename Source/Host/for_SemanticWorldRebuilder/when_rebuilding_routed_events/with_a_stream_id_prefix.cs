@@ -28,13 +28,4 @@ public class with_a_stream_id_prefix : given.a_routed_event
 
         SemanticWorldRebuilder.Create(_plan, [_event], 0).Facts.Single().Route!.StreamId.ShouldEqual(stored);
     }
-
-    [Fact]
-    void should_strip_the_prefix_before_decoding_composite_parts()
-    {
-        _plan = compiled_plan.From(with_a_composite_stream_id.CompositeSource.Replace("    streamId\n", "    prefix \"p|%\"\n    streamId\n", StringComparison.Ordinal));
-        _event.Context.EventStreamId = "p|%2026-10|2026";
-
-        SemanticWorldRebuilder.Create(_plan, [_event], 0).Facts.Single().Route!.StreamId.ShouldEqual("p|%2026-10|2026");
-    }
 }

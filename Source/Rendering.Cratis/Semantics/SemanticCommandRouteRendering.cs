@@ -91,6 +91,20 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
         return $"{expression}.Length == 0 ? {empty} : {invalid}";
     }
 
+    static string FormatLiteral(SemanticPrimitiveType primitive, SemanticValue value)
+    {
+        string? formatted = null;
+        var valid = (primitive, value) switch
+        {
+            (SemanticPrimitiveType.Text, SemanticTextValue text) => SemanticStreamIdFormatter.TryFormatText(text.Value, out formatted, out _),
+            (SemanticPrimitiveType.Uuid, SemanticTextValue uuid) => SemanticStreamIdFormatter.TryFormatUuidText(uuid.Value, out formatted, out _),
+            (SemanticPrimitiveType.WholeNumber, SemanticNumberValue number) => decimal.Truncate(number.Value) == number.Value && SemanticStreamIdFormatter.TryFormatInteger(new BigInteger(number.Value), true, out formatted, out _),
+            _ => false
+        };
+        if (!valid) throw UnsupportedSemanticRendering.For("literal stream identity", primitive);
+        return formatted!;
+    }
+
     string? StreamId(SemanticCommandRoute route, string scope)
     {
         var source = context.Application.EventSources.Single(source => source.Id == route.Source);
@@ -172,20 +186,6 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
     void AddCheck(StreamIdCheck check)
     {
         if (_checks.TrueForAll(existing => existing.Variable != check.Variable)) _checks.Add(check);
-    }
-
-    static string FormatLiteral(SemanticPrimitiveType primitive, SemanticValue value)
-    {
-        string? formatted = null;
-        var valid = (primitive, value) switch
-        {
-            (SemanticPrimitiveType.Text, SemanticTextValue text) => SemanticStreamIdFormatter.TryFormatText(text.Value, out formatted, out _),
-            (SemanticPrimitiveType.Uuid, SemanticTextValue uuid) => SemanticStreamIdFormatter.TryFormatUuidText(uuid.Value, out formatted, out _),
-            (SemanticPrimitiveType.WholeNumber, SemanticNumberValue number) => decimal.Truncate(number.Value) == number.Value && SemanticStreamIdFormatter.TryFormatInteger(new BigInteger(number.Value), true, out formatted, out _),
-            _ => false
-        };
-        if (!valid) throw UnsupportedSemanticRendering.For("literal stream identity", primitive);
-        return formatted!;
     }
 
     sealed record StreamIdCheck(string Expression, string Variable, string[] Members, string Method, string Message);

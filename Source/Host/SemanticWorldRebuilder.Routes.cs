@@ -24,7 +24,7 @@ internal static partial class SemanticWorldRebuilder
         var keyed = stream.StreamIdType is not null || !stream.StreamIdParts.IsDefaultOrEmpty;
         if (!TryKey(stream, context.EventStreamId, out _))
         {
-            throw new SemanticWorldRebuildRefused($"Event {context.SequenceNumber} has an invalid stored id prefix for stream '{source!.Name}.{stream.Name}'.");
+            throw new SemanticWorldRebuildRefused($"Event {context.SequenceNumber} has an invalid stored id prefix for stream '{source.Name}.{stream.Name}'.");
         }
 
         return new(
@@ -62,7 +62,11 @@ internal static partial class SemanticWorldRebuilder
 
     static bool StreamIdMatches(SemanticApplication application, SemanticCommandRoute declaration, SemanticEventStream stream, SemanticEventRoute route)
     {
-        if (!TryKey(stream, route.StreamId, out var key)) return false;
+        if (!TryKey(stream, route.StreamId, out var key))
+        {
+            return false;
+        }
+
         if (declaration.StreamId is SemanticValueExpression literal)
         {
             return TryFormatLiteral(ScalarKind(stream.StreamIdType!, application), literal.Value, out var formatted) && formatted == key;
@@ -79,9 +83,17 @@ internal static partial class SemanticWorldRebuilder
     static bool TryKey(SemanticEventStream stream, string? stored, out string? key)
     {
         key = stored;
-        if (stream.StreamIdPrefix is not { } prefix) return true;
+        if (stream.StreamIdPrefix is not { } prefix)
+        {
+            return true;
+        }
+
         if (stored is null || stored.Length <= prefix.Length || !stored.StartsWith(prefix, StringComparison.Ordinal) ||
-            !SemanticStreamIdFormatter.TryFormatText(stored, out _, out _)) return false;
+            !SemanticStreamIdFormatter.TryFormatText(stored, out _, out _))
+        {
+            return false;
+        }
+
         key = stored[prefix.Length..];
         return true;
     }

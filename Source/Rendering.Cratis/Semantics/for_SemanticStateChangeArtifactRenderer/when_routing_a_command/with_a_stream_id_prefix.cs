@@ -82,7 +82,7 @@ public class with_a_stream_id_prefix : Specification
             source = source.Replace("        stream Booking.Notes\n          streamId = label\n", string.Empty, StringComparison.Ordinal);
         }
 
-        var events = Assert.IsAssignableFrom<IEnumerable<EventForEventSourceId>>(Handle(source, "text")).ToArray();
+        var events = Assert.IsType<IEnumerable<EventForEventSourceId>>(Handle(source, "text"), exactMatch: false).ToArray();
 
         events.Select(@event => @event.EventStreamId.Value).ShouldEqual([commandRoute ? "etext" : EventStreamId.Default, "old:text"]);
     }

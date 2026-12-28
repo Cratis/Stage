@@ -3,6 +3,7 @@
 
 using System.Text;
 using Cratis.Arc.Validation;
+using Cratis.Chronicle.Events;
 using Cratis.Chronicle.EventSequences;
 using Cratis.Specifications;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
@@ -73,7 +74,7 @@ public class with_a_stream_id_prefix : Specification
 
         var events = Assert.IsAssignableFrom<IEnumerable<EventForEventSourceId>>(Handle(source, "text")).ToArray();
 
-        events.Select(@event => @event.EventStreamId.Value).ShouldEqual([commandRoute ? "etext" : Cratis.Chronicle.Events.EventStreamId.Default.Value, "old:text"]);
+        events.Select(@event => @event.EventStreamId.Value).ShouldEqual([commandRoute ? "etext" : EventStreamId.Default, "old:text"]);
     }
 
     static object Handle(string source, string label)

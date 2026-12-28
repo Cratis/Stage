@@ -58,7 +58,7 @@ public sealed class DeclarativeArtifactRenderPlanner(IEnumerable<IDeclarativeLan
                 .Select(UnknownSemantics)]);
         }
 
-        foreach (var source in request.Model.Application.EventSources)
+        foreach (var source in request.Model.Application.EventSources.IsDefault ? [] : request.Model.Application.EventSources)
         {
             if (source.Streams.FirstOrDefault(stream => stream.StreamIdPrefix is not null) is { } prefixed)
             {

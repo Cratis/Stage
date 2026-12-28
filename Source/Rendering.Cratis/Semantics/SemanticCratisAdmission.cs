@@ -60,6 +60,7 @@ internal static partial class SemanticCratisAdmission
         }
 
         ValidatePassiveReadModels(context, slices, diagnostics);
+        ValidateExternalSinks(context, slices, diagnostics);
         ValidatePolicyBindings(context, diagnostics);
         Collect(() => ValidateStrings(context, slices, diagnostics), context.Application.Id, diagnostics, context);
         Collect(() => LocalizationCatalogs.Validate(context, diagnostics), context.Application.Id, diagnostics, context);

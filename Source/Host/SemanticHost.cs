@@ -311,7 +311,7 @@ internal static class SemanticHost
 
                 notes.AddRange(seeds.Diagnostics);
                 var seedLogger = app.Services.GetRequiredService<ILogger<SemanticFactAppender>>();
-                rebuilt = await SemanticChronicleRegistration.RegisterAndRebuild(app.Services.GetRequiredService<IChronicleClient>(), eventStore, new SemanticReplayPlan(loaded.Plan, bodies), seeds, loaded.Realization.Sinks.Graphs, notes, seedLogger);
+                rebuilt = await SemanticChronicleRegistration.RegisterAndRebuild(app.Services.GetRequiredService<IChronicleClient>(), eventStore, new SemanticReplayPlan(loaded.Plan, bodies), seeds, loaded.Realization.Sinks.Graphs, notes, seedLogger, SemanticExternalSinkMirrors.Lower(loaded.Plan, loaded.Realization.Sinks, SemanticChronicleRegistration.ExternalServiceUrl));
                 await SemanticInbox.Start(app.Services.GetRequiredService<IChronicleClient>(), eventStore, loaded.Plan, (ISemanticForeignFacts)app.Services.GetRequiredService<ISemanticRuntime>());
                 lifecycles = await StageLifecycleHosting.Start(app.Services, loaded.Plan, bodies);
             }

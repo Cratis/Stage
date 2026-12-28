@@ -359,7 +359,14 @@ internal static class SemanticStateViewArtifactRenderer
         }
 
         // Screenplay refuses a sink on a passive read model (PLAY0935), as Chronicle's CHR0069 refuses [Sink] with [Passive].
-        if (context.SinkOf(readModel.Id) is { } sink)
+        if (context.Sinks.ExternalFor(readModel.Id) is { } external)
+        {
+            // The external service is the storage, so this replaces [Sink]: Chronicle refuses both on one read model (CHR0085).
+            var remove = external.Remove is null ? string.Empty : $", Remove = {CSharpCodeBuilder.StringLiteral(external.Remove)}";
+            var replay = external.Replay == SemanticSinkReplay.None ? "None" : "Allowed";
+            builder.Attribute($"global::Cratis.Chronicle.Sinks.ExternalServiceSink({CSharpCodeBuilder.StringLiteral(external.Service)}, {CSharpCodeBuilder.StringLiteral(external.Upsert)}{remove}, Read = {CSharpCodeBuilder.StringLiteral(external.Read)}, Replay = global::Cratis.Chronicle.Sinks.ExternalServiceReplay.{replay})");
+        }
+        else if (context.SinkOf(readModel.Id) is { } sink)
         {
             builder.Attribute($"global::Cratis.Chronicle.Sinks.Sink({CSharpCodeBuilder.StringLiteral(sink)})");
         }

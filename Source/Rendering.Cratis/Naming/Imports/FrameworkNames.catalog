@@ -5874,6 +5874,8 @@ type	AS	Cratis.Chronicle.Serverless	ServerlessObserverOptions	class
 type	AS	Cratis.Chronicle.Serverless	ServerlessRegistration	enum
 type	AS	Cratis.Chronicle.Sinks	EventLogIsNotAPublicationTarget	class
 type	AS	Cratis.Chronicle.Sinks	EventTargetExtensions	static
+type	AS	Cratis.Chronicle.Sinks	ExternalServiceReplay	enum
+type	AS	Cratis.Chronicle.Sinks	ExternalServiceSinkAttribute	attribute
 type	AS	Cratis.Chronicle.Sinks	PrivateEventTypeCannotBePublishedToOutbox	class
 type	AS	Cratis.Chronicle.Sinks	PublishToAttribute	attribute
 type	AS	Cratis.Chronicle.Sinks	SinkAttribute	attribute
@@ -17241,7 +17243,7 @@ base	AS	Cratis.Chronicle.Serverless.ServerlessDeliveryOptions	System.Object	Time
 base	AS	Cratis.Chronicle.Serverless.ServerlessObserverOptions	System.Object	Delivery	-
 base	AS	Cratis.Chronicle.Sinks.EventLogIsNotAPublicationTarget	System.Exception	-	-
 base	AS	Cratis.Chronicle.Sinks.PrivateEventTypeCannotBePublishedToOutbox	System.Exception	-	-
-base	AS	Cratis.Chronicle.Sinks.SinkTypeId	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals EventSequence GetHashCode None PrintMembers	-
+base	AS	Cratis.Chronicle.Sinks.SinkTypeId	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals EventSequence ExternalService GetHashCode None PrintMembers	-
 base	AS	Cratis.Chronicle.Subject	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode IsSet NotSet PrintMembers	-
 base	AS	Cratis.Chronicle.Tag	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode PrintMembers	-
 base	AS	Cratis.Chronicle.TagName	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode NotSet PrintMembers	-

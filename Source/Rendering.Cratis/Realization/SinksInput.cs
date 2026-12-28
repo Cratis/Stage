@@ -21,7 +21,7 @@ internal static class SinksInput
     const string ReadModelsKind = "readmodels";
     const string GraphsKind = "graphs";
 
-    static readonly JsonSerializerOptions _options = new(JsonSerializerDefaults.Web);
+    static readonly JsonSerializerOptions _options = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
 
     /// <summary>
     /// Adds the sinks to the profile, replacing any existing sinks input.
@@ -57,17 +57,20 @@ internal static class SinksInput
         {
             var wire = JsonSerializer.Deserialize<Wire>(inputs[0].Bytes.AsSpan(), _options);
             if (wire?.Sinks is null || wire.ReadModels is null || wire.Graphs is null) return false;
+            if (!ExternalServicesInput.TryRead(wire.Services, out var services)) return false;
             var declarations = new List<RealizedSink>();
             foreach (var sink in wire.Sinks)
             {
                 if (string.IsNullOrWhiteSpace(sink.Name) || Kind(sink.Kind) is not { } kind) return false;
-                declarations.Add(new(sink.Name, kind));
+                SemanticExternalSink? external = null;
+                if (sink.External is not null && !ExternalServicesInput.TryRead(sink.External, out external)) return false;
+                declarations.Add(new(sink.Name, kind, external));
             }
 
-            if (!Consistent(declarations, wire)) return false;
+            if (!Consistent(declarations, wire) || !ExternalServicesInput.Consistent(declarations, services)) return false;
             var readModels = ReadModels(wire, model);
             if (readModels is null || (model is not null && !GraphsDeclared(wire, model))) return false;
-            var read = new RealizedSinks([.. declarations], readModels, wire.Graphs.ToImmutableDictionary(StringComparer.Ordinal));
+            var read = new RealizedSinks([.. declarations], readModels, wire.Graphs.ToImmutableDictionary(StringComparer.Ordinal)) { ExternalServices = services };
 
             // Only a canonical encoding is admitted, so the digest of the profile identifies the sinks.
             var canonical = Create(read);
@@ -132,12 +135,19 @@ internal static class SinksInput
     static byte[] Serialize(RealizedSinks sinks) =>
         JsonSerializer.SerializeToUtf8Bytes(
             new Wire(
-                [.. sinks.Declarations.Select(sink => new WireSink(sink.Name, sink.Kind == SemanticSinkKind.Graphs ? GraphsKind : ReadModelsKind))],
+                [.. sinks.Declarations.Select(sink => new WireSink(sink.Name, sink.Kind == SemanticSinkKind.Graphs ? GraphsKind : ReadModelsKind, sink.External is null ? null : ExternalServicesInput.Write(sink.External)))],
                 new SortedDictionary<string, string>(sinks.ReadModels.ToDictionary(entry => entry.Key.ToString(), entry => entry.Value, StringComparer.Ordinal), StringComparer.Ordinal),
-                new SortedDictionary<string, string>(sinks.Graphs, StringComparer.Ordinal)),
+                new SortedDictionary<string, string>(sinks.Graphs, StringComparer.Ordinal))
+            {
+                // Absent unless the model declares external services, so a model without them keeps the bytes and digest it always had.
+                Services = sinks.ExternalServices.IsDefaultOrEmpty ? null : ExternalServicesInput.Write(sinks.ExternalServices)
+            },
             _options);
 
-    sealed record WireSink(string? Name, string? Kind);
+    sealed record WireSink(string? Name, string? Kind, ExternalServicesInput.WireExternalSink? External = null);
 
-    sealed record Wire(WireSink[]? Sinks, SortedDictionary<string, string>? ReadModels, SortedDictionary<string, string>? Graphs);
+    sealed record Wire(WireSink[]? Sinks, SortedDictionary<string, string>? ReadModels, SortedDictionary<string, string>? Graphs)
+    {
+        public ExternalServicesInput.WireService[]? Services { get; init; }
+    }
 }

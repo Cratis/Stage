@@ -83,11 +83,11 @@ internal static class SemanticSpecificationRouteRendering
         }
         if (stream.StreamIdParts.IsDefaultOrEmpty) return true;
         var parts = stream.StreamIdParts.Select(part => CanonicalScalar(part.Type, route.StreamIdParts.Single(value => value.Part == part.Name).Value, context)).ToArray();
-        return parts.All(part => part is not null) && CanJoin(stream, parts[0]!);
+        return parts.All(part => part is not null) && CanJoin(stream, SemanticStreamIdFormatter.EncodeComposite(parts!));
     }
 
-    static bool CanJoin(SemanticEventStream stream, string firstPart) =>
-        stream.StreamIdPrefix is not { } prefix || SemanticStreamIdFormatter.TryFormatText(prefix + firstPart, out _, out _);
+    static bool CanJoin(SemanticEventStream stream, string key) =>
+        stream.StreamIdPrefix is not { } prefix || SemanticStreamIdFormatter.TryFormatText(prefix + key, out _, out _);
 
     static string StreamId(SemanticFixtureRoute route, SemanticApplicationContext context, SemanticTypeSystem? types)
     {

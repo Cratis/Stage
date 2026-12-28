@@ -61,6 +61,16 @@ public class with_a_stream_id_prefix : Specification
         Assert.IsType<EventForEventSourceId>(Handle(source, "a|a")).EventStreamId.Value.ShouldEqual("p|%a%7Ca|b");
     }
 
+    [Fact]
+    void should_refuse_a_later_composite_part_whose_escaping_breaks_the_id()
+    {
+        // The part itself is NFC; escaping '|' to '%7C' puts a letter in front of the combining mark.
+        var source = Source.Replace("streamId String\n    prefix \"e\"", "streamId\n      category String\n      label String\n    prefix \"p:\"", StringComparison.Ordinal)
+            .Replace("streamId = label", "streamId\n            category = \"b\"\n            label = label", StringComparison.Ordinal);
+
+        Assert.IsType<ValidationResult>(Handle(source, "|\u0327")).Members.ShouldContainOnly(["label"]);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

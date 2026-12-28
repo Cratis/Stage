@@ -76,10 +76,10 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
 
     internal void RenderChecks(CSharpCodeBuilder builder, string result)
     {
-        foreach (var (expression, variable, member, method, message) in _checks)
+        foreach (var (expression, variable, members, method, message) in _checks)
         {
             builder.OpenBlock($"if (!{Helper}.{method}({expression}, out var {variable}))")
-                .Line($"return {result}.FromT1(global::Cratis.Arc.Validation.ValidationResult.Error({message}, [{CSharpCodeBuilder.StringLiteral(member)}]));")
+                .Line($"return {result}.FromT1(global::Cratis.Arc.Validation.ValidationResult.Error({message}, [{string.Join(", ", members.Select(CSharpCodeBuilder.StringLiteral))}]));")
                 .EndBlock();
         }
     }
@@ -108,25 +108,33 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
                 return CSharpCodeBuilder.StringLiteral(joined!);
             }
 
-            return Prefix(stream, Scalar(type, value, 0, scope), value, scope);
+            return Prefix(stream, Scalar(type, value, 0, scope), [(type, value)], scope);
         }
         if (stream.StreamIdParts.IsDefaultOrEmpty) return null;
         var parts = stream.StreamIdParts.Select(part => route.StreamIdParts.Single(mapping => mapping.Part == part.Name).Value).ToArray();
         var expressions = stream.StreamIdParts.Select((part, index) => Scalar(part.Type, parts[index], index, scope));
         var composite = $"{Helper}.Composite({string.Join(", ", expressions)})";
-        return Prefix(stream, composite, parts[0], scope);
+        return Prefix(stream, composite, stream.StreamIdParts.Select((part, index) => (part.Type, parts[index])), scope);
     }
 
-    string Prefix(SemanticEventStream stream, string key, SemanticExpression firstValue, string scope)
+    string Prefix(SemanticEventStream stream, string key, IEnumerable<(SemanticTypeReference Type, SemanticExpression Value)> parts, string scope)
     {
         if (stream.StreamIdPrefix is not { } prefix) return key;
         var joined = $"{CSharpCodeBuilder.StringLiteral(prefix)} + {key}";
-        var firstType = stream.StreamIdType ?? stream.StreamIdParts[0].Type;
-        if (Primitive(firstType) != SemanticPrimitiveType.Text || firstValue is not SemanticResolvedExpression resolved) return joined;
 
-        var member = context.MemberNames.Property(command.Properties.Single(property => property.Id == resolved.Target));
+        // Text can break NFC at the join, and in any composite part, because escaping puts a letter in front of a combining mark.
+        var members = parts
+            .Where(part => Primitive(part.Type) == SemanticPrimitiveType.Text)
+            .Select(part => part.Value)
+            .OfType<SemanticResolvedExpression>()
+            .Select(resolved => context.MemberNames.Property(command.Properties.Single(property => property.Id == resolved.Target)))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (members.Length == 0) return joined;
+
         var variable = locals.Name(scope.Length == 0 ? "prefixedStreamId" : $"{scope}PrefixedStreamId");
-        AddCheck(new(joined, variable, member, "TryText", CSharpCodeBuilder.StringLiteral($"The stream id built from property '{member}' must be Unicode NFC.")));
+        var names = string.Join(", ", members.Select(member => $"'{member}'"));
+        AddCheck(new(joined, variable, members, "TryText", CSharpCodeBuilder.StringLiteral($"The stream id built from {names} must be Unicode NFC.")));
         return variable;
     }
 
@@ -151,7 +159,7 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
             var message = primitive == SemanticPrimitiveType.Text
                 ? TextFailureMessage(expression, member)
                 : CSharpCodeBuilder.StringLiteral($"Stream id property '{member}' must be between -9007199254740991 and 9007199254740991.");
-            AddCheck(new(expression, variable, member, method, message));
+            AddCheck(new(expression, variable, [member], method, message));
             return variable;
         }
         return primitive switch
@@ -180,5 +188,5 @@ internal sealed class SemanticCommandRouteRendering(SemanticCommand command, Sem
         return formatted!;
     }
 
-    sealed record StreamIdCheck(string Expression, string Variable, string Member, string Method, string Message);
+    sealed record StreamIdCheck(string Expression, string Variable, string[] Members, string Method, string Message);
 }

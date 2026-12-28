@@ -141,8 +141,9 @@ for eligibility and remedies.
 The Cratis artifact render plan emits one specification class per named case in a Screenplay
 specification table. Each effective specification is named `<Spec>_<Case>` and renders as
 `when_<spec>_<case>.cs`. Case parameter values replace `case.<parameter>` references before rendering.
-If two derived names normalize to the same C# identifier, the plan refuses them with
-`STAGE-CRATIS-004` rather than overwriting a specification file.
+If two derived names normalize to the same C# identifier, Stage skips every specification that claims the
+file with a `STAGE-CRATIS-004` warning and renders the rest. Strict mode refuses the plan. See
+[artifact path conflicts](stage-rendering.md#render-around-artifact-path-conflicts).
 
 ## Findings
 

@@ -490,6 +490,25 @@ Dependent warnings use `STAGE-DEGRADE-005` and identify their root event or even
 Upgrade Stage to support the member, or change it to a supported type, to remove the gap.
 See [Render plans](render-plans.md#degraded-owner-omissions) for the omission metadata.
 
+## Render around artifact path conflicts
+
+In audited ESM versions, Stage renders the rest of the application when modeled files cannot be placed:
+
+| Code | Conflict | What Stage leaves out |
+| --- | --- | --- |
+| `STAGE-CRATIS-004` | Several artifacts claim one path, ignoring case | Every modeled owner of the path; never a scaffold or shared file |
+| `STAGE-CRATIS-005` | A slice renders into the top-level `Customizations` directory | That slice |
+
+Stage keeps none of the colliding modeled owners, so the result does not depend on declaration order.
+A colliding specification is skipped on its own with a `STAGE-CRATIS-004` warning, and the plan stays **Complete**.
+A slice is omitted with a `STAGE-DEGRADE-002` warning that names the code, path and owners. Its dependents
+record `STAGE-DEGRADE-005`, and the plan is **Degraded**. Rename one of the owners to render them again.
+
+This needs no refusal-mode input. Stage still refuses the whole plan in strict mode, in a newer ESM version,
+when the conflict is between shared files, when two graph specifications claim one path,
+when an artifact has no provable owner, when the omission cannot be proven safe, or when another
+omission is already needed.
+
 ## Strict plan acceptance
 
 Set `CratisPlanOptions.Strict` for source planning, or `CratisRenderingOptions.Strict` when

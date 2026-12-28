@@ -380,7 +380,10 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         {
             plan = plan.WithAcceptance([.. plan.Degradations, .. context.Degradations]);
         }
-        return CompletePass(plan, range, attempt);
+        var completed = CompletePass(plan, range, attempt);
+        return completed.Plan.Diagnostics.Any(CratisArtifactPathConflicts.IsConflict)
+            ? RenderAround(options, range, attempt, completed.Plan, () => RetryPathConflicts(request, options, new(context, [], removals), artifacts, completed.Plan))
+            : completed;
     }
 
     static CratisEsmRangeVerdict AdmitModel(ArtifactRenderRequest request, CratisRenderingOptions options)
@@ -669,22 +672,22 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         }
 
         var unique = new List<PlannedArtifact>();
-        foreach (var group in planned.GroupBy(_ => _.RelativePath, StringComparer.OrdinalIgnoreCase))
+        foreach (var group in CratisArtifactPathConflicts.ByPath(planned))
         {
             unique.Add(group.OrderBy(_ => _.RelativePath, StringComparer.Ordinal).First());
             if (group.Count() > 1)
             {
                 diagnostics.Add(Error(
-                    "STAGE-CRATIS-004",
+                    CratisArtifactPathConflicts.CollisionCode,
                     $"Generated artifact path '{group.Key}' collides with another scaffold or semantic artifact.",
                     request.Model.Application.Id));
             }
         }
 
-        if (unique.Exists(artifact => artifact.RelativePath.StartsWith("Customizations/", StringComparison.OrdinalIgnoreCase)))
+        if (unique.Exists(CratisArtifactPathConflicts.IsReserved))
         {
             diagnostics.Add(Error(
-                "STAGE-CRATIS-005",
+                CratisArtifactPathConflicts.ReservedDirectoryCode,
                 "The top-level Customizations directory is reserved for user-owned files. Rename the modeled module or feature that would render into it.",
                 request.Model.Application.Id));
             return ArtifactRenderPlan.Create(request, [], [.. diagnostics]);
@@ -730,11 +733,21 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
                 !failure.Context.UnimplementedReadModels.Values.Any(rejection => rejection.Artifact == diagnostic.Artifact))),
             .. failure.Context.UnimplementedQueries.Values.Concat(failure.Context.UnimplementedReadModels.Values).Distinct()]);
 
-        // Only an audited ESM pair may render around a failure; a newer in-range pair keeps the whole-plan refusal.
+        return RenderAround(options, range, attempt, refused, () => RetryOmission(request, options, failure, refused));
+    }
+
+    static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) RenderAround(
+        CratisRenderingOptions options,
+        CratisEsmRangeVerdict range,
+        OwnerOmissionAttempt? attempt,
+        ArtifactRenderPlan refused,
+        Func<(ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt)> retry)
+    {
+        // Only an audited ESM pair may render around a failure, and only once; a newer in-range pair keeps the whole-plan refusal.
         if (attempt is not null || options.Strict || range.Standing.Version != EsmVersionStanding.Audited) return (refused, null);
         try
         {
-            return RetryOmission(request, options, failure, refused);
+            return retry();
         }
         catch (Exception)
         {
@@ -742,14 +755,42 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
         }
     }
 
-    static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) RetryOmission(ArtifactRenderRequest request, CratisRenderingOptions options, OwnerOmissionFailure failure, ArtifactRenderPlan refused)
+    static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) RetryPathConflicts(
+        ArtifactRenderRequest request,
+        CratisRenderingOptions options,
+        OwnerOmissionFailure failure,
+        List<PlannedArtifact> artifacts,
+        ArtifactRenderPlan refused)
+    {
+        if (refused.Diagnostics.Any(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !CratisArtifactPathConflicts.IsConflict(diagnostic))) return (refused, null);
+        if (CratisArtifactPathConflicts.Resolve(failure.Context, [.. artifacts, .. SemanticExclusionComments.For(request)]) is not { } owners) return (refused, null);
+        if (owners.Slices.IsEmpty) return Retry(request, options, new(SemanticOwnerOmission.None, failure.Context, refused, owners.Specifications));
+
+        OwnerFailed(failure.Context, failure.Diagnostics, [.. owners.Slices]);
+        return RetryOmission(request, options, failure, refused, owners.Specifications);
+    }
+
+    static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) RetryOmission(
+        ArtifactRenderRequest request,
+        CratisRenderingOptions options,
+        OwnerOmissionFailure failure,
+        ArtifactRenderPlan refused,
+        ImmutableArray<ArtifactRenderDiagnostic> skippedSpecifications = default)
     {
         if (!failure.Diagnostics.Exists(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && failure.Context.OwnerScopedRefusals.Contains(diagnostic))) return (refused, null);
         var index = new SemanticDependencyIndex(failure.Context);
         var roots = SemanticOwnerScopedDegradation.TryRoots(failure.Context, failure.Diagnostics, index, new(false, failure.Removals));
         if (roots is null || SemanticOwnerOmission.Compute(failure.Context, index, roots) is not { } omission) return (refused, null);
         if (!HasCompleteCauses(omission)) return (refused, null);
-        var attempt = new OwnerOmissionAttempt(omission, failure.Context, refused);
+
+        // An omitted slice already takes its specifications with it.
+        ImmutableArray<ArtifactRenderDiagnostic> skipped = skippedSpecifications.IsDefault ? [] : [.. skippedSpecifications.Where(skip => !omission.Closure.Contains(skip.Artifact))];
+        return Retry(request, options, new(omission, failure.Context, refused, skipped));
+    }
+
+    static (ArtifactRenderPlan Plan, OwnerOmissionAttempt? Attempt) Retry(ArtifactRenderRequest request, CratisRenderingOptions options, OwnerOmissionAttempt attempt)
+    {
+        var refused = attempt.Fallback;
         var result = PlanAdmitted(request, options, [], attempt);
         var retryErrors = result.Plan.Diagnostics.Where(diagnostic => diagnostic.Severity == ArtifactRenderDiagnosticSeverity.Error && !refused.Diagnostics.Contains(diagnostic)).ToArray();
         if (retryErrors.Length > 0) return (CreatePlan(request, [], [.. refused.Diagnostics, .. retryErrors]), null);
@@ -763,7 +804,7 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
     {
         if (attempt is not null)
         {
-            if (SemanticOwnerOmission.Overlaps(plan.Artifacts, attempt.Omission.Closure).Count > 0)
+            if (SemanticOwnerOmission.Overlaps(plan.Artifacts, attempt.Omission.Closure.Union(attempt.SkippedSpecifications.Select(skip => skip.Artifact))).Count > 0)
                 throw new InvalidArtifactRenderContract("An artifact realizes an omitted semantic owner.");
             plan = plan.WithAcceptance([.. plan.Degradations, .. attempt.Evidence.Degradations]);
         }
@@ -866,10 +907,21 @@ public sealed class CratisArtifactRenderPlanner : IArtifactRenderPlanner
 
     sealed record OwnerOmissionFailure(SemanticApplicationContext Context, List<ArtifactRenderDiagnostic> Diagnostics, ImmutableArray<ArtifactRemoval> Removals);
 
-    sealed record OwnerOmissionAttempt(SemanticOwnerOmission Omission, SemanticApplicationContext Context, ArtifactRenderPlan Fallback)
+    sealed record OwnerOmissionAttempt(
+        SemanticOwnerOmission Omission,
+        SemanticApplicationContext Context,
+        ArtifactRenderPlan Fallback,
+        ImmutableArray<ArtifactRenderDiagnostic> SkippedSpecifications)
     {
         internal (ImmutableArray<ArtifactRenderDiagnostic> Warnings, ImmutableArray<ArtifactRenderDegradation> Degradations,
             ImmutableArray<ArtifactRenderRefusal> Refusals) Evidence
-        { get; } = SemanticOwnerScopedDegradation.Evidence(Context, Omission);
+        { get; } = CreateEvidence(Context, Omission, SkippedSpecifications);
+
+        static (ImmutableArray<ArtifactRenderDiagnostic> Warnings, ImmutableArray<ArtifactRenderDegradation> Degradations,
+            ImmutableArray<ArtifactRenderRefusal> Refusals) CreateEvidence(SemanticApplicationContext context, SemanticOwnerOmission omission, ImmutableArray<ArtifactRenderDiagnostic> skipped)
+        {
+            var omitted = SemanticOwnerScopedDegradation.Evidence(context, omission);
+            return (omitted.Warnings.AddRange(skipped), omitted.Degradations, omitted.Refusals.AddRange(skipped.Select(skip => new ArtifactRenderRefusal(skip.Artifact, "specification", [skip.Code]))));
+        }
     }
 }

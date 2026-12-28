@@ -112,14 +112,14 @@ Each `RenderPlan` carries:
 
 The separate Cratis `ArtifactRenderPlan` carries generated files and diagnostics rather than
 Scene resolution findings. Its `Outcome` is `Rendered`, `Degraded`, or `Refused`; `Complete` and `Partial` remain as
-compatibility aliases of `Rendered` and `Degraded`. With explicit
-render-around opt-in, `Refusals` lists each omitted specification's semantic identity, kind,
-and diagnostic codes in ordinal identity order. Original errors remain, so a degraded plan's
-`Success` is false. No planned file realizes a refused identity through its `Sources`.
+compatibility aliases of `Rendered` and `Degraded`. `Refusals` lists each omitted owner's semantic
+identity, kind and diagnostic codes in ordinal identity order. A plan that only skips specifications
+reports them as warnings, stays `Rendered`, and has `Success` true. A plan that omits other owners is
+`Degraded`. No planned file realizes a refused identity through its `Sources`.
 The output digest includes `refusals-v1` only for nonempty refusals; empty refusals preserve
 existing digests. `CratisPlanResult` exposes the same outcome and refusals.
 See [Render around refused specifications](stage-rendering.md#render-around-refused-specifications)
-for the exact opt-in and refusal boundary.
+for the exact refusal boundary.
 
 ## Degraded owner omissions
 
@@ -141,8 +141,9 @@ for eligibility and remedies.
 The Cratis artifact render plan emits one specification class per named case in a Screenplay
 specification table. Each effective specification is named `<Spec>_<Case>` and renders as
 `when_<spec>_<case>.cs`. Case parameter values replace `case.<parameter>` references before rendering.
-If two derived names normalize to the same C# identifier, the plan refuses them with
-`STAGE-CRATIS-004` rather than overwriting a specification file.
+If two derived names normalize to the same C# identifier, Stage skips every specification that claims the
+file with a `STAGE-CRATIS-004` warning and renders the rest. Strict mode refuses the plan. See
+[artifact path conflicts](stage-rendering.md#render-around-artifact-path-conflicts).
 
 ## Findings
 

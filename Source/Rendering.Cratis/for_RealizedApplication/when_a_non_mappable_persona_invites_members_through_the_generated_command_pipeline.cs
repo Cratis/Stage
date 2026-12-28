@@ -27,7 +27,9 @@ public partial class when_a_non_mappable_persona_invites_members_through_the_gen
 
         """;
 
-    protected override string Onboarding => DefaultOnboarding.Replace("by Librarian", "by Steward", StringComparison.Ordinal);
+    protected override string Onboarding => DefaultOnboarding
+        .Replace("by Librarian", "by Steward", StringComparison.Ordinal)
+        .Replace("  offering Starter\n", string.Empty, StringComparison.Ordinal);
 
     async Task Because()
     {
@@ -42,6 +44,7 @@ public partial class when_a_non_mappable_persona_invites_members_through_the_gen
         var probe = Path.Combine(_application, "OnboardingAuthorizationProbe");
         Directory.CreateDirectory(probe);
         await File.WriteAllTextAsync(Path.Combine(probe, "when_a_non_mappable_persona_invites.cs"), given.NonMappableInviterProbe.Source);
+        await File.WriteAllTextAsync(Path.Combine(probe, "when_starting_onboarding_host.cs"), given.OnboardingStartupProbe.Host);
         var build = await ApplicationProcess.Run(_application, TimeSpan.FromMinutes(2), "dotnet", "build", $"{Application}.csproj", "-c", "Debug", "--nologo", "-nodeReuse:false", "-m:2");
         Assert.True(build.ExitCode == 0 && !build.Output.Contains("warning ", StringComparison.Ordinal), build.Output);
         _tests = await ApplicationProcess.Run(_application, TimeSpan.FromMinutes(2), "dotnet", "test", $"{Application}.csproj", "-c", "Debug", "--no-build", "--nologo", "--filter", "FullyQualifiedName~Lending.OnboardingAuthorizationProbe", "--logger", "console;verbosity=detailed");
@@ -51,6 +54,6 @@ public partial class when_a_non_mappable_persona_invites_members_through_the_gen
 
     [Fact] void should_not_let_a_declared_non_mappable_persona_invite_members() => Assert.True(_tests.ExitCode == 0 && PassingProbeSummary.IsMatch(_tests.Output), _tests.Output);
 
-    [GeneratedRegex(@"Total tests:\s+4\s+Passed:\s+4\s", RegexOptions.None, 1000)]
+    [GeneratedRegex(@"Total tests:\s+5\s+Passed:\s+5\s", RegexOptions.None, 1000)]
     private static partial Regex PassingProbeSummary { get; }
 }

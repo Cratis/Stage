@@ -44,7 +44,6 @@ public class when_rendering_availability : Specification
     [Fact] void should_compare_a_number_by_value() => _registration.ShouldContain("ComparisonOperator.GreaterThanOrEqual, (object)3m");
     [Fact] void should_scope_the_values_by_slice() => _registration.ShouldContain("[\"Fleet.Fleet.Vessels.Vessels\"] = ContextScope.Of(\"Fleet\", \"Vessels\", \"Vessels\")");
     [Fact] void should_share_the_provided_value_catalog() => _registration.ShouldContain("ProvidedValueResolvers.CreateCatalog(provider)");
-    [Fact] void should_name_the_product_after_the_application() => _registration.ShouldContain("guestList.Product = \"fleet\"");
     [Fact] void should_feed_the_engine_from_the_guest_list() => _registration.ShouldContain("AddGuestListAvailability(services, engine)");
     [Fact] void should_hook_the_gates_into_arc() => _registration.ShouldContain("AddArcAvailability(services, options =>");
     [Fact] void should_reference_the_packages_from_a_generated_props_file() => _props.ShouldContain("Cratis.Showrunner.GuestList.Availability");

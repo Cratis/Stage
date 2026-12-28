@@ -16,7 +16,7 @@ public class when_building_availability(when_building_availability.context fixtu
 {
     [Fact] void should_build_debug_without_warnings() => fixture.DebugWarnings.ShouldBeEmpty();
     [Fact] void should_build_release_without_warnings() => fixture.ReleaseWarnings.ShouldBeEmpty();
-    [Fact] void should_run_the_generated_specifications() => fixture.Results.Length.ShouldEqual(15);
+    [Fact] void should_run_the_generated_specifications() => fixture.Results.Length.ShouldEqual(16);
     [Fact] void should_pass_every_generated_specification() => fixture.Results.Select(result => result.Outcome).Distinct().ShouldContainOnly(["Passed"]);
 
     [Fact] void should_generate_a_screen_gate() => fixture.GeneratedScreenParts.ShouldBeTrue();
@@ -134,10 +134,12 @@ public class when_building_availability(when_building_availability.context fixtu
                 using Cratis.Arc.Availability;
                 using Cratis.Arc.Availability.Audiences;
                 using Cratis.Arc.Availability.Suspensions;
+                using Cratis.Showrunner.GuestList;
                 using Cratis.Specifications;
                 using Cratis.Types;
                 using Microsoft.Extensions.DependencyInjection;
                 using Microsoft.Extensions.Hosting;
+                using Microsoft.Extensions.Options;
                 using NSubstitute;
                 using Xunit;
 
@@ -145,6 +147,7 @@ public class when_building_availability(when_building_availability.context fixtu
 
                 public class when_gating_namespaces : Specification
                 {
+                    const string ProductId = "57abc060-3143-4a81-90cb-46a0ce84c047";
                     const string Module = "for Customer";
                     const string Feature = "with DataQuality";
                     const string Slice = "for Beta";
@@ -159,6 +162,8 @@ public class when_building_availability(when_building_availability.context fixtu
                     AvailabilityVerdict _withoutModuleAudience;
                     Exception? _completeStartup;
                     Exception? _incompleteStartup;
+                    string? _defaultProduct;
+                    string? _configuredProduct;
 
                     async Task Because()
                     {
@@ -172,9 +177,11 @@ public class when_building_availability(when_building_availability.context fixtu
                         _sibling = Describe(gate.GatesOf(typeof(global::Fleet.Fleet.VesselsArchive.HandAdded)));
                         _scopes = [.. gate.Scopes.Select(scope => $"{scope.Namespace}: {Describe(scope.Gate)}").Order(StringComparer.Ordinal)];
                         _withModuleAudience = await Decide(provider, command);
+                        _defaultProduct = provider.GetRequiredService<IOptions<GuestListOptions>>().Value.Product.Value;
                         _completeStartup = await Start(types);
 
-                        using var outsider = await Build(types, "outsider");
+                        using var outsider = await Build(types, "outsider", ProductId);
+                        _configuredProduct = outsider.GetRequiredService<IOptions<GuestListOptions>>().Value.Product.Value;
                         _withoutModuleAudience = await Decide(outsider, command);
 
                         var incomplete = Substitute.For<ITypes>();
@@ -200,13 +207,17 @@ public class when_building_availability(when_building_availability.context fixtu
                         Assert.Contains("Fleet.Fleet.Vessels.StageAvailabilityScope_Gate", failure.Message, StringComparison.Ordinal);
                     }
 
+                    [Fact] void should_use_the_guest_list_product_id_or_fall_back_to_the_application_name() => Assert.Equal(
+                        ("fleet", ProductId), (_defaultProduct, _configuredProduct));
+
                     [Fact] void should_accept_a_marker_with_the_gate_of_its_namespace() => global::Fleet.GeneratedAvailability.ScopeGateValidation.RequireOwnGate(typeof(global::Fleet.Fleet.Vessels.StageAvailabilityScope_Gate));
                     [Fact] void should_refuse_a_marker_without_a_gate() => Assert.Throws<InvalidOperationException>(() => global::Fleet.GeneratedAvailability.ScopeGateValidation.RequireOwnGate(typeof(global::Fleet.Fleet.VesselsArchive.WithoutGate)));
                     [Fact] void should_refuse_a_marker_with_the_gate_of_another_namespace() => Assert.Throws<InvalidOperationException>(() => global::Fleet.GeneratedAvailability.ScopeGateValidation.RequireOwnGate(typeof(global::Fleet.Fleet.VesselsArchive.WithGateOfAnotherNamespace)));
 
-                    static async Task<ServiceProvider> Build(ITypes types, string tenant) => (await Configure(types, tenant)).Services.BuildServiceProvider();
+                    static async Task<ServiceProvider> Build(ITypes types, string tenant, string? product = null) =>
+                        (await Configure(types, tenant, product)).Services.BuildServiceProvider();
 
-                    static async Task<HostApplicationBuilder> Configure(ITypes types, string tenant)
+                    static async Task<HostApplicationBuilder> Configure(ITypes types, string tenant, string? product = null)
                     {
                         var source = new InMemoryAudienceSource();
                         await source.Grant(AudienceLevel.Tenant, "customer", "Customer");
@@ -217,6 +228,7 @@ public class when_building_availability(when_building_availability.context fixtu
                         }
 
                         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { EnvironmentName = Environments.Production });
+                        builder.Configuration["Showrunner:Product"] = product;
                         builder.Services.AddSingleton<IAudienceSource>(source);
                         // Suspensions are otherwise read from Chronicle, which this host does not run. Nothing is suspended here.
                         builder.Services.AddSingleton<ISuspensionSource, InMemorySuspensionSource>();

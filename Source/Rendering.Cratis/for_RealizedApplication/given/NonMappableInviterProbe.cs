@@ -45,6 +45,18 @@ public static class NonMappableInviterProbe
             const string Persona = "Steward";
 
             [Fact]
+            public async Task should_start_without_showrunner_settings_when_onboarding_has_no_offering()
+            {
+                var builder = OnboardingStartupHost.Create(Environments.Production);
+                builder.Configuration["Showrunner:ProductAudience"] = null;
+                builder.Configuration["Showrunner:OperatorAudience"] = null;
+                global::Lending.GeneratedOnboarding.Registration.Register(builder);
+                await using var app = OnboardingStartupHost.Build(builder);
+                await app.StartAsync();
+                await app.StopAsync();
+            }
+
+            [Fact]
             public void should_declare_the_persona_without_mapping_it()
             {
                 var persona = Assert.Single(Personas.All, declared => declared.Name == Persona);

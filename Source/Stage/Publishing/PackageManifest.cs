@@ -1,6 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text.Json.Serialization;
+
 namespace Cratis.Stage.Publishing;
 
 /// <summary>
@@ -40,6 +42,16 @@ public sealed record PackageManifest(
     /// a read model or graph that names a sink it has no configuration for. A manifest written before sinks existed reads as none.
     /// </remarks>
     public IReadOnlyList<PackageSink> Sinks { get; init; } = [];
+
+    /// <summary>
+    /// Gets the external services the model's sinks store read models in, in declaration order; absent when it declares none.
+    /// </summary>
+    /// <remarks>
+    /// The model says what each service does, never where it is: a runtime that deploys the package supplies the base URL of each
+    /// service, as <c language="text">ExternalServices:&lt;Name&gt;:BaseUrl</c> in its configuration. A manifest written before external services existed reads as none.
+    /// </remarks>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<PackageExternalService>? ExternalServices { get; init; }
 }
 
 /// <summary>
@@ -84,4 +96,24 @@ public sealed record PackageSink(string Name, string Kind)
 
     /// <summary>The kind of a sink that stores graphs.</summary>
     public const string Graphs = "graphs";
+
+    /// <summary>
+    /// Gets the name of the external service the sink stores in; absent for a sink the kernel is configured with.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ExternalService { get; init; }
+}
+
+/// <summary>
+/// An external service the model declares that a sink stores read models in.
+/// </summary>
+/// <param name="Name">The name of the service, as the model declares it.</param>
+/// <param name="Protocol">Either <c language="shell">http</c> or <c language="shell">grpc</c>.</param>
+public sealed record PackageExternalService(string Name, string Protocol)
+{
+    /// <summary>The protocol of an HTTP service.</summary>
+    public const string Http = "http";
+
+    /// <summary>The protocol of a gRPC service.</summary>
+    public const string Grpc = "grpc";
 }

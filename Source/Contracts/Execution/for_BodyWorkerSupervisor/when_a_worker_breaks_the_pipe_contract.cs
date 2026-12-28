@@ -46,6 +46,10 @@ public class when_a_worker_breaks_the_pipe_contract : Specification
         supervisor.ProcessId.ShouldBeNull();
         Gone(pid).ShouldBeTrue();
         var child = int.Parse(await File.ReadAllTextAsync(Path.Combine(cache, "child.pid")), System.Globalization.CultureInfo.InvariantCulture);
+
+        // The kill reaches the grandchild too, but only the system reaps it, so it can look alive for a moment.
+        var reaping = Stopwatch.StartNew();
+        while (!Gone(child) && reaping.Elapsed < TimeSpan.FromSeconds(5)) await Task.Delay(50);
         Gone(child).ShouldBeTrue();
         (await supervisor.SendAsync(new("probe", "evaluate"))).Evaluation!.Outcome.ShouldEqual("satisfied");
     }

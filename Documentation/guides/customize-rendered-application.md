@@ -24,7 +24,8 @@ it does not prevent a publisher from replacing or deleting them independently.
 | `appsettings.Development.json`       | Local backend settings, such as a different Chronicle event store | The backend runs in `Development` |
 
 You only need the files for the changes you make. The top-level `Customizations/` directory is reserved:
-a model that would generate files there is rejected with `STAGE-CRATIS-005`, including case variants.
+Stage never generates files there, including case variants. It leaves out a slice that would and names
+`STAGE-CRATIS-005` in the warning; strict mode refuses the plan.
 The example below adds a configured HTTP client and an endpoint; the styling section changes the visible theme.
 
 ## Before you start

@@ -63,6 +63,12 @@ internal static class SemanticOwnerScopedDegradation
         return (warnings.ToImmutable(), degradations.ToImmutable(), refusals.ToImmutable());
     }
 
+    internal static IEnumerable<SemanticId> SliceConstructs(SemanticSlice slice) =>
+        slice.Commands.Select(command => command.Id).Concat(slice.Events.Select(@event => @event.Id)).Concat(slice.ReadModels.Select(model => model.Id))
+            .Concat(slice.Projections.Select(projection => projection.Id)).Concat(slice.Queries.Select(query => query.Id))
+            .Concat(slice.Reactions.Select(reaction => reaction.Id)).Concat(slice.Captures.Select(capture => capture.Id))
+            .Concat(slice.Specifications.Select(specification => specification.Id));
+
     static bool EligibleErrors(SemanticApplicationContext context, ArtifactRenderDiagnostic[] errors, ArtifactRenderDiagnostic[] owned)
     {
         if (owned.Length == 0) return false;
@@ -96,12 +102,6 @@ internal static class SemanticOwnerScopedDegradation
 
     static SemanticSlice? SliceOf(SemanticApplicationContext context, SemanticId identity) =>
         context.AllSlices.Select(located => located.Slice).FirstOrDefault(slice => slice.Id == identity);
-
-    static IEnumerable<SemanticId> SliceConstructs(SemanticSlice slice) =>
-        slice.Commands.Select(command => command.Id).Concat(slice.Events.Select(@event => @event.Id)).Concat(slice.ReadModels.Select(model => model.Id))
-            .Concat(slice.Projections.Select(projection => projection.Id)).Concat(slice.Queries.Select(query => query.Id))
-            .Concat(slice.Reactions.Select(reaction => reaction.Id)).Concat(slice.Captures.Select(capture => capture.Id))
-            .Concat(slice.Specifications.Select(specification => specification.Id));
 
     // The failure that roots an owner: its own owner-scoped refusal, or the refusal of the slice that renders it.
     static ArtifactRenderDiagnostic RootCause(SemanticApplicationContext context, SemanticId identity) =>

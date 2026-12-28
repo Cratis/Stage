@@ -14,7 +14,7 @@ public class with_a_prefixed_composite_stream_id : given.a_routed_event
 
     void Establish()
     {
-        _plan = compiled_plan.From(with_a_composite_stream_id.CompositeSource.Replace("    streamId\n", "    prefix \"p|%\"\n    streamId\n", StringComparison.Ordinal));
+        _plan = compiled_plan.From(with_a_composite_stream_id.CompositeSource.Replace("\n    streamId\n", "\n    prefix \"p|%\"\n    streamId\n", StringComparison.Ordinal));
         _event.Context.EventStreamId = "p|%2026-10|2026";
     }
 

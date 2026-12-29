@@ -65,5 +65,7 @@ internal static class round_trip_model_comparison
     }
 
     internal static SemanticModelComparison Compare(NormalizedSemanticModel expected, NormalizedSemanticModel actual) =>
-        round_trip_projection_mappings.Compare(round_trip_invocation_mappings.Normalize(expected), round_trip_invocation_mappings.Normalize(actual));
+        round_trip_projection_mappings.Compare(Normalize(expected), Normalize(actual));
+
+    static NormalizedSemanticModel Normalize(NormalizedSemanticModel model) => round_trip_projection_identifiers.Normalize(round_trip_invocation_mappings.Normalize(model));
 }

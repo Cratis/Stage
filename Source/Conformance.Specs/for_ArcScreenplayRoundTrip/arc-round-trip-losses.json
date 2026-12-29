@@ -4,7 +4,7 @@
   "corpusVersion": "7.62.0",
   "minimumFixtureCount": 29,
   "budget": {
-    "maximumEntries": 97,
+    "maximumEntries": 103,
     "maximumByDesign": 0,
     "maximumExclusions": 12
   },
@@ -820,6 +820,77 @@
       "direction": "adapter",
       "diagnostics": [],
       "issue": "Cratis/Stage#1205"
+    },
+    {
+      "fixture": "AcmeAdmissionsCorpus.V29",
+      "change": "uncompilable",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#4425"
+    },
+    {
+      "fixture": "AcmeAdmissionsCorpus.V29",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0012]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0012"
+      ],
+      "issue": "Cratis/Arc#4425"
+    },
+    {
+      "fixture": "AcmeAdmissionsCorpus.V29",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0016]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0016"
+      ],
+      "issue": "Cratis/Arc#4425"
+    },
+    {
+      "fixture": "AcmeAdmissionsCorpus.V29",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.CompositesV8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[AppendParts]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.CompositesV8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[CommandParts]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.CompositesV8",
+      "change": "missing",
+      "path": "/application/modules[M]/features[F]/slices[S]/specifications[DifferentPart]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EventRoutesCorpus.CompositesV8",
+      "change": "diagnostic",
+      "path": "/diagnostics[SP0039]",
+      "direction": "adapter",
+      "diagnostics": [
+        "SP0039"
+      ],
+      "issue": "Cratis/Arc#3547"
     }
   ]
 }

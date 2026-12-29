@@ -4,7 +4,7 @@
   "corpusVersion": "7.62.0",
   "minimumFixtureCount": 29,
   "budget": {
-    "maximumEntries": 103,
+    "maximumEntries": 102,
     "maximumByDesign": 0,
     "maximumExclusions": 12
   },
@@ -679,7 +679,7 @@
       "path": "",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Arc#3958"
+      "issue": "Cratis/Arc#4428"
     },
     {
       "fixture": "EsmGoldenVectors.V33",
@@ -687,7 +687,7 @@
       "path": "",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Arc#3958"
+      "issue": "Cratis/Arc#4428"
     },
     {
       "fixture": "AnonymousPoliciesCorpus.V31",
@@ -762,14 +762,14 @@
       "change": "uncompilable",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Stage#515"
+      "issue": "Cratis/Arc#4427"
     },
     {
       "fixture": "ProtectedReadReplacements.V25R2",
       "change": "uncompilable",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Stage#515"
+      "issue": "Cratis/Arc#4427"
     },
     {
       "fixture": "ProtectedReadReplacements.V25R2",
@@ -787,15 +787,7 @@
       "path": "/application/graphProjections[0]/declaringSlice",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Stage#1205"
-    },
-    {
-      "fixture": "EsmGoldenVectors.V38",
-      "change": "missing",
-      "path": "/application/graphProjections[0]/nodes[1]/handlers[0]/mappings[2]",
-      "direction": "render",
-      "diagnostics": [],
-      "issue": "Cratis/Arc#3959"
+      "issue": "Cratis/Stage#1609"
     },
     {
       "fixture": "EsmGoldenVectors.V38",
@@ -803,7 +795,7 @@
       "path": "/languageVersion",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Stage#1205"
+      "issue": "Cratis/Stage#1609"
     },
     {
       "fixture": "EsmGoldenVectors.V38",
@@ -811,7 +803,7 @@
       "path": "/schemaVersion",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Stage#1205"
+      "issue": "Cratis/Stage#1609"
     },
     {
       "fixture": "EsmGoldenVectors.V38",
@@ -819,7 +811,7 @@
       "path": "/semanticVersion",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Stage#1205"
+      "issue": "Cratis/Stage#1609"
     },
     {
       "fixture": "AcmeAdmissionsCorpus.V29",

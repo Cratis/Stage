@@ -49,7 +49,7 @@ public class when_planning_onboarding : given.a_model_with_authentication_and_on
     [Fact] void should_name_the_declined_email_the_way_herald_does() => Has("Emails/signup-declined.json").ShouldBeTrue();
     [Fact] void should_render_the_images_of_the_templates() => _plan.Artifacts.Single(artifact => artifact.RelativePath == "Emails/images/logo.png").Bytes.ToArray().ShouldEqual(Png);
     [Fact] void should_reference_herald_and_the_ante_contracts() => Text($"{Application}.csproj").ShouldContain("Cratis.Showrunner.Herald");
-    [Fact] void should_pin_the_ante_contracts_of_the_lobby_a_performance_deploys() => Text("Directory.Packages.props").ShouldContain("Cratis.Ante.Contracts\" Version=\"3.3.0\"");
+    [Fact] void should_pin_the_ante_contracts_of_the_lobby_a_performance_deploys() => Text("Directory.Packages.props").ShouldContain("Cratis.Ante.Contracts\" Version=\"3.3.2\"");
     [Fact] void should_register_onboarding_with_the_application() => Text("Program.cs").ShouldContain($"{Application}.GeneratedOnboarding.Registration.Register(builder);");
     [Fact] void should_reference_box_office_for_the_offering() => Text($"{Application}.csproj").ShouldContain("Cratis.Showrunner.BoxOffice\"");
     [Fact] void should_pin_box_office() => Text("Directory.Packages.props").ShouldContain("Cratis.Showrunner.BoxOffice\" Version=\"1.14.0\"");

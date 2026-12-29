@@ -27,10 +27,10 @@
     "test": "vitest run"
   },
   "peerDependencies": {
-    "@cratis/arc": "25.93.0",
-    "@cratis/arc.react": "25.93.0",
-    "@cratis/components": "4.86.3",
-    "@cratis/fundamentals": "7.41.1",
+    "@cratis/arc": "25.93.1",
+    "@cratis/arc.react": "25.93.1",
+    "@cratis/components": "4.87.0",
+    "@cratis/fundamentals": "7.42.0",
     "@cratis/scene.blueprint.default": "6.15.0",
     "@cratis/scene.components": "6.15.0",
     "@cratis/scene.engine": "6.15.0",

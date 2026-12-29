@@ -56,6 +56,20 @@ public static class OnboardingStartupProbe
                 Assert.Equal(expected, app.Services.GetRequiredService<IOptions<BoxOfficeOptions>>().Value.ProductAudience);
                 await app.StopAsync();
             }
+
+            [Theory]
+            [InlineData(null, "direct")]
+            [InlineData("configured", "configured")]
+            public async Task should_report_to_the_effective_operator_audience(string? configured, string expected)
+            {
+                var builder = OnboardingStartupHost.Create(Environments.Production);
+                builder.Configuration[ProductAudience] = "product";
+                builder.Configuration["Showrunner:OperatorAudience"] = configured;
+                global::Lending.GeneratedOnboarding.Registration.Register(builder);
+
+                await using var app = OnboardingStartupHost.Build(builder);
+                Assert.Equal(expected, app.Services.GetRequiredService<IOptions<BoxOfficeOptions>>().Value.OperatorAudience);
+            }
         }
         #endif
         """;

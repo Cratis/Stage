@@ -78,6 +78,10 @@ An option set in application code takes precedence over the configuration key. S
 
 When you render an existing application again, set `Showrunner:ProductAudience` before deploying it with an `offering` outside Development, or supply `BoxOfficeOptions.ProductAudience` in application code. Box Office now filters incoming decisions by audience. A wrong value can let the host start but keep new decisions from reaching existing tenants.
 
+Upgrade the operator before the application if the operator still uses a Showrunner version that does not address its events to an audience. The application does not receive events without an audience through its new subscription.
+
+An application that already ran with Box Office 1.14 keeps the Chronicle subscription that version registered. It is named after the operator’s event store and receives events for every product. Box Office ignores tenant decisions addressed to another product, so the subscription can stay. Remove it only if no other part of the application uses it.
+
 The product audience does not create or publish a starting plan. To grant the default offering’s entitlements, the operator must publish an active offer with the exact `offering` name to that same audience, and the offer must reach the application’s `Default` Chronicle namespace. An active offer already received there also qualifies. Until a matching active offer is available, a new tenant is provisioned and gets its welcome email, but receives no entitlements from the default offering. Chronicle retries the start.
 
 Cratis Direct publishes only its own Solo, Team, Organization, and Enterprise plans to one installation-wide audience. It cannot define offers for another product. Setting your product’s audience does not make a Cratis Direct starting plan available to your application.

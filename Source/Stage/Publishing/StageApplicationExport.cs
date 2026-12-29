@@ -102,7 +102,10 @@ public static partial class StageApplicationExport
             authentication,
             references)
         {
-            Sinks = [.. loaded.Realization.Sinks.Declarations.Select(sink => new PackageSink(sink.Name, sink.Kind == SemanticSinkKind.Graphs ? PackageSink.Graphs : PackageSink.ReadModels))]
+            Sinks = [.. loaded.Realization.Sinks.Declarations.Select(sink => new PackageSink(sink.Name, sink.Kind == SemanticSinkKind.Graphs ? PackageSink.Graphs : PackageSink.ReadModels) { ExternalService = sink.External?.Service })],
+            ExternalServices = loaded.Realization.Sinks.ExternalServices.IsDefaultOrEmpty
+                ? null
+                : [.. loaded.Realization.Sinks.ExternalServices.Select(service => new PackageExternalService(service.Name, service.Protocol == SemanticServiceProtocol.Grpc ? PackageExternalService.Grpc : PackageExternalService.Http))]
         };
 
         var manifestJson = PackageManifestJson.Write(manifest);

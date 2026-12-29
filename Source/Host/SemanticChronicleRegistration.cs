@@ -19,6 +19,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ChronicleEvents = Cratis.Chronicle.Contracts.Events;
 using ChronicleEventSources = Cratis.Chronicle.Contracts.EventSources;
 using ChronicleEventTypes = Cratis.Chronicle.Contracts.EventTypes;
+using ChronicleExternalServices = Cratis.Chronicle.Contracts.ExternalServices;
 using ChronicleProjections = Cratis.Chronicle.Contracts.Projections;
 using ChronicleReadModels = Cratis.Chronicle.Contracts.ReadModels;
 using ChronicleSequences = Cratis.Chronicle.Contracts.Sequences;
@@ -31,6 +32,18 @@ internal static class SemanticChronicleRegistration
 
     /// <summary>The environment variable naming the graph sink type the kernel projects graphs to; Neo4j when unset, InMemoryGraph for a kernel with no Neo4j.</summary>
     internal const string GraphSinkVariable = "Stage__Graph__SinkType";
+
+    /// <summary>The prefix of the variable naming the base URL of an external service the model's sinks store read models in: <c language="text">Stage__ExternalServices__&lt;Name&gt;__BaseUrl</c>.</summary>
+    internal const string ExternalServiceUrlVariablePrefix = "Stage__ExternalServices__";
+
+    /// <summary>The base URL an external service has until the deployment configures its own.</summary>
+    internal const string DevelopmentExternalServiceUrl = "http://localhost:9000";
+
+    /// <summary>The kernel refused the external services or the read models stored in them, which then stay in process.</summary>
+    internal const string ExternalSinkRefused = "STAGE-SINK-001";
+
+    /// <summary>A read model stored in an external service is held in process, because the kernel cannot write it exactly.</summary>
+    internal const string ExternalSinkInProcess = "STAGE-SINK-002";
 
     internal static bool IsEmpty(ulong tail) => tail == ulong.MaxValue;
 
@@ -58,8 +71,9 @@ internal static class SemanticChronicleRegistration
     /// <returns>The world the log holds, seeds included.</returns>
     /// <param name="notes">Where the warnings about event types a restart will refuse are added; omitted, they are dropped.</param>
     /// <param name="seedLogger">The logger for the startup seed appender and publication relay.</param>
-    internal static async Task<SemanticWorld> Register(IChronicleClient client, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, IReadOnlyDictionary<string, string>? graphSinks = null, List<SemanticModelLoadDiagnostic>? notes = null, ILogger<SemanticFactAppender>? seedLogger = null) =>
-        (await RegisterAndRebuild(client, name, replay, seeds, graphSinks, notes, seedLogger)).World;
+    /// <param name="externalSinks">The external services, and the read models stored in them, the kernel writes; omitted, every read model stays in process.</param>
+    internal static async Task<SemanticWorld> Register(IChronicleClient client, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, IReadOnlyDictionary<string, string>? graphSinks = null, List<SemanticModelLoadDiagnostic>? notes = null, ILogger<SemanticFactAppender>? seedLogger = null, ExternalSinkMirrors? externalSinks = null) =>
+        (await RegisterAndRebuild(client, name, replay, seeds, graphSinks, notes, seedLogger, externalSinks)).World;
 
     /// <summary>
     /// Registers the model's contracts with Chronicle, seeds the event sources that have no events yet, and reconstructs the world together with the record tail of the log.
@@ -71,8 +85,9 @@ internal static class SemanticChronicleRegistration
     /// <param name="graphSinks">The named sink each graph that chooses one stores to, by graph name; omitted, every graph stores to the kernel's default graph sink.</param>
     /// <param name="notes">Where the warnings about event types a restart will refuse, and about recorded dispatch intents, are added; omitted, they are dropped.</param>
     /// <param name="seedLogger">The logger for the startup seed appender and publication relay.</param>
+    /// <param name="externalSinks">The external services, and the read models stored in them, the kernel writes; omitted, every read model stays in process.</param>
     /// <returns>The world the log holds, seeds included, and the log's record tail.</returns>
-    internal static async Task<SemanticRebuiltWorld> RegisterAndRebuild(IChronicleClient client, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, IReadOnlyDictionary<string, string>? graphSinks = null, List<SemanticModelLoadDiagnostic>? notes = null, ILogger<SemanticFactAppender>? seedLogger = null)
+    internal static async Task<SemanticRebuiltWorld> RegisterAndRebuild(IChronicleClient client, string name, SemanticReplayPlan replay, SemanticSeedPlan seeds, IReadOnlyDictionary<string, string>? graphSinks = null, List<SemanticModelLoadDiagnostic>? notes = null, ILogger<SemanticFactAppender>? seedLogger = null, ExternalSinkMirrors? externalSinks = null)
     {
         var plan = replay.Plan;
         var store = await client.GetEventStore(name);
@@ -114,6 +129,13 @@ internal static class SemanticChronicleRegistration
         // the same way whether the kernel is the embedded one or an external Chronicle.
         // The sink type stays the deployment's choice; a graph that names a sink carries that name, and the kernel maps it to storage.
         var graphs = SemanticGraphMirrors.Lower(plan, Environment.GetEnvironmentVariable(GraphSinkVariable) is { Length: > 0 } sink ? sink : SemanticGraphMirrors.Neo4jSinkTypeId, graphSinks);
+
+        foreach (var left in externalSinks?.NotMirrored ?? [])
+        {
+            notes?.Add(new(ExternalSinkInProcess, $"Read model '{left.ReadModel}' is stored in an external service, but the kernel does not write it: {left.Reason}") { Severity = DiagnosticSeverity.Warning });
+        }
+
+        var externalSinksReported = false;
 
         // Only register contracts on reconnect: the published semantic world must not be rebuilt or replaced.
         store.Connection.Lifecycle.OnConnected += RegisterContracts;
@@ -165,6 +187,44 @@ internal static class SemanticChronicleRegistration
             EventSequenceId = EventSequenceId.Log
         })).EnsureSuccess().SequenceNumber;
 
+        // The kernel refuses a read model whose external service is not registered, so the services go first. A kernel that cannot
+        // store in an external service must not stop the sandbox: the read models stay in process and the refusal is reported once.
+        async Task RegisterExternalSinks(IChronicleServicesAccessor connectedAccessor)
+        {
+            try
+            {
+                (await connectedAccessor.Services.ExternalServices.AddExternalServices(new ChronicleExternalServices.AddExternalServicesRequest
+                {
+                    EventStore = store.Name,
+                    ExternalServices = [.. externalSinks!.Services]
+                })).EnsureSuccess();
+                if (externalSinks.Mirrors.Count > 0)
+                {
+                    await connectedAccessor.Services.ReadModels.RegisterMany(new ChronicleReadModels.RegisterManyRequest
+                    {
+                        EventStore = store.Name,
+                        Owner = ChronicleReadModels.ReadModelOwner.Client,
+                        ReadModels = [.. externalSinks.Mirrors.Select(mirror => mirror.ReadModel)],
+                        Source = ChronicleReadModels.ReadModelSource.User
+                    });
+                    await connectedAccessor.Services.Projections.Register(new ChronicleProjections.RegisterRequest
+                    {
+                        EventStore = store.Name,
+                        Owner = ChronicleProjections.ProjectionOwner.Client,
+                        Projections = [.. externalSinks.Mirrors.Select(mirror => mirror.Projection)]
+                    });
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                if (!externalSinksReported)
+                {
+                    externalSinksReported = true;
+                    notes?.Add(new(ExternalSinkRefused, $"The kernel did not accept the external services or the read models stored in them, so those read models stay in process: {exception.Message}") { Severity = DiagnosticSeverity.Warning });
+                }
+            }
+        }
+
         async Task RegisterContracts()
         {
             var connectedAccessor = (IChronicleServicesAccessor)store.Connection;
@@ -193,6 +253,10 @@ internal static class SemanticChronicleRegistration
                     Projections = [.. graphs.Select(graph => graph.Projection)]
                 });
             }
+            if (externalSinks is { IsEmpty: false })
+            {
+                await RegisterExternalSinks(connectedAccessor);
+            }
             if (sources.Length > 0)
             {
                 (await connectedAccessor.Services.EventSources.RegisterEventSources(new ChronicleEventSources.RegisterEventSourcesRequest
@@ -203,6 +267,14 @@ internal static class SemanticChronicleRegistration
             }
         }
     }
+
+    /// <summary>
+    /// Gets the base URL of an external service from the environment, by the name of the service.
+    /// </summary>
+    /// <param name="service">The name of the service.</param>
+    /// <returns>The configured base URL, or the development placeholder when none is configured.</returns>
+    internal static string ExternalServiceUrl(string service) =>
+        Environment.GetEnvironmentVariable($"{ExternalServiceUrlVariablePrefix}{service}__BaseUrl") is { Length: > 0 } url ? url : DevelopmentExternalServiceUrl;
 
     internal static Task<SemanticWorld> Rebuild(IChronicleServicesAccessor accessor, string name, SemanticExecutionPlan plan, ulong tail) =>
         Rebuild(accessor, name, new SemanticReplayPlan(plan), tail);

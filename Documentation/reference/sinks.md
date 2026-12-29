@@ -83,3 +83,56 @@ Graph queries are not rendered at all yet (`STAGE-ESM-068`, see [Graph rendering
 | Code | Meaning |
 | --- | --- |
 | `STAGE-ESM-069` | Retired for named sinks. Stage refused a query over a read model in a named sink while its pinned Arc read every rendered query from the application's own database. It is no longer emitted for that since Stage pinned an Arc that reads named sinks, and the number is not reused for it. The same number also names the [secret read model property](compliance-rendering.md) warning, which is still emitted. |
+
+## External service sinks
+
+A sink can name an external HTTP or gRPC service instead of an engine. The external service is the storage: nothing is materialized in Chronicle, and the read model is in the shape the service expects. The model declares the service with its write operations and a sink that names the service and the operations it uses, and a read model chooses the sink as it chooses any other; see Screenplay's [sinks reference](/screenplay/) for the syntax.
+
+```text
+service CustomersApi http
+  allow writes
+  operation PutCustomer    upsert PUT    /customers/{key}
+  operation DeleteCustomer remove DELETE /customers/{key}
+  operation GetCustomer    read   GET    /customers/{key}
+
+sink Customers for readmodels
+  external CustomersApi
+    upsert PutCustomer
+    remove DeleteCustomer
+    read   GetCustomer
+    replay allowed
+```
+
+The model says what a service does, never where it is or who may call it. Stage carries the services and the external sinks in the same hashed `cratis-realization:sinks` input, so changing a route, header, key field, operation or replay mode changes the render input hash even though the model's revision stays put. A model that declares no external service adds nothing to the input. A profile whose input names a service or operation the model does not declare, an operation of the wrong role, a service that does not allow writes, or an external sink that is not a read model sink fails profile admission.
+
+### Rendering
+
+A read model whose sink names an external service renders Chronicle's `[ExternalServiceSink]` attribute in place of `[Sink]`:
+
+```csharp
+[ExternalServiceSink("CustomersApi", "PutCustomer", Remove = "DeleteCustomer", Read = "GetCustomer", Replay = ExternalServiceReplay.Allowed)]
+[ReadModel]
+public record Listing(PersonId Id, PersonName Name);
+```
+
+`replay none` renders `Replay = ExternalServiceReplay.None`, which makes the observer that writes the read model non-replayable. The rendered application also gets `GeneratedExternalServices/Registration.cs`, a hosted service that registers each service a chosen sink names, with its write operations, through the typed external service builder of the Chronicle .NET client (`Http`, `AllowWrites`, `HttpUpsert`, `HttpRemove`, `HttpRead` or `Grpc`, `GrpcUpsert`, `GrpcRemove`, `GrpcRead`), and keeps registering until the kernel accepts it. `Program.cs` adds it next to the other generated registrations. A service that no chosen sink names is not registered.
+
+Where the service is comes from configuration. `appsettings.json` holds a development placeholder, `ExternalServices:<Name>:BaseUrl`, and the registration also reads `ExternalServices:<Name>:BearerToken` when it is set. Nothing writes a secret.
+
+An external sink needs no kernel sink configuration and no `Cratis:MongoDB:Sinks` mapping, so the compose file and `appsettings.json` carry nothing for it.
+
+### Queries over a read model in an external service
+
+The service is the only copy of the state, and the kernel reads one instance back through the service's `read` operation. So a snapshot query of one instance by its key renders, through `IReadModels.GetInstanceById`. Any other query, a list, a filtered or a live one, is refused with `STAGE-ESM-098`.
+
+### Running a model
+
+The semantic engine still holds the read model in process. When the host starts, in the sandbox and in a published application, it registers each service a chosen sink names, with its write operations and the base URL from `Stage__ExternalServices__<Name>__BaseUrl` (a development placeholder when unset), with the kernel, and then registers each read model a flat projection produces together with that projection and the external service sink, so the kernel writes it to the service. A read model that a reducer folds, or a projection the mirror cannot express exactly, stays in process and is reported as `STAGE-SINK-002`. A kernel that refuses the services or the read models does not stop the host; the read models stay in process and the refusal is reported once as `STAGE-SINK-001`.
+
+The published package's `manifest.json` lists each service with its protocol under `externalServices` and names the service of an external sink in `externalService`, so the deployment knows which base URLs to supply. Both properties are additive and absent when the model declares no external service.
+
+| Code | Meaning |
+| --- | --- |
+| `STAGE-ESM-098` | A query over a read model stored in an external service that is not a snapshot lookup of one instance by its key. |
+| `STAGE-SINK-001` | The kernel did not accept the external services or the read models stored in them (warning). |
+| `STAGE-SINK-002` | A read model stored in an external service is held in process, because the kernel cannot write it exactly (warning). |

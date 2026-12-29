@@ -30,24 +30,26 @@ internal static class SemanticQueryContextRuntime
         SemanticApplicationContext context)
     {
         var arguments = Arguments(query).ToArray();
+        var parameters = Parameters(query, types);
+        builder.BeginMember(parameters);
         if (query.Delivery == SemanticQueryDelivery.Live)
         {
-            builder.OpenBlock($"public static {returnType} {method}({Parameters(query, types)})");
+            builder.OpenBlock($"public static {returnType} {method}({string.Join(", ", parameters)})");
             new SemanticCallerQueryRendering(query, types, context).BindArgument(builder);
             builder.Line($"var __stageContext = new StageQueryContext_{method}(new StageQueryArguments_{method}({string.Join(", ", arguments.Select(Name))}), __stageTenantAccessor.Current.Value, __stageQueryContexts.Current.AuthorizedPrincipal ?? __stagePrincipalAccessor.Current ?? new global::System.Security.Claims.ClaimsPrincipal(), __stageQueryContexts.Current.ReceivedAt);")
                 .Line($"var __stageReadModels = new StagePerformer_{method}.LiveReadModels<{model}>(__stageReadModelStore.Observe<{model}>());")
                 .Line($"return StagePerformer_{method}.ToSubject(StagePerformer_{method}.Perform(__stageReadModels, __stageContext{string.Concat(arguments.Select(argument => $", {Name(argument)}"))}));")
-                .EndBlock().BlankLine();
+                .EndBlock().EndMember(parameters).BlankLine();
             RenderBody(builder, query, model, method, types, body, requirement.RequirementId);
             return;
         }
         var invocation = $"StagePerformer_{method}.Perform(__stageReadModels, __stageContext{string.Concat(arguments.Select(argument => $", {Name(argument)}"))})";
-        builder.OpenBlock($"public static async {returnType} {method}({Parameters(query, types)})");
+        builder.OpenBlock($"public static async {returnType} {method}({string.Join(", ", parameters)})");
         new SemanticCallerQueryRendering(query, types, context).BindArgument(builder);
         builder.Line($"var __stageContext = new StageQueryContext_{method}(new StageQueryArguments_{method}({string.Join(", ", arguments.Select(Name))}), __stageTenantAccessor.Current.Value, __stageQueryContexts.Current.AuthorizedPrincipal ?? __stagePrincipalAccessor.Current ?? new global::System.Security.Claims.ClaimsPrincipal(), __stageQueryContexts.Current.ReceivedAt);")
             .Line($"var __stageReadModels = await __stageReadModelStore.GetInstances<{model}>();")
             .Line($"return {invocation};")
-            .EndBlock().BlankLine();
+            .EndBlock().EndMember(parameters).BlankLine();
         RenderBody(builder, query, model, method, types, body, requirement.RequirementId);
     }
 
@@ -59,9 +61,11 @@ internal static class SemanticQueryContextRuntime
         var types = new SemanticTypeSystem(context);
         var source = admission.Requirement?.File is { } file ? $" ({file})" : string.Empty;
         var message = $"Query '{query.Name}' (requirement {admission.Requirement?.RequirementId}){source} is not runnable: {admission.Reason}";
-        builder.OpenBlock($"public static {returnType} {method}({Parameters(query, types)})")
+        var parameters = Parameters(query, types);
+        builder.BeginMember(parameters)
+            .OpenBlock($"public static {returnType} {method}({string.Join(", ", parameters)})")
             .Line($"throw new global::System.NotImplementedException({CSharpCodeBuilder.StringLiteral(message)});")
-            .EndBlock().BlankLine();
+            .EndBlock().EndMember(parameters).BlankLine();
         RenderContextDeclarations(builder, query, method, types);
     }
 
@@ -73,13 +77,15 @@ internal static class SemanticQueryContextRuntime
     /// <param name="types">The application type renderer.</param>
     internal static void RenderPlaceholder(CSharpCodeBuilder builder, SemanticKeyedQuery query, string model, string method, SemanticTypeSystem types)
     {
-        var parameters = Arguments(query).Where(argument => argument.Source is null).Select(argument => Parameter(argument, types));
+        string[] parameters = [.. Arguments(query).Where(argument => argument.Source is null).Select(argument => Parameter(argument, types))];
         var returnType = query is { Delivery: SemanticQueryDelivery.Live, Cardinality: not SemanticQueryCardinality.Many }
             ? $"global::System.Reactive.Subjects.ISubject<{model}?>"
             : ReturnType(query, model);
-        builder.OpenBlock($"public static {returnType} {method}({string.Join(", ", parameters)})")
+        builder.BeginMember(parameters)
+            .OpenBlock($"public static {returnType} {method}({string.Join(", ", parameters)})")
             .Line(CSharpInlineLanguagePack.MissingHandlerBodyPlaceholder)
-            .EndBlock();
+            .EndBlock()
+            .EndMember(parameters);
     }
 
     internal static ArtifactImplementationGap? Gap(SemanticApplicationContext context, SemanticKeyedQuery query, PlannedArtifact artifact, string reason)
@@ -189,7 +195,7 @@ internal static class SemanticQueryContextRuntime
         [.. PureTransitionAdmission.AnalysisReferences(context.TargetFramework), SemanticGenerationBodyAdmission.FundamentalsReference,
             .. query.Delivery == SemanticQueryDelivery.Live ? new MetadataReference[] { SemanticGenerationBodyAdmission.ReactiveReference } : []];
 
-    static string Parameters(SemanticKeyedQuery query, SemanticTypeSystem types)
+    static string[] Parameters(SemanticKeyedQuery query, SemanticTypeSystem types)
     {
         string[] dependencies =
         [
@@ -198,7 +204,7 @@ internal static class SemanticQueryContextRuntime
             "global::Cratis.Arc.Tenancy.ITenantIdAccessor __stageTenantAccessor",
             "global::Cratis.Arc.Authorization.ICurrentPrincipalAccessor __stagePrincipalAccessor"
         ];
-        return string.Join(", ", dependencies.Concat(Arguments(query).Where(argument => argument.Source is null).Select(argument => Parameter(argument, types, optionalDefault: true))));
+        return [.. dependencies, .. Arguments(query).Where(argument => argument.Source is null).Select(argument => Parameter(argument, types, optionalDefault: true))];
     }
 
     static void RenderBody(CSharpCodeBuilder builder, SemanticKeyedQuery query, string model, string method, SemanticTypeSystem types, string body, string requirementId)

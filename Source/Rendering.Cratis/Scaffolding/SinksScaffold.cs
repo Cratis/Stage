@@ -41,11 +41,12 @@ internal static class SinksScaffold
     /// <returns>The patched artifact, or the artifact itself.</returns>
     internal static PlannedArtifact Patch(PlannedArtifact artifact, RealizedSinks sinks)
     {
-        if (sinks.Declarations.IsDefaultOrEmpty) return artifact;
+        // A sink that names an external service stores in that service: the kernel needs no configuration for it and Arc reads nothing from it.
+        if (KernelSinks(sinks).Length == 0) return artifact;
         return artifact.RelativePath switch
         {
             "docker-compose.yml" => PlannedArtifact.CreateText(artifact.RelativePath, Compose(Encoding.UTF8.GetString(artifact.Bytes.AsSpan()), sinks), artifact.Sources),
-            "appsettings.json" when sinks.Declarations.Any(sink => sink.Kind == SemanticSinkKind.ReadModels) =>
+            "appsettings.json" when KernelSinks(sinks).Any(sink => sink.Kind == SemanticSinkKind.ReadModels) =>
                 PlannedArtifact.CreateText(artifact.RelativePath, AppSettings(Encoding.UTF8.GetString(artifact.Bytes.AsSpan()), sinks), artifact.Sources),
             _ => artifact
         };
@@ -58,7 +59,7 @@ internal static class SinksScaffold
     /// <returns>The variable names and values.</returns>
     internal static IEnumerable<(string Name, string Value)> Variables(RealizedSinks sinks)
     {
-        foreach (var sink in sinks.Declarations)
+        foreach (var sink in KernelSinks(sinks))
         {
             var prefix = $"Cratis__Chronicle__Sinks__Configurations__{sink.Name}__";
             if (sink.Kind == SemanticSinkKind.Graphs)
@@ -77,6 +78,8 @@ internal static class SinksScaffold
         }
     }
 
+    static RealizedSink[] KernelSinks(RealizedSinks sinks) => sinks.Declarations.IsDefault ? [] : [.. sinks.Declarations.Where(sink => sink.External is null)];
+
     // Arc reads a read model marked [Sink("name")] from Cratis:MongoDB:Sinks:<name>, in the database the default connection names.
     // The development kernel writes every read-model sink to its own MongoDB, which the application reaches on localhost.
     static string AppSettings(string text, RealizedSinks sinks)
@@ -88,7 +91,7 @@ internal static class SinksScaffold
         }
 
         var configured = new JsonObject();
-        foreach (var sink in sinks.Declarations.Where(sink => sink.Kind == SemanticSinkKind.ReadModels))
+        foreach (var sink in KernelSinks(sinks).Where(sink => sink.Kind == SemanticSinkKind.ReadModels))
         {
             configured[sink.Name] = new JsonObject { ["Server"] = DevelopmentMongoDB };
         }

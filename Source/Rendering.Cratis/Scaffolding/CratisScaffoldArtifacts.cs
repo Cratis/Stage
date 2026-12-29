@@ -86,6 +86,7 @@ internal static class CratisScaffoldArtifacts
 
         planned = LocalizedComponentsScaffold.Patch(planned, context.Strings);
         planned = SinksScaffold.Patch(planned, context.Sinks);
+        planned = ExternalServicesScaffold.Patch(planned, context.Sinks, context.RootNamespace);
         return RehearsalsScaffold.Patch(planned, context.Rehearsals, context.RehearsalAccess, context.RootNamespace);
     }
 
@@ -109,6 +110,10 @@ internal static class CratisScaffoldArtifacts
         if (context.Strings is not null)
         {
             yield return PlannedArtifact.CreateText(StringsCatalogInput.RelativePath, StringsCatalogInput.Render(context.Strings, context.RootNamespace), context.Sources);
+        }
+        foreach (var registration in ExternalServicesScaffold.Render(context.Sinks, context.RootNamespace, context.Sources))
+        {
+            yield return registration;
         }
         foreach (var registration in RehearsalsScaffold.Render(context.Rehearsals, context.RehearsalAccess, context.RootNamespace, context.Sources))
         {

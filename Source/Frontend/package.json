@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@cratis/stage.runtime": "*",
-    "@cratis/arc": "25.91.7",
-    "@cratis/arc.react": "25.91.7",
+    "@cratis/arc": "25.93.0",
+    "@cratis/arc.react": "25.93.0",
     "@cratis/components": "4.86.3",
     "@cratis/fundamentals": "7.41.1",
     "@cratis/scene.blueprint.default": "6.15.0",

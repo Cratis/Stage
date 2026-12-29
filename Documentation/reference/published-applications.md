@@ -135,7 +135,10 @@ sign-in provider supplying those roles and claims is configured. `opaquePolicies
 body that cannot be inspected. `modelReferences` lists only the elements whose identifier the source model supplied; it
 is empty when none were supplied. `sinks` lists the [named sinks](sinks.md) the model declares, each with its kind
 (`readmodels` or `graphs`), in declaration order, so a deployment can check that it maps every name; it is empty when
-the model declares none, and a manifest written before it existed reads as empty.
+the model declares none, and a manifest written before it existed reads as empty. A sink that stores in an
+[external service](sinks.md#external-service-sinks) carries the service name as `externalService`, and
+`externalServices` lists each such service with its `http` or `grpc` protocol so a deployment knows which
+`Stage__ExternalServices__<Name>__BaseUrl` to supply; both are absent when the model declares no external service.
 
 ### Image path convention
 

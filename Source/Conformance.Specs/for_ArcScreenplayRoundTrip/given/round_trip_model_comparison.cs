@@ -42,12 +42,13 @@ internal static class round_trip_model_comparison
         round_trip_meaning_gates.meaning_change change = null!;
         var meaningLoss = !shared && (round_trip_meaning_gates.TryFind(expectedModel, out change) || round_trip_meaning_gates.TryFind(actualModel, out change));
         var payload = Payload(expectedModel, actualModel, covered, meaningLoss);
-        return meaningLoss ? WithMeaningLoss(payload, expectedModel, actualModel, change) : payload;
+        if (meaningLoss) return WithMeaningLoss(payload, expectedModel, actualModel, change);
+        return round_trip_graph_owners.Unstated(expectedModel, actualModel) ? round_trip_graph_owners.WithoutRebinding(payload) : payload;
     }
 
     static SemanticModelComparison Payload(ExecutableSemanticModel expected, ExecutableSemanticModel actual, bool covered, bool meaningLoss)
     {
-        // Native comparison retains version headers and ownership; it neither fabricates a promotion nor claims equivalence.
+        // Native comparison retains version headers and ownership; it neither fabricates a promotion nor an owner.
         if (!covered) return Compare(round_trip_specifications.Normalize(expected), round_trip_specifications.Normalize(actual));
         if (meaningLoss) return Compare(round_trip_model_profile.NormalizePayload(expected), round_trip_model_profile.NormalizePayload(actual));
         return Compare(round_trip_specifications.Normalize(round_trip_model_profile.Convert(expected)), round_trip_specifications.Normalize(round_trip_model_profile.Convert(actual)));

@@ -4,7 +4,7 @@
   "corpusVersion": "7.62.0",
   "minimumFixtureCount": 29,
   "budget": {
-    "maximumEntries": 128,
+    "maximumEntries": 123,
     "maximumByDesign": 0,
     "maximumExclusions": 12
   },
@@ -759,14 +759,6 @@
     },
     {
       "fixture": "ProtectedReadReplacements.V25R2",
-      "change": "changed",
-      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/commands[AllocateReceipt]/properties[id]/identifier",
-      "direction": "render",
-      "diagnostics": [],
-      "issue": "Cratis/Stage#1612"
-    },
-    {
-      "fixture": "ProtectedReadReplacements.V25R2",
       "change": "missing",
       "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[AbsenceBeforeGeneration]",
       "direction": "adapter",
@@ -990,38 +982,6 @@
         "SP0039"
       ],
       "issue": "Cratis/Arc#3547"
-    },
-    {
-      "fixture": "EsmGoldenVectors.V38",
-      "change": "unexpected",
-      "path": "/application/graphProjections[0]/declaringSlice",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Stage#1609"
-    },
-    {
-      "fixture": "EsmGoldenVectors.V38",
-      "change": "changed",
-      "path": "/languageVersion",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Stage#1609"
-    },
-    {
-      "fixture": "EsmGoldenVectors.V38",
-      "change": "changed",
-      "path": "/schemaVersion",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Stage#1609"
-    },
-    {
-      "fixture": "EsmGoldenVectors.V38",
-      "change": "changed",
-      "path": "/semanticVersion",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Stage#1609"
     },
     {
       "fixture": "AcmeAdmissionsCorpus.V29",

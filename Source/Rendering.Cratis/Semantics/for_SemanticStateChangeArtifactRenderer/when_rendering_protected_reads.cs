@@ -38,6 +38,7 @@ public class when_rendering_protected_reads : Specification
     [Fact] void should_map_the_read_path_into_the_event() => _code.ShouldContain("new Taken(current.Value)");
     [Fact] void should_move_the_requirement_out_of_the_validator() => _code.ShouldNotContain("RuleFor(_ => _).Must(command => ");
     [Fact] void should_commit_nothing_for_a_decision_without_an_outcome() => _code.ShouldContain(".FromT0([])");
+    [Fact] void should_state_the_identifier_of_a_command_that_only_returns_a_value() => _code[_code.IndexOf("public record AllocateReceipt(", StringComparison.Ordinal)..].Split('\n')[0].ShouldContain("ICanProvideEventSourceId");
     [Fact] void should_import_the_union_namespace() => _code.ShouldContain("using OneOf;");
 
     string Declaration(string command)

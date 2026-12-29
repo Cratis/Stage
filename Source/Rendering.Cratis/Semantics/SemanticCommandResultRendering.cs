@@ -43,7 +43,7 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
             }
 
             return command.Properties.SingleOrDefault(property => property.Id == destination?.Target) ??
-                (Reads.HasReads && entries.IsEmpty && command.Response is null ? command.Properties.FirstOrDefault(property => property.IsIdentifier && !property.IsGenerated) : null);
+                (Reads.HasReads && entries.IsEmpty ? command.Properties.FirstOrDefault(property => property.IsIdentifier && !property.IsGenerated) : null);
         }
     }
 

@@ -674,22 +674,6 @@
       "issue": "Cratis/Stage#1200"
     },
     {
-      "fixture": "EsmGoldenVectors.V32",
-      "change": "uncompilable",
-      "path": "",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Arc#4428"
-    },
-    {
-      "fixture": "EsmGoldenVectors.V33",
-      "change": "uncompilable",
-      "path": "",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Arc#4428"
-    },
-    {
       "fixture": "AnonymousPoliciesCorpus.V31",
       "change": "diagnostic",
       "path": "/diagnostics[SP0039]",
@@ -756,20 +740,6 @@
       "direction": "adapter",
       "diagnostics": [],
       "issue": "Cratis/Arc#3547"
-    },
-    {
-      "fixture": "ProtectedReadReplacements.RaceModelV1R3",
-      "change": "uncompilable",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Arc#4427"
-    },
-    {
-      "fixture": "ProtectedReadReplacements.V25R2",
-      "change": "uncompilable",
-      "direction": "adapter",
-      "diagnostics": [],
-      "issue": "Cratis/Arc#4427"
     },
     {
       "fixture": "ProtectedReadReplacements.V25R2",

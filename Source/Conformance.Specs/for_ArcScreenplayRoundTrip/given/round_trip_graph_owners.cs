@@ -12,6 +12,7 @@ internal static class round_trip_graph_owners
 {
     const string Projections = "/application/graphProjections[";
     const string DeclaringSlice = "]/declaringSlice";
+    static readonly string[] _versionPaths = ["/languageVersion", "/schemaVersion", "/semanticVersion"];
 
     public static bool Unstated(ExecutableSemanticModel expected, ExecutableSemanticModel actual) =>
         round_trip_model_profile.Covers(expected) &&
@@ -24,7 +25,7 @@ internal static class round_trip_graph_owners
 
     static bool IsRebinding(SemanticDifference difference) => difference.Kind switch
     {
-        SemanticDifferenceKind.Changed => difference.Path is "/languageVersion" or "/schemaVersion" or "/semanticVersion",
+        SemanticDifferenceKind.Changed => _versionPaths.Contains(difference.Path, StringComparer.Ordinal),
         SemanticDifferenceKind.Unexpected => difference.Path.StartsWith(Projections, StringComparison.Ordinal) && difference.Path.EndsWith(DeclaringSlice, StringComparison.Ordinal),
         _ => false
     };

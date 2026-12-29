@@ -28,6 +28,7 @@ public class and_legacy_graphs_rebind_as_v60 : Specification
     SemanticModelComparison _rebinding = null!;
     SemanticModelComparison _ownership = null!;
     SemanticModelComparison _changedOwnership = null!;
+    SemanticModelComparison _changedGraph = null!;
     SemanticModelComparison _meaningLoss = null!;
 
     void Because()
@@ -42,6 +43,7 @@ public class and_legacy_graphs_rebind_as_v60 : Specification
         _rebinding = round_trip_model_comparison.Compare(_legacy, _rebound);
         _ownership = round_trip_model_comparison.Compare(_legacy, _known);
         _changedOwnership = round_trip_model_comparison.Compare(_known, ChangedOwner());
+        _changedGraph = round_trip_model_comparison.Compare(_legacy, WithoutFirstProjection());
         _meaningLoss = round_trip_model_comparison.Compare(comparison_profile_models.Legacy, _known);
     }
 
@@ -74,13 +76,20 @@ public class and_legacy_graphs_rebind_as_v60 : Specification
         });
     }
 
+    ExecutableSemanticModel WithoutFirstProjection() => ExecutableSemanticModel.Create(_known.LanguageVersion, _known.SemanticVersion, _known.Application with
+    {
+        GraphProjections = [.. _known.Application.GraphProjections.Skip(1)]
+    });
+
     [Fact] void should_emit_no_markers_for_owner_less_projections() => Assert.DoesNotContain(_files, file => file.Content.Contains("GraphProjectionDeclaration", StringComparison.Ordinal));
     [Fact] void should_rebind_legacy_source_as_v60() => _rebound.SemanticVersion.ShouldEqual(SemanticVersion.V60);
     [Fact] void should_validate_recovered_v60_at_its_native_pair() => round_trip_model_profile.ValidateNative(_rebound).LanguageVersion.ShouldEqual(LanguageVersion.V60);
     [Fact] void should_recover_declaring_ownership_from_the_fallback_slice() => _rebound.Application.GraphProjections.ShouldEachConformTo(projection => projection.DeclaringSlice is not null);
-    [Fact] void should_report_rebinding_differences_instead_of_a_fixture_error() => _rebinding.IsEquivalent.ShouldBeFalse();
-    [Fact] void should_report_the_recovered_version() => Assert.Contains(_rebinding.Differences, difference => difference.Path == "/semanticVersion" && difference.Kind == SemanticDifferenceKind.Changed);
-    [Fact] void should_report_extra_ownership_without_fabricating_an_expectation() => Assert.Contains(_ownership.Differences, difference => difference.Path.EndsWith("/declaringSlice", StringComparison.Ordinal) && difference.Kind == SemanticDifferenceKind.Unexpected);
+    [Fact] void should_not_report_the_rebound_version() => Assert.DoesNotContain(_rebinding.Differences, difference => difference.Path.EndsWith("Version", StringComparison.Ordinal));
+    [Fact] void should_not_report_the_owner_recovered_from_the_fallback_slice() => Assert.DoesNotContain(_rebinding.Differences, difference => difference.Path.EndsWith("/declaringSlice", StringComparison.Ordinal));
+    [Fact] void should_keep_reporting_projection_names_owner_less_source_cannot_state() => Assert.Contains(_rebinding.Differences, difference => difference.Path == "/application/graphProjections[0]/name" && difference.Kind == SemanticDifferenceKind.Changed);
+    [Fact] void should_accept_an_owner_the_legacy_model_cannot_state() => Assert.Empty(_ownership.Differences);
+    [Fact] void should_report_a_lost_graph_projection() => Assert.Contains(_changedGraph.Differences, difference => difference.Path.StartsWith("/application/graphProjections", StringComparison.Ordinal) && difference.Kind == SemanticDifferenceKind.Missing);
     [Fact] void should_keep_known_ownership_changes_visible() => Assert.Contains(_changedOwnership.Differences, difference => difference.Path.EndsWith("/declaringSlice", StringComparison.Ordinal) && difference.Kind == SemanticDifferenceKind.Changed);
     [Fact] void should_not_equate_a_changed_known_owner() => _changedOwnership.IsEquivalent.ShouldBeFalse();
     [Fact] void should_not_promote_the_legacy_expectation() => _legacy.SemanticVersion.ShouldEqual(SemanticVersion.V38);

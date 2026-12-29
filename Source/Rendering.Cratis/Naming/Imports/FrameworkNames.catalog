@@ -2,14 +2,14 @@
 # Regenerate: STAGE_WRITE_FRAMEWORK_NAME_CATALOG=1 dotnet test Source/Rendering.Cratis/Rendering.Cratis.csproj --filter "FullyQualifiedName~for_FrameworkNameCatalog"
 format	1
 scaffold	3
-pin	Cratis	25.93.0
-pin	Cratis.Arc.Chronicle.Testing	25.93.0
-pin	Cratis.Arc.MongoDB	25.93.0
+pin	Cratis	25.93.1
+pin	Cratis.Arc.Chronicle.Testing	25.93.1
+pin	Cratis.Arc.MongoDB	25.93.1
 pin	Cratis.Choreography	2.13.1
 pin	Cratis.Choreography.Chronicle	2.13.1
-pin	Cratis.Chronicle	19.280.0
-pin	Cratis.Chronicle.AspNetCore	19.280.0
-pin	Cratis.Chronicle.Testing	19.280.0
+pin	Cratis.Chronicle	19.280.3
+pin	Cratis.Chronicle.AspNetCore	19.280.3
+pin	Cratis.Chronicle.Testing	19.280.3
 pin	Cratis.Screenplay	7.62.0
 pin	Cratis.Screenplay.Matching	7.62.0
 pin	Cratis.Specifications	5.5.0
@@ -26,28 +26,28 @@ package	AS	Azure.Security.KeyVault.Certificates	4.6.0
 package	AS	Azure.Security.KeyVault.Secrets	4.6.0
 package	AS	BouncyCastle.Cryptography	2.7.0
 package	AS	Castle.Core	5.2.1
-package	AS	Cratis	25.93.0
-package	AS	Cratis.Arc	25.93.0
+package	AS	Cratis	25.93.1
+package	AS	Cratis.Arc	25.93.1
 package	AS	Cratis.Arc.Availability	25.24.0
-package	AS	Cratis.Arc.Chronicle	25.93.0
-package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.93.0
-package	AS	Cratis.Arc.Chronicle.Testing	25.93.0
-package	AS	Cratis.Arc.Core	25.93.0
-package	AS	Cratis.Arc.Core.CodeAnalysis	25.93.0
-package	AS	Cratis.Arc.MongoDB	25.93.0
-package	AS	Cratis.Arc.ProxyGenerator.Build	25.93.0
-package	AS	Cratis.Arc.Screenplay.Embedded	25.93.0
-package	AS	Cratis.Arc.Swagger	25.93.0
-package	AS	Cratis.Arc.Testing	25.93.0
+package	AS	Cratis.Arc.Chronicle	25.93.1
+package	AS	Cratis.Arc.Chronicle.CodeAnalysis	25.93.1
+package	AS	Cratis.Arc.Chronicle.Testing	25.93.1
+package	AS	Cratis.Arc.Core	25.93.1
+package	AS	Cratis.Arc.Core.CodeAnalysis	25.93.1
+package	AS	Cratis.Arc.MongoDB	25.93.1
+package	AS	Cratis.Arc.ProxyGenerator.Build	25.93.1
+package	AS	Cratis.Arc.Screenplay.Embedded	25.93.1
+package	AS	Cratis.Arc.Swagger	25.93.1
+package	AS	Cratis.Arc.Testing	25.93.1
 package	AS	Cratis.Choreography	2.13.1
 package	AS	Cratis.Choreography.Chronicle	2.13.1
 package	AS	Cratis.Choreography.Storage	2.13.1
 package	AS	Cratis.Choreography.Storage.MongoDB	2.12.0
-package	AS	Cratis.Chronicle	19.280.0
-package	AS	Cratis.Chronicle.AspNetCore	19.280.0
-package	AS	Cratis.Chronicle.CodeAnalysis	19.280.0
-package	AS	Cratis.Chronicle.Connections	19.280.0
-package	AS	Cratis.Chronicle.Testing	19.280.0
+package	AS	Cratis.Chronicle	19.280.3
+package	AS	Cratis.Chronicle.AspNetCore	19.280.3
+package	AS	Cratis.Chronicle.CodeAnalysis	19.280.3
+package	AS	Cratis.Chronicle.Connections	19.280.3
+package	AS	Cratis.Chronicle.Testing	19.280.3
 package	AS	Cratis.Fundamentals	7.39.2
 package	AS	Cratis.Metrics.Roslyn	7.39.2
 package	AS	Cratis.Observability.SourceGenerators	7.39.2

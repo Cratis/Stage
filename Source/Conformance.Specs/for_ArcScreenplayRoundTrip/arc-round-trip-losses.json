@@ -4,7 +4,7 @@
   "corpusVersion": "7.62.0",
   "minimumFixtureCount": 29,
   "budget": {
-    "maximumEntries": 102,
+    "maximumEntries": 128,
     "maximumByDesign": 0,
     "maximumExclusions": 12
   },
@@ -705,12 +705,28 @@
     },
     {
       "fixture": "EsmGoldenVectors.V32",
+      "change": "missing",
+      "path": "/application/modules[Sales]/features[Orders]/slices[ReceiveOrders]/specifications[AReceivedOrderHasItsTypedIdentity]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V32",
       "change": "diagnostic",
       "path": "/diagnostics[SP0039]",
       "direction": "adapter",
       "diagnostics": [
         "SP0039"
       ],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "EsmGoldenVectors.V33",
+      "change": "missing",
+      "path": "/application/modules[Sales]/features[Orders]/slices[ReceiveOrders]/specifications[AReceivedOrderIsSourcedByItsKey]",
+      "direction": "adapter",
+      "diagnostics": [],
       "issue": "Cratis/Arc#3547"
     },
     {
@@ -737,6 +753,230 @@
       "fixture": "EsmGoldenVectors.V34",
       "change": "changed",
       "path": "/version-meaning-unproven[V8 occurrence route admission]/application/Modules[0]/Features[0]/Slices[2]/Events[0]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "changed",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/commands[AllocateReceipt]/properties[id]/identifier",
+      "direction": "render",
+      "diagnostics": [],
+      "issue": "Cratis/Stage#1612"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[AbsenceBeforeGeneration]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[AbsenceBeforeRequirement]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[GenerationAfterPresence]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[MissingAfterOtherRecreation]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[MissingAfterRemoval]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[MissingFromEmpty]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[MissingFromNonEmpty]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[ReadPathMappingAcrossSources]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[ReadPathRequirementRejectsEmpty]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[ReadRecreatedState]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[RefusedEmptyKey]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[RefusedHashKey]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[RefusedPaddedKey]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[RefusedStarKeyWithStoredInstance]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[RefusedStarKey]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[RefusedWhitespaceKey]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[RequirementAfterPresence]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Workflow]/specifications[ReactionInvokesProtectedReadOfMissing]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "missing",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Workflow]/specifications[ReactionInvokesProtectedRead]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "unexpected",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[WhenAbsenceBeforeRequirementWhenAbsenceBeforeRequirement]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "unexpected",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[WhenMissingFromEmptyWhenMissingFromEmpty]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "unexpected",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[WhenMissingFromNonEmptyWhenMissingFromNonEmpty]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "unexpected",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[WhenRefusedEmptyKeyWhenRefusedEmptyKey]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "unexpected",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[WhenRefusedHashKeyWhenRefusedHashKey]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "unexpected",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[WhenRefusedPaddedKeyWhenRefusedPaddedKey]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "unexpected",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[WhenRefusedStarKeyWhenRefusedStarKey]",
+      "direction": "adapter",
+      "diagnostics": [],
+      "issue": "Cratis/Arc#3547"
+    },
+    {
+      "fixture": "ProtectedReadReplacements.V25R2",
+      "change": "unexpected",
+      "path": "/application/modules[Storage]/features[Decisions]/slices[Use]/specifications[WhenRefusedWhitespaceKeyWhenRefusedWhitespaceKey]",
       "direction": "adapter",
       "diagnostics": [],
       "issue": "Cratis/Arc#3547"

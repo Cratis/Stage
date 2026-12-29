@@ -110,8 +110,9 @@ public class when_strict_planning_retains_performer_metadata : given.a_source_pl
         // Recomputed for the updated package pins: only the plan's target version (Arc 25.81.2) changes. Recomputed again for Screenplay 7.62.0, Chronicle 19.280.0 and Arc 25.87.1.
         // Re-frozen for Arc 25.93.0, Components 4.86.3, Fundamentals 7.41.1 and Notes 5.31.0: swapping those strings back recovers every previous digest.
         // Re-frozen for the Arc 25.93.1, Chronicle 19.280.3, Components 4.87.0 and Fundamentals 7.42.0 pins; no renderer code changed with them.
+        // Re-frozen for the Arc 25.93.4 pin; no renderer code changed with it.
         // Keep exact equality with untruncated failure output for future intentional snapshot changes.
-        _defaultLegacy.Digest.ShouldEqual("34276d1d114309030ab1624869dcbaa4299e4e2f88bfce9af967095c7fb2248a");
+        _defaultLegacy.Digest.ShouldEqual("7d34c2d2258f6d7ae185d5352c6f0a66973a7c036b75e4cbc9dac6cd913b03c2");
         Assert.DoesNotContain(_normal.Plan.Diagnostics, diagnostic => diagnostic.Code.StartsWith("STAGE-DEGRADE-", StringComparison.Ordinal));
         Assert.Equal(ArtifactRenderOutcome.Partial, _normal.Plan.Outcome);
         Assert.Null(_normal.Plan.Inventory);

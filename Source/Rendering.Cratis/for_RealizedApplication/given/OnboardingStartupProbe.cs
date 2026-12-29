@@ -27,11 +27,11 @@ public static class OnboardingStartupProbe
             const string ProductAudience = "Showrunner:ProductAudience";
 
             [Theory]
-            [InlineData(Environments.Production, null, null, null)]
-            [InlineData(Environments.Staging, " ", null, null)]
-            [InlineData(Environments.Development, null, null, "lending")]
-            [InlineData(Environments.Production, "configured", null, "configured")]
-            [InlineData(Environments.Production, "configured", "from-code", "from-code")]
+            [InlineData("Production", null, null, null)]
+            [InlineData("Staging", " ", null, null)]
+            [InlineData("Development", null, null, "lending")]
+            [InlineData("Production", "configured", null, "configured")]
+            [InlineData("Production", "configured", "from-code", "from-code")]
             public async Task should_only_start_with_an_effective_product_audience(
                 string environment, string? configured, string? fromCode, string? expected)
             {

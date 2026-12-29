@@ -158,7 +158,9 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         var arithmetic = (Reads.HasReads && command.Requirements.Any(requirement => SemanticConditionArithmetic.Uses(requirement.Condition))) ||
             command.Produces.Any(produced => SemanticConditionArithmetic.Uses(produced.When));
         var checkedResult = routing.HasChecks || HasHandlerChecks || valueOffset || arithmetic;
-        builder.OpenBlock($"public {(checkedResult ? routeResult : result.Type)} Handle({Parameters()})");
+        var parameters = Parameters();
+        builder.BeginMember(parameters)
+            .OpenBlock($"public {(checkedResult ? routeResult : result.Type)} Handle({string.Join(", ", parameters)})");
 
         // The decision is read first, so a missing view wins over every requirement; requirements then run in model order.
         if (Reads.HasReads) Reads.RenderAbsenceGuards(builder, routeResult);
@@ -186,7 +188,7 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
         if (valueOffset) RenderContractCatch(builder, routeResult, "InvalidClockAmount", locals.Name("stageClockAmountError"));
         if (arithmetic) RenderContractCatch(builder, routeResult, SemanticConditionArithmetic.ErrorType, locals.Name("stageConditionArithmeticError"));
         if (HasIdentityDetails) RenderContractCatch(builder, routeResult, SemanticIdentityDetailSupport.ErrorType, locals.Name("stageIdentityDetailError"));
-        builder.EndBlock();
+        builder.EndBlock().EndMember(parameters);
     }
 
     void RenderContractCatch(CSharpCodeBuilder builder, string result, string type, string error) =>
@@ -196,16 +198,16 @@ internal sealed partial class SemanticCommandResultRendering(SemanticCommand com
 
     // V1 renders explicit concurrency scopes (Arc#3129). V2 returns an ordered wrapper batch, so it
     // instead lets Arc guard generated identifiers at enrollment, only for items the body returned.
-    string Parameters()
+    string[] Parameters()
     {
         var freshness = SemanticCommandEventEntries.IsResultV2(command) ? "Guarded" : "Unguarded";
         var generated = command.Properties.Where(property => property.IsGenerated).Select(property =>
             $"[global::Cratis.Arc.Commands.ModelBound.GeneratedValueAttribute({CSharpCodeBuilder.StringLiteral(property.Name)}, Freshness = global::Cratis.Arc.Commands.GeneratedValueFreshness.{freshness})] {_types.Type(property.Type)} {Value(property)}");
 
-        return string.Join(", ", Reads.Parameters().Concat(generated)
+        return [.. Reads.Parameters().Concat(generated)
             .Concat(HasOccurrence ? [$"global::Cratis.Arc.IOperationContextAccessor {locals.Name("operation")}"] : [])
             .Concat(HasContextCalendar ? [$"{SemanticCommandClockRendering.CalendarType(context)} {locals.Name("stageCalendarZones")}"] : [])
-            .Concat(HasIdentityDetails ? [IdentityDetails.Parameter] : []));
+            .Concat(HasIdentityDetails ? [IdentityDetails.Parameter] : [])];
     }
 
     void RenderContextCalendar(CSharpCodeBuilder builder, string result) =>

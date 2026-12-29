@@ -58,7 +58,7 @@ public class when_building_the_application : given.a_model_with_authentication_a
         Assert.True(_debug.ExitCode == 0, _debug.Output);
         Assert.True(_startup.ExitCode == 0, _startup.Output);
         var results = GeneratedTestResults.Read(XDocument.Load(Path.Combine(_application, "startup.trx")));
-        results.Length.ShouldEqual(5);
+        results.Length.ShouldEqual(7);
         Assert.All(results, result => Assert.Equal("Passed", result.Outcome));
     }
 

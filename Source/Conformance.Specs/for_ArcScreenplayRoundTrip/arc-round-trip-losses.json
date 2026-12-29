@@ -6,7 +6,7 @@
   "budget": {
     "maximumEntries": 97,
     "maximumByDesign": 0,
-    "maximumExclusions": 14
+    "maximumExclusions": 12
   },
   "excludedFixtures": {
     "EsmGoldenVectors.V88": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v88 presence tests on optional inputs, Cratis/Stage#1552",
@@ -18,8 +18,6 @@
     "ClockValueOffsetsCorpus.V69": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v69 clock value offsets, Cratis/Stage#1351",
     "EsmGoldenVectors.V69": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v69 clock value offsets, Cratis/Stage#1351",
     "ClockMappingCorpus.V62": "Above the V48 round-trip comparison profile: the Arc comparison cannot represent ESM v62 command clock mappings, Cratis/Stage#1284",
-    "AcmeAdmissionsCorpus.V29": "Rendered output does not compile (CS1503), Cratis/Stage#822",
-    "EventRoutesCorpus.CompositesV8": "Rendered output does not compile (CS0246), Cratis/Stage#823",
     "ProtectedCommandReadRaceVectors.Model": "Superseded by ProtectedReadReplacements.RaceModelV1R3 (Screenplay decision 0170)",
     "ProtectedCommandReadRaceVectors.ModelV1R2": "Superseded by ProtectedReadReplacements.RaceModelV1R3 (Screenplay decision 0170)",
     "ProtectedCommandReadsCorpus.V25": "Superseded by ProtectedReadReplacements.V25R2 (Screenplay decision 0170)"
@@ -175,7 +173,7 @@
       "path": "/application/modules[Integration]/features[Translation]/slices[TrackShipments]/captures[ShipmentTracking]/appends[0]/eventSourceType/kind",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Arc#3552"
+      "issue": "Cratis/Stage#1388"
     },
     {
       "fixture": "PublicEventsCorpus.V9",
@@ -183,7 +181,7 @@
       "path": "/application/modules[Integration]/features[Translation]/slices[TrackShipments]/captures[ShipmentTracking]/appends[0]/eventSourceType/primitive",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Arc#3552"
+      "issue": "Cratis/Stage#1388"
     },
     {
       "fixture": "PublicEventsCorpus.V9",
@@ -191,7 +189,7 @@
       "path": "/application/modules[Integration]/features[Translation]/slices[TrackShipments]/captures[ShipmentTracking]/appends[0]/eventSourceType/target",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Arc#3552"
+      "issue": "Cratis/Stage#1388"
     },
     {
       "fixture": "PublicEventsCorpus.V9",
@@ -199,7 +197,7 @@
       "path": "/version-meaning-unproven[V32/V33 capture identity]/application/Modules[0]/Features[0]/Slices[2]/Captures[0]",
       "direction": "adapter",
       "diagnostics": [],
-      "issue": "Cratis/Arc#3552"
+      "issue": "Cratis/Stage#1388"
     },
     {
       "fixture": "ReactionIdentityCorpus.V10",

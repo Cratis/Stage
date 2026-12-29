@@ -472,7 +472,8 @@ internal static class SemanticStateViewArtifactRenderer
         var filters = query.Filters.Select(filter => RenderFilter(filter, readModel, types, observable)).ToArray();
         IEnumerable<string> key = query.Argument is { } argument ? [KeyParameter(argument, types)] : [];
         var parameters = key.Concat(filters.Select(filter => filter.Parameter))
-            .Prepend("global::Cratis.Chronicle.ReadModels.IReadModels readModels");
+            .Prepend("global::Cratis.Chronicle.ReadModels.IReadModels readModels")
+            .ToArray();
         var predicates = KeyPredicates(query, readModel, types).Concat(filters.Select(filter => filter.Predicate)).ToArray();
         var readModelName = Identifiers.ToPascalCase(readModel.Name);
         var methodName = context.MemberNames.Query(query);
@@ -491,13 +492,13 @@ internal static class SemanticStateViewArtifactRenderer
 
         if (query.Tones is null && query.Where is not null)
         {
-            RenderWhereQuery(builder, query, readModelName, methodName, [.. parameters], filterExpression, filters, whereClock, context);
+            RenderWhereQuery(builder, query, readModelName, methodName, parameters, filterExpression, filters, whereClock, context);
             return;
         }
 
         if (query.Tones is not null)
         {
-            RenderToneQuery(builder, query, readModel, [.. parameters], filterExpression, filters, context);
+            RenderToneQuery(builder, query, readModel, parameters, filterExpression, filters, context);
             return;
         }
 
@@ -508,15 +509,17 @@ internal static class SemanticStateViewArtifactRenderer
         var returnType = observable
             ? $"global::System.Reactive.Subjects.ISubject<global::System.Collections.Generic.IEnumerable<{readModelName}>>"
             : SnapshotReturnType(readModelName, searchable);
+        builder.BeginMember(parameters);
         new SemanticCallerQueryRendering(query, types, context).Member(
             builder,
             $"public static {returnType} {methodName}({string.Join(", ", parameters)})",
             GuardRequiredFilters(expression, filters, readModelName, methodName));
+        builder.EndMember(parameters);
     }
 
     static string FilterExpression(string[] predicates) => predicates.Length == 0 ? string.Empty : $"instance => {string.Join(" && ", predicates)}";
 
-    static void RenderLiveWhereQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, SemanticReadModel readModel, string methodName, IEnumerable<string> parameters, string filterExpression, RenderedQueryFilter[] filters, SemanticApplicationContext context)
+    static void RenderLiveWhereQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, SemanticReadModel readModel, string methodName, string[] parameters, string filterExpression, RenderedQueryFilter[] filters, SemanticApplicationContext context)
     {
         var readModelName = Identifiers.ToPascalCase(readModel.Name);
         var clock = SemanticQueryCalendarSupport.UsesClock(query);
@@ -525,7 +528,7 @@ internal static class SemanticStateViewArtifactRenderer
             IEnumerable<string> services = ["global::Cratis.Arc.Calendar.IClockBoundaries boundaries", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants"];
             if (SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } zones) services = services.Append(zones);
 
-            parameters = WithServices(parameters, services);
+            parameters = [.. WithServices(parameters, services)];
         }
 
         var items = $"global::System.Collections.Generic.IEnumerable<{readModelName}>";
@@ -537,7 +540,7 @@ internal static class SemanticStateViewArtifactRenderer
         }
         var result = $"global::System.Linq.Enumerable.ToArray({kept})";
 
-        builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", parameters)})");
+        builder.BeginMember(parameters).OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", parameters)})");
         new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
         if (clock) SemanticQueryCalendarRendering.BindZone(builder, query, context);
         builder.Line($"var instances = readModels.Observe<{readModelName}>({filterExpression});");
@@ -557,7 +560,7 @@ internal static class SemanticStateViewArtifactRenderer
         var subject = $"global::System.Reactive.Subjects.Subject.Create<{items}>(instances, results)";
         builder.Line($"return {GuardRequiredFilters(subject, filters, readModelName, methodName)};");
         SemanticQueryWhereRendering.RenderBoundaries(builder, query, readModel, methodName, context);
-        builder.EndBlock();
+        builder.EndBlock().EndMember(parameters);
     }
 
     static void RenderToneQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, SemanticReadModel readModel, string[] parameters, string filterExpression, RenderedQueryFilter[] filters, SemanticApplicationContext context)
@@ -577,26 +580,28 @@ internal static class SemanticStateViewArtifactRenderer
             var source = $"readModels.Observe<{readModelName}>({filterExpression})";
             if (!clock)
             {
-                builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", parameters)})");
+                builder.BeginMember(parameters).OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", parameters)})");
                 new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
                 builder.Line($"var instances = {source};")
                     .Line($"return {Guarded($"global::System.Reactive.Subjects.Subject.Create<{items}>(instances, global::System.Reactive.Linq.Observable.Select(instances, rows => global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(rows, row => row.{apply}()))))")};")
-                    .EndBlock();
+                    .EndBlock()
+                    .EndMember(parameters);
                 return;
             }
 
             IEnumerable<string> liveServices = ["global::Cratis.Arc.Calendar.IClockBoundaries boundaries", "global::Cratis.Arc.Tenancy.ITenantIdAccessor tenants"];
             if (SemanticQueryCalendarRendering.ZonesParameter(query, context) is { } liveZones) liveServices = liveServices.Append(liveZones);
-            var live = WithServices(parameters, liveServices);
+            string[] live = [.. WithServices(parameters, liveServices)];
 
             // Arc's query analyzer accepts a synchronous ISubject, so the boundary context begins when the first subscriber arrives.
             var reevaluate = $"global::System.Reactive.Linq.Observable.SelectMany(global::System.Reactive.Linq.Observable.Defer(() => global::System.Reactive.Threading.Tasks.TaskObservableExtensions.ToObservable(boundaries.Begin(tenants.Current, {SemanticQueryCalendarRendering.Zone(query, context)}, global::System.Threading.CancellationToken.None).AsTask())), boundary => global::Cratis.Arc.Calendar.ClockBoundarySubjectExtensions.ReevaluateAtBoundaries(instances, boundary, (rows, reading) => new global::Cratis.Arc.Calendar.ClockEvaluation<{items}>(global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select(rows, row => row.{apply}(reading.Today))), global::Cratis.Arc.Calendar.LocalDateChanges.NextLocalDateChange(reading.Zone, reading.Instant))))";
-            builder.OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", live)})");
+            builder.BeginMember(live).OpenBlock($"public static global::System.Reactive.Subjects.ISubject<{items}> {methodName}({string.Join(", ", live)})");
             new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
             SemanticQueryCalendarRendering.BindZone(builder, query, context);
             builder.Line($"var instances = {source};")
                 .Line($"return {Guarded($"global::System.Reactive.Subjects.Subject.Create<{items}>(instances, {reevaluate})")};")
-                .EndBlock();
+                .EndBlock()
+                .EndMember(live);
             return;
         }
 
@@ -604,8 +609,8 @@ internal static class SemanticStateViewArtifactRenderer
             ? $"await readModels.GetInstances<{readModelName}>()"
             : $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
         clock |= SemanticQueryWhereRendering.UsesClock(query);
-        var all = clock ? WithServices(parameters, SnapshotClockServices(query, context)) : parameters;
-        builder.OpenBlock($"public static async global::System.Threading.Tasks.Task<{items}> {methodName}({string.Join(", ", all)})");
+        string[] all = clock ? [.. WithServices(parameters, SnapshotClockServices(query, context))] : parameters;
+        builder.BeginMember(all).OpenBlock($"public static async global::System.Threading.Tasks.Task<{items}> {methodName}({string.Join(", ", all)})");
         new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
         if (clock)
         {
@@ -614,15 +619,16 @@ internal static class SemanticStateViewArtifactRenderer
         }
 
         builder.Line($"return {Guarded($"global::System.Linq.Enumerable.ToArray(global::System.Linq.Enumerable.Select({snapshot}, row => row.{apply}({(toneClock ? "reading.Today" : string.Empty)})))")};")
-            .EndBlock();
+            .EndBlock()
+            .EndMember(all);
     }
 
     static void RenderWhereQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, string readModelName, string methodName, string[] parameters, string filterExpression, RenderedQueryFilter[] filters, bool clock, SemanticApplicationContext context)
     {
         var searchable = filters.Length > 0 && query.Filters.Any(filter => filter.Match is not null);
-        var all = clock ? WithServices(parameters, SnapshotClockServices(query, context)) : parameters;
+        string[] all = clock ? [.. WithServices(parameters, SnapshotClockServices(query, context))] : parameters;
         var filtered = $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
-        builder.OpenBlock($"public static {SnapshotReturnType(readModelName, searchable)} {methodName}({string.Join(", ", all)})");
+        builder.BeginMember(all).OpenBlock($"public static {SnapshotReturnType(readModelName, searchable)} {methodName}({string.Join(", ", all)})");
         new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
         if (clock)
         {
@@ -631,7 +637,8 @@ internal static class SemanticStateViewArtifactRenderer
         }
 
         builder.Line($"return {GuardRequiredFilters(SnapshotExpression(filtered, searchable), filters, readModelName, methodName)};")
-            .EndBlock();
+            .EndBlock()
+            .EndMember(all);
     }
 
     static string SnapshotExpression(string filtered, bool searchable) =>

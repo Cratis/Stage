@@ -10,7 +10,8 @@ public class when_rendering_a_member
     [Fact] void should_leave_a_member_at_the_limit_alone() => Assert.DoesNotContain("ARC0036", Render(Required(6)));
     [Fact] void should_not_count_optional_parameters() => Assert.DoesNotContain("ARC0036", Render([.. Required(6), "string? search = null"]));
 
-    [Fact] void should_exempt_only_the_member_that_exceeds_the_limit()
+    [Fact]
+    void should_exempt_only_the_member_that_exceeds_the_limit()
     {
         var directives = Render(Required(7)).ReplaceLineEndings("\n").Split('\n')
             .Where(line => line.StartsWith("#pragma", StringComparison.Ordinal) || line.Contains("Handle(", StringComparison.Ordinal) || line.Contains("return;", StringComparison.Ordinal))

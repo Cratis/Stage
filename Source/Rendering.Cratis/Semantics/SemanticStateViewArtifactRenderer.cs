@@ -609,7 +609,7 @@ internal static class SemanticStateViewArtifactRenderer
             ? $"await readModels.GetInstances<{readModelName}>()"
             : $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
         clock |= SemanticQueryWhereRendering.UsesClock(query);
-        string[] all = clock ? [.. WithServices(parameters, SnapshotClockServices(query, context))] : parameters;
+        var all = clock ? [.. WithServices(parameters, SnapshotClockServices(query, context))] : parameters;
         builder.BeginMember(all).OpenBlock($"public static async global::System.Threading.Tasks.Task<{items}> {methodName}({string.Join(", ", all)})");
         new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);
         if (clock)
@@ -626,7 +626,7 @@ internal static class SemanticStateViewArtifactRenderer
     static void RenderWhereQuery(CSharpCodeBuilder builder, SemanticKeyedQuery query, string readModelName, string methodName, string[] parameters, string filterExpression, RenderedQueryFilter[] filters, bool clock, SemanticApplicationContext context)
     {
         var searchable = filters.Length > 0 && query.Filters.Any(filter => filter.Match is not null);
-        string[] all = clock ? [.. WithServices(parameters, SnapshotClockServices(query, context))] : parameters;
+        var all = clock ? [.. WithServices(parameters, SnapshotClockServices(query, context))] : parameters;
         var filtered = $"global::System.Linq.Enumerable.Where(await readModels.GetInstances<{readModelName}>(), {filterExpression})";
         builder.BeginMember(all).OpenBlock($"public static {SnapshotReturnType(readModelName, searchable)} {methodName}({string.Join(", ", all)})");
         new SemanticCallerQueryRendering(query, new(context), context).BindArgument(builder);

@@ -15,7 +15,7 @@ namespace Cratis.Stage.Rendering.Cratis.for_CratisArtifactRenderPlanner.when_ren
 /// </summary>
 public class with_managed_identity_and_stored_secrets : Specification
 {
-    const string Services = """
+    internal const string Services = """
         service CustomersApi http
           allow writes
           managed identity scope "api://customers/.default" client "6f1b7a52-3c19-4c8e-9d3a-0b6f2d1e8a47"

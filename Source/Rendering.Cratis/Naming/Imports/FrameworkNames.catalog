@@ -7,9 +7,9 @@ pin	Cratis.Arc.Chronicle.Testing	25.94.3
 pin	Cratis.Arc.MongoDB	25.94.3
 pin	Cratis.Choreography	2.13.1
 pin	Cratis.Choreography.Chronicle	2.13.1
-pin	Cratis.Chronicle	19.280.3
-pin	Cratis.Chronicle.AspNetCore	19.280.3
-pin	Cratis.Chronicle.Testing	19.280.3
+pin	Cratis.Chronicle	19.283.0
+pin	Cratis.Chronicle.AspNetCore	19.283.0
+pin	Cratis.Chronicle.Testing	19.283.0
 pin	Cratis.Screenplay	7.65.0
 pin	Cratis.Screenplay.Matching	7.65.0
 pin	Cratis.Specifications	5.5.0
@@ -43,11 +43,11 @@ package	AS	Cratis.Choreography	2.13.1
 package	AS	Cratis.Choreography.Chronicle	2.13.1
 package	AS	Cratis.Choreography.Storage	2.13.1
 package	AS	Cratis.Choreography.Storage.MongoDB	2.12.0
-package	AS	Cratis.Chronicle	19.280.3
-package	AS	Cratis.Chronicle.AspNetCore	19.280.3
-package	AS	Cratis.Chronicle.CodeAnalysis	19.280.3
-package	AS	Cratis.Chronicle.Connections	19.280.3
-package	AS	Cratis.Chronicle.Testing	19.280.3
+package	AS	Cratis.Chronicle	19.283.0
+package	AS	Cratis.Chronicle.AspNetCore	19.283.0
+package	AS	Cratis.Chronicle.CodeAnalysis	19.283.0
+package	AS	Cratis.Chronicle.Connections	19.283.0
+package	AS	Cratis.Chronicle.Testing	19.283.0
 package	AS	Cratis.Fundamentals	7.39.2
 package	AS	Cratis.Metrics.Roslyn	7.39.2
 package	AS	Cratis.Observability.SourceGenerators	7.39.2
@@ -601,6 +601,7 @@ namespace	AS	Cratis.Chronicle.Contracts.ReadModelLookups
 namespace	AS	Cratis.Chronicle.Contracts.ReadModels
 namespace	AS	Cratis.Chronicle.Contracts.Recommendations
 namespace	AS	Cratis.Chronicle.Contracts.ScheduledAppends
+namespace	AS	Cratis.Chronicle.Contracts.Secrets
 namespace	AS	Cratis.Chronicle.Contracts.Security
 namespace	AS	Cratis.Chronicle.Contracts.Seeding
 namespace	AS	Cratis.Chronicle.Contracts.Sequences
@@ -718,6 +719,7 @@ namespace	AS	Cratis.Chronicle.Registrations.Telemetry
 namespace	AS	Cratis.Chronicle.Releases
 namespace	AS	Cratis.Chronicle.ScheduledAppends
 namespace	AS	Cratis.Chronicle.Schemas
+namespace	AS	Cratis.Chronicle.Secrets
 namespace	AS	Cratis.Chronicle.Security
 namespace	AS	Cratis.Chronicle.Seeding
 namespace	AS	Cratis.Chronicle.SequenceQueries
@@ -761,6 +763,7 @@ namespace	AS	Cratis.Chronicle.Services.ReadModelExplorer
 namespace	AS	Cratis.Chronicle.Services.ReadModelLookups
 namespace	AS	Cratis.Chronicle.Services.ReadModels
 namespace	AS	Cratis.Chronicle.Services.Recommendations
+namespace	AS	Cratis.Chronicle.Services.Secrets
 namespace	AS	Cratis.Chronicle.Services.Security
 namespace	AS	Cratis.Chronicle.Services.Seeding
 namespace	AS	Cratis.Chronicle.Services.Sequences
@@ -826,6 +829,7 @@ namespace	AS	Cratis.Chronicle.Storage.InMemory.ReadModels
 namespace	AS	Cratis.Chronicle.Storage.InMemory.Recommendations
 namespace	AS	Cratis.Chronicle.Storage.InMemory.Registrations
 namespace	AS	Cratis.Chronicle.Storage.InMemory.ScheduledAppends
+namespace	AS	Cratis.Chronicle.Storage.InMemory.Secrets
 namespace	AS	Cratis.Chronicle.Storage.InMemory.Security
 namespace	AS	Cratis.Chronicle.Storage.InMemory.Seeding
 namespace	AS	Cratis.Chronicle.Storage.InMemory.SequenceQueries
@@ -847,6 +851,7 @@ namespace	AS	Cratis.Chronicle.Storage.ReadModels
 namespace	AS	Cratis.Chronicle.Storage.Recommendations
 namespace	AS	Cratis.Chronicle.Storage.Registrations
 namespace	AS	Cratis.Chronicle.Storage.ScheduledAppends
+namespace	AS	Cratis.Chronicle.Storage.Secrets
 namespace	AS	Cratis.Chronicle.Storage.Security
 namespace	AS	Cratis.Chronicle.Storage.Seeding
 namespace	AS	Cratis.Chronicle.Storage.SequenceQueries
@@ -5149,6 +5154,7 @@ type	AS	Cratis.Chronicle.Events.Migrations	SplitPartIndex	class
 type	AS	Cratis.Chronicle.Events.Migrations	ValueMapBuilder`2	class
 type	AS	Cratis.Chronicle.Events.Migrations	ValueMapping	class
 type	AS	Cratis.Chronicle.ExternalServices	ExternalServiceBuilder	class
+type	AS	Cratis.Chronicle.ExternalServices	ExternalServiceIdempotency	enum
 type	AS	Cratis.Chronicle.ExternalServices	ExternalServices	class
 type	AS	Cratis.Chronicle.ExternalServices	HttpOperationBuilder	class
 type	AS	Cratis.Chronicle.ExternalServices	IExternalServiceBuilder	interface
@@ -5857,6 +5863,10 @@ type	AS	Cratis.Chronicle.Schemas	SecurityJsonSchemaExtensions	static
 type	AS	Cratis.Chronicle.Schemas	SelfReferencingJsonSchemaType	class
 type	AS	Cratis.Chronicle.Schemas	TypeFormatMetadata	class
 type	AS	Cratis.Chronicle.Schemas	TypeFormats	class
+type	AS	Cratis.Chronicle.Secrets	ISecrets	interface
+type	AS	Cratis.Chronicle.Secrets	SecretDescription	class
+type	AS	Cratis.Chronicle.Secrets	SecretStoreScope	enum
+type	AS	Cratis.Chronicle.Secrets	Secrets	class
 type	AS	Cratis.Chronicle.Security	Authority	class
 type	AS	Cratis.Chronicle.Security	BasicAuthorization	class
 type	AS	Cratis.Chronicle.Security	BearerTokenAuthorization	class
@@ -5888,6 +5898,7 @@ type	AS	Cratis.Chronicle.Sinks	EventLogIsNotAPublicationTarget	class
 type	AS	Cratis.Chronicle.Sinks	EventTargetExtensions	static
 type	AS	Cratis.Chronicle.Sinks	ExternalServiceReplay	enum
 type	AS	Cratis.Chronicle.Sinks	ExternalServiceSinkAttribute	attribute
+type	AS	Cratis.Chronicle.Sinks	ExternalServiceSinkThenAttribute	attribute
 type	AS	Cratis.Chronicle.Sinks	PrivateEventTypeCannotBePublishedToOutbox	class
 type	AS	Cratis.Chronicle.Sinks	PublishToAttribute	attribute
 type	AS	Cratis.Chronicle.Sinks	SinkAttribute	attribute
@@ -16575,7 +16586,7 @@ base	AS	Cratis.Chronicle.Branches.InvalidBranchLease	System.Exception	-	-
 base	AS	Cratis.Chronicle.Branches.InvalidRehearsalName	System.Exception	-	-
 base	AS	Cratis.Chronicle.Branches.RehearsalDiscardResult	System.Object	Deconstruct EqualityContract Equals EventStoreDatabase GetHashCode PrintMembers ReadModelContainers ScopedNamespace ToString	-
 base	AS	Cratis.Chronicle.Branches.RehearsalName	Cratis.Concepts.ConceptAs`1	Deconstruct EnsureValid EqualityContract Equals GetHashCode IsValid Pattern PrintMembers ReservedNames	-
-base	AS	Cratis.Chronicle.Captures.ApiSourceBuilder	System.Object	Build OnRoute PollEvery	-
+base	AS	Cratis.Chronicle.Captures.ApiSourceBuilder	System.Object	Build MaxPages OnRoute PagedByLinkHeader PagedByNextToken PagedByNextUrl PollEvery SelectFromResponse	-
 base	AS	Cratis.Chronicle.Captures.AppendBuilder`1	System.Object	Build Set WhenAdded WhenAllOf WhenAnyOf WhenExpression WhenPropertyChanges WhenRemoved WhenTransition	-
 base	AS	Cratis.Chronicle.Captures.CaptureBuilder	System.Object	Append Build Children FromApi FromMessageTopic FromWebhook Key Map Nested	-
 base	AS	Cratis.Chronicle.Captures.ChildrenCaptureBuilder	System.Object	Append Build Map	-
@@ -16637,7 +16648,7 @@ base	AS	Cratis.Chronicle.Concepts.Captures.NestedDefinition	System.Object	Append
 base	AS	Cratis.Chronicle.Concepts.Captures.SourceAuthorizationJsonConverter	System.Text.Json.Serialization.JsonConverter`1	Read Write	-
 base	AS	Cratis.Chronicle.Concepts.Captures.SourceBasicAuthorization	System.Object	Deconstruct EqualityContract Equals GetHashCode Password PrintMembers ToString Username	-
 base	AS	Cratis.Chronicle.Concepts.Captures.SourceBearerTokenAuthorization	System.Object	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString Token	-
-base	AS	Cratis.Chronicle.Concepts.Captures.SourceDefinition	System.Object	Api Authorization Deconstruct EqualityContract Equals Events GetHashCode Path Poll PrintMembers Route Sequence ToString Topic Type	-
+base	AS	Cratis.Chronicle.Concepts.Captures.SourceDefinition	System.Object	Api Authorization Deconstruct EqualityContract Equals Events GetHashCode Pages Paging Path Poll PrintMembers Response Route Sequence ToString Topic Type	-
 base	AS	Cratis.Chronicle.Concepts.Captures.SourceOAuthAuthorization	System.Object	Authority ClientId ClientSecret Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString	-
 base	AS	Cratis.Chronicle.Concepts.Captures.SplitOperation	Cratis.Chronicle.Concepts.Captures.MapOperation	Deconstruct EqualityContract Equals GetHashCode PrintMembers Separator SourceProperty TargetProperties ToString	-
 base	AS	Cratis.Chronicle.Concepts.Captures.TemplateAssignOperation	Cratis.Chronicle.Concepts.Captures.MapOperation	Deconstruct EqualityContract Equals GetHashCode PrintMembers TargetProperty Template ToString	-
@@ -16779,7 +16790,7 @@ base	AS	Cratis.Chronicle.EventSources.EventSourcesNotSupported	System.Exception	
 base	AS	Cratis.Chronicle.EventSources.EventStream	System.Object	Concurrency Deconstruct Description EqualityContract Equals EventStreamType GetHashCode Name PrintMembers ToString	-
 base	AS	Cratis.Chronicle.EventSources.EventStreamDoesNotBelongToEventSource	System.Exception	-	-
 base	AS	Cratis.Chronicle.EventSources.UnknownEventSource	System.Exception	-	-
-base	AS	Cratis.Chronicle.EventStore	System.Object	Branches Connection Constraints DiscoverAll Discovery EventLog EventSources EventTypes ExternalServices FailedPartitions GetEventSequence GetNamespaces Identities Jobs LookupNamespaceBinding Name Namespace Observers Occurrences PII Patterns Projections Reactors ReadModelReactors ReadModels Reducers RegisterAll RegisterDefinitions Registration RemoveNamespace RemoveNamespaceIncarnation Seeding Subscriptions UnitOfWorkManager Webhooks	-
+base	AS	Cratis.Chronicle.EventStore	System.Object	Branches Connection Constraints DiscoverAll Discovery EventLog EventSources EventTypes ExternalServices FailedPartitions GetEventSequence GetNamespaces Identities Jobs LookupNamespaceBinding Name Namespace Observers Occurrences PII Patterns Projections Reactors ReadModelReactors ReadModels Reducers RegisterAll RegisterDefinitions Registration RemoveNamespace RemoveNamespaceIncarnation Secrets Seeding Subscriptions UnitOfWorkManager Webhooks	-
 base	AS	Cratis.Chronicle.EventStoreName	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode NotSet PrintMembers System	-
 base	AS	Cratis.Chronicle.EventStoreNamespaceName	Cratis.Concepts.ConceptAs`1	Deconstruct Default EqualityContract Equals GetHashCode NotSet PrintMembers	-
 base	AS	Cratis.Chronicle.EventStoreSubscriptions.EventStoreSubscriptionBuilder	System.Object	Build WithEventType WithGenerationDelivery WithNamedTag	-
@@ -16870,9 +16881,9 @@ base	AS	Cratis.Chronicle.Events.RedactEvents	System.Object	Causation CausedBy De
 base	AS	Cratis.Chronicle.Events.RedactionEventContent	System.Object	Causation CausedBy CorrelationId Deconstruct EqualityContract Equals GetHashCode Occurred OriginalEventType PrintMembers Reason ToString	-
 base	AS	Cratis.Chronicle.Events.RedactionReason	Cratis.Concepts.ConceptAs`1	Deconstruct EqualityContract Equals GetHashCode PrintMembers Unknown	-
 base	AS	Cratis.Chronicle.Events.TypeIsNotAnEventType	System.Exception	-	-
-base	AS	Cratis.Chronicle.ExternalServices.ExternalServiceBuilder	System.Object	AllowWrites Build Grpc GrpcRead GrpcRemove GrpcUpsert Http HttpRead HttpRemove HttpUpsert MsSql PostgreSql WithBasicAuth WithBearerToken WithGrpcDescriptorSet WithGrpcReflection WithHeader WithOAuth WithOption	-
+base	AS	Cratis.Chronicle.ExternalServices.ExternalServiceBuilder	System.Object	AllowWrites Build Grpc GrpcRead GrpcRemove GrpcUpsert Http HttpRead HttpRemove HttpUpsert MsSql PostgreSql WithBasicAuth WithBearerToken WithGrpcDescriptorSet WithGrpcReflection WithHeader WithManagedIdentity WithOAuth WithOption	-
 base	AS	Cratis.Chronicle.ExternalServices.ExternalServices	System.Object	Register	-
-base	AS	Cratis.Chronicle.ExternalServices.HttpOperationBuilder	System.Object	Build WithHeader WithoutBody	-
+base	AS	Cratis.Chronicle.ExternalServices.HttpOperationBuilder	System.Object	Build Idempotent MatchResponse NotIdempotent OmitProperty RenameProperty SelectFromResponse WithHeader WithMergePatchBody WithPatchBody WithSecretHeader WithSecretValue WithValue WithoutBody	-
 base	AS	Cratis.Chronicle.Federation.FederationCertificateInformation	System.Object	Deconstruct EnrollmentId EqualityContract Equals GetHashCode Identity Instance NotAfter NotBefore PrintMembers Reason Serial Status Subject ToString	-
 base	AS	Cratis.Chronicle.Federation.FederationEnrollmentCode	System.Object	Code Deconstruct EqualityContract Equals ExpiresAt GetHashCode Id PrintMembers ToString	-
 base	AS	Cratis.Chronicle.Federation.FederationEnrollmentInformation	System.Object	CreatedAt CreatedBy Deconstruct EqualityContract Equals ExpiresAt GetHashCode Id Instance PrintMembers Status Subject ToString	-
@@ -17258,6 +17269,8 @@ base	AS	Cratis.Chronicle.Schemas.SchemaMetadataTypeName	Cratis.Concepts.ConceptA
 base	AS	Cratis.Chronicle.Schemas.SelfReferencingJsonSchemaType	System.Exception	-	-
 base	AS	Cratis.Chronicle.Schemas.TypeFormatMetadata	System.Object	ClrType Deconstruct EqualityContract Equals Format GetHashCode JsonType PrintMembers ToString	-
 base	AS	Cratis.Chronicle.Schemas.TypeFormats	System.Object	DynamicFormat GetAllFormats GetAllFormatsMetadata GetFormatForType GetTypeForFormat IsComplexFormat IsKnown	-
+base	AS	Cratis.Chronicle.Secrets.SecretDescription	System.Object	Deconstruct EqualityContract Equals GetHashCode Modified Name Namespace PrintMembers Scope ToString	-
+base	AS	Cratis.Chronicle.Secrets.Secrets	System.Object	List Remove Set	-
 base	AS	Cratis.Chronicle.Security.Authority	Cratis.Concepts.ConceptAs`1	Deconstruct Empty EqualityContract Equals GetHashCode PrintMembers	-
 base	AS	Cratis.Chronicle.Security.BasicAuthorization	System.Object	Deconstruct EqualityContract Equals GetHashCode Password PrintMembers ToString Username	-
 base	AS	Cratis.Chronicle.Security.BearerTokenAuthorization	System.Object	Deconstruct EqualityContract Equals GetHashCode PrintMembers ToString Token	-

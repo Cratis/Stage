@@ -44,7 +44,10 @@ internal static class ExternalServicesInput
                 operation.SendsBody,
                 operation.KeyField,
                 operation.BodyField,
-                StatedIdempotency(operation.Idempotency)))]))];
+                StatedIdempotency(operation.Idempotency),
+                Sorted(operation.SecretHeaders),
+                Sorted(operation.BodySecrets)))],
+            service.ManagedIdentity is { } identity ? new WireManagedIdentity(identity.Scope, identity.ClientId) : null))];
 
     /// <summary>
     /// Writes an external sink.
@@ -86,6 +89,7 @@ internal static class ExternalServicesInput
             {
                 if (string.IsNullOrWhiteSpace(operation.Name) || string.IsNullOrWhiteSpace(operation.Method) || RoleOf(operation.Role) is not { } role) return false;
                 if (StatedIdempotencyOf(operation.Idempotency) is not { } idempotency) return false;
+                if (!ValidSecretNames(operation.SecretHeaders) || !ValidSecretNames(operation.BodySecrets)) return false;
                 operations.Add(new(
                     operation.Name,
                     role,
@@ -97,11 +101,17 @@ internal static class ExternalServicesInput
                     operation.BodyField)
                 {
                     Idempotency = idempotency,
-                    IsIdempotent = IsIdempotent(role, service.Protocol == GrpcProtocol, operation.Method, idempotency)
+                    IsIdempotent = IsIdempotent(role, service.Protocol == GrpcProtocol, operation.Method, idempotency),
+                    SecretHeaders = (operation.SecretHeaders ?? []).ToImmutableDictionary(StringComparer.Ordinal),
+                    BodySecrets = (operation.BodySecrets ?? []).ToImmutableDictionary(StringComparer.Ordinal)
                 });
             }
 
-            read.Add(new(service.Name, protocol, service.AllowsWrites, [.. operations]));
+            if (service.ManagedIdentity is { } identity && string.IsNullOrWhiteSpace(identity.Scope)) return false;
+            read.Add(new(service.Name, protocol, service.AllowsWrites, [.. operations])
+            {
+                ManagedIdentity = service.ManagedIdentity is { } stated ? new SemanticServiceManagedIdentity(stated.Scope!, stated.ClientId) : null
+            });
         }
 
         services = [.. read];
@@ -172,6 +182,11 @@ internal static class ExternalServicesInput
     static bool Uses(SemanticExternalService service, string name, SemanticServiceOperationRole role) =>
         service.Operations.Any(operation => operation.Name == name && operation.Role == role);
 
+    static SortedDictionary<string, string>? Sorted(ImmutableDictionary<string, string> values) =>
+        values.IsEmpty ? null : new SortedDictionary<string, string>(values, StringComparer.Ordinal);
+
+    static bool ValidSecretNames(SortedDictionary<string, string>? secrets) => secrets?.Values.All(name => !string.IsNullOrWhiteSpace(name)) ?? true;
+
     static string ReplayName(SemanticSinkReplay replay) => replay == SemanticSinkReplay.None ? NoReplay : AllowedReplay;
 
     static string? StatedIdempotency(SemanticServiceOperationIdempotency idempotency) => idempotency switch
@@ -212,9 +227,11 @@ internal static class ExternalServicesInput
         _ => null
     };
 
-    internal sealed record WireOperation(string? Name, string? Role, string? Method, string? Route, SortedDictionary<string, string>? Headers, bool SendsBody, string? KeyField, string? BodyField, string? Idempotency = null);
+    internal sealed record WireOperation(string? Name, string? Role, string? Method, string? Route, SortedDictionary<string, string>? Headers, bool SendsBody, string? KeyField, string? BodyField, string? Idempotency = null, SortedDictionary<string, string>? SecretHeaders = null, SortedDictionary<string, string>? BodySecrets = null);
 
-    internal sealed record WireService(string? Name, string? Protocol, bool AllowsWrites, WireOperation[]? Operations);
+    internal sealed record WireManagedIdentity(string? Scope, string? ClientId);
+
+    internal sealed record WireService(string? Name, string? Protocol, bool AllowsWrites, WireOperation[]? Operations, WireManagedIdentity? ManagedIdentity = null);
 
     internal sealed record WireExternalSink(string? Service, string? Upsert, string? Remove, string? Read, string? Replay, string? StatedReplay = null);
 }

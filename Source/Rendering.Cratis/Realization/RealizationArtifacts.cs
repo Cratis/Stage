@@ -46,9 +46,10 @@ internal static class RealizationArtifacts
         string rootNamespace,
         string language,
         ImmutableArray<SemanticId> sources,
-        bool signed = false)
+        bool signed = false,
+        IReadOnlyList<RealizedEnvironmentKey>? storedSecrets = null)
     {
-        foreach (var (path, content) in RuntimeConfigurationFiles.Render(realization, applicationName, signed))
+        foreach (var (path, content) in RuntimeConfigurationFiles.Render(realization, applicationName, signed, storedSecrets ?? []))
         {
             yield return PlannedArtifact.CreateText(path, content, sources);
         }

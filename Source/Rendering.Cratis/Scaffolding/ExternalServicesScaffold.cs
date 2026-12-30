@@ -10,6 +10,7 @@ using Cratis.Stage.Contracts.Rendering;
 using Cratis.Stage.Contracts.Semantics;
 using Cratis.Stage.Rendering.Cratis.CodeGeneration;
 using Cratis.Stage.Rendering.Cratis.Naming;
+using Cratis.Stage.Rendering.Cratis.Realization;
 using Cratis.Stage.Rendering.Cratis.Semantics;
 
 namespace Cratis.Stage.Rendering.Cratis.Scaffolding;
@@ -47,6 +48,16 @@ internal static class ExternalServicesScaffold
     /// </summary>
     internal const string DevelopmentGrpcUrl = "http://localhost:9001";
 
+    /// <summary>
+    /// The prefix of the environment key of a stored secret.
+    /// </summary>
+    internal const string StoredSecretPrefix = "storedSecrets.";
+
+    /// <summary>
+    /// The configuration section the environment values of the application are read from when no secrets directory holds them.
+    /// </summary>
+    internal const string EnvironmentConfiguration = "Cratis:Environment";
+
     const string ProvidesRegistration = ".GeneratedProvides.Registration.Register(builder.Services);";
     const string ReadmeMarker = "## Customize\n";
 
@@ -79,12 +90,17 @@ internal static class ExternalServicesScaffold
     /// <param name="sinks">The sinks, and the external services, of the application.</param>
     /// <param name="rootNamespace">The root namespace of the application.</param>
     /// <param name="sources">The semantic owners of the scaffold.</param>
+    /// <param name="environmentApplication">The name of the application, to write <c language="text">.runtime/environment.json</c> for the stored secrets with; null when the realization of authentication writes that file.</param>
     /// <returns>The generated files.</returns>
-    internal static IEnumerable<PlannedArtifact> Render(RealizedSinks sinks, string rootNamespace, ImmutableArray<SemanticId> sources)
+    internal static IEnumerable<PlannedArtifact> Render(RealizedSinks sinks, string rootNamespace, ImmutableArray<SemanticId> sources, string? environmentApplication = null)
     {
         var services = Used(sinks);
         if (services.Length == 0) yield break;
         yield return PlannedArtifact.CreateText($"{Folder}/Registration.cs", Registration(services, rootNamespace), sources);
+        if (environmentApplication is not null && SecretKeys(sinks) is { Length: > 0 } keys)
+        {
+            yield return PlannedArtifact.CreateText(RuntimeConfigurationFiles.EnvironmentPath, RuntimeConfigurationFiles.Environment(keys, environmentApplication), sources);
+        }
     }
 
     /// <summary>
@@ -111,6 +127,15 @@ internal static class ExternalServicesScaffold
         var grpc = service.Protocol == SemanticServiceProtocol.Grpc;
         yield return $"{indent}.{(grpc ? "Grpc" : "Http")}({urlExpression})";
         yield return $"{indent}.AllowWrites()";
+        if (service.ManagedIdentity is { } identity)
+        {
+            // Authorizes with the identity of the platform Chronicle runs on: the declaration holds a scope and an optional client id, never a credential.
+            var scope = CSharpCodeBuilder.StringLiteral(identity.Scope);
+            yield return identity.ClientId is { Length: > 0 } client
+                ? $"{indent}.WithManagedIdentity({scope}, {CSharpCodeBuilder.StringLiteral(client)})"
+                : $"{indent}.WithManagedIdentity({scope})";
+        }
+
         foreach (var operation in service.Operations)
         {
             var name = CSharpCodeBuilder.StringLiteral(operation.Name);
@@ -142,6 +167,12 @@ internal static class ExternalServicesScaffold
             var headers = operation.Headers.OrderBy(header => header.Key, StringComparer.Ordinal)
                 .Select(header => $".WithHeader({CSharpCodeBuilder.StringLiteral(header.Key)}, {CSharpCodeBuilder.StringLiteral(header.Value)})");
 
+            // A secret is named, never carried: the kernel resolves the stored secret when it builds the request.
+            var secrets = operation.SecretHeaders.OrderBy(header => header.Key, StringComparer.Ordinal)
+                .Select(header => $".WithSecretHeader({CSharpCodeBuilder.StringLiteral(header.Key)}, {CSharpCodeBuilder.StringLiteral(header.Value)})")
+                .Concat(operation.BodySecrets.OrderBy(property => property.Key, StringComparer.Ordinal)
+                    .Select(property => $".WithSecretValue({CSharpCodeBuilder.StringLiteral(property.Key)}, {CSharpCodeBuilder.StringLiteral(property.Value)})"));
+
             // What the model states is rendered as stated, even when it equals the verb default, so the declaration says what the author said.
             var statement = operation.Idempotency switch
             {
@@ -149,7 +180,7 @@ internal static class ExternalServicesScaffold
                 SemanticServiceOperationIdempotency.NotIdempotent => ".NotIdempotent()",
                 _ => string.Empty
             };
-            var configuration = string.Concat(headers) + (operation.SendsBody ? string.Empty : ".WithoutBody()") + statement;
+            var configuration = string.Concat(headers) + string.Concat(secrets) + (operation.SendsBody ? string.Empty : ".WithoutBody()") + statement;
             var route = CSharpCodeBuilder.StringLiteral(operation.Route ?? string.Empty);
             var callback = configuration.Length == 0 ? string.Empty : $", operation => operation{configuration}";
             if (TypedVerb(operation.Role, operation.Method) is { } typed)
@@ -163,6 +194,41 @@ internal static class ExternalServicesScaffold
             yield return $"{indent}.Http{role}({name}, {verb}, {route}{callback})";
         }
     }
+
+    /// <summary>
+    /// Gets the names of the stored secrets the operations of a service use, each once, in ordinal order, including the names that hold a
+    /// <c language="text">{key}</c> placeholder (one secret per instance).
+    /// </summary>
+    /// <param name="service">The service.</param>
+    /// <returns>The secret names.</returns>
+    internal static string[] StoredSecrets(SemanticExternalService service) =>
+        [.. service.Operations.SelectMany(operation => operation.SecretHeaders.Values.Concat(operation.BodySecrets.Values)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// Gets whether the name of a stored secret stands for one secret per instance, so it cannot be provisioned before the instances exist.
+    /// </summary>
+    /// <param name="name">The secret name.</param>
+    /// <returns>Whether the name holds a placeholder.</returns>
+    internal static bool IsPerInstance(string name) => name.Contains('{', StringComparison.Ordinal);
+
+    /// <summary>
+    /// Gets the environment key a stored secret is supplied with, <c language="text">storedSecrets.&lt;name&gt;</c>.
+    /// </summary>
+    /// <param name="name">The secret name.</param>
+    /// <returns>The key.</returns>
+    internal static string EnvironmentKey(string name) => $"{StoredSecretPrefix}{name}";
+
+    /// <summary>
+    /// Gets the environment keys of the stored secrets the registered services need, each once, as secrets. A secret that can be provisioned names the
+    /// application and the configuration its value is read from; a per-instance secret names neither.
+    /// </summary>
+    /// <param name="sinks">The sinks, and the external services, of the application.</param>
+    /// <returns>The environment keys.</returns>
+    internal static RealizedEnvironmentKey[] SecretKeys(RealizedSinks sinks) =>
+        [.. Used(sinks).SelectMany(StoredSecrets).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Select(name => IsPerInstance(name)
+                ? new RealizedEnvironmentKey(EnvironmentKey(name), true)
+                : new RealizedEnvironmentKey(EnvironmentKey(name), true) { Target = RealizedEnvironmentKey.ApplicationTarget, Configuration = $"{EnvironmentConfiguration}:{EnvironmentKey(name)}" })];
 
     static string? TypedVerb(SemanticServiceOperationRole role, string method) => (role, method.ToUpperInvariant()) switch
     {
@@ -205,10 +271,12 @@ internal static class ExternalServicesScaffold
             builder.Line($"    [{CSharpCodeBuilder.StringLiteral(service.Name)}] = Configure{Identifiers.ToPascalCase(service.Name)},");
         }
 
-        builder.Line("};")
-            .OpenBlock("while (pending.Count > 0 && !stoppingToken.IsCancellationRequested)")
+        builder.Line("};");
+        AppendSecretsMap(builder, services);
+        builder.OpenBlock("while (pending.Count > 0 && !stoppingToken.IsCancellationRequested)")
             .OpenBlock("foreach (var (name, configure) in global::System.Linq.Enumerable.ToArray(pending))")
             .OpenBlock("try")
+            .Line("await ProvideSecrets(eventStore, secrets[name]);")
             .Line("await eventStore.ExternalServices.Register(name, configure);")
             .Line("pending.Remove(name);")
             .EndBlock()
@@ -221,6 +289,7 @@ internal static class ExternalServicesScaffold
             .EndBlock()
             .EndBlock()
             .EndBlock();
+        AppendProvideSecrets(builder);
 
         foreach (var service in services)
         {
@@ -247,6 +316,52 @@ internal static class ExternalServicesScaffold
 
         return builder.EndBlock().EndBlock().ToString();
     }
+
+    static void AppendSecretsMap(CSharpCodeBuilder builder, SemanticExternalService[] services)
+    {
+        builder.Line("var secrets = new global::System.Collections.Generic.Dictionary<string, string[]>")
+            .Line("{");
+        foreach (var service in services)
+        {
+            var names = StoredSecrets(service).Where(name => !IsPerInstance(name)).Select(CSharpCodeBuilder.StringLiteral);
+            builder.Line($"    [{CSharpCodeBuilder.StringLiteral(service.Name)}] = [{string.Join(", ", names)}],");
+        }
+
+        builder.Line("};");
+    }
+
+    // The kernel refuses a service that names a stored secret it does not hold, so the secrets a deployment supplies are stored first. A value is only ever
+    // read from the deployment's environment and sent to the kernel; it is never written to a file, a log line or a message.
+    static void AppendProvideSecrets(CSharpCodeBuilder builder) => builder.BlankLine()
+        .Summary("Stores the secrets the deployment supplies for a service with the kernel, which keeps them write-only.")
+        .Line("/// <param name=\"eventStore\">The event store.</param>")
+        .Line("/// <param name=\"names\">The names of the secrets the service uses.</param>")
+        .Line("/// <returns>Awaitable task.</returns>")
+        .OpenBlock("async global::System.Threading.Tasks.Task ProvideSecrets(global::Cratis.Chronicle.IEventStore eventStore, string[] names)")
+        .OpenBlock("foreach (var name in names)")
+        .Line($"var value = ReadSecret({CSharpCodeBuilder.StringLiteral(StoredSecretPrefix)} + name);")
+        .OpenBlock("if (value is null)")
+        .Line("global::Microsoft.Extensions.Logging.LoggerExtensions.LogInformation(logger, \"No value was supplied for the stored secret {Secret}; leaving it as the kernel holds it\", name);")
+        .Line("continue;")
+        .EndBlock()
+        .Line("await eventStore.Secrets.Set(name, value);")
+        .EndBlock()
+        .EndBlock()
+        .BlankLine()
+        .Summary("Reads the value of an environment key: a file named by the key in the secrets directory, otherwise the configuration under the environment section.")
+        .Line("/// <param name=\"key\">The environment key.</param>")
+        .Line("/// <returns>The value, or null when the deployment supplies none.</returns>")
+        .OpenBlock("string? ReadSecret(string key)")
+        .OpenBlock("if (global::System.Environment.GetEnvironmentVariable(\"CRATIS_SECRETS_DIRECTORY\") is { Length: > 0 } directory)")
+        .Line("var file = global::System.IO.Path.Combine(directory, key);")
+        .Line("if (global::System.IO.File.Exists(file))")
+        .Line("{")
+        .Line("    return global::System.IO.File.ReadAllText(file).TrimEnd('\\r', '\\n');")
+        .Line("}")
+        .EndBlock()
+        .BlankLine()
+        .Line($"return configuration[{CSharpCodeBuilder.StringLiteral(EnvironmentConfiguration + ":")} + key] is {{ Length: > 0 }} value ? value : null;")
+        .EndBlock();
 
     static string Program(string text, string rootNamespace)
     {
@@ -298,7 +413,31 @@ internal static class ExternalServicesScaffold
                 .Append(" | `").Append(Section).Append(':').Append(service.Name).Append(":BaseUrl` |\n");
         }
 
+        AppendReadmeAuthorization(readme, services);
         return text.Insert(index, readme.Append('\n').ToString());
+    }
+
+    static void AppendReadmeAuthorization(StringBuilder readme, SemanticExternalService[] services)
+    {
+        foreach (var service in services.Where(service => service.ManagedIdentity is not null))
+        {
+            readme.Append("\n`").Append(service.Name).Append("` is authorized with the managed identity of the platform Chronicle runs on (scope `")
+                .Append(service.ManagedIdentity!.Scope).Append("`). No secret is stored for it, but the Chronicle operator must approve the scope, the identity and the host in the kernel's `ExternalServices` options, or registration is refused.\n");
+        }
+
+        var secrets = services.SelectMany(StoredSecrets).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        if (secrets.Length == 0) return;
+        readme.Append("\n### Stored secrets\n\n")
+            .Append("Operations name stored secrets instead of carrying a value. Chronicle keeps them write-only and refuses a service that names a secret it does not hold, so the registration stores each secret the deployment supplies first, with `eventStore.Secrets.Set`. ")
+            .Append("Supply a value as the environment key `storedSecrets.<name>`: a file of that name in the directory `CRATIS_SECRETS_DIRECTORY` names, or the configuration `Cratis:Environment:storedSecrets.<name>`. ")
+            .Append("`.runtime/environment.json` lists the keys. No value is rendered or logged; a secret without a supplied value is left as the kernel holds it.\n\n")
+            .Append("| Secret | Provisioned by |\n| --- | --- |\n");
+        foreach (var name in secrets)
+        {
+            readme.Append("| `").Append(name).Append("` | ")
+                .Append(IsPerInstance(name) ? "the operator, one secret per instance, with the Chronicle secret store (Workbench, CLI or `Secrets.Set`)" : "the registration at startup, from `" + EnvironmentKey(name) + "`")
+                .Append(" |\n");
+        }
     }
 
     static PlannedArtifact Rewrite(PlannedArtifact artifact, Func<string, string> patch) =>

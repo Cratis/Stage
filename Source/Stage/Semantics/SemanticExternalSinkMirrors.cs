@@ -7,6 +7,7 @@ using Cratis.Stage.Contracts.Semantics;
 using ChronicleExternalServices = Cratis.Chronicle.Contracts.ExternalServices;
 using ChronicleProjections = Cratis.Chronicle.Contracts.Projections;
 using ChronicleReadModels = Cratis.Chronicle.Contracts.ReadModels;
+using ChronicleSecurity = Cratis.Chronicle.Contracts.Security;
 using ChronicleSinks = Cratis.Chronicle.Contracts.Sinks;
 
 namespace Cratis.Stage.Semantics;
@@ -99,7 +100,13 @@ public static class SemanticExternalSinkMirrors
             Endpoint = new()
             {
                 Type = grpc ? ChronicleExternalServices.ExternalServiceEndpointType.Grpc : ChronicleExternalServices.ExternalServiceEndpointType.Http,
-                Http = new() { Url = baseUrl },
+                Http = new()
+                {
+                    Url = baseUrl,
+                    ManagedIdentity = service.ManagedIdentity is { } identity
+                        ? new ChronicleSecurity.ManagedIdentityAuthorization { Scope = identity.Scope, ClientId = identity.ClientId ?? string.Empty }
+                        : null
+                },
                 Writes = new()
                 {
                     AllowWrites = service.AllowsWrites,
@@ -123,7 +130,17 @@ public static class SemanticExternalSinkMirrors
             Headers = new Dictionary<string, string>(operation.Headers, StringComparer.Ordinal),
             Body = operation.SendsBody ? ChronicleExternalServices.ExternalServiceOperationBody.ReadModel : ChronicleExternalServices.ExternalServiceOperationBody.Empty,
             KeyField = operation.KeyField ?? string.Empty,
-            BodyField = operation.BodyField ?? string.Empty
+            BodyField = operation.BodyField ?? string.Empty,
+
+            // Secrets are names the kernel resolves when it builds the request; the mirror never carries a value.
+            HeaderSecrets = new Dictionary<string, string>(operation.SecretHeaders, StringComparer.Ordinal),
+            BodySecrets = new Dictionary<string, string>(operation.BodySecrets, StringComparer.Ordinal),
+            Idempotency = operation.Idempotency switch
+            {
+                SemanticServiceOperationIdempotency.Idempotent => ChronicleExternalServices.ExternalServiceOperationIdempotency.Idempotent,
+                SemanticServiceOperationIdempotency.NotIdempotent => ChronicleExternalServices.ExternalServiceOperationIdempotency.NotIdempotent,
+                _ => ChronicleExternalServices.ExternalServiceOperationIdempotency.Unspecified
+            }
         };
 }
 

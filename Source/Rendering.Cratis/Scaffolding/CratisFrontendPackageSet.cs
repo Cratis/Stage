@@ -221,9 +221,9 @@ public sealed class CratisFrontendPackageSet
     /// compiles is the runtime the live Stage was verified with. A specification compares the two.
     /// </remarks>
     internal static CratisFrontendPackageSet Current { get; } = new(
-        "25.93.4",
-        "25.93.4",
-        "25.93.4",
+        "25.94.3",
+        "25.94.3",
+        "25.94.3",
         "7.42.0",
         "7.8.2",
         "4.10.0",

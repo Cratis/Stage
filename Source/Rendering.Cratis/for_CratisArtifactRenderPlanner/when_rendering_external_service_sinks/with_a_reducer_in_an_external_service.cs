@@ -17,6 +17,7 @@ public class with_a_reducer_in_an_external_service : Specification
           allow writes
           operation PutTotal upsert ledger.Totals/Put
             key totalId
+            idempotent
           operation GetTotal read ledger.Totals/Get
             key totalId
 

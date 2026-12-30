@@ -124,22 +124,57 @@ internal static class ExternalServicesScaffold
             {
                 var method = CSharpCodeBuilder.StringLiteral(operation.Method);
                 var key = CSharpCodeBuilder.StringLiteral(operation.KeyField ?? string.Empty);
+                if (operation.Role == SemanticServiceOperationRole.Read)
+                {
+                    yield return $"{indent}.GrpcRead({name}, {method}, {key})";
+                    continue;
+                }
+
+                // gRPC has no verb to default from: the client requires the choice, and an unstated operation is conservatively not idempotent.
+                var idempotency = $"global::Cratis.Chronicle.ExternalServices.ExternalServiceIdempotency.{(operation.IsIdempotent ? "Idempotent" : "NotIdempotent")}";
                 var body = operation.Role == SemanticServiceOperationRole.Upsert && !string.IsNullOrEmpty(operation.BodyField)
                     ? $", bodyField: {CSharpCodeBuilder.StringLiteral(operation.BodyField)}"
                     : string.Empty;
-                yield return $"{indent}.Grpc{role}({name}, {method}, {key}{body})";
+                yield return $"{indent}.Grpc{role}({name}, {method}, {key}, {idempotency}{body})";
                 continue;
             }
 
             var headers = operation.Headers.OrderBy(header => header.Key, StringComparer.Ordinal)
                 .Select(header => $".WithHeader({CSharpCodeBuilder.StringLiteral(header.Key)}, {CSharpCodeBuilder.StringLiteral(header.Value)})");
-            var configuration = string.Concat(headers) + (operation.SendsBody ? string.Empty : ".WithoutBody()");
+
+            // What the model states is rendered as stated, even when it equals the verb default, so the declaration says what the author said.
+            var statement = operation.Idempotency switch
+            {
+                SemanticServiceOperationIdempotency.Idempotent => ".Idempotent()",
+                SemanticServiceOperationIdempotency.NotIdempotent => ".NotIdempotent()",
+                _ => string.Empty
+            };
+            var configuration = string.Concat(headers) + (operation.SendsBody ? string.Empty : ".WithoutBody()") + statement;
+            var route = CSharpCodeBuilder.StringLiteral(operation.Route ?? string.Empty);
+            var callback = configuration.Length == 0 ? string.Empty : $", operation => operation{configuration}";
+            if (TypedVerb(operation.Role, operation.Method) is { } typed)
+            {
+                // The verb and its default are one decision: the typed builder carries the verb, so no HttpMethod is spelled out.
+                yield return $"{indent}.{typed}({name}, {route}{callback})";
+                continue;
+            }
+
             var verb = $"new global::System.Net.Http.HttpMethod({CSharpCodeBuilder.StringLiteral(operation.Method)})";
-            yield return configuration.Length == 0
-                ? $"{indent}.Http{role}({name}, {verb}, {CSharpCodeBuilder.StringLiteral(operation.Route ?? string.Empty)})"
-                : $"{indent}.Http{role}({name}, {verb}, {CSharpCodeBuilder.StringLiteral(operation.Route ?? string.Empty)}, operation => operation{configuration})";
+            yield return $"{indent}.Http{role}({name}, {verb}, {route}{callback})";
         }
     }
+
+    static string? TypedVerb(SemanticServiceOperationRole role, string method) => (role, method.ToUpperInvariant()) switch
+    {
+        (SemanticServiceOperationRole.Upsert, "PUT") => "HttpPutUpsert",
+        (SemanticServiceOperationRole.Upsert, "POST") => "HttpPostUpsert",
+        (SemanticServiceOperationRole.Upsert, "PATCH") => "HttpPatchUpsert",
+        (SemanticServiceOperationRole.Remove, "DELETE") => "HttpDeleteRemove",
+        (SemanticServiceOperationRole.Remove, "POST") => "HttpPostRemove",
+        (SemanticServiceOperationRole.Read, "GET") => "HttpGetRead",
+        (SemanticServiceOperationRole.Read, "POST") => "HttpPostRead",
+        _ => null
+    };
 
     static string Registration(SemanticExternalService[] services, string rootNamespace)
     {

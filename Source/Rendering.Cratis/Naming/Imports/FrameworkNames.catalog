@@ -10,8 +10,8 @@ pin	Cratis.Choreography.Chronicle	2.13.1
 pin	Cratis.Chronicle	19.280.3
 pin	Cratis.Chronicle.AspNetCore	19.280.3
 pin	Cratis.Chronicle.Testing	19.280.3
-pin	Cratis.Screenplay	7.62.0
-pin	Cratis.Screenplay.Matching	7.62.0
+pin	Cratis.Screenplay	7.64.0
+pin	Cratis.Screenplay.Matching	7.64.0
 pin	Cratis.Specifications	5.5.0
 pin	Cratis.Specifications.XUnit	5.5.0
 pin	Microsoft.NET.Test.Sdk	18.13.0
@@ -51,9 +51,9 @@ package	AS	Cratis.Chronicle.Testing	19.280.3
 package	AS	Cratis.Fundamentals	7.39.2
 package	AS	Cratis.Metrics.Roslyn	7.39.2
 package	AS	Cratis.Observability.SourceGenerators	7.39.2
-package	AS	Cratis.Screenplay	7.62.0
-package	AS	Cratis.Screenplay.Contexts	7.62.0
-package	AS	Cratis.Screenplay.Matching	7.62.0
+package	AS	Cratis.Screenplay	7.64.0
+package	AS	Cratis.Screenplay.Contexts	7.64.0
+package	AS	Cratis.Screenplay.Matching	7.64.0
 package	AS	Cratis.Specifications	5.5.0
 package	AS	Cratis.Specifications.XUnit	5.5.0
 package	AS	DnsClient	1.8.0
@@ -6856,6 +6856,7 @@ type	AS	Cratis.Screenplay.Semantics	SemanticScreenTitleBinding	class
 type	AS	Cratis.Screenplay.Semantics	SemanticSecret	class
 type	AS	Cratis.Screenplay.Semantics	SemanticSecretDeclaration	class
 type	AS	Cratis.Screenplay.Semantics	SemanticServiceOperation	class
+type	AS	Cratis.Screenplay.Semantics	SemanticServiceOperationIdempotency	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticServiceOperationRole	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticServiceProtocol	enum
 type	AS	Cratis.Screenplay.Semantics	SemanticSink	class
@@ -7398,6 +7399,8 @@ type	AS	Cratis.Screenplay.Syntax	SeedEventSyntax	class
 type	AS	Cratis.Screenplay.Syntax	SeedGroupSyntax	class
 type	AS	Cratis.Screenplay.Syntax	SeedSyntax	class
 type	AS	Cratis.Screenplay.Syntax	ServiceHeaderSyntax	class
+type	AS	Cratis.Screenplay.Syntax	ServiceOperationIdempotencies	static
+type	AS	Cratis.Screenplay.Syntax	ServiceOperationIdempotency	enum
 type	AS	Cratis.Screenplay.Syntax	ServiceOperationRole	enum
 type	AS	Cratis.Screenplay.Syntax	ServiceOperationSyntax	class
 type	AS	Cratis.Screenplay.Syntax	ServiceProtocol	enum
@@ -17894,7 +17897,7 @@ base	AS	Cratis.Screenplay.Syntax.SeedGroupSyntax	Cratis.Screenplay.Syntax.Syntax
 base	AS	Cratis.Screenplay.Syntax.SeedSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Groups Name PrintMembers ToString X Y	-
 base	AS	Cratis.Screenplay.Syntax.Serialization.InvalidSyntaxJson	System.Exception	-	-
 base	AS	Cratis.Screenplay.Syntax.ServiceHeaderSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct EqualityContract Equals GetHashCode Name PrintMembers ToString Value	-
-base	AS	Cratis.Screenplay.Syntax.ServiceOperationSyntax	Cratis.Screenplay.Syntax.SyntaxNode	BodyField Deconstruct EqualityContract Equals GetHashCode Headers KeyField Method Name PrintMembers Role Route SendsBody ToString	-
+base	AS	Cratis.Screenplay.Syntax.ServiceOperationSyntax	Cratis.Screenplay.Syntax.SyntaxNode	BodyField Deconstruct EqualityContract Equals GetHashCode Headers Idempotency KeyField Method Name PrintMembers Role Route SendsBody ToString	-
 base	AS	Cratis.Screenplay.Syntax.ServiceSyntax	Cratis.Screenplay.Syntax.SyntaxNode	AllowsWrites Deconstruct EqualityContract Equals GetHashCode Name Operations PrintMembers Protocol ToString	-
 base	AS	Cratis.Screenplay.Syntax.SetStateActionSyntax	Cratis.Screenplay.Syntax.InteractionActionSyntax	Deconstruct EqualityContract Equals GetHashCode PrintMembers Target ToString Value	-
 base	AS	Cratis.Screenplay.Syntax.ShapeSyntax	Cratis.Screenplay.Syntax.SyntaxNode	Deconstruct Description EqualityContract Equals GetHashCode Name PrintMembers Properties ToString	-

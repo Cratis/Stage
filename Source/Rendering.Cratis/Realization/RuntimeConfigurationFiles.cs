@@ -89,7 +89,10 @@ public static class RuntimeConfigurationFiles
     /// <param name="applicationName">The name of the application, which is the name of its Chronicle event store.</param>
     /// <param name="signedForwardedIdentity">Whether the application verifies the signature of the identity AuthProxy forwards.</param>
     /// <returns>The relative path of each file and its content.</returns>
-    public static IEnumerable<(string RelativePath, string Content)> Render(ApplicationRealization realization, string applicationName, bool signedForwardedIdentity)
+    public static IEnumerable<(string RelativePath, string Content)> Render(ApplicationRealization realization, string applicationName, bool signedForwardedIdentity) =>
+        Render(realization, applicationName, signedForwardedIdentity, []);
+
+    internal static IEnumerable<(string RelativePath, string Content)> Render(ApplicationRealization realization, string applicationName, bool signedForwardedIdentity, IReadOnlyList<RealizedEnvironmentKey> storedSecrets)
     {
         var providers = SupportedProviders(realization);
         if (!providers.IsEmpty)
@@ -104,9 +107,9 @@ public static class RuntimeConfigurationFiles
 
         // Nothing is signed without a provider AuthProxy signs people in with, as nothing is forwarded.
         var signed = signedForwardedIdentity && !providers.IsEmpty;
-        if (!realization.Environment.IsDefaultOrEmpty || signed)
+        if (!realization.Environment.IsDefaultOrEmpty || signed || storedSecrets.Count > 0)
         {
-            yield return (EnvironmentPath, Environment(realization, applicationName, signed));
+            yield return (EnvironmentPath, Environment(realization, applicationName, signed, storedSecrets));
         }
     }
 
@@ -167,11 +170,20 @@ public static class RuntimeConfigurationFiles
     internal static string[] GrantablePersonas(RealizedOnboarding onboarding) =>
         [.. onboarding.Invitations.SelectMany(invitation => invitation.Grant).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
-    internal static string Environment(ApplicationRealization realization, string applicationName, bool signedForwardedIdentity = false) =>
+    internal static string Environment(ApplicationRealization realization, string applicationName, bool signedForwardedIdentity = false, IReadOnlyList<RealizedEnvironmentKey>? storedSecrets = null)
+    {
+        // The compiler lists a stored secret among the environment keys when the model declares authentication; the entry that says where the value goes replaces it.
+        var secrets = storedSecrets ?? [];
+        var declared = EnvironmentKeys(realization, signedForwardedIdentity).Where(key => secrets.All(secret => secret.Key != key.Key));
+        return Environment([.. declared, .. secrets], applicationName);
+    }
+
+    // The environment of an application that declares no authentication: only the stored secrets its external services need.
+    internal static string Environment(IReadOnlyList<RealizedEnvironmentKey> keys, string applicationName) =>
         Serialize(new JsonObject
         {
             ["application"] = applicationName,
-            ["keys"] = new JsonArray([.. EnvironmentKeys(realization, signedForwardedIdentity).Select(EnvironmentEntry)])
+            ["keys"] = new JsonArray([.. keys.Select(EnvironmentEntry)])
         });
 
     // The target and configuration are written only when known.

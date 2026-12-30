@@ -363,8 +363,10 @@ internal static class SemanticStateViewArtifactRenderer
         {
             // The external service is the storage, so this replaces [Sink]: Chronicle refuses both on one read model (CHR0085).
             var remove = external.Remove is null ? string.Empty : $", Remove = {CSharpCodeBuilder.StringLiteral(external.Remove)}";
-            var replay = external.Replay == SemanticSinkReplay.None ? "None" : "Allowed";
-            builder.Attribute($"global::Cratis.Chronicle.Sinks.ExternalServiceSink({CSharpCodeBuilder.StringLiteral(external.Service)}, {CSharpCodeBuilder.StringLiteral(external.Upsert)}{remove}, Read = {CSharpCodeBuilder.StringLiteral(external.Read)}, Replay = global::Cratis.Chronicle.Sinks.ExternalServiceReplay.{replay})");
+
+            // Replay is a policy that can only narrow what the operations allow, so it is rendered only when the model states it; otherwise the client derives it from the operations.
+            var replay = external.StatedReplay is { } stated ? $", Replay = global::Cratis.Chronicle.Sinks.ExternalServiceReplay.{(stated == SemanticSinkReplay.None ? "None" : "Allowed")}" : string.Empty;
+            builder.Attribute($"global::Cratis.Chronicle.Sinks.ExternalServiceSink({CSharpCodeBuilder.StringLiteral(external.Service)}, {CSharpCodeBuilder.StringLiteral(external.Upsert)}{remove}, Read = {CSharpCodeBuilder.StringLiteral(external.Read)}{replay})");
         }
         else if (context.SinkOf(readModel.Id) is { } sink)
         {

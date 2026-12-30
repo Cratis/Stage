@@ -103,6 +103,16 @@ sink Customers for readmodels
     replay allowed
 ```
 
+`replay` is optional. Three terms are easy to confuse, and Stage carries all three:
+
+| Term | Meaning |
+| --- | --- |
+| **Idempotent operation** | A write operation (`upsert` or `remove`) whose repetition leaves the same result. The model states it with an `idempotent` or `not idempotent` line under the operation; when an HTTP operation says nothing, its verb decides (`GET`, `PUT` and `DELETE` are idempotent, `POST` and `PATCH` are not). A gRPC write operation has no verb, so the model must state it. A read is inherently safe and states nothing. |
+| **Idempotency key** | The mechanism: every write carries a stable key (an `Idempotency-Key` header for HTTP, metadata for gRPC) that a service can use to ignore a repeat. Stating `idempotent` says the service honors it, or that the write is naturally repeatable. |
+| **Replay policy** | `replay allowed` or `replay none` on the sink. It can only narrow what the operations allow. Left out, the sink replays when every write operation it uses is effectively idempotent, and does not otherwise. |
+
+Screenplay checks the combination (`PLAY1290` to `PLAY1292`, see its [sinks reference](/screenplay/)); Stage renders what the model says and nothing it did not say.
+
 The model says what a service does, never where it is or who may call it. Stage carries the services and the external sinks in the same hashed `cratis-realization:sinks` input, so changing a route, header, key field, operation or replay mode changes the render input hash even though the model's revision stays put. A model that declares no external service adds nothing to the input. A profile whose input names a service or operation the model does not declare, an operation of the wrong role, a service that does not allow writes, or an external sink that is not a read model sink fails profile admission.
 
 ### Rendering
@@ -115,9 +125,47 @@ A read model whose sink names an external service renders Chronicle's `[External
 public record Listing(PersonId Id, PersonName Name);
 ```
 
-`replay none` renders `Replay = ExternalServiceReplay.None`, which makes the observer that writes the read model non-replayable. The rendered application also gets `GeneratedExternalServices/Registration.cs`, a hosted service that registers each service a chosen sink names, with its write operations, through the typed external service builder of the Chronicle .NET client (`Http`, `AllowWrites`, `HttpUpsert`, `HttpRemove`, `HttpRead` or `Grpc`, `GrpcUpsert`, `GrpcRemove`, `GrpcRead`), and keeps registering until the kernel accepts it. `Program.cs` adds it next to the other generated registrations. A service that no chosen sink names is not registered.
+`replay none` renders `Replay = ExternalServiceReplay.None`, which makes the observer that writes the read model non-replayable. A sink that states no replay renders no `Replay` value, so the Chronicle client derives it from the operations (`ExternalServiceReplay.Derived`); Stage never renders a replay value the model did not state. The rendered application also gets `GeneratedExternalServices/Registration.cs`, a hosted service that registers each service a chosen sink names, with its write operations, through the typed external service builder of the Chronicle .NET client, and keeps registering until the kernel accepts it.
+
+The builder has one method per verb, so the verb and its idempotency default are one decision: `HttpPutUpsert`, `HttpPostUpsert`, `HttpPatchUpsert`, `HttpDeleteRemove`, `HttpPostRemove`, `HttpGetRead` and `HttpPostRead` for HTTP (preceded by `Http` and `AllowWrites`), `GrpcUpsert`, `GrpcRemove` and `GrpcRead` for gRPC. What the model states is rendered through the operation's configure callback, even when it equals the verb default, so the declaration says what the author said:
+
+```csharp
+service
+    .Http(url)
+    .AllowWrites()
+    .HttpPutUpsert("PutCustomer", "/customers/{key}")
+    .HttpPostUpsert("CreateCustomer", "/customers", operation => operation.Idempotent())
+    .HttpDeleteRemove("DeleteCustomer", "/customers/{key}")
+    .HttpGetRead("GetCustomer", "/customers/{key}", operation => operation.WithoutBody());
+```
+
+A gRPC write operation takes the choice as an explicit argument, since gRPC has no default:
+
+```csharp
+service
+    .Grpc(url)
+    .AllowWrites()
+    .GrpcUpsert("PutBalance", "ledger.Balances/Put", "balanceId", ExternalServiceIdempotency.Idempotent, bodyField: "balance")
+    .GrpcRemove("DeleteBalance", "ledger.Balances/Delete", "balanceId", ExternalServiceIdempotency.NotIdempotent)
+```
+
+Stage hashes the stated idempotency and the stated replay in the same sinks input; a profile written before they existed reads as stating neither, and its digest does not change. `Program.cs` adds it next to the other generated registrations. A service that no chosen sink names is not registered.
 
 Where the service is comes from configuration. `appsettings.json` holds a development placeholder, `ExternalServices:<Name>:BaseUrl`, and the registration also reads `ExternalServices:<Name>:BearerToken` when it is set. Nothing writes a secret.
+
+### Managed identity and stored secrets
+
+A service that declares `managed identity scope "<scope>" [client "<id>"]` renders `.WithManagedIdentity("<scope>", "<id>")` (the scope alone when no client is stated) right after `AllowWrites`. The declaration holds no credential; Chronicle authorizes calls with the identity of the platform it runs on. The Chronicle operator has to approve the scope, the identity and the host in the kernel's `ExternalServices` options, or registration is refused; the generated `README.md` says so for each service.
+
+A header or body value an operation takes from a stored secret renders as the name of the secret and never as a value: `header X-Api-Key secret "ledger-api-key"` is `.WithSecretHeader("X-Api-Key", "ledger-api-key")` and `body signature secret "ledger-{key}-signature"` is `.WithSecretValue("signature", "ledger-{key}-signature")`, after the literal headers and before the idempotency statement. A name with `{key}` stands for one secret per instance. Chronicle keeps the secrets encrypted and write-only, and refuses a service that names a secret it does not hold, so the registration stores the secrets first.
+
+Stage treats a stored secret like every other environment key. The model's `storedSecrets.<name>` keys are written to `.runtime/environment.json` as secrets, once however many operations use them, with the `target` `application` and the `configuration` `Cratis:Environment:storedSecrets.<name>` (the key alone, with neither, for a per-instance name). The file is written even when the model declares no authentication. Before it registers a service, `GeneratedExternalServices/Registration.cs` reads the value of each secret that service names, from the file `storedSecrets.<name>` in the directory `CRATIS_SECRETS_DIRECTORY` names, otherwise from that configuration key, and stores it with `eventStore.Secrets.Set`. A secret without a supplied value is left as the kernel holds it, so an operator can provision it with the Chronicle secret store instead. A value is never rendered, logged or written to a file. A per-instance secret cannot be provisioned before its instances exist: the operator provisions one for each key, and the generated `README.md` lists the secret as an operator step.
+
+The retired `{env:NAME}` request values are not rendered or recognized; Screenplay refuses them (`PLAY1293`). Stage hashes the managed identity, the secret headers and the body secrets (names only) in the `cratis-realization:sinks` input; a profile written before they existed reads as stating none.
+
+### Capture settings
+
+A capture over an external HTTP service can say where its list is, how to reach the next page and how many pages one poll follows (`response`, `paging`, `pages`). Those settings are realization metadata of the capture's source, not part of the executable model or the semantic compilation, and Stage does not render a capture over an API source yet, so it renders nothing for them. They reach a rendered application when that rendering exists, as `Response`, `Paging` and `Pages` on `[ApiCapture]`.
 
 An external sink needs no kernel sink configuration and no `Cratis:MongoDB:Sinks` mapping, so the compose file and `appsettings.json` carry nothing for it.
 
@@ -127,7 +175,7 @@ The service is the only copy of the state, and the kernel reads one instance bac
 
 ### Running a model
 
-The semantic engine still holds the read model in process. When the host starts, in the sandbox and in a published application, it registers each service a chosen sink names, with its write operations and the base URL from `Stage__ExternalServices__<Name>__BaseUrl` (a development placeholder when unset), with the kernel, and then registers each read model a flat projection produces together with that projection and the external service sink, so the kernel writes it to the service. A read model that a reducer folds, or a projection the mirror cannot express exactly, stays in process and is reported as `STAGE-SINK-002`. A kernel that refuses the services or the read models does not stop the host; the read models stay in process and the refusal is reported once as `STAGE-SINK-001`.
+The semantic engine still holds the read model in process. When the host starts, in the sandbox and in a published application, it registers each service a chosen sink names, with its write operations and the base URL from `Stage__ExternalServices__<Name>__BaseUrl` (a development placeholder when unset), with the kernel, and then registers each read model a flat projection produces together with that projection and the external service sink, so the kernel writes it to the service. The replay it registers is the effective replay the compiler computed: the stated one, otherwise allowed when every write operation is idempotent and not allowed when one is not. The Chronicle contract Stage pins does not carry per-operation idempotency, managed identity or stored secrets yet, so the sandbox registers the operations without them (a service that needs a credential is called without one; the base URL is the sandbox's, never a value from the model); the registered replay is unaffected. A read model that a reducer folds, or a projection the mirror cannot express exactly, stays in process and is reported as `STAGE-SINK-002`. A kernel that refuses the services or the read models does not stop the host; the read models stay in process and the refusal is reported once as `STAGE-SINK-001`.
 
 The published package's `manifest.json` lists each service with its protocol under `externalServices` and names the service of an external sink in `externalService`, so the deployment knows which base URLs to supply. Both properties are additive and absent when the model declares no external service.
 

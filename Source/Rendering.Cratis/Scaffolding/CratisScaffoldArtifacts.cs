@@ -91,7 +91,7 @@ internal static class CratisScaffoldArtifacts
     }
 
     static IEnumerable<PlannedArtifact> RenderRealization(ScaffoldContext context) => context.Realization is null ? [] :
-        RealizationArtifacts.Render(context.Realization, context.ApplicationName!, context.RootNamespace, context.Strings?.DefaultLocale ?? RealizationArtifacts.DefaultLanguage, context.Sources, context.Signed);
+        RealizationArtifacts.Render(context.Realization, context.ApplicationName!, context.RootNamespace, context.Strings?.DefaultLocale ?? RealizationArtifacts.DefaultLanguage, context.Sources, context.Signed, ExternalServicesScaffold.SecretKeys(context.Sinks));
 
     static IEnumerable<PlannedArtifact> RenderModelAssets(ScaffoldContext context) => context.ApplicationName is null ? [] :
         (ModelAssetsInput.From(context.Profile) ?? Contracts.Semantics.ModelAssets.None).Files
@@ -111,7 +111,7 @@ internal static class CratisScaffoldArtifacts
         {
             yield return PlannedArtifact.CreateText(StringsCatalogInput.RelativePath, StringsCatalogInput.Render(context.Strings, context.RootNamespace), context.Sources);
         }
-        foreach (var registration in ExternalServicesScaffold.Render(context.Sinks, context.RootNamespace, context.Sources))
+        foreach (var registration in ExternalServicesScaffold.Render(context.Sinks, context.RootNamespace, context.Sources, environmentApplication: context.Realization is null ? context.ApplicationName : null))
         {
             yield return registration;
         }

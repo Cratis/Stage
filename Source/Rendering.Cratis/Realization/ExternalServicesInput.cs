@@ -20,6 +20,10 @@ internal static class ExternalServicesInput
     const string ReadRole = "read";
     const string AllowedReplay = "allowed";
     const string NoReplay = "none";
+    const string IdempotentStatement = "idempotent";
+    const string NotIdempotentStatement = "not-idempotent";
+
+    static readonly HashSet<string> _safeToRepeatVerbs = new(["GET", "PUT", "DELETE", "HEAD", "OPTIONS"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Writes the services in their declared order.
@@ -39,7 +43,11 @@ internal static class ExternalServicesInput
                 operation.Headers.IsEmpty ? null : new SortedDictionary<string, string>(operation.Headers, StringComparer.Ordinal),
                 operation.SendsBody,
                 operation.KeyField,
-                operation.BodyField))]))];
+                operation.BodyField,
+                StatedIdempotency(operation.Idempotency),
+                Sorted(operation.SecretHeaders),
+                Sorted(operation.BodySecrets)))],
+            service.ManagedIdentity is { } identity ? new WireManagedIdentity(identity.Scope, identity.ClientId) : null))];
 
     /// <summary>
     /// Writes an external sink.
@@ -47,7 +55,7 @@ internal static class ExternalServicesInput
     /// <param name="sink">The sink.</param>
     /// <returns>The wire form.</returns>
     internal static WireExternalSink Write(SemanticExternalSink sink) =>
-        new(sink.Service, sink.Upsert, sink.Remove, sink.Read, sink.Replay == SemanticSinkReplay.None ? NoReplay : AllowedReplay);
+        new(sink.Service, sink.Upsert, sink.Remove, sink.Read, ReplayName(sink.Replay), sink.StatedReplay is { } stated ? ReplayName(stated) : null);
 
     /// <summary>
     /// Reads the services.
@@ -80,6 +88,8 @@ internal static class ExternalServicesInput
             foreach (var operation in service.Operations)
             {
                 if (string.IsNullOrWhiteSpace(operation.Name) || string.IsNullOrWhiteSpace(operation.Method) || RoleOf(operation.Role) is not { } role) return false;
+                if (StatedIdempotencyOf(operation.Idempotency) is not { } idempotency) return false;
+                if (!ValidSecretNames(operation.SecretHeaders) || !ValidSecretNames(operation.BodySecrets)) return false;
                 operations.Add(new(
                     operation.Name,
                     role,
@@ -88,10 +98,20 @@ internal static class ExternalServicesInput
                     (operation.Headers ?? []).ToImmutableDictionary(StringComparer.Ordinal),
                     operation.SendsBody,
                     operation.KeyField,
-                    operation.BodyField));
+                    operation.BodyField)
+                {
+                    Idempotency = idempotency,
+                    IsIdempotent = IsIdempotent(role, service.Protocol == GrpcProtocol, operation.Method, idempotency),
+                    SecretHeaders = (operation.SecretHeaders ?? []).ToImmutableDictionary(StringComparer.Ordinal),
+                    BodySecrets = (operation.BodySecrets ?? []).ToImmutableDictionary(StringComparer.Ordinal)
+                });
             }
 
-            read.Add(new(service.Name, protocol, service.AllowsWrites, [.. operations]));
+            if (service.ManagedIdentity is { } identity && string.IsNullOrWhiteSpace(identity.Scope)) return false;
+            read.Add(new(service.Name, protocol, service.AllowsWrites, [.. operations])
+            {
+                ManagedIdentity = service.ManagedIdentity is { } stated ? new SemanticServiceManagedIdentity(stated.Scope!, stated.ClientId) : null
+            });
         }
 
         services = [.. read];
@@ -116,7 +136,19 @@ internal static class ExternalServicesInput
             _ => (SemanticSinkReplay?)null
         };
         if (replay is null) return false;
-        sink = new(wire.Service, wire.Upsert, wire.Remove, wire.Read, replay.Value);
+        SemanticSinkReplay? stated = null;
+        if (wire.StatedReplay is not null)
+        {
+            stated = wire.StatedReplay switch
+            {
+                AllowedReplay => SemanticSinkReplay.Allowed,
+                NoReplay => SemanticSinkReplay.None,
+                _ => null
+            };
+            if (stated is null) return false;
+        }
+
+        sink = new(wire.Service, wire.Upsert, wire.Remove, wire.Read, replay.Value) { StatedReplay = stated };
         return true;
     }
 
@@ -150,6 +182,36 @@ internal static class ExternalServicesInput
     static bool Uses(SemanticExternalService service, string name, SemanticServiceOperationRole role) =>
         service.Operations.Any(operation => operation.Name == name && operation.Role == role);
 
+    static SortedDictionary<string, string>? Sorted(ImmutableDictionary<string, string> values) =>
+        values.IsEmpty ? null : new SortedDictionary<string, string>(values, StringComparer.Ordinal);
+
+    static bool ValidSecretNames(SortedDictionary<string, string>? secrets) => secrets?.Values.All(name => !string.IsNullOrWhiteSpace(name)) ?? true;
+
+    static string ReplayName(SemanticSinkReplay replay) => replay == SemanticSinkReplay.None ? NoReplay : AllowedReplay;
+
+    static string? StatedIdempotency(SemanticServiceOperationIdempotency idempotency) => idempotency switch
+    {
+        SemanticServiceOperationIdempotency.Idempotent => IdempotentStatement,
+        SemanticServiceOperationIdempotency.NotIdempotent => NotIdempotentStatement,
+        _ => null
+    };
+
+    static SemanticServiceOperationIdempotency? StatedIdempotencyOf(string? statement) => statement switch
+    {
+        null => SemanticServiceOperationIdempotency.Unspecified,
+        IdempotentStatement => SemanticServiceOperationIdempotency.Idempotent,
+        NotIdempotentStatement => SemanticServiceOperationIdempotency.NotIdempotent,
+        _ => null
+    };
+
+    // Mirrors the effective rule the compiler applies: as stated, otherwise by the HTTP verb (RFC 9110); an unstated gRPC operation is not idempotent; a read is inherently safe.
+    static bool IsIdempotent(SemanticServiceOperationRole role, bool grpc, string method, SemanticServiceOperationIdempotency stated)
+    {
+        if (role == SemanticServiceOperationRole.Read) return true;
+        if (stated != SemanticServiceOperationIdempotency.Unspecified) return stated == SemanticServiceOperationIdempotency.Idempotent;
+        return !grpc && _safeToRepeatVerbs.Contains(method);
+    }
+
     static string RoleName(SemanticServiceOperationRole role) => role switch
     {
         SemanticServiceOperationRole.Remove => RemoveRole,
@@ -165,9 +227,11 @@ internal static class ExternalServicesInput
         _ => null
     };
 
-    internal sealed record WireOperation(string? Name, string? Role, string? Method, string? Route, SortedDictionary<string, string>? Headers, bool SendsBody, string? KeyField, string? BodyField);
+    internal sealed record WireOperation(string? Name, string? Role, string? Method, string? Route, SortedDictionary<string, string>? Headers, bool SendsBody, string? KeyField, string? BodyField, string? Idempotency = null, SortedDictionary<string, string>? SecretHeaders = null, SortedDictionary<string, string>? BodySecrets = null);
 
-    internal sealed record WireService(string? Name, string? Protocol, bool AllowsWrites, WireOperation[]? Operations);
+    internal sealed record WireManagedIdentity(string? Scope, string? ClientId);
 
-    internal sealed record WireExternalSink(string? Service, string? Upsert, string? Remove, string? Read, string? Replay);
+    internal sealed record WireService(string? Name, string? Protocol, bool AllowsWrites, WireOperation[]? Operations, WireManagedIdentity? ManagedIdentity = null);
+
+    internal sealed record WireExternalSink(string? Service, string? Upsert, string? Remove, string? Read, string? Replay, string? StatedReplay = null);
 }

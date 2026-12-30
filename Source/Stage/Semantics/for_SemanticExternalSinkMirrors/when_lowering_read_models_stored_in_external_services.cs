@@ -27,6 +27,7 @@ public class when_lowering_read_models_stored_in_external_services : Specificati
           operation PutBalance upsert ledger.Balances/Put
             key balanceId
             body balance
+            idempotent
           operation GetBalance read ledger.Balances/Get
             key balanceId
 

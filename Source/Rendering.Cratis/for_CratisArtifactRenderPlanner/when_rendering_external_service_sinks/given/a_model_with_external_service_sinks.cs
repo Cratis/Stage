@@ -27,6 +27,7 @@ internal static class a_model_with_external_service_sinks
           operation PutBalance upsert ledger.Balances/Put
             key balanceId
             body balance
+            idempotent
           operation GetBalance read ledger.Balances/Get
             key balanceId
 

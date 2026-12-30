@@ -31,14 +31,14 @@ public class with_read_models_in_http_and_grpc_services : Specification
     void should_register_the_http_service_with_its_typed_operations() => Registration.ShouldContain(Chain(
         ".Http(url)",
         ".AllowWrites()",
-        ".HttpUpsert(\"PutCustomer\", new global::System.Net.Http.HttpMethod(\"PUT\"), \"/customers/{key}\", operation => operation.WithHeader(\"X-Tenant\", \"acme\"))",
-        ".HttpRemove(\"DeleteCustomer\", new global::System.Net.Http.HttpMethod(\"DELETE\"), \"/customers/{key}\")",
-        ".HttpRead(\"GetCustomer\", new global::System.Net.Http.HttpMethod(\"GET\"), \"/customers/{key}\", operation => operation.WithoutBody());"));
+        ".HttpPutUpsert(\"PutCustomer\", \"/customers/{key}\", operation => operation.WithHeader(\"X-Tenant\", \"acme\"))",
+        ".HttpDeleteRemove(\"DeleteCustomer\", \"/customers/{key}\")",
+        ".HttpGetRead(\"GetCustomer\", \"/customers/{key}\", operation => operation.WithoutBody());"));
     [Fact]
     void should_register_the_grpc_service_with_its_typed_operations() => Registration.ShouldContain(Chain(
         ".Grpc(url)",
         ".AllowWrites()",
-        ".GrpcUpsert(\"PutBalance\", \"ledger.Balances/Put\", \"balanceId\", bodyField: \"balance\")",
+        ".GrpcUpsert(\"PutBalance\", \"ledger.Balances/Put\", \"balanceId\", global::Cratis.Chronicle.ExternalServices.ExternalServiceIdempotency.Idempotent, bodyField: \"balance\")",
         ".GrpcRead(\"GetBalance\", \"ledger.Balances/Get\", \"balanceId\");"));
     [Fact] void should_read_the_service_address_from_configuration() => Registration.ShouldContain("configuration[\"ExternalServices:CustomersApi:BaseUrl\"]");
     [Fact] void should_read_an_optional_token_from_configuration_and_never_write_one() => Registration.ShouldContain("configuration[\"ExternalServices:CustomersApi:BearerToken\"]");

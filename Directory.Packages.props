@@ -2,7 +2,7 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageVersionOverrideEnabled>false</CentralPackageVersionOverrideEnabled>
-    <CratisScreenplayVersion Condition="'$(CratisScreenplayVersion)' == ''">7.62.0</CratisScreenplayVersion>
+    <CratisScreenplayVersion Condition="'$(CratisScreenplayVersion)' == ''">7.65.0</CratisScreenplayVersion>
     <PureTransitionReferencePackVersion>10.0.12</PureTransitionReferencePackVersion>
     <PureTransitionReferencePackVersion11>11.0.0</PureTransitionReferencePackVersion11>
     <TelemetryAbstractionsVersionNet10>10.11.1</TelemetryAbstractionsVersionNet10>
@@ -41,12 +41,12 @@
     <PackageVersion Include="Cratis.Choreography" Version="2.13.1" />
     <PackageVersion Include="Cratis.Choreography.Chronicle" Version="2.13.1" />
     <PackageVersion Include="Cratis.Choreography.Storage.MongoDB" Version="2.13.1" />
-    <PackageVersion Include="Cratis.Chronicle" Version="19.280.3" />
+    <PackageVersion Include="Cratis.Chronicle" Version="19.283.0" />
     <!-- Only the multi-service repository scaffold emits this pin (Stage references no Aspire package). It matches the Aspire version of Chronicle and Studio. -->
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="13.6.5" />
-    <PackageVersion Include="Cratis.Chronicle.AspNetCore" Version="19.280.3" />
-    <PackageVersion Include="Cratis.Chronicle.Contracts" Version="19.280.3" />
-    <PackageVersion Include="Cratis.Chronicle.Testing" Version="19.280.3" />
+    <PackageVersion Include="Cratis.Chronicle.AspNetCore" Version="19.283.0" />
+    <PackageVersion Include="Cratis.Chronicle.Contracts" Version="19.283.0" />
+    <PackageVersion Include="Cratis.Chronicle.Testing" Version="19.283.0" />
     <!--
         Cratis.Chronicle.Testing 19.114.0 bundles Cratis.Chronicle.Core and Cratis.Chronicle.Grpc, which are built against
         Microsoft.Extensions.Telemetry.Abstractions 10.11.0, but the package does not declare that dependency. Without this
@@ -68,12 +68,12 @@
     <PackageVersion Include="Cratis.Scene.Engine" Version="6.15.0" />
     <PackageVersion Include="Cratis.Scene.Model" Version="6.15.0" />
     <PackageVersion Include="Cratis.Scene.Screenplay" Version="6.15.0" />
-    <PackageVersion Include="Cratis.Screenplay" Version="7.62.0" />
-    <PackageVersion Include="Cratis.Screenplay.Contexts" Version="7.62.0" />
+    <PackageVersion Include="Cratis.Screenplay" Version="7.65.0" />
+    <PackageVersion Include="Cratis.Screenplay.Contexts" Version="7.65.0" />
     <PackageVersion Include="Cratis.Screenplay.Matching" Version="$(CratisScreenplayVersion)" />
     <!-- Spec-only: the released conformance corpus consumed by the Cratis renderer's planner fixtures, at the Screenplay version the renderer compiles with. -->
-    <PackageVersion Include="Cratis.Screenplay.CanonicalCorpus" Version="7.62.0" />
-    <PackageVersion Include="Cratis.Screenplay.Conformance" Version="7.62.0" />
+    <PackageVersion Include="Cratis.Screenplay.CanonicalCorpus" Version="7.65.0" />
+    <PackageVersion Include="Cratis.Screenplay.Conformance" Version="7.65.0" />
     <PackageVersion Include="Cratis.Templates" Version="1.11.2" />
     <PackageVersion Include="Scriban" Version="[7.5.3]" />
     <!-- Microsoft -->

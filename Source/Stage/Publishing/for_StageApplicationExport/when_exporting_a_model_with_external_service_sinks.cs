@@ -18,6 +18,7 @@ public class when_exporting_a_model_with_external_service_sinks : given.an_expor
           allow writes
           operation PutLine upsert ledger.Lines/Put
             key lineId
+            idempotent
           operation GetLine read   ledger.Lines/Get
             key lineId
 

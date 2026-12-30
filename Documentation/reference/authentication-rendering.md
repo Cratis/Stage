@@ -94,6 +94,8 @@ The renderer never writes a secret. `.runtime/environment.json` declares two mor
 | `forwardedIdentity.arc.secretBase64` | `Cratis__Arc__ForwardedIdentity__Keys__0__SecretBase64` for the application. |
 | `forwardedIdentity.authProxy.secretBase64` | `Cratis__AuthProxy__Services__<name>__ForwardedIdentity__SecretBase64` for AuthProxy. |
 
+A model that declares no authentication still gets the file when an external service names [stored secrets](sinks.md#managed-identity-and-stored-secrets): the keys are `storedSecrets.<name>`, each a secret read from `Cratis:Environment:storedSecrets.<name>` by the application itself.
+
 Each entry of `.runtime/environment.json` has this shape:
 
 ```json

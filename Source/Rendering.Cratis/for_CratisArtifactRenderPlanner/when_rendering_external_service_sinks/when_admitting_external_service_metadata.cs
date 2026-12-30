@@ -26,6 +26,8 @@ public class when_admitting_external_service_metadata : Specification
     [InlineData("unknown-role")]
     [InlineData("unknown-replay")]
     [InlineData("external-sink-of-graphs")]
+    [InlineData("blank-secret-name")]
+    [InlineData("blank-managed-identity-scope")]
     [InlineData("noncanonical")]
     public void should_fail_closed_without_artifacts(string fault)
     {
@@ -71,6 +73,12 @@ public class when_admitting_external_service_metadata : Specification
                 break;
             case "unknown-role":
                 services[0]!["operations"]![0]!["role"] = "patch";
+                break;
+            case "blank-secret-name":
+                services[0]!["operations"]![0]!["secretHeaders"] = JsonNode.Parse("{\"X-Api-Key\":\" \"}");
+                break;
+            case "blank-managed-identity-scope":
+                services[0]!["managedIdentity"] = JsonNode.Parse("{\"scope\":\"\"}");
                 break;
             case "unknown-replay":
                 sinks[0]!["external"]!["replay"] = "sometimes";

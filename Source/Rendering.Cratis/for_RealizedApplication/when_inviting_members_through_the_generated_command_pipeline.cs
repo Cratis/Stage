@@ -31,6 +31,7 @@ public partial class when_inviting_members_through_the_generated_command_pipelin
         Directory.CreateDirectory(probe);
         await File.WriteAllTextAsync(Path.Combine(probe, "when_inviting_a_member.cs"), given.InvitationAuthorizationProbe.Source);
         await File.WriteAllTextAsync(Path.Combine(probe, "when_scoping_member_personas.cs"), given.TenantPersonaScopeProbe.Source);
+        await File.WriteAllTextAsync(Path.Combine(probe, "when_calling_with_a_tenant_header.cs"), given.TenantPersonaHeaderProbe.Source);
         _guards = string.Join('\n', new[] { "GeneratedOnboarding/MemberPersonaClaims.cs", "GeneratedAuthentication/Personas.cs", "GeneratedOnboarding/OnboardingInvitations.cs" }
             .SelectMany(file => File.ReadAllLines(Path.Combine(_application, file)).Select((line, index) => $"{file}:{index + 1}: {line}")));
         var build = await ApplicationProcess.Run(_application, TimeSpan.FromMinutes(2), "dotnet", "build", $"{Application}.csproj", "-c", "Debug", "--nologo", "-nodeReuse:false", "-m:2");
@@ -42,6 +43,6 @@ public partial class when_inviting_members_through_the_generated_command_pipelin
 
     [Fact] void should_scope_personas_to_the_tenant_and_authorize_invitations() => Assert.True(_tests.ExitCode == 0 && PassingProbeSummary.IsMatch(_tests.Output), $"{_tests.Output}\n{_guards}");
 
-    [GeneratedRegex(@"Total tests:\s+15\s+Passed:\s+15\s", RegexOptions.None, 1000)]
+    [GeneratedRegex(@"Total tests:\s+18\s+Passed:\s+18\s", RegexOptions.None, 1000)]
     private static partial Regex PassingProbeSummary { get; }
 }

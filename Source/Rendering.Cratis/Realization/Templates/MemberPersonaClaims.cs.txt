@@ -1,6 +1,9 @@
 using System.Security.Claims;
+using Cratis.Arc;
+using Cratis.Arc.Tenancy;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 
 using __Root__.GeneratedAuthentication;
 
@@ -14,7 +17,9 @@ namespace __Root__.GeneratedOnboarding;
 /// <param name="accessor">Gives the request, whose tenant header AuthProxy wrote.</param>
 /// <param name="cache">Keeps a member's personas for a short while, so a request does not read the event log.</param>
 /// <param name="configuration">The application configuration.</param>
-public class MemberPersonaClaims(IChronicleClient client, IHttpContextAccessor accessor, IMemoryCache cache, IConfiguration configuration) : IClaimsTransformation
+/// <param name="options">The Arc options, which name the tenant header.</param>
+/// <param name="resolver">The way Arc finds the tenant of a request.</param>
+public class MemberPersonaClaims(IChronicleClient client, IHttpContextAccessor accessor, IMemoryCache cache, IConfiguration configuration, IOptions<ArcOptions> options, ITenantIdResolver resolver) : IClaimsTransformation
 {
     /// <summary>
     /// The identity containing the tenant's persona grants.
@@ -78,7 +83,7 @@ public class MemberPersonaClaims(IChronicleClient client, IHttpContextAccessor a
             return principal;
         }
 
-        var tenant = accessor.HttpContext?.Request.Headers["x-cratis-tenant-id"].FirstOrDefault();
+        var tenant = SelectedTenant();
         IReadOnlyList<string> personas = [];
         if (!string.IsNullOrEmpty(tenant) && MemberIdentity.From(principal) is { } member)
         {
@@ -90,6 +95,21 @@ public class MemberPersonaClaims(IChronicleClient client, IHttpContextAccessor a
         }
 
         return Scope(principal, tenant, personas);
+    }
+
+    // The same tenant Arc selects for the request: several values select none unless they agree. Arc's own resolver reads the
+    // request only once an endpoint runs, which is after the sign-in. When Arc finds the tenant in another way, the header says
+    // nothing about it and grants nothing.
+    string? SelectedTenant()
+    {
+        if (resolver is not HeaderTenantIdResolver)
+        {
+            return null;
+        }
+
+        var values = accessor.HttpContext?.Request.Headers[options.Value.Tenancy.HttpHeader].ToString() ?? string.Empty;
+        var tenants = values.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToArray();
+        return tenants.Length == 1 ? tenants[0] : null;
     }
 
     static bool IsMappable(string name) =>

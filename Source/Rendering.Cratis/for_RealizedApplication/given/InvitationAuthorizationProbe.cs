@@ -117,7 +117,7 @@ public static class InvitationAuthorizationProbe
                     ["Cratis:Chronicle:EventStore"] = "Lending"
                 }).Build();
                 using var cache = new MemoryCache(new MemoryCacheOptions());
-                var transformation = new MemberPersonaClaims(client, new HttpContextAccessor { HttpContext = context }, cache, configuration);
+                var transformation = new MemberPersonaClaims(client, new HttpContextAccessor { HttpContext = context }, cache, configuration, Options.Create(new ArcOptions()), new HeaderTenantIdResolver(Substitute.For<IHttpRequestContextAccessor>(), Options.Create(new ArcOptions())));
                 var principal = await transformation.TransformAsync(incoming);
                 if (authenticated)
                 {

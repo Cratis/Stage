@@ -98,18 +98,18 @@ public class MemberPersonaClaims(IChronicleClient client, IHttpContextAccessor a
     }
 
     // The same tenant Arc selects for the request: several values select none unless they agree. Arc's own resolver reads the
-    // request only once an endpoint runs, which is after the sign-in. When Arc finds the tenant in another way, the header says
-    // nothing about it and grants nothing.
+    // request only once an endpoint runs, which is after the sign-in. When Arc finds the tenant in another way, which a type
+    // derived from its header resolver also may, the header says nothing about it and grants nothing.
     string? SelectedTenant()
     {
-        if (resolver is not HeaderTenantIdResolver)
+        if (resolver.GetType() != typeof(HeaderTenantIdResolver))
         {
             return null;
         }
 
         var values = accessor.HttpContext?.Request.Headers[options.Value.Tenancy.HttpHeader].ToString() ?? string.Empty;
         var tenants = values.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToArray();
-        return tenants.Length == 1 ? tenants[0] : null;
+        return tenants is [var tenant] && tenant != TenantId.NotSet.Value ? tenant : null;
     }
 
     static bool IsMappable(string name) =>

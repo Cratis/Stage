@@ -25,6 +25,7 @@ public static class TenantPersonaHeaderProbe
         using Cratis.Arc.Authorization;
         using Cratis.Arc.Chronicle.Testing.Commands;
         using Cratis.Arc.Commands;
+        using Cratis.Arc.Http;
         using Cratis.Arc.Tenancy;
         using Cratis.Arc.Testing.Commands;
         using Cratis.Chronicle;
@@ -40,6 +41,16 @@ public static class TenantPersonaHeaderProbe
         using Xunit;
 
         namespace Lending.OnboardingAuthorizationProbe;
+
+        /// <summary>
+        /// A command anyone who is signed in may send, which answers with the tenant it ran in.
+        /// </summary>
+        [Command]
+        [Authorize]
+        public record TellTenant(string Question)
+        {
+            public string Handle(ITenantIdAccessor tenants) => $"ran in {tenants.Current.Value}";
+        }
 
         /// <summary>
         /// The roles the personas of the model carry.
@@ -62,6 +73,7 @@ public static class TenantPersonaHeaderProbe
         public class when_calling_with_a_tenant_header
         {
             const string Tenant = "tenant-b";
+            const string Tell = "Lending.OnboardingAuthorizationProbe.TellTenant";
             const string Shelve = "Lending.OnboardingAuthorizationProbe.ShelveBook";
 
             [Fact]
@@ -84,7 +96,24 @@ public static class TenantPersonaHeaderProbe
             public async Task should_not_grant_a_persona_from_the_header_when_arc_finds_the_tenant_elsewhere()
             {
                 await using var application = await Application.Start("tenant-a", ["Librarian"], resolver: TenantResolverType.Claim);
+                await application.Runs(Tell, "tenant-a", Tenant);
                 await application.Refuses(Shelve, "tenant-a");
+            }
+
+            [Fact]
+            public async Task should_not_grant_a_persona_from_the_header_when_a_derived_resolver_finds_the_tenant_elsewhere()
+            {
+                await using var application = await Application.Start("tenant-a", ["Librarian"], configure: services => services.AddSingleton<ITenantIdResolver, Elsewhere>());
+                await application.Runs(Tell, "tenant-a", Tenant);
+                await application.Refuses(Shelve, "tenant-a");
+            }
+
+            [Fact]
+            public async Task should_not_grant_a_persona_when_the_header_names_the_value_arc_uses_for_no_tenant()
+            {
+                await using var application = await Application.Start(TenantId.NotSet.Value, ["Librarian"]);
+                await application.Runs(Tell, TenantId.NotSet.Value);
+                await application.Refuses(Shelve, TenantId.NotSet.Value);
             }
 
             sealed class Application : IAsyncDisposable
@@ -102,9 +131,9 @@ public static class TenantPersonaHeaderProbe
                     _client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()), Timeout = TimeSpan.FromSeconds(30) };
                 }
 
-                public static async Task<Application> Start(string tenant, string[] personas, string header = "x-cratis-tenant-id", TenantResolverType resolver = TenantResolverType.Header)
+                public static async Task<Application> Start(string tenant, string[] personas, string header = "x-cratis-tenant-id", TenantResolverType resolver = TenantResolverType.Header, Action<IServiceCollection>? configure = null)
                 {
-                    var tenants = new Dictionary<string, CommandScenario<InviteMemberToTenant>> { ["tenant-a"] = new(), ["tenant-b"] = new() };
+                    var tenants = new Dictionary<string, CommandScenario<InviteMemberToTenant>> { ["tenant-a"] = new(), ["tenant-b"] = new(), [TenantId.NotSet.Value] = new() };
                     var client = Substitute.For<IChronicleClient>();
                     foreach (var (name, scenario) in tenants)
                     {
@@ -134,6 +163,7 @@ public static class TenantPersonaHeaderProbe
                     builder.Services.AddSingleton<IInstancesOf<ICommandExecutionScope>>(new KnownInstancesOf<ICommandExecutionScope>([]));
                     builder.Services.AddAuthentication("AuthProxy").AddScheme<AuthenticationSchemeOptions, SignedIn>("AuthProxy", _ => { });
                     builder.Services.AddAuthorization();
+                    configure?.Invoke(builder.Services);
 
                     var app = OnboardingStartupHost.Build(builder);
                     app.UseAuthentication();
@@ -151,11 +181,11 @@ public static class TenantPersonaHeaderProbe
                     _tenants[tenant].Given.ForEventSource(member.Key).Events(new OnboardingMemberProvisioned(member.Provider, member.Subject, personas));
                 }
 
-                public async Task Runs(string command, string tenant)
+                public async Task Runs(string command, string tenant, string? expected = null)
                 {
                     var (status, body) = await Post(command, tenant);
                     Assert.True(status == HttpStatusCode.OK, $"Expected 200 but got {status}: {body}");
-                    Assert.Contains($"ran in {tenant}", body, StringComparison.Ordinal);
+                    Assert.Contains($"ran in {expected ?? tenant}", body, StringComparison.Ordinal);
                 }
 
                 public async Task Refuses(string command, string tenant)
@@ -224,12 +254,17 @@ public static class TenantPersonaHeaderProbe
                 }
             }
 
+            sealed class Elsewhere(IHttpRequestContextAccessor accessor, IOptions<ArcOptions> options) : HeaderTenantIdResolver(accessor, options), ITenantIdResolver
+            {
+                string ITenantIdResolver.Resolve() => Tenant;
+            }
+
             sealed class SignedIn(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
                 : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
             {
-                // The sign-in also carries a tenant claim of its own, which must count for nothing.
+                // The sign-in also carries an onboarding claim of its own, which must count for nothing, and the claim Arc can find a tenant by.
                 internal static ClaimsPrincipal Caller => new(new ClaimsIdentity(
-                    [new Claim("urn:cratis:identity:provider-key", "EntraId"), new Claim("urn:cratis:identity:subject", "probe-caller"), new Claim(MemberPersonaClaims.TenantClaimType, Tenant)], "AuthProxy"));
+                    [new Claim("urn:cratis:identity:provider-key", "EntraId"), new Claim("urn:cratis:identity:subject", "probe-caller"), new Claim(MemberPersonaClaims.TenantClaimType, Tenant), new Claim("tenant_id", Tenant)], "AuthProxy"));
 
                 protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(AuthenticateResult.Success(new(Caller, Scheme.Name)));
             }
